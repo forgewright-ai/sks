@@ -14692,9 +14692,23 @@ EOF
     [ "$_sw1" = "$_swg" ] && [ "$_sw2" = "$_swg" ] && ok "Void: on login writes a sudoers file it could not read, missing or old (#494)" || bad "sudoers write unread" "$_sw1 | $_sw2"
     out=$(LC status); printf '%s\n' "$out" | grep -q '^  login screen  *the login screen on tty1 from the next boot, the console login on tty2$' && ok "Void: status says from the next boot" || bad "void status" "$(printf '%s\n' "$out" | grep login)"
     # the boot: login-boot as rc.local runs it, its paths under the root
-    sed "s|/etc/|$H/root/etc/|g" "$ll/login-boot" > "$H/boot.sh"
+    # Record ownership in this boot copy alone. Its final exit 0 would hide a missing request.
+    {
+        cat <<'EOF'
+chown() {
+    [ "$#" -eq 2 ] && [ "$1" = _greeter ] && [ "$2" = "${0%/*}/root/run/spark-shell/login" ] || exit 1
+    [ -d "$2" ] && [ ! -L "${2%/*}" ] && [ ! -L "$2" ] || exit 1
+    printf '%s %s\n' "$1" "$2" >> "${0%/*}/boot.owner" || exit 1
+}
+EOF
+        sed -e "s|/etc/|$H/root/etc/|g" -e "s|/run/spark-shell|$H/root/run/spark-shell|g" "$ll/login-boot"
+    } > "$H/boot.sh"
+    _boot_run=$H/root/run/spark-shell
     rd=$H/root/etc/runit/runsvdir/default; vs=$H/root/etc/sv/spark-shell-login; printf '#!/bin/sh\nexec greetd\n' > "$H/root/etc/sv/greetd/run"; cp "$H/root/etc/sv/greetd/run" "$H/greetd.run"
     sh "$H/boot.sh" && [ ! -e "$rd/agetty-tty1" ] && [ "$(readlink "$rd/spark-shell-login")" = "$vs" ] && [ ! -e "$rd/greetd" ] && [ -e "$le/getty.off" ] && [ -e "$le/greetd.on" ] \
+        && [ "$(cat "$H/boot.owner")" = "_greeter $_boot_run/login" ] \
+        && [ "$(stat -c %a "$_boot_run" 2>/dev/null || stat -f %Lp "$_boot_run")" = 755 ] \
+        && [ "$(stat -c %a "$_boot_run/login" 2>/dev/null || stat -f %Lp "$_boot_run/login")" = 700 ] \
         && ok "Void: at boot the login screen's own service takes tty1 from its getty, each change recorded" || bad "void hook on" "$(ls -la "$rd" "$le")"
     sh "$H/boot.sh" && [ -e "$le/greetd.on" ] && ok "Void: the hook at the next boot again changes nothing" || bad "void hook twice"
     # a failed login screen leaves a text login: a service folder of ours whose run starts greetd, and after 5 short ends agetty

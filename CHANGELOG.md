@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.247
 
 - Changing the workspace count waits for the bar to restart. If the bar
   cannot restart, the count stays saved and the command says what failed.

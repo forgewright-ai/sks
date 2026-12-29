@@ -86,10 +86,9 @@ the release's `spark-dialog.cdx.json` lists every one with its license.
 
 Each file in `gallery/theme/` names the source of its color values.
 See `test/release_palettes.json` for the upstream revisions compared.
-The original import revisions are unknown. The exact notices are in
-`LICENSES/palettes/`, including [Nord](LICENSES/palettes/nord.txt)
-and [Solarized](LICENSES/palettes/solarized.txt). The release notices
-archive also contains copies under `notices/palettes/`.
+The original import revisions are unknown. For Nord and Solarized, see
+`LICENSES/palettes/nord.txt` and `LICENSES/palettes/solarized.txt`.
+The release notices archive also has copies under `notices/palettes/`.
 
 - Catppuccin -- https://github.com/catppuccin/catppuccin -- MIT.
 - Dracula -- https://github.com/dracula/dracula-theme -- MIT.
