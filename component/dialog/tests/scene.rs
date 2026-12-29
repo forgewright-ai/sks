@@ -8,7 +8,7 @@ use spark_dialog::app::{App, Config, HintKey, Item, Provider, View};
 use spark_dialog::apps::{preferences::Preferences, Action, Page};
 use spark_dialog::draw::{Size, Step};
 use spark_dialog::files::{Pane, Peek, Side};
-use spark_dialog::known::RowId;
+use spark_dialog::known::{List, RowId};
 use spark_dialog::palette::Palette;
 use spark_dialog::scene::{self, build, kind, size, Kind, Metrics, Scene, Target};
 
@@ -1683,7 +1683,10 @@ fn a_click_on_a_row_of_the_details_never_acts_on_the_list_or_on_another_row() {
     a.apps.pending = None;
     a.apps.pane = true;
     // a press there keeps what its row does
-    assert!(matches!(a.details_row_key(1), Some(RowId::App(Action::Launch(_)))) && a.details_row_key(0) != a.details_row_key(1));
+    assert!(
+        matches!(a.snapshot((List::Details, 1)).map(|r| r.id), Some(RowId::App(Action::Launch(_))))
+            && a.snapshot((List::Details, 0)).map(|r| r.id) != a.snapshot((List::Details, 1)).map(|r| r.id)
+    );
     a.apps_pane_row(1, now);
     assert_eq!(a.apps.page, Page::Details("foot.desktop".into()));
     assert_eq!((asked(&a).as_deref(), a.apps.pending_name.as_str()), (Some("launch"), "foot"));
@@ -1832,7 +1835,7 @@ fn a_control_reached_from_the_list_of_apps_holds_the_keys_alone() {
     assert!(lit.chip_focus.is_none() && lit.sel == 2);
     // a second click on another row that has come to the same place is the first on it
     lit.clicked(2, std::time::Instant::now());
-    lit.last_click.as_mut().unwrap().row = lit.pick_key(0);
+    lit.last_click.as_mut().unwrap().row = lit.snapshot((List::Page, 0));
     lit.clicked(2, std::time::Instant::now());
     let opens = |a: &App| a.apps.pending.as_ref().is_some_and(|(_, op)| op == "launch");
     assert!(!opens(&lit), "it opens nothing");
@@ -2227,16 +2230,21 @@ fn two_panes_of_files_stand_side_by_side_each_under_its_folder() {
     assert_eq!(s.hit(450.0, 137.0 + 44.0 + 10.0), Some(&Target::OtherRow(1)));
     assert_eq!(s.hit(450.0, 600.0), Some(&Target::OtherPane));
     // a press on it keeps it by its id: another row in its place when the button is let go is another
-    let held = a.files_row_key(1, true);
+    let held = a.snapshot((List::OtherPane, 1)).map(|r| r.id);
     let mut moved = a.files.other.as_ref().unwrap().rows.clone().unwrap();
     moved.rows.remove(0);
-    assert!(held.is_some() && a.files_row_key(0, true) != held);
+    assert!(held.is_some() && a.snapshot((List::OtherPane, 0)).map(|r| r.id) != held);
     let kept = a.files.other.as_mut().unwrap().rows.replace(moved);
-    assert!(a.files_row_key(1, true) != held && a.files_row_key(0, true) == held);
+    assert!(a.snapshot((List::OtherPane, 1)).map(|r| r.id) != held && a.snapshot((List::OtherPane, 0)).map(|r| r.id) == held);
     a.files.other.as_mut().unwrap().rows = kept;
     // the place is counted among the rows drawn: with words typed in that pane, among the ones they match
     let given = |r: RowId| r.given().unwrap().to_string();
-    let ids = |a: &App| (0..9).map_while(|n| a.files_row_key(n, true)).map(given).collect::<Vec<_>>();
+    let ids = |a: &App| {
+        (0..9)
+            .map_while(|n| a.snapshot((List::OtherPane, n)).map(|r| r.id))
+            .map(given)
+            .collect::<Vec<_>>()
+    };
     let all = ids(&a);
     let View::Folder(p, _) = a.view.clone() else { panic!("files") };
     a.prompts.save(&View::Folder(p, folder_uri("/data/me/documents")), "letters");
@@ -4414,4 +4422,141 @@ fn the_turned_file_heading_wraps_the_whole_name_at_32_pixels() {
 #[test]
 fn a_long_file_heading_stays_above_the_keys_in_small_landscape() {
     file_heading(1280., 720., 480.);
+}
+
+/// The lists beside the page go through the same gate as its own rows: a click on a row that does another thing than the
+/// frame showed does nothing, and once a frame has shown it a click acts.
+#[test]
+fn a_click_beside_the_page_acts_on_the_row_a_frame_showed() {
+    type Beside = (&'static str, fn() -> App, fn(&mut App), fn(&mut App), fn(&App) -> bool);
+    let gone = |rows: &mut spark_dialog::model::Rows, n: usize| {
+        let r = &mut rows.rows[n];
+        r.children = r.children.take().map(|_| folder_uri("/data/me/elsewhere"));
+        if let Some(call) = &mut r.tool {
+            call.arguments["path"] = json!("/data/me/elsewhere");
+        }
+    };
+    let beside: [Beside; 5] = [
+        (
+            "a row of the other pane",
+            || {
+                let mut a = files();
+                a.files.other = Some(Pane {
+                    uri: folder_uri("/data/me/documents"),
+                    rows: spark_dialog::model::rows(&documents().to_string()),
+                    came_from: vec![View::Home],
+                    ..Pane::default()
+                });
+                a.files.other_side = Side::Right;
+                (a.in_list, a.sel, a.list_keys) = (true, 1, true);
+                a
+            },
+            |_| {},
+            |a| a.pane_clicked(1, std::time::Instant::now()),
+            |a| a.files.other_side == Side::Left,
+        ),
+        (
+            "a row of the list behind the panel",
+            || {
+                let mut a = files();
+                (a.in_list, a.sel, a.list_keys) = (true, 3, true);
+                a.hint_key(HintKey::Actions);
+                a
+            },
+            |_| {},
+            |a| a.files_list_row(1, std::time::Instant::now()),
+            |a| !a.files_panel(),
+        ),
+        (
+            "the check area of a row",
+            files,
+            |_| {},
+            |a| a.check_clicked(1, std::time::Instant::now()),
+            |a| a.files_checks_any(),
+        ),
+        (
+            "an action of the files' panel",
+            || {
+                let mut a = files();
+                (a.in_list, a.sel, a.list_keys) = (true, 1, true);
+                a.hint_key(HintKey::Actions);
+                a
+            },
+            |_| {},
+            |a| a.clicked(0, std::time::Instant::now()),
+            |a| a.view != View::Folder(0, folder_uri(HERE)),
+        ),
+        (
+            "a row of an app's details",
+            || {
+                let mut a = apps();
+                (a.wide, a.pane_fits) = (true, true);
+                (0..3).for_each(|_| a.down());
+                a.apps.pending = None;
+                a.apps.pane = true;
+                a
+            },
+            |a| {
+                let id = "foot.desktop".to_string();
+                a.apps.prefs.apps.insert(
+                    id,
+                    spark_dialog::apps::preferences::Preference {
+                        launch: "new".into(),
+                        ..Default::default()
+                    },
+                );
+            },
+            |a| {
+                let opens = |n: &usize| matches!(a.snapshot((List::Details, *n)).map(|r| r.id), Some(RowId::App(Action::Launch(_))));
+                let n = (0..9).find(opens).expect("open, in its details");
+                a.apps_pane_row(n, std::time::Instant::now());
+            },
+            |a| a.apps.pending.is_some(),
+        ),
+    ];
+    for (what, made, app_changes, click, acted) in beside {
+        for changes in [false, true] {
+            let mut a = made();
+            a.pixels = true;
+            a.say_hint();
+            assert!(!acted(&a), "{what}: before the click");
+            if changes {
+                app_changes(&mut a);
+                if let Some((_, _, rows)) = &mut a.folder {
+                    gone(rows, 1);
+                }
+                if let Some(rows) = a.files.other.as_mut().and_then(|pane| pane.rows.as_mut()) {
+                    gone(rows, 1);
+                }
+            }
+            click(&mut a);
+            assert_eq!(acted(&a), !changes, "{what}, changed {changes}: {:?}", a.reply);
+        }
+    }
+}
+
+/// The files' page of actions is of one file: once the folder has it no more, or has another in its place, it closes.
+#[test]
+fn a_files_page_of_actions_goes_with_its_file() {
+    let page = || {
+        let mut a = files();
+        (a.in_list, a.sel, a.list_keys) = (true, 3, true); // diagram.png
+        a.hint_key(HintKey::Actions);
+        a.say_hint();
+        assert!(a.files_panel());
+        a
+    };
+    // its size alone is another: the page stands
+    let mut a = page();
+    a.folder.as_mut().unwrap().2.rows[3].columns[0] = "2 KB".into();
+    a.say_hint();
+    assert!(a.files_panel());
+    let mut a = page();
+    a.folder.as_mut().unwrap().2.rows[3].tool.as_mut().unwrap().arguments["path"] = json!("/data/me/other.png");
+    a.say_hint();
+    assert!(!a.files_panel(), "it would act on another file");
+    let mut a = page();
+    a.folder.as_mut().unwrap().2.rows.remove(3);
+    a.say_hint();
+    assert!(!a.files_panel(), "the file is gone");
 }

@@ -2,7 +2,7 @@
 //! queue. The folder list stays View::Folder with all its machinery; this is what the files section adds.
 use super::*;
 use crate::app::{App, FolderShape, HintKey, Item, Mode, Who, WIDTH};
-use crate::known::RowId;
+use crate::known::{ActionSnapshot, Does, List, RowAction, RowId};
 use crate::mcp::{self, Kind};
 use crate::reply::Mark;
 use serde_json::{json, Value};
@@ -351,6 +351,9 @@ impl App {
 
     /// A click on a row of the details while the list holds the keys: the details take them, on that row.
     pub fn files_pane_row(&mut self, n: usize, now: std::time::Instant) {
+        if !self.tapped((List::Details, n)) {
+            return;
+        }
         // while a pick waits the page's one step is what Enter does on the lit row: a folder opens, a file is picked
         if self.picking.is_some() {
             if n == 0 && self.in_list {
@@ -359,12 +362,15 @@ impl App {
             return;
         }
         if self.files.page == Page::List && self.files_actions(self.files_lit_file()) && self.files.page != Page::List {
-            self.clicked(n, now);
+            self.row_click(n, now, false);
         }
     }
 
     /// A click on a row of the list while the file's details hold the keys: the list takes them, on that row.
     pub fn files_list_row(&mut self, n: usize, now: std::time::Instant) {
+        if !self.tapped((List::Behind, n)) {
+            return;
+        }
         if matches!(self.files.page, Page::Actions(_)) {
             self.files_back();
         }
@@ -372,7 +378,7 @@ impl App {
             self.steps_leave();
         }
         if self.files.page == Page::List {
-            self.clicked(n, now);
+            self.row_click(n, now, false);
         }
     }
 
@@ -657,6 +663,9 @@ impl App {
     /// (a folder being picked, a question) the click is the row's; so is a finger's long press, and a double click's second
     /// on the page its first opened (the click rule).
     pub fn check_clicked(&mut self, n: usize, now: std::time::Instant) {
+        if !self.tapped((List::Page, n)) {
+            return;
+        }
         let id = match self.picks().get(n) {
             Some(Item::Folder(i)) => self
                 .folder
@@ -672,7 +681,9 @@ impl App {
             .is_some_and(|c| c.page != self.click_page() && now.saturating_duration_since(c.at) < crate::app::DOUBLE_CLICK);
         let free =
             !self.long_press && !bounced && self.mode == Mode::Normal && self.files.page == Page::List && self.picking.is_none() && self.attaching.is_none();
-        let Some(id) = id.filter(|_| free) else { return self.clicked(n, now) };
+        let Some(id) = id.filter(|_| free) else {
+            return self.row_click(n, now, false);
+        };
         self.reply = None;
         self.row_click(n, now, true);
         self.files_toggle(&id);
@@ -885,9 +896,13 @@ impl App {
 
     /// The rows a bar walks over in this folder, by id: as the list draws them at these words, in a pane's shape or not.
     fn files_bar_ids(&self, p: usize, rows: &Rows, words: &str, own: bool) -> Vec<String> {
+        self.files_bar_rows(p, rows, words, own).into_iter().map(|r| r.id.clone()).collect()
+    }
+
+    fn files_bar_rows<'a>(&self, p: usize, rows: &'a Rows, words: &str, own: bool) -> Vec<&'a Row> {
         let shape = FolderShape { own, ..FolderShape::default() };
         let row = |it: &Item| match it {
-            Item::Folder(i) => rows.rows.get(*i).filter(|r| App::pickable(r)).map(|r| r.id.clone()),
+            Item::Folder(i) => rows.rows.get(*i).filter(|r| App::pickable(r)),
             _ => None,
         };
         self.folder_items(p, rows, words, &shape).iter().filter_map(row).collect()
@@ -965,6 +980,9 @@ impl App {
     /// A click on a row of the other pane: it becomes active and that row is selected; a second click opens it.
     /// A click the switch declines falls on nothing.
     pub fn pane_clicked(&mut self, n: usize, now: std::time::Instant) {
+        if !self.tapped((List::OtherPane, n)) {
+            return;
+        }
         let followed = !self.pixels && self.files.other.as_ref().is_some_and(|pane| pane.in_list);
         if self.files_pane() {
             self.in_list = followed;
@@ -972,32 +990,73 @@ impl App {
         }
     }
 
-    /// The row `n` of the other pane, or of the list beside open details, by its id: a press keeps it while rows move.
-    /// Counted as they are drawn: the rows that pane's own words match.
-    pub fn files_row_key(&self, n: usize, other: bool) -> Option<RowId> {
-        if other {
-            let (pane, p) = (self.files.other.as_ref()?, self.files()?);
-            let words = self.prompts.restore(&View::Folder(p, pane.uri.clone()));
-            return self
-                .files_bar_ids(p, pane.rows.as_ref()?, &words, true)
-                .get(n)
-                .map(|id| RowId::Of(p, id.clone()));
-        }
-        if let Some(b) = self.behind.as_ref().filter(|_| self.steps_beside()) {
-            let it = b.items.iter().filter(|it| self.pickable_item(it)).nth(n)?;
-            return Some(self.id_of(it));
-        }
-        let (nav, (p, _, rows)) = (self.files.list_nav()?, self.folder.as_ref()?);
-        let ids = self.files_bar_ids(*p, rows, &nav.query, self.panes_drawn());
-        ids.get(n).map(|id| RowId::Of(*p, id.clone()))
+    /// The rows of the other pane, counted as they are drawn: the ones that pane's own words match.
+    pub(crate) fn files_other_rows(&self) -> Vec<ActionSnapshot<'_>> {
+        let (Some(pane), Some(p)) = (self.files.other.as_ref(), self.files()) else {
+            return vec![];
+        };
+        let Some(rows) = &pane.rows else { return vec![] };
+        let words = self.prompts.restore(&View::Folder(p, pane.uri.clone()));
+        self.files_bar_snapshots(p, rows, &words, true)
     }
 
-    /// The row `n` of the details beside a list: what it does to what is lit, for apps; the lit file's own, for files.
-    pub fn details_row_key(&self, n: usize) -> Option<RowId> {
-        if self.view != View::Apps {
-            return self.pick_key(self.sel).map(|k| RowId::Detail(Box::new(k), n));
+    /// The rows of the list that waits beside open details.
+    pub(crate) fn files_rows_behind(&self) -> Vec<ActionSnapshot<'_>> {
+        if let Some(b) = self.behind.as_ref().filter(|_| self.steps_beside()) {
+            let picks = b.items.iter().filter(|it| self.pickable_item(it));
+            return picks.map(|it| self.snapshot_of(it)).collect();
         }
-        self.apps_pane_action(n).map(RowId::App)
+        let (Some(nav), Some((p, _, rows))) = (self.files.list_nav(), &self.folder) else {
+            return vec![];
+        };
+        self.files_bar_snapshots(*p, rows, &nav.query, self.panes_drawn())
+    }
+
+    fn files_bar_snapshots<'a>(&self, p: usize, rows: &'a Rows, words: &str, own: bool) -> Vec<ActionSnapshot<'a>> {
+        let of = |r: &'a Row| ActionSnapshot::new(RowId::Of(p, r.id.clone()), Does::Row(RowAction::Now(r)));
+        self.files_bar_rows(p, rows, words, own).into_iter().map(of).collect()
+    }
+
+    /// The rows of the details beside a list: what each does to the app lit, or to the lit file.
+    pub(crate) fn details_rows(&self) -> Vec<ActionSnapshot<'_>> {
+        if self.view == View::Apps {
+            let of = |a| {
+                let does = self.apps_does(&a);
+                ActionSnapshot::new(RowId::App(a), does)
+            };
+            return self.apps_pane_actions().into_iter().map(of).collect();
+        }
+        let Some(about) = self.files_about().filter(|_| self.files_details_beside() && self.files.page == Page::List) else {
+            return vec![];
+        };
+        let file = self.pick_key(self.sel).filter(|_| self.in_list);
+        let actions = self.files_about_lines(&about).into_iter().filter_map(|l| l.action);
+        let of = |(n, action): (usize, Action)| {
+            let id = file.clone().unwrap_or_else(|| RowId::File(action.clone()));
+            let row = about.row.clone().map(|r| RowAction::Kept(Box::new(r)));
+            ActionSnapshot::new(RowId::Detail(Box::new(id), n), Does::Line(action, row))
+        };
+        actions.enumerate().map(of).collect()
+    }
+
+    /// The file the page of actions is of, as its folder has it now.
+    pub(crate) fn files_page_row(&self) -> Option<RowAction<'_>> {
+        let Page::Actions(a) = &self.files.page else { return None };
+        self.files_now(a.row.as_ref()?)
+    }
+
+    fn files_now(&self, of: &Row) -> Option<RowAction<'_>> {
+        let (_, _, rows) = self.folder.as_ref()?;
+        rows.rows.iter().find(|r| r.id == of.id).map(RowAction::Now)
+    }
+
+    /// The page of actions closes, as the panel does, once a file it is of is gone or does another thing.
+    pub(crate) fn files_page_follow(&mut self) {
+        let Page::Actions(a) = &self.files.page else { return };
+        let stands = |r: &Row| self.files_now(r) == Some(RowAction::Now(r));
+        if self.files_page_open() && !a.row.iter().chain(&a.checked).all(stands) {
+            self.files_back();
+        }
     }
 
     /// The other pane's rows read again: its own read of its own folder.

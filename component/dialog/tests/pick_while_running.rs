@@ -119,6 +119,7 @@ fn words_that_found_a_choice_come_back_when_the_pick_waits() {
     for c in "stopw".chars() {
         app.typed(c);
     }
+    app.say_hint(); // a frame shows what they name
     assert!(app.in_list, "the words lit no row");
     app.enter();
     assert_eq!(note(&app), Some(WAIT));
@@ -254,6 +255,7 @@ fn a_name_whose_tool_needs_a_grant_stays_in_its_list_with_the_words_that_found_i
     for c in "squ".chars() {
         app.typed(c);
     }
+    app.say_hint(); // a frame shows what they name
     assert!(app.in_list, "the words lit no name");
     app.enter();
     assert_eq!(note(&app), Some(WAIT));

@@ -134,6 +134,7 @@ fn words_that_found_a_row_stay_on_the_line_while_a_step_runs() {
     for c in "stopw".chars() {
         app.typed(c);
     }
+    app.say_hint(); // a frame shows what they name
     assert!(app.in_list, "the words lit no row");
     app.enter();
     assert_eq!(app.reply.as_ref().map(|r| r.text.as_str()), Some("wait for the current action's result"));
@@ -150,6 +151,7 @@ fn words_that_found_a_row_go_with_the_pick_when_no_step_runs() {
     for c in "stopw".chars() {
         app.typed(c);
     }
+    app.say_hint(); // a frame shows what they name
     app.enter();
     assert!(app.running.is_some(), "the row's step did not run: {:?}", app.reply);
     assert_eq!(app.input, "", "the words stayed after the pick ran");
@@ -234,6 +236,7 @@ fn words_that_found_a_risky_switch_stay_on_the_line_while_a_step_runs() {
     for c in "alar".chars() {
         app.typed(c);
     }
+    app.say_hint(); // a frame shows what they name
     assert!(app.in_list, "the words lit no row: {:?} sel {}", app.picks(), app.sel);
     app.enter();
     assert_eq!(app.reply.as_ref().map(|r| r.text.as_str()), Some("wait for the current action's result"));

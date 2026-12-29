@@ -1602,12 +1602,14 @@ fn typing_narrows_the_actions_page_and_enter_acts_on_the_row_the_words_name() {
     for c in " fi".chars() {
         app.typed(c);
     }
+    app.say_hint(); // a frame shows what they name
     assert_eq!(lit(&app).as_deref(), Some("new file"));
     app.enter();
     assert!(app.files.form(), "Enter acted on the row");
     assert!(app.input.is_empty(), "the words were the page's, not the form's");
     app.escape();
     assert!(matches!(app.files.page, Page::List) && app.input.is_empty(), "nor the folder's");
+    app.say_hint(); // a frame shows it
     app.hint_key(HintKey::Actions);
     for c in "zzz".chars() {
         app.typed(c);
@@ -2473,6 +2475,7 @@ fn the_check_key_is_a_space_while_words_are_typed() {
     for c in "file".chars() {
         app.typed(c);
     }
+    app.say_hint(); // a frame shows what they name
     assert_eq!(lit(&app).as_deref(), Some("new file"));
     app.enter();
     assert!(app.files.form(), "Enter opened the form");
@@ -2486,6 +2489,7 @@ fn the_check_key_is_a_space_while_words_are_typed() {
     assert_eq!(app.input, "no ");
     app.backspace();
     app.down();
+    app.say_hint(); // a frame shows it
     app.hint_key(HintKey::Select);
     assert_eq!(app.input, "no", "no space typed");
     assert_eq!(app.files.checks.len(), 1, "the lit row checked");
@@ -2790,6 +2794,7 @@ fn the_keys_with_words_typed_in_a_form_on_a_page_and_in_the_view() {
     for c in "todo".chars() {
         app.typed(c);
     }
+    app.say_hint(); // a frame shows what they name
     assert_eq!(lit(&app).as_deref(), Some("todo.txt"));
     app.hint_key(HintKey::Rename);
     assert_eq!(app.input, "todo.txt", "F2 on the row the words lit");
@@ -3527,6 +3532,7 @@ fn words_that_hide_selected_rows_stop_the_keys_with_the_count() {
     for c in "note".chars() {
         app.typed(c);
     }
+    app.say_hint(); // a frame shows what they name
     for key in [HintKey::Copy, HintKey::Move, HintKey::Trash, HintKey::CopyPath] {
         app.reply = None;
         app.hint_key(key);
@@ -3544,6 +3550,7 @@ fn words_that_hide_selected_rows_stop_the_keys_with_the_count() {
     for c in "todo".chars() {
         app.typed(c);
     }
+    app.say_hint(); // a frame shows what they name
     app.hint_key(HintKey::Trash);
     assert_eq!(said(&app).as_deref(), Some("1 selected row is hidden: Esc clears the words"));
     // Esc clears the words, the selection stands, and the keys act on what is on screen
@@ -3634,6 +3641,7 @@ fn a_row_key_set_on_a_letter_or_delete_is_the_prompts_until_the_list_holds_the_k
     let mut app = files_app();
     app.cfg.keys = keys(r#"{"copy-path": "Ctrl+o"}"#);
     app.typed('n');
+    app.say_hint(); // a frame shows what they name
     app.hint_key(HintKey::CopyPath);
     assert_eq!(app.input, "n");
     assert!(!app.jobs.is_empty(), "Ctrl types nothing: it acts as a function key does");

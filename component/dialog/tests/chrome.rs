@@ -490,6 +490,7 @@ fn asking_is_a_row_last_among_the_matches_and_alone_when_nothing_matches() {
     assert!(matches!(app.picks()[app.sel], Item::Ask), "the next Down reaches it");
 
     type_words(&mut app, "why is firefox slow today");
+    app.say_hint(); // a frame shows what they name
     let picks = app.picks();
     assert!(matches!(picks.as_slice(), [Item::Ask]), "nothing matches: the ask row alone: {:?}", picks);
     assert!(app.in_list && app.sel == 0, "and selected, so Enter asks");
@@ -540,8 +541,9 @@ fn asking_is_a_row_last_among_the_matches_and_alone_when_nothing_matches() {
     app.view = View::Apps;
     app.came_from.push(View::Home);
     type_words(&mut app, "is my disk full");
-    // no app by these words: the managing rows stay, as they do in any search of the list, and the ask row stands
-    // last and selected
+    app.say_hint(); // a frame shows what they name
+                    // no app by these words: the managing rows stay, as they do in any search of the list, and the ask row stands
+                    // last and selected
     assert!(matches!(app.picks().last(), Some(Item::Ask)), "{:?}", app.picks());
     assert!(
         app.in_list && matches!(app.picks()[app.sel], Item::Ask),

@@ -706,6 +706,7 @@ pub fn choose_beside(a: &mut App, next: bool) {
     a.hint_key(HintKey::Enter);
     a.hint_key(HintKey::Down); // from the search to the one in use
     a.hint_key(if next { HintKey::Down } else { HintKey::Up });
+    a.say_hint(); // a frame shows it lit
     a.hint_key(HintKey::Enter);
 }
 

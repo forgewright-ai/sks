@@ -12,6 +12,9 @@
   goes back. A held Backspace clears your words and stops there.
 - When two results have the same name, Enter goes to the first and opens
   neither. Enter again opens it.
+- A key, tap or drag acts only on what you last saw. If the row changed
+  in the meantime nothing runs, and your next press acts on what is
+  there now.
 
 ## v0.247
 

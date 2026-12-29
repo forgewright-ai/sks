@@ -156,6 +156,7 @@ fn running_typed_on_system_lights_its_row_and_enter_goes_in() {
     for c in "running".chars() {
         app.typed(c);
     }
+    app.say_hint(); // a frame shows what they name
     let s = app.test_state();
     assert_eq!((s.view.as_str(), s.rows, s.lit, s.mode), ("section:system", 1, Some(0), "normal"));
     app.enter();

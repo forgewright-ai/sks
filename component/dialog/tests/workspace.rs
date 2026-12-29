@@ -380,6 +380,7 @@ fn f3_previews_a_window_or_a_layout_and_no_letter_or_space_does() {
     for c in "writing".chars() {
         app.typed(c);
     }
+    app.say_hint(); // a frame shows what they name
     assert_eq!(lit_text(&app), "writing", "the bar on the best match");
     app.hint_key(HintKey::View);
     assert_eq!(app.view, View::Preview, "F3 with words typed previews the best match");

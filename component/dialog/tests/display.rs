@@ -795,6 +795,7 @@ fn a_value_set_in_place_requires_an_explicit_answer_before_another_change() {
             .iter()
             .position(|it| matches!(it, Item::Folder(i) if a.folder.as_ref().unwrap().2.rows[*i].id == id))
             .unwrap();
+        a.say_hint(); // a frame shows it
         a.clicked(n, Instant::now() + Duration::from_secs(secs));
     };
     tap(&mut a, "s:turn", 0);
@@ -810,12 +811,14 @@ fn a_value_set_in_place_requires_an_explicit_answer_before_another_change() {
     let n = calls(&log).len();
     a.view = View::Section(0);
     (a.in_list, a.sel) = (true, 4);
+    a.say_hint(); // a frame shows it
     a.hint_key(HintKey::Right);
     assert!(pump(&mut a, &rx, |_| log.lock().unwrap().len() > n));
     assert!(pump(&mut a, &rx, |a| !a.under_way()));
     assert!(a.trial_card().is_some());
     // moving a screen cannot implicitly keep a pending trial
     a.sel = 0;
+    a.say_hint(); // a frame shows it
     a.hint_key(HintKey::Place(Side::Left));
     assert!(pump(&mut a, &rx, |a| a.reply.as_ref().is_some_and(|r| r.mark == Mark::Refused)));
     assert!(a.trial_card().is_some());

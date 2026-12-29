@@ -6,6 +6,7 @@ use super::trial::Trial;
 use super::Drag;
 use crate::app::{App, Held, Item, Mode, Step, View, Who, DOUBLE_CLICK};
 use crate::gate::ResultPrivacy;
+use crate::known::List;
 use crate::model::{Call, Row};
 use crate::reply::Mark;
 use serde_json::Value;
@@ -85,10 +86,15 @@ impl App {
 
     /// The button down on a screen of the map, its row `n` among the picks: it is chosen, and may be dragged.
     pub fn map_press(&mut self, n: usize, name: &str, at: (f64, f64), scale: f64) {
+        if !self.tapped((List::Page, n)) {
+            return;
+        }
+        let Some(began) = self.drawn((List::Page, n)) else { return };
         self.light(n);
         self.display.chosen = Some(name.to_string());
         self.display.drag = Some(Drag {
             row: n,
+            began,
             name: name.to_string(),
             from: at,
             by: (0.0, 0.0),
@@ -101,6 +107,9 @@ impl App {
     /// The pointer moved with the button down on a screen: true where a frame should show it.
     pub fn map_drag(&mut self, at: (f64, f64)) -> bool {
         let Some(mut d) = self.display.drag.take() else { return false };
+        if !self.may_act(Some(&d.began), (List::Page, d.row)) {
+            return true;
+        }
         d.by = (at.0 - d.from.0, at.1 - d.from.1);
         let was = d.moved;
         d.moved |= d.by.0.hypot(d.by.1) > SLOP;
@@ -128,6 +137,9 @@ impl App {
     /// The button let go: a drag drops its screen where it lands, a click chose its screen and a second one opens it.
     pub fn map_release(&mut self, now: Instant) {
         let Some(d) = self.display.drag.take() else { return };
+        if !self.may_act(Some(&d.began), (List::Page, d.row)) {
+            return;
+        }
         if d.moved {
             self.display.click = None;
             if let Some(at) = d.landing {
@@ -139,20 +151,25 @@ impl App {
             .display
             .click
             .take()
-            .is_some_and(|(n, at)| n == d.name && now.saturating_duration_since(at) < DOUBLE_CLICK);
+            .is_some_and(|(n, map, at)| n == d.name && map == d.began && now.saturating_duration_since(at) < DOUBLE_CLICK);
         if again {
             let item = self.picks().get(d.row).cloned();
             if let Some((p, uri)) = item.and_then(|it| self.map_opens(&it)) {
                 self.open_children(p, &uri);
             }
         } else {
-            self.display.click = Some((d.name, now));
+            self.display.click = Some((d.name, d.began, now));
         }
     }
 
     /// A drag let go without a drop: Esc, or the window not the one typed into any more.
     pub fn map_cancel(&mut self) -> bool {
         self.display.drag.take().is_some()
+    }
+
+    /// The map is not what it was: a screen held is let go, and a click on one begins again.
+    pub(crate) fn map_let_go(&mut self) {
+        (self.display.drag, self.display.click) = (None, None);
     }
 
     /// A key that moves the lit screen to a side of its neighbor.

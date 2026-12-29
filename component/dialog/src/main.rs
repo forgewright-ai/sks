@@ -13,7 +13,7 @@ use spark_dialog::animation::{self, Reel};
 use spark_dialog::app::{App, Config, Helper, Job, View};
 use spark_dialog::draw::{Pic, Step};
 use spark_dialog::grid::{Buffer, Color, Modifier, Rect};
-use spark_dialog::known::Known;
+use spark_dialog::known::{ActionSnapshot, List, Spot};
 use spark_dialog::mcp::{Incoming, Server};
 use spark_dialog::palette::{slots_here, Palette};
 use spark_dialog::sixel::Image;
@@ -666,7 +666,8 @@ struct Press {
     off0: f64,
     most: f64,
     target: Option<scene::Target>,
-    row: Option<Known>,
+    /// The row under it, as the frame it was pressed on showed it.
+    row: Option<ActionSnapshot<'static>>,
     moved: bool,
     /// When it came down: a finger held on a row past LONG_PRESS lights it and opens its actions.
     at: Instant,
@@ -685,14 +686,48 @@ fn kept(press: Option<Press>, kind: MouseEventKind) -> Option<Press> {
     press.filter(|_| !matches!(kind, MouseEventKind::Moved | MouseEventKind::Down(MouseButton::Left)))
 }
 
-/// The row a press is on, as it stands: when the button is let go another may stand in its place, or do another thing.
-fn pressed(app: &App, target: &scene::Target) -> Option<Known> {
-    match target {
-        scene::Target::Pick(n) | scene::Target::Check(n) | scene::Target::Step(n, _) | scene::Target::Option(n, _) => app.known(*n),
-        scene::Target::OtherRow(n) | scene::Target::ListRow(n) => app.files_row_key(*n, matches!(target, scene::Target::OtherRow(_))).map(Known::plain),
-        scene::Target::PaneRow(n) => app.details_row_key(*n).map(Known::plain),
-        scene::Target::Shown(_) | scene::Target::Act(_) => app.known(app.shown_pick()?),
-        _ => None,
+/// The row a place of the layout acts on; none for a place that is no row's, which says itself what it does.
+fn row_spot(app: &App, target: &scene::Target) -> Option<Spot> {
+    Some(match target {
+        scene::Target::Pick(n) | scene::Target::Check(n) | scene::Target::Step(n, _) => (List::Page, *n),
+        scene::Target::Option(n, _) => app.option_spot(*n),
+        scene::Target::OtherRow(n) => (List::OtherPane, *n),
+        scene::Target::ListRow(n) => (List::Behind, *n),
+        scene::Target::PaneRow(n) => (List::Details, *n),
+        scene::Target::Shown(_) | scene::Target::Act(_) => (List::Shown, 0),
+        scene::Target::Key(key) => app.key_spot(*key)?,
+        _ => return None,
+    })
+}
+
+/// The row a press is on, as the frame the person pressed on showed it: the press acts only while it stands so.
+fn pressed(app: &App, target: &scene::Target) -> Option<ActionSnapshot<'static>> {
+    app.drawn(row_spot(app, target)?)
+}
+
+/// A press on a row's options slid along them, over `onto` now: the option under the pointer is set -> the press while
+/// it stands, and whether an option was set.
+fn slide(app: &mut App, mut p: Press, onto: Option<&scene::Target>) -> (Option<Press>, bool) {
+    match (&p.target, onto) {
+        (Some(scene::Target::Option(n, was)), Some(scene::Target::Option(on, k))) if on == n && k != was => {
+            let (n, k) = (*n, *k);
+            p.target = Some(scene::Target::Option(n, k));
+            let stands = app.slide_to(&mut p.row, n, k);
+            (stands.then_some(p), stands)
+        }
+        _ => (Some(p), false),
+    }
+}
+
+/// A press let go over `onto`: a category's name dropped on another's, else the click, where the press began and its row
+/// still does what it did then.
+fn release(app: &mut App, p: Press, onto: Option<&scene::Target>) {
+    if let (true, Some(scene::Target::Head(from)), Some(scene::Target::Head(to))) = (p.moved, &p.target, onto) {
+        return app.apps_place_category(from, to);
+    }
+    let Some(target) = p.target.filter(|_| !p.moved) else { return };
+    if row_spot(app, &target).is_none_or(|spot| app.may_act(p.row.as_ref(), spot)) {
+        let_go(app, target, p.at.elapsed());
     }
 }
 
@@ -1161,7 +1196,7 @@ fn main() {
         }
         // what the words name now, and the layout in pixels: an app's details beside the list
         let was = (app.in_list, app.apps.pane, app.apps.pending.is_some());
-        app.say_hint();
+        dirty |= app.say_hint();
         app.apps_follow();
         // what the file lit shows, for its details beside the list: asked for here, drawn when it comes
         app.files_follow();
@@ -1466,7 +1501,10 @@ fn main() {
             } else {
                 false
             };
+            // the layout this frame has, its details and its panes too, is what an input finds
+            app.note_frame();
             if !frame_drawn {
+                app.frame_lost();
                 // SIGWINCH can interrupt an output write. Invalidate the diff
                 // and retry on the next event even when the size is unchanged.
                 invalidate_frame(&mut term);
@@ -2128,20 +2166,14 @@ fn main() {
                                 }
                             }
                         } else if let Some(p) = press
-                            .as_mut()
-                            .filter(|p| !p.moved && matches!(p.target, Some(scene::Target::Option(..))) && (at_px.0 - p.x0).abs() > (at_px.1 - p.y0).abs())
+                            .take_if(|p| !p.moved && matches!(p.target, Some(scene::Target::Option(..))) && (at_px.0 - p.x0).abs() > (at_px.1 - p.y0).abs())
                         {
                             // a press on a setting's options moved along them more than up or down slides: the option
                             // under the pointer, a gauge's stop or a word, as a slider follows a finger (v0.190)
-                            if let (Some(scene::Target::Option(n, _)), Some(scene::Target::Option(on, k))) =
-                                (p.target.clone(), shown.as_ref().and_then(|sc| sc.hit(at_px.0, p.y0)).cloned())
-                            {
-                                if on == n && p.target != Some(scene::Target::Option(n, k)) {
-                                    p.target = Some(scene::Target::Option(n, k));
-                                    app.option_at(n, k);
-                                    dirty = true;
-                                }
-                            }
+                            let onto = shown.as_ref().and_then(|sc| sc.hit(at_px.0, p.y0));
+                            let set;
+                            (press, set) = slide(&mut app, p, onto);
+                            dirty |= set || press.is_none();
                         } else if let Some(p) = press.as_mut() {
                             // past a few pixels it is a drag: the list follows the pointer, as far as it scrolls
                             let dy = at_px.1 - p.y0;
@@ -2180,12 +2212,7 @@ fn main() {
                     MouseEventKind::Up(button) => {
                         // a press on a list let go: where it began, it is the click
                         if let Some(p) = press.take().filter(|_| button == MouseButton::Left) {
-                            let onto = shown.as_ref().and_then(|sc| sc.hit(at_px.0, at_px.1)).cloned();
-                            if let (true, Some(scene::Target::Head(from)), Some(scene::Target::Head(to))) = (p.moved, &p.target, &onto) {
-                                app.apps_place_category(from, to);
-                            } else if let Some(target) = p.target.filter(|t| !p.moved && pressed(&app, t) == p.row) {
-                                let_go(&mut app, target, p.at.elapsed());
-                            }
+                            release(&mut app, p, shown.as_ref().and_then(|sc| sc.hit(at_px.0, at_px.1)));
                             dirty = true;
                         }
                         // the pointer let go: the picture drawn whole again, in all its colors (#148)
@@ -2256,6 +2283,9 @@ fn main() {
     }
     std::process::exit(code);
 }
+
+#[cfg(test)]
+mod input_tests;
 
 #[cfg(test)]
 mod tests {
@@ -2447,20 +2477,24 @@ mod tests {
         p.rows = rows(&["one", "two"]);
         app.providers = vec![p];
         app.view = View::Section(0);
-        let on = |app: &App, n: usize| pressed(app, &scene::Target::Pick(n));
-        let two = on(&app, 1);
+        let at = |app: &mut App, target: scene::Target| {
+            app.say_hint(); // a frame shows the rows as they are
+            pressed(app, &target)
+        };
+        let on = |app: &mut App, n: usize| at(app, scene::Target::Pick(n));
+        let two = on(&mut app, 1);
         assert_eq!(two.as_ref().and_then(|r| r.id.given()), Some("notes:note two"));
         app.providers[0].rows = rows(&["new", "one", "two"]);
-        assert_ne!(on(&app, 1), two, "another row is there when the button is let go: the click is not its");
-        assert_eq!(on(&app, 2), two);
+        assert_ne!(on(&mut app, 1), two, "another row is there when the button is let go: the click is not its");
+        assert_eq!(on(&mut app, 2), two);
         app.providers[0].rows.rows[2].children = Some("spark-shell://notes/rows/two".into());
-        assert_ne!(on(&app, 2), two, "it would open what no one saw it open");
+        assert_ne!(on(&mut app, 2), two, "it would open what no one saw it open");
         (app.in_list, app.sel) = (true, 2);
-        let step = pressed(&app, &scene::Target::Act(0));
-        assert_eq!(step, on(&app, 2), "a step and a key beside the list are the lit row's");
+        let step = at(&mut app, scene::Target::Act(0));
+        assert_eq!(step, on(&mut app, 2), "a step and a key beside the list are the lit row's");
         app.providers[0].rows.rows.remove(2);
-        assert_ne!(pressed(&app, &scene::Target::Act(0)), step);
-        assert_eq!(pressed(&app, &scene::Target::Home), None, "a place that is no row is what it was");
+        assert_ne!(at(&mut app, scene::Target::Act(0)), step);
+        assert_eq!(at(&mut app, scene::Target::Home), None, "a place that is no row is what it was");
     }
 
     #[test]

@@ -163,6 +163,7 @@ fn the_gallery_goes_to_the_theme_in_use_and_changes_no_theme() {
     a.down();
     assert_ne!(focus(&mut a), row("Nord"));
     a.up();
+    focus(&mut a);
     // F3 looks at the work and Esc is back at the same row
     a.hint_key(HintKey::View);
     assert_eq!(a.view, View::Preview);
@@ -604,6 +605,7 @@ fn left_right_and_space_in_an_empty_nested_search_stay_in_it() {
     press(&mut a, KeyCode::Backspace);
     // on a row Left is still the way back, and Esc is from the search
     press(&mut a, KeyCode::Down);
+    focus(&mut a);
     press(&mut a, KeyCode::Left);
     assert_eq!(a.view, View::Section(0));
     let mut a = nested(&["one", "two"]);
@@ -740,6 +742,7 @@ fn enter_goes_to_one_of_two_rows_of_a_name_and_opens_neither() {
     let one = json!({"id": "a", "text": "memo", "children": "spark-shell://notes/rows/a"});
     let mut a = window(View::Section(0), vec![provider("notes", &json!({"title": "notes", "rows": [one, one]}))]);
     type_words(&mut a, "memo");
+    focus(&mut a);
     press(&mut a, KeyCode::Enter);
     assert_eq!(a.view, View::Folder(0, "spark-shell://notes/rows/a".into()));
 }
@@ -761,6 +764,7 @@ fn a_function_key_acts_on_no_row_that_took_the_named_ones_place() {
     a.providers[0].rows.rows[1].delete.as_mut().unwrap().arguments["note"] = json!("other");
     press(&mut a, KeyCode::F(8));
     assert!(a.reply.is_none(), "it removes another thing now: {:?}", a.reply);
+    focus(&mut a);
     press(&mut a, KeyCode::F(8));
     assert!(a.reply.is_some(), "seen, it is the one removed (no provider runs here, and the reply says so)");
 }

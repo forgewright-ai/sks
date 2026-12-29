@@ -2,7 +2,7 @@
 //! opens the lit row's actions on the right of the window, over the list's values. The page under it stays as it
 //! was; the panel holds the keys until Esc, F9, an action, another key, or the light on another row.
 use crate::app::{App, HintKey, Mode, View};
-use crate::known::Known;
+use crate::known::{ActionSnapshot, List};
 use crate::model::{Call, Row};
 
 /// The panel over a page: the page, the row and whose it is, the page's other keys, and the action lit.
@@ -11,7 +11,7 @@ pub struct Panel {
     pub prov: usize,
     pub row: Row,
     /// The row as it stood when the panel opened: once it is another, or does another thing, the panel is not its.
-    pub of: Known,
+    pub of: ActionSnapshot<'static>,
     /// The page's keys no place of the key row holds, each a chip beside its words after the row's actions (line
     /// 103): wallpaper, palette, new, move. A key one of the row's actions wears is left to that action.
     pub keys: Vec<crate::ui::KeyGroup>,
@@ -125,7 +125,7 @@ impl App {
         };
         let worn: Vec<String> = row.tool.iter().chain(row.more.iter()).filter_map(|c| c.key.clone()).collect();
         let keys = keys.into_iter().filter(|g| !g.iter().any(|(t, chip, _)| *chip && worn.contains(t))).collect();
-        let Some(of) = self.known(self.sel) else { return false };
+        let Some(of) = self.snapshot((List::Page, self.sel)) else { return false };
         self.panel = Some(Panel {
             of,
             view: self.view.clone(),
@@ -182,6 +182,8 @@ impl App {
         match key {
             HintKey::Up => self.panel_light(lit.saturating_sub(1)),
             HintKey::Down => self.panel_light((lit + 1).min(n - 1)),
+            // an action not shown lit yet is shown first
+            HintKey::Enter if !self.panel_shown() => {}
             HintKey::Enter => {
                 // a key of the page's: the panel goes and the key does what it does there
                 if let Some((_, _, key)) = self.panel().and_then(|p| p.key_at(lit)) {
@@ -243,8 +245,10 @@ impl App {
     /// A right click on row `n`: the row lit and its actions open, as F9 and a long press (line 107).
     pub fn right_clicked(&mut self, n: usize) {
         self.panel = None;
-        self.light(n);
-        self.hint_key(HintKey::Actions);
+        if self.tapped((List::Page, n)) {
+            self.light(n);
+            self.key_pressed(HintKey::Actions, true);
+        }
     }
 
     fn panel_light(&mut self, k: usize) {

@@ -5,6 +5,7 @@ pub mod screens;
 mod surface;
 pub mod trial;
 
+use crate::known::ActionSnapshot;
 use crate::model::Call;
 use std::time::Instant;
 
@@ -14,8 +15,8 @@ pub struct State {
     pub chosen: Option<String>,
     /// A press on a screen of the map, not let go yet.
     pub drag: Option<Drag>,
-    /// The screen last clicked, and when: a second click on it opens it.
-    click: Option<(String, Instant)>,
+    /// The screen last clicked, the map's row as it stood, and when: a second click on it opens it.
+    click: Option<(String, ActionSnapshot<'static>, Instant)>,
     /// A change of a screen on trial, and the seconds its card shows.
     pub trial: Option<trial::Trial>,
     left: u64,
@@ -30,6 +31,8 @@ pub struct State {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Drag {
     pub row: usize,
+    /// The map's row as the press found it: once it is another the screen is let go.
+    began: ActionSnapshot<'static>,
     pub name: String,
     from: (f64, f64),
     pub by: (f64, f64),

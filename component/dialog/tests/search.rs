@@ -130,6 +130,7 @@ fn typed(app: &mut App, words: &str) {
     for c in words.chars() {
         app.typed(c);
     }
+    app.say_hint(); // a frame shows what they name
 }
 
 /// The list as words: a heading as `# name`, a row by its text, the rest of a kind as `N more`.

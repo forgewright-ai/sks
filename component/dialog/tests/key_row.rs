@@ -989,6 +989,7 @@ fn a_muted_switch_found_by_words_is_not_turned() {
         for c in "header".chars() {
             a.typed(c);
         }
+        a.say_hint(); // a frame shows what they name
         light_id(&mut a, "bar:row:pad-band");
         a.enter();
         assert_eq!(

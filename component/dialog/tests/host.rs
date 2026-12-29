@@ -114,6 +114,7 @@ fn typed(app: &mut App, words: &str) {
     for c in words.chars() {
         app.typed(c);
     }
+    app.say_hint(); // a frame shows what they name
 }
 
 #[test]
@@ -1033,6 +1034,7 @@ fn a_search_finds_the_about_and_a_section_name_opens_its_section() {
     for c in "Window ".chars() {
         app.typed(c);
     }
+    app.say_hint(); // a frame shows what they name
     app.enter();
     assert_eq!(
         app.view,
@@ -1276,6 +1278,7 @@ fn calendar_typed_alone_opens_the_clock() {
     for c in "Calendar".chars() {
         app.typed(c);
     }
+    app.say_hint(); // a frame shows what they name
     app.enter();
     assert_eq!(app.view, View::Dest(CALENDAR_DEST));
     assert!(app.is_calendar());
@@ -5554,11 +5557,13 @@ fn timer_typed_over_the_calendar_starts_one_and_a_key_a_step_wears_does_it() {
     assert!(app.input.is_empty(), "the words went with the timer");
     let at = app.picks().iter().position(|it| matches!(it, Item::Row(_, 1))).expect("the timer's row");
     at_row(&mut app, View::Dest(CALENDAR_DEST), at);
+    app.say_hint(); // a frame shows it
     app.hint_key(HintKey::Trash);
     assert!(pump(&mut app, &rx, |a| a.running.is_none() && seen.lock().unwrap().len() == 2));
     assert_eq!(seen.lock().unwrap()[1], json!({"name": "timer_stop", "arguments": {"name": "t-1-1"}}));
     let at = app.picks().iter().position(|it| matches!(it, Item::Row(_, 2))).expect("the stopwatch's row");
     at_row(&mut app, View::Dest(CALENDAR_DEST), at);
+    app.say_hint(); // a frame shows it
     let said = app.hint().iter().map(|(t, _)| t.clone()).collect::<String>();
     assert!(
         said.contains("new lap F7") || said.to_lowercase().contains("new lap f7"),
@@ -5857,6 +5862,7 @@ provide_vpn_prepared "$REFERENCE"
         assert!(matches!(app.mode, Mode::Confirm(_)));
         assert!(calls.lock().unwrap().is_empty(), "input cannot grant preparation");
         app.sel = 0;
+        app.say_hint(); // a frame shows the question
         if pointer {
             app.clicked(0, Instant::now() + Duration::from_secs(1));
         } else {
@@ -5872,6 +5878,7 @@ provide_vpn_prepared "$REFERENCE"
             )
             .unwrap();
         app.sel = at;
+        app.say_hint(); // a frame shows it
         if pointer {
             app.clicked(at, Instant::now() + Duration::from_secs(2));
         } else {

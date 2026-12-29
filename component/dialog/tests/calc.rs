@@ -13,6 +13,7 @@ fn typed(app: &mut App, words: &str) {
     for c in words.chars() {
         app.typed(c);
     }
+    app.say_hint(); // a frame shows what they name
 }
 
 fn first_row(words: &str) -> Option<Item> {

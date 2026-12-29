@@ -1,6 +1,7 @@
 //! Connect the Apps workflow to home's existing prompt, selection, status row and job queue.
 use super::{Action, Navigation, Outcome, Page};
 use crate::app::{App, Helper, HintKey, Item, Job, Mode, View};
+use crate::known::{Does, List};
 use crate::reply::Mark;
 use serde_json::{json, Value};
 
@@ -293,24 +294,38 @@ impl App {
     }
 
     /// What row `n` of the lit app's details does.
-    pub(crate) fn apps_pane_action(&self, n: usize) -> Option<Action> {
+    pub(crate) fn apps_pane_actions(&self) -> Vec<Action> {
         let Some(Item::Apps(lit)) = self.picks().get(self.sel).cloned() else {
-            return None;
+            return vec![];
         };
-        let Some(Action::Launch(id)) = lit.action else { return None };
-        self.apps.lines_of(&Page::Details(id), 60, "", 0).into_iter().filter_map(|l| l.action).nth(n)
+        let Some(Action::Launch(id)) = lit.action else { return vec![] };
+        self.apps.lines_of(&Page::Details(id), 60, "", 0).into_iter().filter_map(|l| l.action).collect()
     }
 
     /// A click on a row of the details shown beside the list while the list holds the keys: the keys go to the
     /// details, and the row acts as a click on it does: by what it does, since a read that starts takes a row away.
     pub fn apps_pane_row(&mut self, n: usize, now: std::time::Instant) {
-        let row = self.apps_pane_action(n);
+        if !self.tapped((List::Details, n)) {
+            return;
+        }
+        let row = self.apps_pane_actions().into_iter().nth(n);
         // refused while the apps are at work: the click is no row of the list's
         if self.apps_details() && matches!(self.apps.page, Page::Details(_)) {
             let same = |it: &Item| matches!(it, Item::Apps(l) if row.is_some() && l.action == row);
             if let Some(n) = self.picks().iter().position(same) {
-                self.clicked(n, now);
+                self.row_click(n, now, false);
             }
+        }
+    }
+
+    /// What an action of an app does beyond its name: one that opens it goes by its launcher and the way it is to open.
+    pub(crate) fn apps_does(&self, action: &Action) -> Does<'static> {
+        match action {
+            Action::Launch(id) => {
+                let launcher = self.apps.entry(id).map(|a| a.launcher.clone()).unwrap_or_default();
+                Does::Launch(launcher, self.apps.preference(id).mode().to_string())
+            }
+            _ => Does::Itself,
         }
     }
 

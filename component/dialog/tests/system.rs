@@ -554,6 +554,7 @@ fn keep_working_comes_back_to_the_program_the_words_found_and_enter_views_that_o
     for c in "pipe".chars() {
         app.typed(c);
     }
+    app.say_hint(); // a frame shows what they name
     assert_eq!(app.selected_line().as_deref(), Some("pipewire \u{b7} 1% cpu \u{b7} 32 MB \u{b7} 2 processes"));
     app.hint_key(HintKey::Actions);
     assert_eq!(app.subtitle(), "pipewire", "F9 with words typed: the program they found");
@@ -587,6 +588,7 @@ fn enter_with_words_typed_views_the_package_they_found() {
     for c in "thun".chars() {
         app.typed(c);
     }
+    app.say_hint(); // a frame shows what they name
     app.enter();
     assert_eq!(
         app.preview.as_ref().map(|p| p.row().id.as_str()),

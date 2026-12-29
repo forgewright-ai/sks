@@ -56,7 +56,7 @@ use crate::display::screens::Side;
 use crate::gate;
 use crate::goto;
 use crate::key_row;
-use crate::known::{Keys, Known, Page, RowId, Shown};
+use crate::known::{ActionSnapshot, Does, Frame, Keys, Left, List, Page, RowAction, RowId, Spot};
 use crate::mcp::{self, Incoming, Kind, Server};
 use crate::model::{self, Call, Rows, Tool};
 use crate::preview::{self, Preview};
@@ -908,7 +908,7 @@ pub type ClickPage = (View, crate::apps::Page, crate::files::Page, std::mem::Dis
 
 /// A click or a tap on a row (the click rule): its row's id, the page it fell on, when, and whether it acted.
 pub struct LastClick {
-    pub row: Option<RowId>,
+    pub row: Option<ActionSnapshot<'static>>,
     pub page: ClickPage,
     pub at: Instant,
     pub acted: bool,
@@ -1442,14 +1442,14 @@ pub struct App {
     pub question_back: Option<(usize, bool)>,
     /// Words typed, then the down arrow or a click: the keys are the list's, so Space checks the lit file (#163).
     pub list_keys: bool,
-    /// What the last frame or key showed: the row the keys are on, the one the words name, or the one the list
-    /// remembers. None before the first.
-    shown: Option<Shown>,
+    /// Where the last frame or key left the focus: the row the keys are on, the one the words name, or the one the
+    /// list remembers. None before the first.
+    left: Option<Left>,
+    /// What the last frame showed, which is what an input acts on. None before the first.
+    frame_shown: Option<Frame>,
     /// The row that had the keys when its list was left with none, and its page: it has them again once it is back,
     /// unless a key came first.
     waits: Option<(Page, RowId)>,
-    /// The rows, read again, put another row under the keys, or moved the keys: no key acts on it before it is shown.
-    unseen: bool,
     #[cfg(test)]
     pub(crate) lists_built: std::cell::Cell<usize>,
     /// The dialog is drawn by the layout in pixels (scene.rs), in a window of its own: the lists are single
@@ -1747,9 +1747,9 @@ impl App {
             arrive: None,
             question_back: None,
             list_keys: false,
-            shown: None,
+            left: None,
             waits: None,
-            unseen: false,
+            frame_shown: None,
             #[cfg(test)]
             lists_built: Default::default(),
             pixels: false,
@@ -4519,48 +4519,44 @@ impl App {
         same.map(|(n, _)| n).min_by_key(|n| n.abs_diff(self.sel))
     }
 
-    /// Who holds the keys now, and the row a key acts on.
-    fn standing(&self) -> Shown {
+    /// Who holds the keys now, and the row under them.
+    fn standing(&self) -> Left {
         let keys = match (self.list_focus(), self.in_list && !self.input.is_empty()) {
             (true, _) => Keys::List,
             (_, true) => Keys::Words,
             _ => Keys::Line,
         };
-        Shown {
+        Left {
             page: self.row_page(),
             keys,
             at: self.sel,
-            row: if keys == Keys::Line { None } else { self.known(self.sel) },
+            row: if keys == Keys::Line { None } else { self.pick_key(self.sel) },
         }
     }
 
     /// The rows may have been read again: the light, and the row the list remembers under the line, stay on the same row
-    /// wherever it moved. Where it is gone another takes the light, and where it does another thing now it is as
-    /// another: neither has been shown.
+    /// wherever it moved. Where it is gone another takes the light.
     fn follow_rows(&mut self) {
         self.wait_for_rows();
-        let Some(shown) = self.shown.clone() else { return };
+        let Some(left) = self.left.clone() else { return };
         let now = self.standing();
-        if self.mode != Mode::Normal || shown.page != now.page || shown.at != now.at {
+        if self.mode != Mode::Normal || left.page != now.page || left.at != now.at {
             return; // a question, another page, or a light moved since
         }
         match now.keys {
-            Keys::Line => self.follow_known(&shown),
-            Keys::List if shown.keys == Keys::List && shown.row != now.row => {
-                self.follow_known(&shown);
+            Keys::Line => self.follow_left(&left),
+            Keys::List if left.keys == Keys::List && left.row != now.row => {
+                self.follow_left(&left);
                 self.sel = self.sel.min(self.picks().len().saturating_sub(1));
-                // the row a value was changed on, its id another since, is no other row
-                let changed = self.keep_lit.is_some() && self.pick_key(self.sel) == self.keep_lit;
-                self.unseen |= !changed && self.known(self.sel) != shown.row;
             }
             _ => {}
         }
     }
 
-    fn follow_known(&mut self, shown: &Shown) {
-        if let Some(n) = shown.row.as_ref().and_then(|r| self.pick_of(&r.id)) {
+    fn follow_left(&mut self, left: &Left) {
+        if let Some(n) = left.row.as_ref().and_then(|id| self.pick_of(id)) {
             self.sel = n;
-            self.shown = Some(Shown { at: n, ..shown.clone() });
+            self.left = Some(Left { at: n, ..left.clone() });
         }
     }
 
@@ -4568,53 +4564,208 @@ impl App {
     fn wait_for_rows(&mut self) {
         let page = self.row_page();
         if self.list_focus() && self.mode == Mode::Normal && self.view != View::Preview && self.picks().is_empty() {
-            let known = self.shown.as_ref().filter(|was| was.page == page).and_then(|was| was.row.as_ref());
-            let id = self.keep_lit.clone().or(known.map(|r| r.id.clone()));
+            let left = self.left.as_ref().filter(|was| was.page == page).and_then(|was| was.row.clone());
+            let id = self.keep_lit.clone().or(left);
             self.waits = id.map(|id| (page, id));
-            (self.in_list, self.list_keys, self.unseen) = (false, false, false);
+            (self.in_list, self.list_keys) = (false, false);
         } else if self.waits.as_ref().is_some_and(|(at, _)| *at != page || self.in_list) {
             self.waits = None;
         } else if let Some(n) = self.waits.as_ref().and_then(|(_, id)| self.pick_of(id)) {
             self.waits = None;
             self.sel = n;
-            self.unseen = self.enter_list();
+            self.enter_list();
         }
     }
 
-    /// Whether a key would act now on the row last shown, and do what it did then. Else the next frame shows the row
-    /// first.
-    fn row_shown(&mut self) -> bool {
-        self.follow_rows();
-        !self.unseen && (self.list_focus() || self.words_known())
-    }
-
-    /// Whether the row the words name is the one they were shown to name, and does what it did then. With no words, with
-    /// the keys on the list, and on a page not shown yet, there is none to know.
-    fn words_known(&self) -> bool {
+    /// Whether the words still name the row they were left naming. With no words, with the keys on the list, and on
+    /// another page, there is none to follow.
+    fn words_name_it(&self) -> bool {
         let now = self.standing();
-        let shown = self.shown.as_ref();
+        let left = self.left.as_ref();
         self.mode != Mode::Normal
             || now.keys == Keys::List
             || self.input.is_empty()
-            || shown.is_some_and(|was| was.page != now.page)
-            || shown.and_then(Shown::named) == now.row.as_ref()
+            || left.is_some_and(|was| was.page != now.page)
+            || left.filter(|was| was.keys == Keys::Words).and_then(|was| was.row.as_ref()) == now.row.as_ref()
     }
 
-    /// The person pressed a key or a row: what stands now is of their own making.
+    /// The person pressed a key or a row: the focus is where they left it.
     fn note_key(&mut self) {
         self.waits = None;
-        self.note_shown();
+        self.note_left();
     }
 
-    /// What stands now is what the person knows. The line, and a list with no rows, keep the row the list remembers.
-    fn note_shown(&mut self) {
+    /// The line, and a list with no rows, keep the row the list remembers.
+    fn note_left(&mut self) {
         let now = self.standing();
-        self.unseen = false;
-        let kept = self.shown.take().filter(|was| was.page == now.page && was.at == now.at).and_then(|was| was.row);
-        self.shown = Some(Shown {
+        let kept = self.left.take().filter(|was| was.page == now.page && was.at == now.at).and_then(|was| was.row);
+        self.left = Some(Left {
             row: now.row.clone().or(kept),
             ..now
         });
+    }
+
+    // ---- what an input may do
+
+    /// What each row of a list does now, in the order the list is drawn.
+    fn rows_in(&self, list: List) -> Vec<ActionSnapshot<'_>> {
+        let of = |items: Vec<Item>| {
+            let picks = items.into_iter().filter(|it| self.pickable_item(it));
+            picks.map(|it| self.snapshot_of(&it)).collect()
+        };
+        match list {
+            List::Page => of(self.items()),
+            List::Setting => self.setting_beside().map(|p| of(self.section_items(p))).unwrap_or_default(),
+            List::OtherPane => self.files_other_rows(),
+            List::Behind => self.files_rows_behind(),
+            List::Details => self.details_rows(),
+            List::Shown => self.shown_pick().and_then(|n| self.known(n)).into_iter().collect(),
+        }
+    }
+
+    pub(crate) fn snapshot_of(&self, it: &Item) -> ActionSnapshot<'_> {
+        let row = |r| Does::Row(RowAction::Now(r));
+        let does = match (self.row_ref(it), it) {
+            (Some(r), _) => row(r),
+            // a setting whose page is one step does that step
+            (_, Item::Setting(i)) => self.setting_alone(*i).map_or(Does::Itself, |(p, r)| row(&self.providers[p].rows.rows[r])),
+            (_, Item::Files(line)) => line.action.clone().map_or(Does::Itself, |a| Does::Line(a, self.files_page_row())),
+            (_, Item::Apps(line)) if self.own_switch(it).is_none() => line.action.as_ref().map_or(Does::Itself, |a| self.apps_does(a)),
+            _ => self.own_switch(it).map_or(Does::Itself, |(_, on)| Does::Switch(on)),
+        };
+        ActionSnapshot::new(self.id_of(it), does)
+    }
+
+    /// What the row at a place does now.
+    pub fn snapshot(&self, (list, n): Spot) -> Option<ActionSnapshot<'static>> {
+        match list {
+            List::Page => self.known(n).map(ActionSnapshot::keep),
+            _ => self.rows_in(list).into_iter().nth(n).map(ActionSnapshot::keep),
+        }
+    }
+
+    /// What the row at a place did in the last frame: none on a page it did not show. Before the first frame of all, which
+    /// main.rs draws before it takes an input, nothing was shown that a row could differ from.
+    pub fn drawn(&self, spot: Spot) -> Option<ActionSnapshot<'static>> {
+        match &self.frame_shown {
+            None => self.snapshot(spot),
+            Some(f) if f.page == self.row_page() => f.rows(spot.0).get(spot.1).cloned(),
+            Some(_) => None,
+        }
+    }
+
+    /// The one gate of every input on a row: it acts only where the row still does what it did when the input began.
+    /// Where it does not, the input is over: nothing runs, a gesture ends, the panel closes.
+    pub fn may_act(&mut self, began: Option<&ActionSnapshot>, spot: Spot) -> bool {
+        let stands = began == self.snapshot(spot).as_ref();
+        if !stands {
+            self.panel = None;
+            self.last_click = None;
+            self.map_let_go();
+        }
+        stands
+    }
+
+    /// The gate for an input that begins and ends at once: it began on what the last frame showed.
+    pub(crate) fn tapped(&mut self, spot: Spot) -> bool {
+        let began = self.drawn(spot);
+        self.may_act(began.as_ref(), spot)
+    }
+
+    /// The row a key acts on: the one under the keys or the words' own, else the one whose page is shown.
+    fn lit_spot(&self) -> Spot {
+        if self.standing().keys == Keys::Line {
+            (List::Shown, 0)
+        } else {
+            (List::Page, self.sel)
+        }
+    }
+
+    /// The row a key held down by a pointer acts on when it is let go; none for a key that is no row's.
+    pub fn key_spot(&self, key: HintKey) -> Option<Spot> {
+        self.acts_on_row(key).then(|| self.lit_spot())
+    }
+
+    /// The gate for a key: the row under the keys, or the one the words name, is the one the last frame said, and does
+    /// what it did then. A question is its own page of answers.
+    fn lit_shown(&self) -> bool {
+        if self.mode != Mode::Normal {
+            return true;
+        }
+        let keys = self.standing().keys;
+        let Some(now) = self.snapshot(self.lit_spot()) else { return true };
+        match &self.frame_shown {
+            // the words name a row only once a frame says which
+            None => keys != Keys::Words,
+            Some(f) if f.page != self.row_page() => false,
+            Some(f) if keys == Keys::Line => f.rows(List::Shown).first() == Some(&now),
+            Some(f) => f.keys == keys && f.lit.as_ref() == Some(&now),
+        }
+    }
+
+    /// The gate for a key that is a row's own, wherever the row is: the row that wears it is the one that wore it in the
+    /// last frame, and takes the light and Enter -> whether any row wears it.
+    fn row_key_acts(&mut self, wears: impl Fn(&model::Row) -> bool) -> bool {
+        let Some(n) = self.picks().iter().position(|it| self.row_ref(it).is_some_and(&wears)) else {
+            return false;
+        };
+        let now = self.known(n);
+        let stands = self.frame_shown.as_ref().is_none_or(|f| {
+            let wore = f.rows(List::Page).iter().find(|was| was.row().is_some_and(&wears));
+            f.page == self.row_page() && wore == now.as_ref()
+        });
+        if stands {
+            self.light(n);
+            self.enter();
+        }
+        true
+    }
+
+    /// A frame shows what stands now -> whether that is anything the last one did not show.
+    pub fn note_frame(&mut self) -> bool {
+        const LISTS: [List; 6] = [List::Page, List::Setting, List::OtherPane, List::Behind, List::Details, List::Shown];
+        let (page, keys) = (self.row_page(), self.standing().keys);
+        let was = self.frame_shown.take();
+        let mut new = was.as_ref().is_none_or(|f| f.page != page || f.keys != keys);
+        let mut old = was.map(|f| f.lists).unwrap_or_default();
+        let mut lists = vec![];
+        for list in LISTS {
+            let kept = old.iter_mut().find(|(l, _)| *l == list).map(|(_, rows)| std::mem::take(rows));
+            let mut kept = kept.unwrap_or_default().into_iter();
+            let mut rows = vec![];
+            for now in self.rows_in(list) {
+                // the rows of a long list are not copied again while they stand
+                rows.push(kept.next().filter(|was| *was == now).unwrap_or_else(|| {
+                    new = true;
+                    now.keep()
+                }));
+            }
+            new |= kept.next().is_some();
+            lists.push((list, rows));
+        }
+        let lit = lists[0].1.get(self.sel).filter(|_| keys != Keys::Line).cloned();
+        let panel = self.panel().map(|p| p.lit);
+        self.frame_shown = Some(Frame { page, keys, lit, panel, lists });
+        new
+    }
+
+    /// The frame did not reach the screen, or an input came before the one it needs: nothing is shown, and nothing acts,
+    /// until a frame is.
+    pub fn frame_lost(&mut self) {
+        self.frame_shown = Some(Frame {
+            page: self.row_page(),
+            keys: Keys::Line,
+            lit: None,
+            panel: None,
+            lists: vec![],
+        });
+    }
+
+    /// Whether the action lit in the panel is the one the last frame lit there.
+    pub(crate) fn panel_shown(&self) -> bool {
+        self.frame_shown
+            .as_ref()
+            .is_none_or(|f| f.panel.is_some() && f.panel == self.panel().map(|p| p.lit))
     }
 
     fn row_page(&self) -> Page {
@@ -4922,22 +5073,29 @@ impl App {
     }
 
     /// A frame is about to say what the words name, or which row has the keys (main.rs calls it before each): that is
-    /// what Enter runs.
-    pub fn say_hint(&mut self) {
+    /// what Enter runs. -> whether the frame shows anything new, so main.rs draws it.
+    pub fn say_hint(&mut self) -> bool {
         self.follow_rows();
         if self.panel().is_none() {
             self.panel = None;
         }
-        if !self.words_known() {
+        self.files_page_follow();
+        if !self.words_name_it() {
             self.hint_words();
         }
-        self.note_shown();
+        self.note_left();
+        self.note_frame()
     }
 
-    /// Whether another row goes by the very name the words' own row does: the hint would say that name for either.
+    /// Whether another row goes by the very name the words' own row does and does another thing, whatever its id: the
+    /// hint would say that name for either.
     fn hint_names_two(&self, it: &Item) -> bool {
-        let (name, id) = (self.said_name(it), self.id_of(it));
-        name.is_some() && self.picks().iter().any(|other| self.said_name(other) == name && self.id_of(other) != id)
+        let (name, does) = (self.said_name(it), self.snapshot_of(it));
+        name.is_some()
+            && self
+                .picks()
+                .iter()
+                .any(|other| self.said_name(other) == name && self.snapshot_of(other) != does)
     }
 
     /// The row the list remembers while the line holds the keys: Down goes to it. The terminal's list is scrolled to
@@ -5432,7 +5590,8 @@ impl App {
         // Space with the keys on the list, or in a preview: back from it, a switch, a check (#120, #163)
         let listed = self.list_focus() || self.preview_key();
         if c == ' ' && listed && self.mode == Mode::Normal && self.pending.is_none() {
-            if !self.row_shown() {
+            self.follow_rows();
+            if !self.lit_shown() {
                 return self.note_key();
             }
             if self.view == View::Preview {
@@ -5741,27 +5900,24 @@ impl App {
 
     /// The keys that act on the lit row, or the folder on screen: each one says why where it cannot.
     /// F5 and F6 on the calendar: the new timer and the stopwatch, whose rows carry the keys (group six), not the key row
-    fn clock_shortcut(&self, key: HintKey) -> Option<usize> {
+    fn clock_shortcut(&mut self, key: HintKey) -> bool {
         if !self.is_calendar() || !self.input.is_empty() || self.mode != Mode::Normal {
-            return None;
+            return false;
         }
         let tool = match key {
             HintKey::Copy => "timer_start",
             HintKey::Move => "stopwatch_run",
-            _ => return None,
+            _ => return false,
         };
-        self.picks()
-            .iter()
-            .position(|it| self.row_ref(it).and_then(|r| r.tool.as_ref()).is_some_and(|c| c.name == tool))
+        self.row_key_acts(|r| r.tool.as_ref().is_some_and(|c| c.name == tool))
     }
 
     fn row_key(&mut self, key: HintKey) {
         if self.key_held() {
             return;
         }
-        if let Some(at) = self.clock_shortcut(key) {
-            self.light(at);
-            return self.enter();
+        if self.clock_shortcut(key) {
+            return;
         }
         if key == HintKey::Open && self.module_settings_key() {
             return;
@@ -5800,16 +5956,7 @@ impl App {
         if label.is_empty() || self.files_pane_view().is_some() {
             return false;
         }
-        let picks = self.picks();
-        let Some(at) = picks
-            .iter()
-            .position(|it| self.row_ref(it).is_some_and(|r| r.key.as_deref() == Some(label.as_str())))
-        else {
-            return false;
-        };
-        self.light(at);
-        self.enter();
-        true
+        self.row_key_acts(|r| r.key.as_deref() == Some(label.as_str()))
     }
 
     /// A printable key not bound to an action. Remapping removes its old shortcut.
@@ -7017,12 +7164,13 @@ impl App {
             }
             return true;
         }
-        let known = self.words_known();
+        let known = self.lit_shown() && self.words_name_it();
         let row = self.standing().row;
         let one = !self.in_list || !self.picks().get(self.sel).is_some_and(|it| self.hint_names_two(it));
         if known && one {
             return false;
         }
+        self.frame_lost();
         if row.is_none() {
             self.refuse(&nothing());
             return true;
@@ -9709,12 +9857,9 @@ impl App {
         self.picks().get(n).map(|it| self.id_of(it))
     }
 
-    /// The row on pick `n` as it stands: what it is and what Enter does with it.
-    pub fn known(&self, n: usize) -> Option<Known> {
-        let picks = self.picks();
-        let it = picks.get(n)?;
-        let id = self.id_of(it);
-        Some(self.row_ref(it).map_or_else(|| Known::plain(id.clone()), |r| Known::of(id.clone(), r)))
+    /// The row on pick `n` as it stands: what it is and all it does.
+    pub fn known(&self, n: usize) -> Option<ActionSnapshot<'_>> {
+        self.picks().get(n).map(|it| self.snapshot_of(it))
     }
 
     pub(crate) fn id_of(&self, it: &Item) -> RowId {
@@ -9753,9 +9898,12 @@ impl App {
     /// both, never for keys: a click close behind another acts only on the same row of the same page, and only once,
     /// so one that lands on a page or a question the first opened is a light (v0.129.3).
     pub fn clicked(&mut self, n: usize, now: Instant) {
-        self.row_click(n, now, false);
+        if self.tapped((List::Page, n)) {
+            self.row_click(n, now, false);
+        }
     }
 
+    /// A click on row `n`, let through the gate.
     pub(crate) fn row_click(&mut self, n: usize, now: Instant, check: bool) {
         // a value being asked for: the rows behind it take no click, as behind a form of files; the prompt keeps the keys
         if self.prompt_form() {
@@ -9767,7 +9915,9 @@ impl App {
             self.last_click = None;
             return self.actions_key();
         }
-        let row = self.pick_key(n); // the row, not its place: a list may move between the two clicks
+        // the row and what it does, not its place: a list may move, or be another, between the two clicks
+        let row = self.known(n).map(ActionSnapshot::keep);
+        let id = |row: &Option<ActionSnapshot>| row.as_ref().map(|r| r.id.clone());
         let page = self.click_page();
         let previous = self.last_click.as_ref().filter(|c| now.saturating_duration_since(c.at) < DOUBLE_CLICK);
         let file_anchor = if self.files_pane_view().is_some() && !self.files_page_open() {
@@ -9784,10 +9934,11 @@ impl App {
             None
         };
         let (act, acted) = match previous {
-            Some(c) if c.page != page => (false, true),  // on what the first opened: a light, and none acts till the burst ends
-            Some(c) if c.check => (false, false),        // the name takes its own first click
-            Some(c) if c.row == row => (!c.acted, true), // the second on one row: it acts, once
-            Some(_) => (false, false),                   // another row of the page: lit; a second on it acts
+            Some(c) if c.page != page => (false, true), // on what the first opened: a light, and none acts till the burst ends
+            Some(c) if c.check => (false, false),       // the name takes its own first click
+            Some(c) if c.acted && id(&c.row) == id(&row) => (false, true), // it acted, and acts once
+            Some(c) if c.row == row => (true, true),    // the second on one row: it acts
+            Some(_) => (false, false),                  // another row of the page, or one that does another thing now: lit; a second on it acts
             None => {
                 let menu = !self.object_pick(n);
                 (menu, menu)
@@ -9816,7 +9967,8 @@ impl App {
     fn file_anchor(&self, selected: Option<usize>) -> Option<&FileAnchor> {
         let click = self.last_click.as_ref()?;
         let anchor = click.file_anchor.as_ref()?;
-        (click.page == self.click_page() && click.row == selected.and_then(|n| self.pick_key(n)) && anchor.id == anchor.lit.and_then(|n| self.pick_key(n)))
+        let clicked = click.row.as_ref().map(|r| r.id.clone());
+        (click.page == self.click_page() && clicked == selected.and_then(|n| self.pick_key(n)) && anchor.id == anchor.lit.and_then(|n| self.pick_key(n)))
             .then_some(anchor)
     }
 
@@ -9832,7 +9984,7 @@ impl App {
     }
 
     pub(crate) fn other_row_click(&mut self, n: usize, now: Instant) {
-        self.clicked(n, now);
+        self.row_click(n, now, false);
         if let Some(anchor) = self.last_click.as_mut().and_then(|c| c.file_anchor.as_mut()) {
             anchor.wrap = false;
         }
@@ -10449,18 +10601,17 @@ impl App {
         if !matches!(self.mode, Mode::Normal) || self.picker.is_some() {
             return false;
         }
-        let picks = self.picks();
-        let Some(n) = picks.iter().position(|it| self.row_ref(it).is_some_and(|r| r.key.as_deref() == Some(label))) else {
-            return false;
-        };
-        self.light(n);
-        self.enter();
-        true
+        self.row_key_acts(|r| r.key.as_deref() == Some(label))
     }
 
     /// The row under the prompt: what a key does now, a key named as a chip and nothing else as one.
     /// A visible key chip follows the same action as that key on the keyboard.
     pub fn hint_key(&mut self, key: HintKey) {
+        self.key_pressed(key, false);
+    }
+
+    /// `tapped`: the key came with a tap the gate let through, on the row it acts on.
+    pub(crate) fn key_pressed(&mut self, key: HintKey, tapped: bool) {
         if let Some(click) = &mut self.last_click {
             click.file_anchor = None;
         }
@@ -10472,10 +10623,13 @@ impl App {
             return;
         }
         // Enter at the line says for itself what it finds there (enter_at_the_line)
-        if self.row_shown() || !self.acts_on_row(key) || (key == HintKey::Enter && !self.list_focus()) {
+        if tapped || !self.acts_on_row(key) || (key == HintKey::Enter && !self.list_focus()) || self.lit_shown() {
             self.key_acts(key);
-        } else if !self.words_known() {
-            self.hint_words();
+        } else {
+            self.frame_lost();
+            if !self.words_name_it() {
+                self.hint_words();
+            }
         }
         self.note_key();
     }
@@ -10484,6 +10638,8 @@ impl App {
     fn acts_on_row(&self, key: HintKey) -> bool {
         use HintKey::*;
         match key {
+            // set on a letter it is one more of the words (view_key)
+            View if self.cfg.keys.typed(View).is_some() => self.list_focus() || self.input.is_empty(),
             Enter | Rename | Open | Copy | Move | New | Trash | Actions | CopyPath | Compress | View | Place(_) => true,
             Left | Right | Select | Delete => self.list_focus(),
             _ => false,
@@ -10828,14 +10984,18 @@ impl App {
 
     /// A key of the row a page is shown of, clicked on that page: the row takes the light first, where none has it.
     pub fn shown_key(&mut self, key: HintKey) {
-        self.light_shown();
-        self.hint_key(key);
+        if self.tapped((List::Shown, 0)) {
+            self.light_shown();
+            self.key_pressed(key, true);
+        }
     }
 
     /// A step of the row a page is shown of, clicked on that page.
     pub fn shown_step(&mut self, k: usize) {
-        self.light_shown();
-        self.act_step(k);
+        if self.tapped((List::Shown, 0)) {
+            self.light_shown();
+            self.act_step(k);
+        }
     }
 
     fn light_shown(&mut self) {
@@ -11440,8 +11600,10 @@ impl App {
 
     /// A click on a value row's arrow (#175): the row lit, and its step down or up, as left and right are.
     pub fn step_at(&mut self, n: usize, up: bool) {
-        self.light(n);
-        self.step_lit(up);
+        if self.tapped((List::Page, n)) {
+            self.light(n);
+            self.step_lit(up);
+        }
     }
 
     /// Left or right on a value row: its step down or up, run as a pick is.
@@ -11613,23 +11775,55 @@ impl App {
         self.held.retain(|(hp, hid, _, _)| !(*hp == p && hid == id));
     }
 
-    /// A click on an option of a row of one setting (C3, v0.161), the row `n` among the picks: a switch's side (0 off,
-    /// 1 on, as its cells: line 046), a value's index among its values.
+    /// Where the options of row `n` are drawn: on the page itself, or on the lit setting's page beside the settings.
+    pub fn option_spot(&self, n: usize) -> Spot {
+        let beside = self.view == View::Dest(SETTINGS_DEST);
+        (if beside { List::Setting } else { List::Page }, n)
+    }
+
+    /// The section whose page stands beside the list of settings.
+    fn setting_beside(&self) -> Option<usize> {
+        let n = self.shown_pick().filter(|_| self.view == View::Dest(SETTINGS_DEST))?;
+        match self.picks().get(n)? {
+            Item::Setting(i) => match self.setting_view(*i) {
+                Some(View::Section(p)) => Some(p),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// A click on an option of a row of one setting (C3, v0.161), the row `n` where option_spot says: a switch's side (0
+    /// off, 1 on, as its cells: line 046), a value's index among its values.
     pub fn option_at(&mut self, n: usize, k: usize) {
+        if self.tapped(self.option_spot(n)) {
+            self.set_option(n, k);
+        }
+    }
+
+    /// A slide along the options of row `n`, on to its option `k` -> whether the gesture stands. `began` is the row as the
+    /// press found it: a value changed by anyone else ends the gesture. The value this very slide sets is its own, and
+    /// what it goes on from.
+    pub fn slide_to(&mut self, began: &mut Option<ActionSnapshot<'static>>, n: usize, k: usize) -> bool {
+        let spot = self.option_spot(n);
+        if !self.may_act(began.as_ref(), spot) {
+            return false;
+        }
+        self.set_option(n, k);
+        *began = self.snapshot(spot).filter(|now| began.as_ref().is_some_and(|was| was.id == now.id));
+        true
+    }
+
+    fn set_option(&mut self, n: usize, k: usize) {
         // the lit setting's page beside the list of settings: the option is set there, and the list stays where it is
         if self.view == View::Dest(SETTINGS_DEST) {
-            let lit = self.shown_pick().and_then(|i| self.picks().get(i).cloned());
-            let at = match lit {
-                Some(Item::Setting(i)) => match self.setting_view(i) {
-                    Some(View::Section(p)) => Some(p),
-                    _ => None,
-                },
-                _ => None,
-            };
-            let Some(p) = at else { return };
+            let Some(p) = self.setting_beside() else { return };
+            let row = self.snapshot((List::Setting, n));
             let stood = (self.sel, self.in_list, self.scroll);
             self.view = View::Section(p);
-            self.option_at(n, k);
+            if self.snapshot((List::Page, n)) == row {
+                self.set_option(n, k);
+            }
             if self.view == View::Section(p) && self.mode == Mode::Normal {
                 self.view = View::Dest(SETTINGS_DEST);
                 self.keep_lit = None;
