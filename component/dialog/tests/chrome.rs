@@ -162,8 +162,8 @@ fn nothing_is_underlined() {
 
 #[test]
 fn a_key_chip_is_a_helper_and_no_control() {
-    // Esc is a key: its chip is a label for it, never a Tab stop; a click on it still sends the key. Enter and
-    // Ctrl+Enter have no chip: Enter opens what the bar is on, and asking is a row
+    // Esc is a key: its chip is a label for it, never a Tab stop; a click on it still sends the key. Enter's says it
+    // goes to the list, as Down's does; Ctrl+Enter has no chip: asking is a row
     let mut app = home();
     assert!(!app.chips().contains(&5), "a key chip is no control: {:?}", app.chips());
     let mut seen = vec![];
@@ -179,11 +179,8 @@ fn a_key_chip_is_a_helper_and_no_control() {
     for x in esc.0..esc.1 {
         assert_ne!(buf[(x, esc.2)].bg, pal.accent, "a key chip is never lit as a control");
     }
-    assert!(
-        !drawn.keys.iter().any(|(_, _, _, k)| matches!(k, HintKey::Enter | HintKey::Ask)),
-        "Enter and Ask have no chip: {:?}",
-        drawn.keys
-    );
+    assert!(!drawn.keys.iter().any(|(_, _, _, k)| *k == HintKey::Ask), "Ask has no chip: {:?}", drawn.keys);
+    assert!(text(&buf, keys_y(40)).contains("list  Enter \u{2193}"), "{:?}", text(&buf, keys_y(40)));
 }
 
 /// The band of the lit row: one run of the lit color, from the list column's first cell to the list's
@@ -476,7 +473,7 @@ fn asking_is_a_row_last_among_the_matches_and_alone_when_nothing_matches() {
     assert!(matches!(items[items.len() - 2], Item::Blank), "a row of air before it");
     assert!(
         app.in_list && matches!(app.picks()[app.sel], Item::Dest(2)),
-        "the match is selected, not the ask row"
+        "the words name the match, not the ask row"
     );
     let (buf, drawn, pal) = draw(&mut app, 60, 40);
     let (ask_y, _) = drawn.picks.iter().find(|(_, n)| matches!(app.picks()[*n], Item::Ask)).copied().unwrap();
@@ -488,7 +485,9 @@ fn asking_is_a_row_last_among_the_matches_and_alone_when_nothing_matches() {
     assert_eq!(buf[(4, ask_y)].fg, pal.fg);
     assert_eq!(buf[(ui::PURPOSE_X, ask_y)].fg, pal.muted, "the words echoed muted");
     app.down();
-    assert!(matches!(app.picks()[app.sel], Item::Ask), "Down reaches it");
+    assert!(app.list_focus() && matches!(app.picks()[app.sel], Item::Dest(2)), "Down goes to the match");
+    app.down();
+    assert!(matches!(app.picks()[app.sel], Item::Ask), "the next Down reaches it");
 
     type_words(&mut app, "why is firefox slow today");
     let picks = app.picks();
@@ -1142,15 +1141,15 @@ fn a_wrapped_key_bar_takes_the_air_above_it_and_leaves_the_last_row_empty() {
 #[test]
 fn the_wheel_moves_the_bar_a_row_at_a_time() {
     let mut app = home();
-    assert!(!app.in_list);
     app.wheel(1);
-    assert!(app.in_list && app.sel == 0, "a notch down enters the list");
+    assert!(!app.in_list && app.sel == 0, "the search has the keys: the wheel is a scroll");
+    app.down();
     app.wheel(1);
     assert_eq!(app.sel, 1, "one row a notch");
     app.wheel(-1);
     assert_eq!(app.sel, 0);
     app.wheel(-1);
-    assert!(!app.in_list, "above the first row is the prompt, as the arrow has it");
+    assert!(app.list_focus() && app.sel == 0, "and it stays in the list at the first row");
 }
 
 #[test]

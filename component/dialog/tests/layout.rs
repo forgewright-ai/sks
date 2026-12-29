@@ -401,7 +401,6 @@ fn a_page_of_facts_longer_than_the_window_opens_at_its_top() {
     app.in_list = false;
     app.pixels = true;
     app.size = scene::size(&app, &M, w, h);
-    app.rest_light();
     assert!(!app.in_list, "about opens with no row lit while copy details is below the window");
     let s = frame(&mut app, w, h);
     let b = &s.lists[0];
@@ -413,14 +412,14 @@ fn a_page_of_facts_longer_than_the_window_opens_at_its_top() {
     assert_eq!(app.selected_line().as_deref(), Some("copy details \u{b7} to the clipboard, for bug reports"));
     let s = frame(&mut app, w, h);
     assert!(list_text(&s).contains("copy details"), "Down lights copy details and brings it into view");
-    // a short page of facts keeps its first action lit at rest, so Enter acts the moment it opens (v0.190)
+    // a short page of facts: Down goes to its first action
     let (_, updates, _) = pages().into_iter().find(|p| p.0 == "updates").unwrap();
     let mut app = app_at("updates", &updates);
     app.in_list = false;
     app.pixels = true;
     app.size = scene::size(&app, &M, w, h);
-    app.rest_light();
-    assert!(app.in_list, "updates keeps update spark-shell lit at rest");
+    app.down();
+    assert!(app.list_focus());
     assert_eq!(
         app.selected_line().as_deref(),
         Some("update spark-shell \u{b7} in a terminal: spark-shell update")

@@ -24,7 +24,6 @@ fn tree() -> App {
     }
     a.pixels = true;
     a.window_focused = true;
-    a.rest_light();
     a.framed = true;
     a
 }

@@ -246,6 +246,7 @@ fn a_heading_is_the_filter_and_esc_shows_all() {
 fn f9_on_a_window_opens_its_page_and_a_choice_its_list_and_the_pick_comes_back() {
     let mut app = busy();
     at_workspace(&mut app);
+    app.down();
     let lit = app.sel;
     app.right();
     assert_eq!(
@@ -335,7 +336,8 @@ fn saving_is_a_form_in_the_prompt() {
 fn f3_previews_a_window_or_a_layout_and_no_letter_or_space_does() {
     let mut app = busy();
     at_workspace(&mut app);
-    assert!(app.in_list, "the bar stands on the window in front on arrival");
+    app.down();
+    assert!(app.list_focus(), "Down goes to the window in front");
     let hint: String = app.hint().iter().map(|(t, _)| t.as_str()).collect();
     assert!(hint.contains("View F3"), "the key bar reads the view binding's label: {hint}");
     assert!(!hint.contains("Space"), "{hint}");
@@ -410,6 +412,7 @@ fn preview_bound_to_a_letter_stays_that_letter_in_the_words() {
     let mut app = busy();
     app.cfg.keys = keys;
     at_workspace(&mut app);
+    app.down();
     let drawn = screen(&mut app);
     // view is no place of the key row's (line 103): F9's actions name it
     assert!(!drawn.contains("view  P"), "no fifth key: {drawn}");

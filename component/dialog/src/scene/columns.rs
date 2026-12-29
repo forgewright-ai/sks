@@ -6,7 +6,7 @@
 //! place lists. Theme, the gallery, the wallpaper picker and the calendar keep their own bodies (line 135).
 
 use super::frame::{self, Act, Frame};
-use super::{list, page_in, place_in, rows_of, settings_in, Area, Geo, Kind, ListSpec, Metrics, Pen, Row, Shape, Target, K, SETTINGS_SHAPE};
+use super::{list, page_in, place_in, rows_of, settings_in, Area, Geo, Kind, ListSpec, Lit, Metrics, Pen, Row, Shape, Target, K, SETTINGS_SHAPE};
 use crate::app::{App, Item, Mode, View};
 use crate::draw::Size;
 
@@ -317,14 +317,13 @@ pub(super) fn parent_list(app: &App, pen: &mut Pen, area: Area, level: &crate::l
     if level.settings {
         pen.column = Some(super::settings_column(&m, &rows));
     }
-    // one light: the page's row holds the keys, so this one keeps a quiet ground
-    pen.quiet = true;
     list(
         pen,
         &rows,
         ListSpec {
             area,
-            lit: level.lit,
+            // one light: the keys are the page's, so this row keeps its ground alone
+            lit: Lit::trail(level.lit),
             shape,
             scroll: 0,
             key: format!("columns\u{1f}parent\u{1f}{:?}", app.view),
@@ -359,7 +358,7 @@ fn next_level(app: &App, pen: &mut Pen, area: Area, k: Kind, items: &[Item]) {
         &rows,
         ListSpec {
             area,
-            lit: None,
+            lit: Lit::None,
             shape: Shape::PAGE.still(),
             scroll: 0,
             key: key.clone(),
@@ -454,7 +453,7 @@ fn options_pane(app: &App, pen: &mut Pen, area: Area, rows: Vec<Row>, opts: Vec<
         &rows,
         ListSpec {
             area,
-            lit: None,
+            lit: Lit::None,
             shape: Shape::PAGE.still(),
             scroll: 0,
             key: format!("{key}\u{1f}head"),
@@ -498,7 +497,7 @@ fn about(app: &App, pen: &Pen, it: &Item, area: Area, k: Kind, items: &[Item]) -
                 key: app.cfg.keys.label(crate::app::HintKey::Enter).to_string(),
                 value: String::new(),
                 on: false,
-                target: Some(super::Target::Key(crate::app::HintKey::Enter)),
+                target: Some(super::Target::Shown(crate::app::HintKey::Enter)),
             }]
         };
         return (rows, acts);

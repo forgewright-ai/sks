@@ -34,14 +34,14 @@ fn landed(name: &str, uri: &str) -> App {
     a.wide3 = scene::wide3(&M, w);
     a.size = scene::size(&a, &M, w, h);
     a.folder_opens_on();
-    a.rest_light();
     a
 }
 
-/// The row lit as the page opens: every page of the look group lights one (group five; v0.172 lit none on a theme's pages).
-/// The key row says Enter's word for it, never Enter alone.
-fn lit(a: &App) -> String {
-    assert!(a.in_list, "a row is lit: {:?}", a.view);
+/// The row the page opens on: the first Down goes to it on every page of the look group (group five; v0.172 had none on
+/// a theme's pages). The key row then says Enter's word for it, never Enter alone.
+fn lit(a: &mut App) -> String {
+    a.down();
+    assert!(a.list_focus(), "Down goes to a row: {:?}", a.view);
     let said: String = a.hint().iter().map(|(t, _)| t.as_str()).collect::<Vec<_>>().join(" ");
     assert!(
         said.contains("Enter") && !said.trim_start().starts_with("Enter"),
@@ -56,20 +56,20 @@ fn lit(a: &App) -> String {
 
 #[test]
 fn each_page_of_the_look_group_opens_on_its_row() {
-    let a = landed("gallery", "spark-shell://theme/rows/gallery");
-    assert_eq!(lit(&a), "theme:entry:nord", "the gallery opens on the theme in use, the dot on it");
-    let a = landed("your-themes", "spark-shell://theme/rows/yours");
-    assert_eq!(lit(&a), "theme:entry:evening", "your themes opens on the first theme of yours");
-    let a = landed("a-theme", "spark-shell://theme/rows/gallery/rose-pine");
-    assert_eq!(lit(&a), "theme:apply:rose-pine", "a theme's page opens on apply theme");
-    let a = landed("a-theme-in-use", "spark-shell://theme/rows/gallery/nord");
+    let mut a = landed("gallery", "spark-shell://theme/rows/gallery");
+    assert_eq!(lit(&mut a), "theme:entry:nord", "the gallery opens on the theme in use, the dot on it");
+    let mut a = landed("your-themes", "spark-shell://theme/rows/yours");
+    assert_eq!(lit(&mut a), "theme:entry:evening", "your themes opens on the first theme of yours");
+    let mut a = landed("a-theme", "spark-shell://theme/rows/gallery/rose-pine");
+    assert_eq!(lit(&mut a), "theme:apply:rose-pine", "a theme's page opens on apply theme");
+    let mut a = landed("a-theme-in-use", "spark-shell://theme/rows/gallery/nord");
     assert_eq!(
-        lit(&a),
+        lit(&mut a),
         "theme:terminal-palette",
         "the theme in use has no apply: its page opens on terminal palette"
     );
-    let a = landed("publish", "spark-shell://theme/rows/publish/evening");
-    assert_eq!(lit(&a), "theme:publish:go", "publish opens on its one step");
+    let mut a = landed("publish", "spark-shell://theme/rows/publish/evening");
+    assert_eq!(lit(&mut a), "theme:publish:go", "publish opens on its one step");
 }
 
 #[test]
@@ -92,8 +92,7 @@ fn the_theme_root_opens_on_the_gallery_lit() {
     a.framed = true;
     a.size = scene::size(&a, &M, w, h);
     a.go(View::Section(0));
-    a.rest_light();
-    assert_eq!(lit(&a), "theme:gallery:open", "the theme root opens on the gallery, lit");
+    assert_eq!(lit(&mut a), "theme:gallery:open", "the theme root opens on the gallery, lit");
 }
 
 #[test]
@@ -341,7 +340,7 @@ fn export_palette_lit_lists_its_formats_in_the_pane() {
     a.pane_fits = scene::splits(&M, w);
     a.wide = scene::wide(&M, w);
     a.wide3 = scene::wide3(&M, w);
-    assert_eq!(lit(&a), "theme:palette:export");
+    assert_eq!(lit(&mut a), "theme:palette:export");
     let said: Vec<String> = words(&frame(&mut a, w, h)).into_iter().map(|(t, ..)| t).collect();
     for f in ["spark-shell .env", "foot .ini", "kitty .conf", "Ghostty theme file", "Alacritty .toml"] {
         assert!(said.iter().any(|t| t == f), "{f} in {said:?}");
@@ -374,6 +373,7 @@ fn wallpapers_rows_say_view_on_enter_and_nothing_under_the_poster() {
     assert!(said.iter().any(|t| t == "view"), "{said:?}");
     assert!(!said.iter().any(|t| t == "open" || t == "F3" || t.starts_with("Palette")), "{said:?}");
     // the key row, which a poster page's actions repeat: view on Enter, no F3 beside it
+    a.down();
     let places = a.key_places(1).expect("the key row");
     assert_eq!(places.enter.word, "view");
     assert_ne!(places.third.key, "F3");
@@ -399,7 +399,8 @@ fn a_windows_page_opens_on_its_workspace() {
     a.came_from = vec![View::Home, View::Dest(spark_dialog::app::WORKSPACE_DEST)];
     a.folder = Some((0, uri.into(), rows));
     a.folder_opens_on();
-    assert!(a.in_list);
+    a.down();
+    assert!(a.list_focus());
     let id = match a.picks().get(a.sel) {
         Some(Item::Folder(i)) => a.folder.as_ref().unwrap().2.rows[*i].id.clone(),
         other => format!("{other:?}"),
@@ -422,7 +423,7 @@ fn wallpaper_reached_from_a_theme_says_view_on_enter() {
     a.folder = Some((p, uri, rows));
     a.in_list = false;
     a.folder_opens_on();
-    a.rest_light();
+    a.down();
     let places = a.key_places(1).expect("the key row");
     assert_eq!(places.enter.word, "view", "{:?}", a.hint());
     // the poster's actions beside it say the same

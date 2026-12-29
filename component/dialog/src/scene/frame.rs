@@ -3,7 +3,7 @@
 //! actions stand each on the panel's ground, a step from the window's; the page stands on the window's own, its name
 //! in large type over one line of what it is, its facts side by side, then what it holds.
 
-use super::{list, Area, End, Geo, ListSpec, Metrics, Pen, Row, Shape, Target, K};
+use super::{list, Area, End, Geo, ListSpec, Lit, Metrics, Pen, Row, Shape, Target, K};
 use crate::app::{App, HintKey, Item};
 use crate::draw::Size;
 use crate::model;
@@ -175,7 +175,7 @@ pub(super) fn page(pen: &mut Pen, f: &Frame, look: &Look, key: &str) {
             &head,
             ListSpec {
                 area: over,
-                lit: None,
+                lit: Lit::None,
                 shape: STILL,
                 scroll: 0,
                 key: format!("{key}\u{1f}head"),
@@ -192,7 +192,7 @@ pub(super) fn page(pen: &mut Pen, f: &Frame, look: &Look, key: &str) {
             &look.body,
             ListSpec {
                 area: under,
-                lit: None,
+                lit: Lit::None,
                 shape: STILL,
                 scroll: 0,
                 key: format!("{key}\u{1f}body"),
@@ -206,8 +206,8 @@ pub(super) fn page(pen: &mut Pen, f: &Frame, look: &Look, key: &str) {
 fn goes(app: &App, target: &Target) -> bool {
     let shown = || app.shown_pick().and_then(|n| app.picks().get(n).cloned());
     match target {
-        Target::Key(HintKey::Enter) => shown().is_some_and(|it| app.enter_opens(&it)),
-        Target::Key(HintKey::View) => true,
+        Target::Shown(HintKey::Enter) => shown().is_some_and(|it| app.enter_opens(&it)),
+        Target::Shown(HintKey::View) => true,
         Target::Act(k) => shown()
             .and_then(|it| app.row_ref(&it).and_then(|r| r.tool.iter().chain(r.more.iter()).nth(*k).cloned()))
             .is_some_and(|c| App::step_opens(&c)),
@@ -222,7 +222,18 @@ pub(super) fn acts(app: &App, pen: &mut Pen, f: &Frame, acts: Vec<Act>, key: &st
     let checks = acts.iter().any(|a| matches!(a, Act::Do { on: true, .. }));
     let mut rows = vec![];
     let mut targets = vec![];
-    for a in acts {
+    for mut a in acts {
+        // the row's keys act while it is lit or named; until then the line has them, and a click alone does it
+        if let Act::Do {
+            key,
+            target: Some(Target::Shown(_) | Target::Act(_)),
+            ..
+        } = &mut a
+        {
+            if !app.in_list {
+                key.clear();
+            }
+        }
         let (row, target) = act_row(app, &m, a, checks);
         rows.push(row);
         targets.push(target);
@@ -242,7 +253,7 @@ pub(super) fn acts(app: &App, pen: &mut Pen, f: &Frame, acts: Vec<Act>, key: &st
         &rows,
         ListSpec {
             area,
-            lit: None,
+            lit: Lit::None,
             shape,
             scroll: 0,
             key: format!("{key}\u{1f}acts"),
@@ -542,7 +553,7 @@ pub(super) fn row_acts(app: &App, r: &model::Row) -> Vec<Act> {
     // row's (group five)
     let forms = r.tool.is_none() && r.more.len() > 1 && r.more.iter().all(|c| c.name == r.more[0].name);
     if let Some(word) = app.enter_word(r).filter(|_| !forms) {
-        out.push(Act::key(&word, &enter, Target::Key(HintKey::Enter)));
+        out.push(Act::key(&word, &enter, Target::Shown(HintKey::Enter)));
     }
     let viewed = out
         .first()
@@ -551,7 +562,7 @@ pub(super) fn row_acts(app: &App, r: &model::Row) -> Vec<Act> {
         out.push(Act::key(
             &spark_theme::lang::trc("hint", "view"),
             keys.label(HintKey::View),
-            Target::Key(HintKey::View),
+            Target::Shown(HintKey::View),
         ));
     }
     out.extend(more_acts(app, r));
@@ -751,7 +762,7 @@ pub(super) fn options_list(app: &App, pen: &mut Pen, area: Area, acts: Vec<Act>,
         &rows,
         ListSpec {
             area: room,
-            lit: None,
+            lit: Lit::None,
             shape,
             scroll: 0,
             key: format!("{key}\u{1f}options"),
@@ -811,7 +822,12 @@ pub(super) fn bar_acts(app: &App) -> Vec<Act> {
         } else {
             words.to_lowercase()
         };
-        out.push(Act::key(&words, &key.join(" "), Target::Key(action)));
+        let target = if matches!(action, HintKey::Enter | HintKey::View) {
+            Target::Shown(action)
+        } else {
+            Target::Key(action)
+        };
+        out.push(Act::key(&words, &key.join(" "), target));
     }
     out
 }
@@ -1204,7 +1220,7 @@ pub(super) fn calendar(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look 
     let m = *pen.m;
     let room = f.page.right - f.page.left;
     let Some((ty, tm, td)) = app.today else { return Look::default() };
-    let lit = super::lit(app).and_then(|n| app.picks().get(n).cloned());
+    let lit = app.row_lit().and_then(|n| app.picks().get(n).cloned());
     let lit_row = lit.as_ref().and_then(|it| Some((app.prov_of(it)?, app.row_ref(it)?)));
     let lit_day = lit_row.and_then(|(_, r)| ymd(r.date.as_deref()?));
     let (year, month) = match lit_day {
@@ -1292,7 +1308,7 @@ pub(super) fn calendar(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look 
         for a in row_acts(app, r) {
             match &a {
                 Act::Do {
-                    target: Some(Target::Key(HintKey::View)),
+                    target: Some(Target::Shown(HintKey::View)),
                     ..
                 } => view.push(a),
                 _ => own.push(a),
@@ -1317,7 +1333,7 @@ pub(super) fn answer(app: &App, answer: &str) -> Look {
         acts: vec![Act::key(
             &spark_theme::lang::trc("hint", "copy"),
             app.cfg.keys.label(HintKey::Enter),
-            Target::Key(HintKey::Enter),
+            Target::Shown(HintKey::Enter),
         )],
         ..Look::default()
     }
@@ -1335,7 +1351,7 @@ pub(super) fn dest(app: &App, pen: &Pen, d: usize, room: f64) -> Look {
         acts: vec![Act::key(
             &spark_theme::lang::trc("hint", "open"),
             app.cfg.keys.label(HintKey::Enter),
-            Target::Key(HintKey::Enter),
+            Target::Shown(HintKey::Enter),
         )],
         ..Look::default()
     };

@@ -422,13 +422,10 @@ fn insert_checks_the_lit_row_moves_the_bar_down_and_the_status_row_counts() {
     light_row(&mut app, "documents");
     app.typed(' ');
     assert_eq!(app.selected_line().as_deref(), Some("2 selected \u{b7} 4.5 MB"));
-    // in the prompt, Insert says what to do
+    // in the search Space is a space
     app.in_list = false;
     app.typed(' ');
-    assert_eq!(
-        app.reply.as_ref().map(|r| r.text.as_str()),
-        Some("nothing is lit: an arrow or a click lights a row")
-    );
+    assert_eq!(app.input, " ");
 }
 
 #[test]
@@ -2766,11 +2763,15 @@ fn every_key_on_every_kind_of_row_acts_or_says_why() {
     // nothing lit: the keys that want a row say how to light one, F9 opens the folder's, F7 the form
     let mut app = files_app();
     app.in_list = false;
-    for key in [HintKey::Rename, HintKey::View, HintKey::Open, HintKey::CopyPath, HintKey::Select] {
+    for key in [HintKey::Rename, HintKey::View, HintKey::Open, HintKey::CopyPath] {
         app.reply = None;
         app.hint_key(key);
         assert_eq!(said(&app).as_deref(), Some("nothing is lit: an arrow or a click lights a row"), "{:?}", key);
     }
+    // Space, the select key, is the search's own
+    app.hint_key(HintKey::Select);
+    assert_eq!(app.input, " ");
+    app.backspace();
     app.reply = None;
     app.hint_key(HintKey::Copy);
     assert_eq!(said(&app).as_deref(), Some(ACT));
@@ -3916,11 +3917,13 @@ fn the_menu_and_the_conflict_draw_in_the_pane_that_is_active() {
 }
 
 #[test]
-fn enter_with_nothing_lit_and_nothing_typed_says_how_to_light_a_row() {
+fn enter_with_nothing_lit_and_nothing_typed_goes_to_the_list() {
     let mut app = files_app();
     app.in_list = false;
+    let (view, sel) = (app.view.clone(), app.sel);
     app.enter();
-    assert_eq!(said(&app).as_deref(), Some("nothing is lit: an arrow or a click lights a row"));
+    assert!(app.list_focus());
+    assert_eq!((app.view.clone(), app.sel, said(&app)), (view, sel, None), "nothing opens");
     // a form takes no click: the list behind it stands, drawn and not a target
     light_row(&mut app, "notes.md");
     app.hint_key(HintKey::Rename);

@@ -2085,8 +2085,7 @@ fn a_model_picked_is_reviewed_first_and_the_draft_waits() {
     let models: Vec<Item> = app.picks().into_iter().filter(|i| matches!(i, Item::Model(_))).collect();
     assert_eq!(models, vec![Item::Model(0), Item::Model(1)], "a model not downloaded is shown, not offered");
     let k = app.picks().iter().position(|i| *i == Item::Model(1)).unwrap();
-    app.in_list = true;
-    app.sel = k;
+    (app.in_list, app.sel, app.list_keys) = (true, k, true);
     app.enter();
     assert_eq!(app.mode, Mode::Apply("qwen".into()), "browsing changed nothing; picking asks");
     assert!(app
@@ -2098,8 +2097,7 @@ fn a_model_picked_is_reviewed_first_and_the_draft_waits() {
     assert!(!app.jobs.iter().any(|j| matches!(j, Job::Run(spark_dialog::app::Helper::ModelSet, _))));
     app.escape();
     assert_eq!(app.input, "half a thought", "Esc keeps the model and the draft");
-    app.in_list = true;
-    app.sel = k;
+    (app.in_list, app.sel, app.list_keys) = (true, k, true);
     app.enter();
     app.enter();
     assert!(app

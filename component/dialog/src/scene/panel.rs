@@ -3,7 +3,7 @@
 //! with a name and one line of facts, then each action with its key as a chip; the lit one wears the lit band. A
 //! provider's row and a file are its two kinds of thing: one model, the Sheet, and one drawing.
 use super::frame::{self, Act};
-use super::{file_facts, file_shown, list, rows_of, Area, Geo, ListSpec, Pen, Row, Shape, Target};
+use super::{file_facts, file_shown, list, rows_of, Area, Geo, ListSpec, Lit, Pen, Row, Shape, Target};
 use crate::app::{App, HintKey, Item};
 use crate::draw::Size;
 use crate::files;
@@ -49,7 +49,7 @@ struct Sheet {
     facts: String,
     actions: Vec<Row>,
     shape: Shape,
-    lit: Option<usize>,
+    lit: Lit,
     key: String,
 }
 
@@ -160,7 +160,7 @@ pub(super) fn draw_at(app: &App, pen: &mut Pen, g: &Geo, at: Place) {
             facts,
             actions,
             shape: frame::STILL,
-            lit: Some(panel.lit),
+            lit: Lit::Focus(panel.lit),
             key: format!("panel\u{1f}{}", panel.row.id),
         },
     );
@@ -196,7 +196,7 @@ pub(super) fn files(app: &App, pen: &mut Pen, g: &Geo, at: Option<Place>, about:
             facts: facts.into_iter().map(|(_, v)| v).collect::<Vec<_>>().join(crate::ui::SEP),
             actions,
             shape,
-            lit: app.in_list.then_some(app.sel),
+            lit: super::lit(app),
             key: format!("panel\u{1f}files\u{1f}{}", about.title),
         },
     );
@@ -232,7 +232,7 @@ pub(super) fn app(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         &rows,
         ListSpec {
             area: whole,
-            lit,
+            lit: Lit::trail(lit),
             shape,
             scroll: 0,
             key: format!("apps\u{1f}{:?}", root),
@@ -262,7 +262,7 @@ pub(super) fn app(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             facts,
             actions,
             shape: Shape::DETAILS,
-            lit: app.in_list.then_some(app.sel),
+            lit: super::lit(app),
             key: format!("panel\u{1f}apps\u{1f}{id}"),
         },
     );
@@ -296,7 +296,7 @@ fn sheet(app: &App, pen: &mut Pen, g: &Geo, at: Place, s: Sheet) -> usize {
                 &[box_row],
                 ListSpec {
                     area: over,
-                    lit: None,
+                    lit: Lit::None,
                     shape: Shape::DETAILS.still(),
                     scroll: 0,
                     key: format!("{}\u{1f}shown", s.key),

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- In Home and every menu, either the search or one row has the focus, and
+  the hint says which. Down or Enter goes from the empty search to the
+  first row, and Up from the first row goes back with your words as they
+  were. The wheel scrolls the list under the search.
+
 ## v0.247
 
 - Changing the workspace count waits for the bar to restart. If the bar

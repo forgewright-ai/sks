@@ -100,11 +100,55 @@ pub(super) fn switch_at(pen: &mut Pen, on: bool, x: f64, base: f64) -> f64 {
     3.0 * m.cw + pen.text(x + 3.0 * m.cw, base, &spark_theme::lang::tr(word), Size::Main, color, false)
 }
 
+/// The row a list leads the eye to. Every kind brings it into view; how it is drawn says who holds the keys.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Lit {
+    #[default]
+    None,
+    /// The row Down goes to while the line holds the keys: drawn as any other.
+    Kept(usize),
+    /// Where something else holds the keys, the row it came from: its ground alone.
+    Trail(usize),
+    /// The row with the keys: its ground, the bar in the accent and its name in bold.
+    Focus(usize),
+}
+
+impl Lit {
+    pub(super) fn row(self) -> Option<usize> {
+        match self {
+            Lit::None => None,
+            Lit::Kept(n) | Lit::Trail(n) | Lit::Focus(n) => Some(n),
+        }
+    }
+
+    pub(super) fn trail(row: Option<usize>) -> Lit {
+        row.map_or(Lit::None, Lit::Trail)
+    }
+
+    /// The same kind on another row, or on none.
+    pub(super) fn on(self, row: Option<usize>) -> Lit {
+        match (self, row) {
+            (Lit::None, _) | (_, None) => Lit::None,
+            (Lit::Kept(_), Some(n)) => Lit::Kept(n),
+            (Lit::Trail(_), Some(n)) => Lit::Trail(n),
+            (Lit::Focus(_), Some(n)) => Lit::Focus(n),
+        }
+    }
+
+    fn drawn(self) -> bool {
+        matches!(self, Lit::Trail(_) | Lit::Focus(_))
+    }
+
+    fn focused(self) -> bool {
+        matches!(self, Lit::Focus(_))
+    }
+}
+
 /// Where a list is drawn and how: its area, the row lit, its rows' shape, how many rows it is scrolled by, and its
 /// name among the frame's lists.
 pub(super) struct ListSpec {
     pub area: Area,
-    pub lit: Option<usize>,
+    pub lit: Lit,
     pub shape: Shape,
     pub scroll: usize,
     pub key: String,
@@ -128,7 +172,7 @@ struct Placed {
     column: f64,
     pick: Option<usize>,
     on: bool,
-    /// The lit row's name is bold, but in a quiet list.
+    /// The lit row's name is bold where it holds the keys.
     bold: bool,
     /// Every key keeps the chevron's room.
     beside: bool,
@@ -150,7 +194,7 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
 }
 
 /// A click lights the new file now, keeping the previous row's wrap and scroll until the second click.
-pub(super) fn list_at(pen: &mut Pen, rows: &[Row], spec: ListSpec, anchor: Option<usize>) -> f64 {
+pub(super) fn list_at(pen: &mut Pen, rows: &[Row], spec: ListSpec, anchor: Lit) -> f64 {
     let ListSpec {
         area,
         lit,
@@ -191,7 +235,6 @@ pub(super) fn list_at(pen: &mut Pen, rows: &[Row], spec: ListSpec, anchor: Optio
         h: view,
     });
     let said = pen.column.take();
-    let quiet = std::mem::take(&mut pen.quiet);
     // where a row has both a key and the chevron, every key keeps the chevron's room, so the keys stand in one line
     let beside = rows.iter().any(|r| matches!(&r.k, K::One { tail: true, key, .. } if !key.is_empty()));
     let mut column = said.unwrap_or_else(|| page_column(pen, shape));
@@ -207,8 +250,8 @@ pub(super) fn list_at(pen: &mut Pen, rows: &[Row], spec: ListSpec, anchor: Optio
         if !shown[at] {
             continue;
         }
-        let on = row.pick.is_some() && row.pick == lit;
-        lit_bar(pen, area, top, h, row.pick, on, quiet);
+        let on = lit.drawn() && row.pick.is_some() && row.pick == lit.row();
+        lit_bar(pen, area, top, h, row.pick, on, lit.focused());
         let c = Placed {
             area,
             shape,
@@ -229,7 +272,7 @@ pub(super) fn list_at(pen: &mut Pen, rows: &[Row], spec: ListSpec, anchor: Optio
             column,
             pick: row.pick,
             on,
-            bold: on && !quiet,
+            bold: on && lit.focused(),
             beside,
         };
         draw_row(pen, &row.k, &c);
@@ -399,8 +442,8 @@ fn file_columns(pen: &Pen, rows: &[Row], area: Area) -> (f64, f64) {
 
 /// Set the height before scrolling and hit testing. The whole name is one row and
 /// the lines below the first use the space under the size and day too.
-pub(super) fn wrap_file(pen: &Pen, rows: &mut [Row], area: Area, lit: Option<usize>) {
-    let Some(at) = lit.and_then(|n| rows.iter().position(|r| r.pick == Some(n))) else {
+pub(super) fn wrap_file(pen: &Pen, rows: &mut [Row], area: Area, lit: Lit) {
+    let Some(at) = lit.row().filter(|_| lit.drawn()).and_then(|n| rows.iter().position(|r| r.pick == Some(n))) else {
         return;
     };
     let first = rows[..at].iter().rposition(|r| matches!(r.k, K::Head(..))).unwrap_or(0);
@@ -427,14 +470,14 @@ pub(super) fn wrap_file(pen: &Pen, rows: &mut [Row], area: Area, lit: Option<usi
     }
 }
 
-/// The lit row's bar fills the line end to end, and the whole of a row that can be lit takes the click. A quiet list's
-/// lit row keeps the ground alone.
-fn lit_bar(pen: &mut Pen, area: Area, top: f64, h: f64, pick: Option<usize>, on: bool, quiet: bool) {
+/// The lit row's ground fills the line end to end, the accent's bar at its edge where it holds the keys, and the whole of
+/// a row that can be lit takes the click.
+fn lit_bar(pen: &mut Pen, area: Area, top: f64, h: f64, pick: Option<usize>, on: bool, focused: bool) {
     if on {
         let (lit, accent) = (pen.t.lit, pen.t.accent);
         pen.fill(area.from, top, area.to - area.from, h, lit);
         // the lit row's bar in the accent at the list's edge (line 068); its name wears no line (line 061)
-        if !quiet {
+        if focused {
             pen.fill(area.from, top, pen.m.px(LIT_BAR), h, accent);
         }
     }
@@ -1121,21 +1164,21 @@ fn shown_boxed(pen: &mut Pen, c: &Placed, picture: Option<&(String, Option<u32>)
 }
 
 /// How far a list is scrolled. It keeps the place it had in the frame before (a drag moves it there), moved by
-/// what the app's own count of lines changed. When the lit row changes or its box resizes, the lit row is brought
+/// what the app's own count of lines changed. When the lit row changes or takes the keys, or its box resizes, it is brought
 /// into view: with the heading over it where both fit, and with a part of the next row under it, which says
 /// the list goes on. A list drawn for the first time starts from the app's count of lines.
-pub(super) fn scrolled(m: &super::Metrics, rows: &[Row], lit: Option<usize>, width: f64, view: f64, lines: usize, was: Option<&Scrolled>) -> f64 {
+pub(super) fn scrolled(m: &super::Metrics, rows: &[Row], lit: Lit, width: f64, view: f64, lines: usize, was: Option<&Scrolled>) -> f64 {
     let total: f64 = rows.iter().map(|r| r.h).sum();
     let most = (total - view).max(0.0);
     let (mut off, seek) = match was {
         Some(w) => (
             w.off + (lines as f64 - w.lines as f64) * m.ch,
-            w.lit != lit || w.width != width || w.view != view,
+            w.lit.row() != lit.row() || (lit.focused() && !w.lit.focused()) || w.width != width || w.view != view,
         ),
         None => (lines as f64 * m.ch, true),
     };
     off = off.clamp(0.0, most);
-    let Some(at) = lit.and_then(|n| rows.iter().position(|r| r.pick == Some(n))).filter(|_| seek) else {
+    let Some(at) = lit.row().and_then(|n| rows.iter().position(|r| r.pick == Some(n))).filter(|_| seek) else {
         return off;
     };
     let top: f64 = rows[..at].iter().map(|r| r.h).sum();

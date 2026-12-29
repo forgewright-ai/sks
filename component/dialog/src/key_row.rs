@@ -2,6 +2,7 @@
 //! air between two groups. A key is an action from the start, never a key's name read back from the row's words.
 use crate::app::HintKey;
 use crate::display::screens::Side;
+use crate::scrub::{cells, cut};
 
 /// One part of the key row.
 #[derive(Clone, Debug, PartialEq)]
@@ -50,9 +51,11 @@ pub enum Slot {
 
 /// What one place says: its word, its key's words, the actions a click does (the two arrows split the place between
 /// them), and whether the lit row takes it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Place {
     pub word: String,
+    /// The one thing Enter runs from the line, after its word: the footer says as much of the two as fits.
+    pub name: String,
     pub key: String,
     pub actions: Vec<HintKey>,
     pub live: bool,
@@ -124,6 +127,29 @@ impl Place {
             key,
             actions,
             live: true,
+            ..Place::default()
+        }
+    }
+
+    /// The word with the name after it, else the name alone, else as much of the name as `fits`.
+    fn naming(&mut self, fits: impl Fn(&Place) -> bool) {
+        let name = std::mem::take(&mut self.name);
+        if name.is_empty() {
+            return;
+        }
+        let verb = std::mem::replace(&mut self.word, name.clone());
+        // the name whole after the verb, unless it starts with it ("open an app")
+        if !name.starts_with(&verb) {
+            self.word = format!("{verb} {name}");
+            if !fits(self) {
+                self.word = name.clone();
+            }
+        }
+        for n in (1..cells(&name)).rev() {
+            if fits(self) {
+                break;
+            }
+            self.word = format!("{}\u{2026}", cut(&name, n));
         }
     }
 }
@@ -140,7 +166,9 @@ impl Places {
     /// with its word or its chip alone. Every chip on the strip has its word: a shortcut joins only in the room left
     /// once the four places (Esc, Enter, the third, Actions) have theirs, dimmed or not. Without shortcuts, a place
     /// that still does not fit gives up its word, and only the row's own keep their chip then (#393).
-    pub(crate) fn footer(self, status: bool, budget: f64, width: impl Fn(&Place, bool) -> f64) -> Vec<(Place, bool)> {
+    pub(crate) fn footer(mut self, status: bool, budget: f64, width: impl Fn(&Place, bool) -> f64) -> Vec<(Place, bool)> {
+        let beside = width(&self.esc, true) + if status || self.third.key.is_empty() { 0.0 } else { width(&self.third, true) };
+        self.enter.naming(|enter| width(enter, true) + beside <= budget);
         let mut shortcuts: Vec<Place> = if status {
             vec![]
         } else {
@@ -193,8 +221,8 @@ impl Places {
         let empty = |word: &str, keys: &[HintKey]| Place {
             word: if word.is_empty() { String::new() } else { said(word) },
             key: keys.iter().map(|k| label(*k)).collect::<Vec<_>>().join(" "),
-            actions: vec![],
             live: false,
+            ..Place::default()
         };
         let mut places = Places {
             esc: empty("back", &[HintKey::Escape]),

@@ -1364,7 +1364,8 @@ pub struct App {
     pub stash: Option<String>,
     /// The words and the file of the request in flight, given back if it fails.
     pub pending: Option<(String, Option<String>)>,
-    /// Focus: the list (true) or the prompt (false); sel is the row in the list.
+    /// The row `sel` is chosen: by a key or a click, or by the words typed, which only name it. Who holds the keys is
+    /// `list_focus`'s to say. While it is not chosen, `sel` is the row the list remembers and Down goes to.
     pub in_list: bool,
     pub sel: usize,
     pub exchange: Vec<Line>,
@@ -1440,6 +1441,9 @@ pub struct App {
     pub question_back: Option<(usize, bool)>,
     /// Words typed, then the down arrow or a click: the keys are the list's, so Space checks the lit file (#163).
     pub list_keys: bool,
+    /// The result the words name, as the person knows it: by their own typing, or as the last frame said it. Enter at
+    /// the line runs no other: one a later answer put in its place takes the light first.
+    hinted: Option<String>,
     /// The dialog is drawn by the layout in pixels (scene.rs), in a window of its own: the lists are single
     /// spaced, since the layout spaces its rows itself; home keeps a row lit at the empty line; an app's details
     /// can stand beside the list. main.rs sets it.
@@ -1735,6 +1739,7 @@ impl App {
             arrive: None,
             question_back: None,
             list_keys: false,
+            hinted: None,
             pixels: false,
             pane_fits: false,
             framed: false,
@@ -2175,10 +2180,6 @@ impl App {
     /// The light back on the row a value was changed on, wherever the list moved it.
     fn follow_lit(&mut self) {
         let Some(id) = self.keep_lit.clone() else { return };
-        if !self.in_list {
-            self.keep_lit = None;
-            return;
-        }
         if let Some(i) = self.picks().iter().position(|it| self.row_ref(it).is_some_and(|r| r.id == id)) {
             self.sel = i;
         }
@@ -3451,7 +3452,6 @@ impl App {
             .iter()
             .find_map(|&p| self.providers[p].rows.rows.iter().find(|r| r.front).map(|r| r.id.clone()));
         if let Some(id) = front {
-            self.in_list = true;
             self.keep_lit = Some(id);
             self.follow_lit();
         }
@@ -4452,9 +4452,10 @@ impl App {
         if self.in_list {
             self.relight(before);
         } else if self.mode == Mode::Normal && self.chip_focus.is_none() {
-            // nothing was lit (no ask row: the model is off or none answers): the best match is, when close enough
+            // nothing was named (no ask row: the model is off or none answers): the best match is, when close enough
             if let Some(i) = self.meaning_pick() {
-                (self.in_list, self.sel) = (true, i);
+                self.in_list = true;
+                self.remember(i);
             }
         }
     }
@@ -4486,21 +4487,18 @@ impl App {
         self.picks().iter().position(|x| *x == it)
     }
 
-    /// The list changed under the light, a provider's finds having come in (#169): where the words chose the lit row, it
-    /// is the one they name best now; where a key chose it, it stays on that row, wherever it moved.
+    /// The list changed under the light, a provider's finds having come in (#169): where the words chose the row, it
+    /// is the one they name best now; where a key chose it, it stays on that row, wherever it moved, and a row that is
+    /// gone gives the keys back to the line: Enter runs no row that slid into its place.
     fn relight(&mut self, before: Option<(Item, Option<(usize, String)>)>) {
         if !self.in_list {
             return;
         }
-        if !self.list_keys {
-            // the words still light the row they name best, else the ask row, as follow_words lights it: a search
+        if !self.list_focus() {
+            // the words still name the row they match best, else the ask row, as follow_words does: a search
             // answer landing after typing rested must not drop the ask row's selection (v0.124.4); what the words mean
-            // lights its best match when no row is named by them (v0.130)
-            match self.words_pick() {
-                Some(i) => self.sel = i,
-                None => (self.in_list, self.sel) = (false, 0),
-            }
-            return;
+            // names its best match when no row is named by them (v0.130)
+            return self.hint_words();
         }
         let Some((it, key)) = before else { return };
         let picks = self.picks();
@@ -4508,8 +4506,12 @@ impl App {
             Some((p, id)) => self.prov_of(x) == Some(*p) && self.row_ref(x).is_some_and(|r| &r.id == id),
             None => *x == it,
         });
-        if let Some(i) = at {
-            self.sel = i;
+        match at {
+            Some(i) => self.sel = i,
+            None => {
+                self.hinted = Some(key.map_or_else(|| format!("{it:?}"), |(_, id)| id));
+                self.focus_line();
+            }
         }
     }
 
@@ -4718,6 +4720,11 @@ impl App {
 
     /// The name a pick goes by, as typed words are matched against it.
     fn name_of(&self, it: &Item) -> Option<String> {
+        self.said_name(it).map(|n| search::fold(&n))
+    }
+
+    /// The name a pick is drawn with; none for a row that is no thing of its own.
+    fn said_name(&self, it: &Item) -> Option<String> {
         match it {
             Item::Apps(line) if matches!(line.action, Some(crate::apps::Action::Launch(_))) => Some(line.label.clone()),
             // a page of files is a menu typed words narrow: the row they name best is lit, so Enter acts on it
@@ -4735,7 +4742,6 @@ impl App {
             Item::HelpPart(k) => Some(spark_theme::lang::tr(k)),
             _ => None,
         }
-        .map(|n| search::fold(&n))
     }
 
     /// How well the words typed name a pick: 3 the name itself, 2 the start of it, 1 the start of a
@@ -4794,23 +4800,45 @@ impl App {
             return;
         }
         self.scroll = 0;
-        if self.view == View::Apps && !(matches!(self.apps.page, crate::apps::Page::List | crate::apps::Page::Hidden) && !self.input.trim().is_empty()) {
-            self.in_list = false;
-            self.sel = 0;
+        self.hint_words();
+        self.hinted = self.hinted_now();
+    }
+
+    /// Only searchable rows follow typing: the words name the row they match best; words that match no row name the
+    /// ask row when a model answers, so Enter asks, and none otherwise. The line keeps the keys. Model, connection and
+    /// voice controls keep their explicit keyboard selection; a request must not pick one.
+    fn hint_words(&mut self) {
+        let listed =
+            self.view != View::Apps || (matches!(self.apps.page, crate::apps::Page::List | crate::apps::Page::Hidden) && !self.input.trim().is_empty());
+        let named = if listed { self.words_pick() } else { None };
+        self.in_list = named.is_some();
+        self.remember(named.unwrap_or(0));
+    }
+
+    /// The result the words typed name now, by what it is; none where they name none or the list holds the keys.
+    fn hinted_now(&self) -> Option<String> {
+        let line = self.in_list && !self.list_focus() && !self.input.is_empty();
+        line.then(|| self.pick_key(self.sel)).flatten()
+    }
+
+    /// A frame is about to say what the words name (main.rs calls it before each): that is the result Enter runs. Rows
+    /// that changed under the words are matched again first.
+    pub fn say_hint(&mut self) {
+        if self.mode != Mode::Normal || self.input.is_empty() || self.list_focus() {
             return;
         }
-        // Only searchable rows follow typing: the row the words name best is lit; words that name no row light the
-        // ask row when a model answers, so Enter asks, and stay at the prompt otherwise. Model/connection/voice
-        // controls keep their explicit keyboard selection; a request must not pick one.
-        match self.words_pick() {
-            Some(i) => {
-                self.in_list = true;
-                self.sel = i;
-            }
-            None => {
-                self.in_list = false;
-                self.sel = 0;
-            }
+        if self.hinted_now() != self.hinted {
+            self.hint_words();
+            self.hinted = self.hinted_now();
+        }
+    }
+
+    /// The row the list remembers while the line holds the keys: Down goes to it. The terminal's list is scrolled to
+    /// show it; the layout in pixels brings it into view by itself.
+    fn remember(&mut self, n: usize) {
+        self.sel = n;
+        if !self.pixels && n > 0 {
+            self.scroll = crate::ui::scroll_showing(self, Some(n));
         }
     }
 
@@ -5016,41 +5044,42 @@ impl App {
         self.input.matches('\n').count() + 1
     }
 
-    /// The row lit at the empty line (the layout in pixels), at home and in every place: the line still holds the
-    /// keys, as it does while words light their best match. Enter opens the row; Up is the line's, and a letter is typed.
-    pub(crate) fn at_rest(&self) -> bool {
-        self.pixels && self.rests() && self.in_list && !self.list_keys && self.input.is_empty()
+    /// The one answer to who holds the keys: the list, on its row `sel`; else the line, or one of its controls. The words
+    /// typed name a row and leave the keys where they are; a step that asks for a value has them too.
+    pub fn list_focus(&self) -> bool {
+        self.in_list && self.chip_focus.is_none() && !self.prompt_form() && (self.list_keys || self.input.is_empty())
     }
 
-    /// A view that keeps a row lit at its empty line (v0.190): home, and every place that is a list, so Enter acts the
-    /// moment it opens, as Spotlight, KRunner, GNOME Settings and the Start menu do. Not the talk or a preview. A theme's
-    /// pages light their row too (group five): the root its gallery, a work's page its first row, apply or, on the theme
-    /// worn, terminal palette; the key row says the lit row's own word (v0.172 lit none and said apply).
-    fn rests(&self) -> bool {
-        !matches!(self.view, View::Conversation | View::Preview) && !self.files.pane && !self.apps.pane
+    /// Whether the line holds the keys: its caret and its rule in the accent say so, and no row does.
+    pub fn line_focus(&self) -> bool {
+        !self.list_focus() && self.chip_focus.is_none() && self.panel().is_none()
     }
 
-    /// The layout in pixels keeps a row lit, at home and in a place, while the line is empty and holds the keys, as
-    /// the words typed light the row they name best: Enter opens it. main.rs calls it before a frame.
-    pub fn rest_light(&mut self) {
-        if self.pixels
-            && self.rests()
-            && self.mode == Mode::Normal
-            && !self.in_list
-            && self.input.is_empty()
-            && self.chip_focus.is_none()
-            && self.scroll == 0
-            && self.motion.is_none()
-            && self.pending.is_none()
-            && self.staged.is_none()
-            && self.first_pick_shows()
-        {
-            let n = self.picks().len();
-            if n > 0 {
-                self.in_list = true;
-                self.list_keys = false;
-                self.sel = self.sel.min(n - 1);
-            }
+    /// The row a frame lights: the one that holds the keys, and the one that asked while a step asks for its value. The
+    /// row the words name and the one the list remembers are not lit.
+    pub(crate) fn row_lit(&self) -> Option<usize> {
+        (self.list_focus() || (self.in_list && self.prompt_form())).then_some(self.sel)
+    }
+
+    /// The keys go to the list: to the row the words name, else the one it remembers. False where it has none.
+    fn enter_list(&mut self) -> bool {
+        let n = self.picks().len();
+        if n > 0 {
+            self.sel = self.sel.min(n - 1);
+            (self.in_list, self.list_keys) = (true, true);
+        }
+        n > 0
+    }
+
+    /// The keys go back to the line, the draft and its cursor as they were, the list where it stands.
+    fn focus_line(&mut self) {
+        if !self.pixels {
+            self.scroll = crate::ui::body_scroll(self);
+        }
+        (self.in_list, self.list_keys) = (false, false);
+        self.keep_lit = None;
+        if !self.input.is_empty() && self.mode == Mode::Normal && !self.staged_now() {
+            self.hint_words();
         }
     }
 
@@ -5108,16 +5137,8 @@ impl App {
             }
         };
         if let Some(i) = picks.iter().position(|it| self.row_ref(it).is_some_and(want)) {
-            self.sel = i;
-            self.in_list = true;
+            self.remember(i);
         }
-    }
-
-    /// The first row that can be lit shows with the page at its top. A page of facts taller than the window (about)
-    /// lights none at rest, so it opens at its top; Down lights that row and brings it into view.
-    fn first_pick_shows(&self) -> bool {
-        let items = self.items();
-        items.iter().position(|it| self.pickable_item(it)).is_none_or(|i| i < self.list_room() as usize)
     }
 
     /// An arrow while a step asks for a value (v0.172): a color's strips take it, and the prompt says the color they
@@ -5173,11 +5194,10 @@ impl App {
             return;
         }
         self.keep_lit = None;
-        if self.in_list && !self.at_rest() {
+        if self.list_focus() {
             if self.sel == 0 {
-                self.in_list = false; // above the first row is the prompt
-                self.list_keys = false;
-                self.scroll = 0; // and the list from its top: a scroll past its last row is let go (v0.129.1)
+                self.scroll = 0; // above the first row is the line, and the list from its top (v0.129.1)
+                self.focus_line();
             } else {
                 self.sel -= 1;
             }
@@ -5200,18 +5220,7 @@ impl App {
             return if self.zoomed() { self.preview_pan(0.0, 1.0) } else { self.preview_file(1) };
         }
         self.keep_lit = None;
-        if self.at_rest() {
-            self.list_keys = true; // the row lit at the empty line: Down hands the list the keys and moves on
-        }
-        if self.in_list {
-            // words typed lit a file: the first Down hands the keys to the list and keeps it lit, so Space
-            // checks it (#163)
-            if !self.input.is_empty() && !self.list_keys {
-                self.list_keys = true;
-                if self.lit_has_page() {
-                    return;
-                }
-            }
+        if self.list_focus() {
             if self.sel + 1 < self.picks().len() {
                 self.sel += 1;
             } else {
@@ -5226,10 +5235,8 @@ impl App {
             self.put_at(l + 1, c);
         } else if self.history_at.is_some() && self.recall_prompt(false) {
             // Down restores the unfinished draft before it can enter the list.
-        } else if !self.picks().is_empty() && self.chip_focus.is_none() {
-            self.in_list = true;
-            self.list_keys = true;
-            self.sel = 0;
+        } else if self.chip_focus.is_none() {
+            self.enter_list();
         }
     }
 
@@ -5283,8 +5290,8 @@ impl App {
             self.target = target;
         }
         self.history_at = next;
-        self.in_list = false;
-        self.sel = 0;
+        self.hint_words();
+        self.hinted = self.hinted_now();
         true
     }
 
@@ -5315,8 +5322,9 @@ impl App {
         if c == ' ' && self.mode == Mode::Normal && self.plan_skip() {
             return;
         }
-        // Space with nothing typed, or with the keys on the list: back from a preview, a switch, a check (#120, #163)
-        if c == ' ' && (self.input.is_empty() || self.list_keys) && self.mode == Mode::Normal && self.chip_focus.is_none() && self.pending.is_none() {
+        // Space with the keys on the list, or in a preview: back from it, a switch, a check (#120, #163)
+        let listed = self.list_focus() || self.preview_key();
+        if c == ' ' && listed && self.mode == Mode::Normal && self.pending.is_none() {
             if self.view == View::Preview {
                 // a sound or a video: Space plays and pauses, as a player's does (#151); else back to the list
                 if self.preview_plays() {
@@ -5328,7 +5336,7 @@ impl App {
                 .picks()
                 .get(self.sel)
                 .cloned()
-                .filter(|it| self.in_list && (self.own_switch(it).is_some() || self.row_ref(it).is_some_and(|r| r.switch.is_some())))
+                .filter(|it| self.own_switch(it).is_some() || self.row_ref(it).is_some_and(|r| r.switch.is_some()))
             {
                 self.flip_or_keep(&it); // a switch: Space flips it, as Enter and a click do (#183)
                 return;
@@ -5337,7 +5345,7 @@ impl App {
             if self.files_pane_view().is_some() && !self.files.form() && self.space_selects() {
                 return self.files_check();
             }
-            if self.in_list && self.input.is_empty() && !self.at_rest() {
+            if self.input.is_empty() {
                 return self.refuse(&spark_theme::lang::tr("nothing to select here"));
                 // a lit row: Space is no letter of a search not begun (#196)
             }
@@ -5365,10 +5373,9 @@ impl App {
             return;
         }
         if self.files_pane_view().is_some() && self.mode == Mode::Normal {
-            // the selection while the list holds the keys: nothing typed, or the keys handed to the list by Down or a
-            // click; with words typed Space is a letter of the search (#163), and a form's name takes a space
-            let list_keys = self.input.is_empty() || self.list_keys;
-            if !self.files.form() && list_keys {
+            // the selection while the list holds the keys, handed to it by Down or a click; at the line Space is a
+            // letter of the search (#163), and a form's name takes a space
+            if !self.files.form() && (self.list_focus() || (self.input.is_empty() && !self.space_selects())) {
                 return self.files_check();
             }
             if !self.space_selects() {
@@ -5388,7 +5395,7 @@ impl App {
         if own.is_none() && self.preview_key() {
             return self.back_key();
         }
-        let typing = own.is_some() && !self.input.is_empty() && !self.list_keys;
+        let typing = own.is_some() && !self.input.is_empty() && !self.list_focus();
         let free = !typing && self.mode == Mode::Normal && self.chip_focus.is_none() && self.pending.is_none();
         if free && self.files_page_open() && !self.files.form() {
             self.files_page_key(HintKey::View);
@@ -5414,27 +5421,15 @@ impl App {
         }
     }
 
-    /// Whether the list holds the keys: a row lit, no word being typed, nothing asked, no control in focus. A row key
-    /// set on a letter or Delete acts only then.
+    /// Whether a row takes a key that types: the list holds the keys and nothing is asked. A row key set on a letter,
+    /// and Delete, act on the row only then.
     fn list_holds_keys(&self) -> bool {
-        self.in_list
-            && !self.at_rest()
-            && (self.input.is_empty() || self.list_keys)
-            && self.mode == Mode::Normal
-            && self.chip_focus.is_none()
-            && self.pending.is_none()
-    }
-
-    /// Whether Delete is the list's: a row lit, and the keys handed to the list or no word on the prompt to edit (a page
-    /// just opened, its first row lit).
-    fn delete_is_the_lists(&self) -> bool {
-        let free = self.mode == Mode::Normal && self.chip_focus.is_none() && self.pending.is_none();
-        self.in_list && free && (self.list_keys || self.input.is_empty())
+        self.list_focus() && self.mode == Mode::Normal && self.pending.is_none()
     }
 
     /// Delete removes the lit object where it is the list's; on the prompt it edits the words. False there.
     fn delete_removes(&mut self) -> bool {
-        if !self.delete_is_the_lists() {
+        if !self.list_holds_keys() {
             return false;
         }
         // a folder pick or an attach holds the rows: Delete removes nothing under it, as F8 does not
@@ -5466,7 +5461,7 @@ impl App {
     /// down no list.
     pub fn takes(&self, key: &ratatui::crossterm::event::KeyEvent) -> bool {
         let held = key.kind == ratatui::crossterm::event::KeyEventKind::Repeat && self.cfg.keys.action(*key) == Some(HintKey::Delete);
-        self.cfg.keys.takes(key) && !(held && self.delete_is_the_lists())
+        self.cfg.keys.takes(key) && !(held && self.list_holds_keys())
     }
 
     /// The prompt's own use of a key: the letter typed, Delete and Backspace at the cursor.
@@ -5648,8 +5643,7 @@ impl App {
             return;
         }
         if let Some(at) = self.clock_shortcut(key) {
-            self.sel = at;
-            self.in_list = true;
+            self.light(at);
             return self.enter();
         }
         if key == HintKey::Open && self.module_settings_key() {
@@ -5696,8 +5690,7 @@ impl App {
         else {
             return false;
         };
-        self.sel = at;
-        self.in_list = true;
+        self.light(at);
         self.enter();
         true
     }
@@ -5721,7 +5714,6 @@ impl App {
             self.set_input(String::new());
         }
         self.insert(&c.to_string());
-        self.follow_words();
     }
 
     fn plain_text_input(&self) -> bool {
@@ -5859,9 +5851,6 @@ impl App {
             .filter(|c| *c == '\n' || (plain && *c == '\t') || !c.is_control())
             .collect();
         self.insert(&t);
-        if let (Some(p), Some(c)) = (self.picker.as_mut(), crate::picker::typed(&self.input)) {
-            p.set(c); // a color pasted whole: the strips follow it, as one typed
-        }
     }
 
     /// A rename starts from the name as it is, lit in the prompt: the first letter typed replaces it whole, as F2
@@ -5876,6 +5865,7 @@ impl App {
         self.name_lit.as_deref() == Some(self.input.as_str())
     }
 
+    /// Words typed, pasted or heard go in at the cursor, and the list follows them alike: none is run.
     fn insert(&mut self, t: &str) {
         if !t.is_empty() {
             if self.name_is_lit() {
@@ -5900,11 +5890,7 @@ impl App {
         let at = self.byte_at(self.cursor);
         self.input.insert_str(at, &t);
         self.cursor += t.chars().count();
-        if matches!(self.mode, Mode::Normal) {
-            self.in_list = false;
-            self.sel = 0;
-            self.scroll = 0;
-        }
+        self.follow_words();
     }
 
     fn byte_at(&self, chars: usize) -> usize {
@@ -5993,8 +5979,10 @@ impl App {
         }
         self.name_lit = None;
         self.remember_target();
-        self.in_list = false;
         self.chip_focus = None;
+        if self.list_focus() {
+            self.focus_line();
+        }
     }
 
     /// Left and right: a lit row's own value first; in the Calendar with nothing typed, the months,
@@ -6025,7 +6013,9 @@ impl App {
         if self.input.is_empty() && (!self.in_list || self.is_calendar()) {
             return self.month(-1);
         }
-        self.cursor = self.cursor.saturating_sub(1);
+        if !self.list_focus() {
+            self.cursor = self.cursor.saturating_sub(1);
+        }
     }
 
     /// Whether there is a level above this one to go back to, with nothing in the way: a page of Apps under its
@@ -6089,15 +6079,17 @@ impl App {
         if self.map_walk(true) || self.step_value(true) || self.choose_side() {
             return;
         }
-        // nothing typed and a row lit: Right goes in a level where the lit row opens one, as Left goes back one. A
+        // the list holds the keys: Right goes in a level where the lit row opens one, as Left goes back one. A
         // row that acts (an app that opens, a step that runs) stays Enter's
-        if self.input.is_empty() && self.in_list && !self.is_calendar() && self.mode == Mode::Normal && self.chip_focus.is_none() && self.go_in() {
+        if self.list_focus() && !self.is_calendar() && self.mode == Mode::Normal && self.go_in() {
             return;
         }
         if self.input.is_empty() && (!self.in_list || self.is_calendar()) {
             return self.month(1);
         }
-        self.cursor = (self.cursor + 1).min(self.input.chars().count());
+        if !self.list_focus() {
+            self.cursor = (self.cursor + 1).min(self.input.chars().count());
+        }
     }
 
     /// Right on the lit row: in a level, where the row opens one: a place of home, a setting's section, the rest
@@ -6160,13 +6152,11 @@ impl App {
             return self.preview_seek(0.0); // Home: a sound or a video from its start (#151)
         }
         // with nothing typed the line has no start to go to: Home is the list's first row (v0.129.2)
-        if !self.in_list && self.input.is_empty() && self.chip_focus.is_none() && !self.preview_key() && !self.picks().is_empty() {
-            self.in_list = true;
-            self.list_keys = true;
+        if self.input.is_empty() && self.chip_focus.is_none() && !self.preview_key() {
+            self.enter_list();
         }
-        if self.in_list && !self.preview_key() {
+        if self.list_focus() && !self.preview_key() {
             self.keep_lit = None;
-            self.list_keys |= self.at_rest();
             self.sel = 0;
             return;
         }
@@ -6181,13 +6171,11 @@ impl App {
             return self.put_at(l, usize::MAX);
         }
         // with nothing typed the line has no end to go to: End is the list's last row, on a page just opened too (v0.129.2)
-        if !self.in_list && self.input.is_empty() && self.chip_focus.is_none() && !self.preview_key() && !self.picks().is_empty() {
-            self.in_list = true;
-            self.list_keys = true;
+        if self.input.is_empty() && self.chip_focus.is_none() && !self.preview_key() {
+            self.enter_list();
         }
-        if self.in_list && !self.preview_key() {
+        if self.list_focus() && !self.preview_key() {
             self.keep_lit = None;
-            self.list_keys |= self.at_rest();
             self.sel = self.picks().len().saturating_sub(1);
             return;
         }
@@ -6210,9 +6198,8 @@ impl App {
             self.scroll = if d < 0 { self.scroll.saturating_sub(step) } else { self.scroll + step };
             return;
         }
-        if self.in_list && !self.preview_key() {
+        if self.list_focus() && !self.preview_key() {
             self.keep_lit = None;
-            self.list_keys |= self.at_rest();
             let last = self.picks().len().saturating_sub(1);
             if d > 0 && self.sel == last {
                 self.scroll = crate::ui::body_scroll(self) + step; // past the last row: the lines under it
@@ -6479,7 +6466,7 @@ impl App {
         self.prompt_depart();
         self.navigation.retain(|(view, ..)| *view != self.view);
         self.navigation
-            .push((self.view.clone(), self.sel, self.in_list, self.scroll, self.month_offset));
+            .push((self.view.clone(), self.sel, self.list_focus(), self.scroll, self.month_offset));
         // back from the rest of a kind to the home: the words come back, the search as it was (#169)
         let words = match (&self.view, &v) {
             (View::Found(_, w), View::Home) => Some(w.clone()),
@@ -6544,13 +6531,14 @@ impl App {
             self.in_list = *in_list;
             self.scroll = *scroll;
             self.month_offset = *month;
-            // back on the row you left: the list holds the keys, so up moves from it. At rest there (the keys at the
-            // prompt), up was the prompt's history and the wheel up did nothing until a turn down (v0.174.2)
-            self.list_keys |= *in_list;
+            // back on the row you left, the list holding the keys as it did: up moves from it (v0.174.2)
+            self.list_keys = *in_list;
         }
         if let Some(w) = words {
             self.set_input(w);
             self.follow_words();
+        } else if !self.input.is_empty() && !self.in_list {
+            self.hint_words(); // the words left there name their row again
         }
     }
 
@@ -6721,7 +6709,7 @@ impl App {
         self.prompt_depart();
         self.navigation.retain(|(view, ..)| *view != self.view);
         self.navigation
-            .push((self.view.clone(), self.sel, self.in_list, self.scroll, self.month_offset));
+            .push((self.view.clone(), self.sel, self.list_focus(), self.scroll, self.month_offset));
         self.target = None;
         self.keep_lit = None;
         self.reply = None;
@@ -6790,8 +6778,7 @@ impl App {
                 .flatten()
         });
         if let Some(i) = at {
-            self.sel = i;
-            self.in_list = true;
+            self.remember(i);
         }
     }
 
@@ -6893,6 +6880,33 @@ impl App {
         }
     }
 
+    /// Enter with the keys at the line, before anything runs -> whether that was all of it. With nothing typed it goes
+    /// to the list, as Down does. With words, the result they name runs at once, but only the one the person knows:
+    /// where a later answer put another in its place, that one takes the light; where it is gone, Enter says so.
+    fn enter_at_the_line(&mut self) -> bool {
+        let nothing = || spark_theme::lang::tr("nothing is lit: an arrow or a click lights a row");
+        let form = (self.view == View::Apps && self.apps.form()) || (self.files_page_open() && self.files.form());
+        if form {
+            return false;
+        }
+        if self.input.trim().is_empty() {
+            if !self.enter_list() {
+                self.refuse(&nothing());
+            }
+            return true;
+        }
+        let now = self.hinted_now();
+        if now == self.hinted {
+            return false;
+        }
+        self.hinted = None;
+        if now.is_none() {
+            self.refuse(&nothing());
+            return true;
+        }
+        self.enter_list()
+    }
+
     fn enter_now(&mut self) {
         // a muted setting: Enter neither turns it nor opens its list, words typed or none
         if self.mode == Mode::Normal && self.lit_muted() {
@@ -6949,7 +6963,7 @@ impl App {
         }
         // a composition is looked at large, as F3 does: a picture is never applied
         if self.mode == Mode::Normal
-            && self.input.is_empty()
+            && self.list_focus()
             && matches!(&self.view, View::Folder(_, uri) if crate::appearance::compositions(uri))
             && self.open_theme_preview()
         {
@@ -7110,7 +7124,10 @@ impl App {
         if self.plan_apply() {
             return;
         }
-        // the ask row, lit by the words or by the arrows: Enter asks, in any list that has it
+        if !self.staged_now() && !self.list_focus() && self.enter_at_the_line() {
+            return;
+        }
+        // the ask row, named by the words or lit by the arrows: Enter asks, in any list that has it
         if self.in_list && matches!(self.picks().get(self.sel), Some(Item::Ask)) {
             return self.ask_from_row();
         }
@@ -7138,7 +7155,7 @@ impl App {
         }
         if !self.in_list && (self.attaching.is_some() || self.picking.is_some()) {
             // picking a file or a folder, the words typed find one: Enter picks the best, it never leaves the pick
-            if self.input.trim().is_empty() || self.picks().is_empty() {
+            if self.picks().is_empty() {
                 return self.refuse(&spark_theme::lang::tr("nothing is lit: an arrow or a click lights a row"));
             }
             self.in_list = true;
@@ -7148,21 +7165,8 @@ impl App {
             // the prompt: a place's name alone opens it, a command runs, any other words are a request,
             // never a row that happens to match them (a question that names an app does not open it)
             let typed = self.input.trim().to_string();
-            if typed.is_empty() {
-                // a theme's page says what Enter does there (apply, on a work's page; open, explore, details): it
-                // does it with no row lit, on the row the picture is of. The keys' line said apply and Enter
-                // answered that nothing was lit (v0.172)
-                let Some(id) = crate::appearance::candidate(self).map(|(_, r)| r.id.clone()) else {
-                    return self.refuse(&spark_theme::lang::tr("nothing is lit: an arrow or a click lights a row"));
-                };
-                self.light_row(&id);
-                if !self.in_list {
-                    return self.refuse(&spark_theme::lang::tr("nothing is lit: an arrow or a click lights a row"));
-                }
-            } else {
-                self.set_input(String::new());
-                return self.request(&typed);
-            }
+            self.set_input(String::new());
+            return self.request(&typed);
         }
         let picks = self.picks();
         let sel = self.sel.min(picks.len().saturating_sub(1));
@@ -7221,6 +7225,7 @@ impl App {
             return self.follow_lit();
         }
         if !words.is_empty() && self.row_ref(&item).is_some_and(|r| r.step.is_some()) {
+            self.list_keys = true;
             self.keep_lit = self.row_ref(&item).map(|r| r.id.clone());
             return self.follow_lit();
         }
@@ -7525,9 +7530,9 @@ impl App {
         };
         self.values_row = Some((p, row));
         self.go(View::Folder(p, uri));
-        // the one in use lit, as bar-opened-en.png draws the list (rule B 3)
+        // Down goes to the one in use (rule B 3)
         if self.picks().len() > at {
-            (self.in_list, self.sel) = (true, at);
+            self.remember(at);
         }
     }
 
@@ -7658,8 +7663,13 @@ impl App {
         }
     }
 
-    /// The wheel: a row at a time in a list, as the arrows move the bar; three lines in text, and in a page of
-    /// Apps that scrolls (the dialog design notes).
+    /// Whether the wheel scrolls the list: with the keys at the line it takes no row and leaves them there.
+    pub fn wheel_scrolls(&self) -> bool {
+        !self.list_focus() && !self.prompt_form() && !self.preview_key() && !self.picks().is_empty()
+    }
+
+    /// The wheel: a row at a time in a list that holds the keys, as the arrows move the bar; three lines while the line
+    /// has them, in text, and in a page of Apps that scrolls (the dialog design notes).
     pub fn wheel(&mut self, d: i32) {
         let step = |s: usize| if d < 0 { s.saturating_sub(3) } else { s + 3 };
         // the layout in pixels draws an app's page as rows: the wheel moves its lit row, as in every list
@@ -7673,23 +7683,14 @@ impl App {
             self.scroll = step(self.scroll);
             return;
         }
-        // at the prompt with the list scrolled (PageDown lights no row), the wheel up scrolls it back to its top before
-        // it does anything else: the wheel is a scroll, never the prompt's history while the list stands away (v0.129.1)
-        if d < 0 && !self.in_list && self.chip_focus.is_none() {
-            let now = crate::ui::body_scroll(self);
-            if now > 0 {
-                self.scroll = step(now);
-                return;
-            }
+        if self.wheel_scrolls() {
+            self.scroll = step(if self.pixels { self.scroll } else { crate::ui::body_scroll(self) });
+            return;
         }
-        // a row of home lit at rest: the wheel up moves the list from it, never the prompt's history (v0.174.2)
-        if d < 0 && self.at_rest() {
-            self.list_keys = true;
-        }
-        if d < 0 {
-            self.up();
-        } else {
+        if d > 0 {
             self.down();
+        } else if self.sel > 0 || self.prompt_form() {
+            self.up(); // never past the first row: a wheel gives no keys to the line
         }
     }
 
@@ -9148,7 +9149,7 @@ impl App {
         let picks = self.picks();
         if let Some(n) = picks.iter().position(|it| self.row_ref(it).is_some_and(|r| r.id == id)) {
             self.sel = n;
-            self.in_list = true;
+            (self.in_list, self.list_keys) = (true, true);
         }
     }
 
@@ -10305,8 +10306,7 @@ impl App {
         let Some(n) = picks.iter().position(|it| self.row_ref(it).is_some_and(|r| r.key.as_deref() == Some(label))) else {
             return false;
         };
-        self.in_list = true;
-        self.sel = n;
+        self.light(n);
         self.enter();
         true
     }
@@ -10516,6 +10516,7 @@ impl App {
                 key: self.cfg.keys.label(action).to_string(),
                 actions: vec![action],
                 live: true,
+                ..Default::default()
             };
             if crate::appearance::gallery(&self.view)
                 || crate::appearance::device(&self.view)
@@ -10533,7 +10534,7 @@ impl App {
                 } else if !changes && !places.third.live {
                     places.third.key.clear();
                 }
-            } else if self.view == View::Home && self.input.is_empty() && !changes && !picks.is_empty() {
+            } else if self.view == View::Home && self.list_focus() && self.input.is_empty() && !changes {
                 places.third = chip("move", HintKey::Down);
                 if !places.actions.live {
                     if opens {
@@ -10549,6 +10550,7 @@ impl App {
                 places.third.key.clear();
             }
         }
+        let summary_alone = self.files_pane_view().is_some() && picks.iter().all(|it| self.row_ref(it).is_some_and(crate::files::is_summary));
         if self.keys_in_panel() {
             places.more.clear();
             let mut show = |word: &str, actions: &[HintKey]| {
@@ -10561,10 +10563,7 @@ impl App {
             };
             if self.panel.is_none() && self.chip_focus.is_none() && !self.files_page_open() && self.picking.is_none() && self.attaching.is_none() {
                 // The terminal keeps the folder summary as a row. It offers no file to open or select.
-                if self.mode == Mode::Normal
-                    && self.files_pane_view().is_some()
-                    && picks.iter().all(|it| self.row_ref(it).is_some_and(crate::files::is_summary))
-                {
+                if self.mode == Mode::Normal && summary_alone {
                     if !self.in_list && !self.input.trim().is_empty() {
                         // Enter still submits the prompt when no file matches.
                         places.enter.actions = vec![HintKey::Enter];
@@ -10601,7 +10600,80 @@ impl App {
                 places.enter.key.clear();
             }
         }
+        if self.mode == Mode::Normal
+            && self.line_focus()
+            && !self.preview_key()
+            && !self.staged_now()
+            && self.pending.is_none()
+            && !picks.is_empty()
+            && !summary_alone
+        {
+            self.line_places(&mut places, lit.as_ref());
+        }
         Some(places)
+    }
+
+    /// The key row while the line holds the keys over a list. Nothing typed: Enter and Down go to the list, and no key
+    /// of a row stands there. Words typed: Enter names the result it runs, and Down goes to the list.
+    fn line_places(&self, places: &mut key_row::Places, hinted: Option<&Item>) {
+        let list = |keys: &[HintKey]| key_row::Place {
+            word: spark_theme::lang::trc("hint", "list"),
+            key: self.cfg.keys.labels(keys),
+            actions: keys.to_vec(),
+            live: true,
+            ..Default::default()
+        };
+        let form = (self.view == View::Apps && self.apps.form()) || (self.files_page_open() && self.files.form());
+        if form {
+            return;
+        }
+        if self.input.trim().is_empty() {
+            places.enter = list(&[HintKey::Enter, HintKey::Down]);
+            // the arrows and Space are the words' here, but for the calendar's months
+            let of_a_row = |k: &HintKey| matches!(k, HintKey::Left | HintKey::Right | HintKey::Select);
+            if places.third.actions.iter().any(of_a_row) && !self.is_calendar() {
+                places.third.key.clear();
+            }
+            return;
+        }
+        places.third = list(&[HintKey::Down]);
+        places.actions.key.clear();
+        let Some(it) = hinted else { return };
+        if self.row_ref(it).is_some_and(|r| r.step.is_some()) && !places.enter.live {
+            // a value found: Enter only goes to it, as Down does
+            places.enter = std::mem::take(&mut places.third);
+            places.enter.key = self.cfg.keys.labels(&[HintKey::Enter, HintKey::Down]);
+            return;
+        }
+        let name = match it {
+            Item::Ask => Some(spark_theme::lang::tr("ask spark")),
+            Item::Step(p, tool) => self.providers[*p].tools.iter().find(|t| t.name == *tool).map(|t| step_title(&t.title)),
+            Item::Model(i) => self.models.get(*i).map(|(name, _)| name.clone()),
+            _ => self.said_name(it).filter(|_| places.enter.live),
+        };
+        if let Some(name) = name {
+            places.enter.name = name;
+            (places.enter.key, places.enter.live) = (self.cfg.keys.label(HintKey::Enter).to_string(), true);
+            places.enter.actions = vec![HintKey::Enter];
+        }
+    }
+
+    /// A key of the row a page is shown of, clicked on that page: the row takes the light first, where none has it.
+    pub fn shown_key(&mut self, key: HintKey) {
+        self.light_shown();
+        self.hint_key(key);
+    }
+
+    /// A step of the row a page is shown of, clicked on that page.
+    pub fn shown_step(&mut self, k: usize) {
+        self.light_shown();
+        self.act_step(k);
+    }
+
+    fn light_shown(&mut self) {
+        if let Some(n) = self.shown_pick().filter(|_| !self.in_list) {
+            self.light(n);
+        }
     }
 
     fn hint_keys(&self, pages: usize) -> Vec<key_row::Part> {
@@ -10723,8 +10795,7 @@ impl App {
         };
         match &self.view {
             View::Conversation => add(&mut v, "History", &[HintKey::Up]),
-            // the layout in pixels says what Enter opens and that Down hands the list the keys: the keys of the
-            // part that holds them
+            // the layout in pixels says what Enter opens
             View::Home if self.pixels => {
                 if self.in_list {
                     // one word for Enter on one screen (#a5-calculator, #a5-home-consistency): what it does to the row
@@ -10738,9 +10809,6 @@ impl App {
                     if let Some(word) = word {
                         add(&mut v, &word, &[HintKey::Enter]);
                     }
-                }
-                if !self.list_keys && !self.picks().is_empty() {
-                    add(&mut v, "List", &[HintKey::Down]);
                 }
             }
             // help: Enter's chip on a row that opens something; a reference row has none (#a4-help-rework)
@@ -10991,18 +11059,20 @@ impl App {
         }
     }
 
-    /// The pick a wide window shows the page of beside its list (v0.174): the one lit, else the first with a page, else
-    /// the first a page can say something of; never an empty middle while the list has rows.
+    /// The pick a wide window shows the page of beside its list (v0.174): the one lit or remembered, else the first with a
+    /// page, else the first a page can say something of; never an empty middle while the list has rows.
     pub fn shown_pick(&self) -> Option<usize> {
         let picks = self.picks();
         if self.in_list {
             return (self.sel < picks.len()).then_some(self.sel);
         }
-        picks.iter().position(|it| self.row_ref(it).is_some_and(|r| r.page.is_some())).or_else(|| {
-            picks.iter().position(|it| {
-                self.row_ref(it).is_some() || matches!(it, Item::Key(..) | Item::HelpGo(..) | Item::HelpPart(_) | Item::Dest(_) | Item::Setting(_))
-            })
-        })
+        let says =
+            |it: &Item| self.row_ref(it).is_some() || matches!(it, Item::Key(..) | Item::HelpGo(..) | Item::HelpPart(_) | Item::Dest(_) | Item::Setting(_));
+        if self.sel > 0 && picks.get(self.sel).is_some_and(says) {
+            return Some(self.sel);
+        }
+        let paged = |it: &Item| self.row_ref(it).is_some_and(|r| r.page.is_some());
+        picks.iter().position(paged).or_else(|| picks.iter().position(says))
     }
 
     /// The page a wide window asks for beside its list (v0.174): the shown row's, and its provider.
@@ -11095,7 +11165,7 @@ impl App {
                 Mode::Listening => "listening",
                 _ => "question",
             },
-            list: self.in_list,
+            list: self.list_focus(),
         }
     }
 
@@ -11208,7 +11278,7 @@ impl App {
 
     /// Left or right on a value row: its step down or up, run as a pick is.
     fn step_value(&mut self, up: bool) -> bool {
-        if !self.in_list || !self.arrows_on_row() {
+        if !self.list_focus() {
             return false;
         }
         self.skip_lit(up) || self.step_lit(up)
@@ -11228,12 +11298,6 @@ impl App {
         self.keep_lit = Some(row.id.clone());
         self.set_value(prov, &row.id, Held::Moved, if next { ahead } else { previous });
         true
-    }
-
-    /// Whether Left and Right act on the lit row: nothing typed, or a setting found at Home, lit, which is its own live
-    /// row (#a6-home-redesign, line 116). Else they move in the words typed.
-    fn arrows_on_row(&self) -> bool {
-        self.input.is_empty() || (self.view == View::Home && self.lit_row().is_some_and(|(_, r)| r.switch.is_some() || r.step.is_some()))
     }
 
     /// The lit value row's step down or up.
@@ -11363,7 +11427,7 @@ impl App {
 
     /// Whether the lit row is a switch, whose one key is Enter.
     fn sides_lit(&self) -> bool {
-        if !self.pixels || !self.in_list || !self.arrows_on_row() || self.mode != Mode::Normal {
+        if !self.pixels || !self.list_focus() || self.mode != Mode::Normal {
             return false;
         }
         let Some(item) = self.picks().get(self.sel).cloned() else { return false };

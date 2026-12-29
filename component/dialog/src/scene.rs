@@ -15,6 +15,7 @@ use crate::palette::Palette;
 use crate::preferences::Spacing;
 use crate::row_kind::{self, RowKind};
 use crate::scrub::{cells, cut, cut_middle};
+pub use layout::Lit;
 use layout::{list, ListSpec};
 
 pub(crate) mod card;
@@ -108,6 +109,8 @@ impl Metrics {
 /// What a click does where it lands.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Target {
+    /// A key of the row whose page is shown, on that page: the row takes the light, then the key acts.
+    Shown(HintKey),
     /// A row of the list, by its place among the rows that can be lit.
     Pick(usize),
     /// A file row's check area, from its edge through its icon: the click selects the row or lets it go.
@@ -219,7 +222,7 @@ pub struct Scrolled {
     pub key: String,
     pub off: f64,
     pub lines: usize,
-    pub lit: Option<usize>,
+    pub lit: Lit,
     pub width: f64,
     pub view: f64,
 }
@@ -234,6 +237,15 @@ pub struct ListBox {
     /// The most it scrolls: nothing where every row is in view.
     pub most: f64,
     pub at: Scrolled,
+}
+
+/// A list of the last frame moved to `off`, as a drag and the wheel move it -> whether that is another place.
+pub fn scroll_to(lists: &mut [Scrolled], key: &str, off: f64) -> bool {
+    let Some(at) = lists.iter_mut().find(|l| l.key == key).filter(|l| l.off != off) else {
+        return false;
+    };
+    at.off = off;
+    true
 }
 
 impl ListBox {
@@ -268,6 +280,12 @@ impl Scene {
             .rev()
             .find(|h| x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h)
             .map(|h| &h.target)
+    }
+
+    /// Where the wheel takes the list under the pointer, else the page's own, the first: its name and its new place.
+    pub fn wheeled(&self, at: (f64, f64), by: f64) -> Option<(String, f64)> {
+        let l = self.lists.iter().find(|l| l.holds(at.0, at.1)).or(self.lists.first())?;
+        Some((l.at.key.clone(), (l.at.off + by).clamp(0.0, l.most)))
     }
 }
 
@@ -605,9 +623,6 @@ struct Pen<'a> {
     pictures: Vec<PictureAt>,
     /// Where the next list's second words stand, from its left edge, where its page says: the column its options have.
     column: Option<f64>,
-    /// The next list holds no keys (full screen's parent column): its lit row keeps the ground, no accent edge and no
-    /// bold name, so one row wears the light.
-    quiet: bool,
     /// What a list draws over all of its rows: a screen that is dragged.
     over: Vec<Step>,
     map: Option<crate::display::screens::Fit>,
@@ -928,7 +943,6 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
         lists: vec![],
         pictures: vec![],
         column: None,
-        quiet: false,
         over: vec![],
         map: None,
     };
@@ -956,7 +970,7 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
                 &rows,
                 ListSpec {
                     area: f.list,
-                    lit: Some(*sel),
+                    lit: Lit::Trail(*sel),
                     shape: Shape::PAGE,
                     scroll: *scroll,
                     key: key.clone(),
@@ -1213,7 +1227,7 @@ fn line(app: &App, pen: &mut Pen, g: &Geo) {
         };
         pen.text(tx + room as f64 * m.cw, base, mark, Size::Main, t.muted, false);
     }
-    let typing = !list_focus(app) && app.chip_focus.is_none();
+    let typing = app.line_focus();
     if typing {
         let cx = tx + cc as f64 * m.cw;
         let cw = m.cw * symbol_at(&row, cc).map_or(1, |s| cells(&s)) as f64;
@@ -2821,17 +2835,17 @@ struct Area {
     to: f64,
 }
 
-/// The row lit now: by the app's count, while a row is lit.
-fn lit(app: &App) -> Option<usize> {
-    app.in_list.then_some(app.sel)
-}
-
-/// Whether the list holds the keys: a lit row then wears the line under its name, and the line shows no cursor.
-/// A row lit by a key; never the row a view keeps lit at its empty line (v0.190: every place, as home), nor the one
-/// the words typed light, where the line still holds them.
-/// Nor while a step asks for a value: the prompt holds the keys then, and the row that asked stays lit under it.
-fn list_focus(app: &App) -> bool {
-    app.in_list && app.chip_focus.is_none() && !app.prompt_form() && (app.list_keys || (app.input.is_empty() && !app.at_rest()))
+/// The app's own row in its list, by who holds the keys: the list, a panel or a value asked over it, or the line.
+fn lit(app: &App) -> Lit {
+    let n = app.sel;
+    match app.row_lit() {
+        Some(_) if app.list_focus() && app.panel().is_none() => Lit::Focus(n),
+        Some(_) => Lit::Trail(n),
+        None if app.in_list && app.panel().is_some() => Lit::Trail(n),
+        // on its first row with nothing named, the list stands at its top
+        None if app.in_list || n > 0 => Lit::Kept(n),
+        None => Lit::None,
+    }
 }
 
 // ---------------------------------------------------------------- the bodies
@@ -2977,7 +2991,7 @@ fn apps_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
 /// The lit app's actions, as its F9 panel lists them, still, under its name: F9 moves into them.
 fn apps_lit_acts(app: &App, pen: &mut Pen, area: Area, key: String) {
     let m = *pen.m;
-    let lit_id = app.picks().get(app.sel).filter(|_| app.in_list).and_then(|it| match it {
+    let lit_id = app.picks().get(app.sel).and_then(|it| match it {
         Item::Apps(l) => match &l.action {
             Some(Action::Launch(id)) => Some(id.clone()),
             _ => None,
@@ -3009,6 +3023,8 @@ fn apps_lit_acts(app: &App, pen: &mut Pen, area: Area, key: String) {
         (Some((a, _)), Some((b, d))) if a == b => format!("{up} {d}"),
         _ => format!("{up} {down}").trim().to_string(),
     };
+    // its keys do these while the row is lit or named; the line has them until then
+    let key_of = |key: String| if app.in_list { key } else { String::new() };
     for (words, key, tail) in [
         ("open", keys(&[HintKey::Enter]), false),
         ("details", String::new(), true),
@@ -3028,7 +3044,7 @@ fn apps_lit_acts(app: &App, pen: &mut Pen, area: Area, key: String) {
                 end: End::None,
                 tail,
                 accent: false,
-                key,
+                key: key_of(key),
                 signal: None,
                 far: false,
             },
@@ -3040,7 +3056,7 @@ fn apps_lit_acts(app: &App, pen: &mut Pen, area: Area, key: String) {
         &rows,
         ListSpec {
             area,
-            lit: None,
+            lit: Lit::None,
             shape: still,
             scroll: 0,
             key: key + "\u{1f}acts",
@@ -3109,9 +3125,9 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                         key: own,
                     },
                 );
-                // nothing lit: the first app's page, as a place shows its first row's (v0.176.3: two empty panes)
+                // nothing lit: the page of the app remembered, the first, as a place shows its first row's (v0.176.3: two empty panes)
                 let first = || {
-                    app.picks().iter().find_map(|it| match it {
+                    app.picks().iter().skip(app.sel).find_map(|it| match it {
                         Item::Apps(l) => match &l.action {
                             Some(Action::Launch(id)) => Some(id.clone()),
                             _ => None,
@@ -3133,7 +3149,7 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                     &head,
                     ListSpec {
                         area: f.page,
-                        lit: None,
+                        lit: Lit::None,
                         shape: still,
                         scroll: 0,
                         key: named(&about, "") + "\u{1f}head",
@@ -3152,7 +3168,7 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                     &acts,
                     ListSpec {
                         area: at,
-                        lit: None,
+                        lit: Lit::None,
                         shape: still,
                         scroll: 0,
                         key: named(&about, ""),
@@ -3179,7 +3195,7 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                     &rows,
                     ListSpec {
                         area: left,
-                        lit: Some(usize::MAX),
+                        lit: Lit::Trail(usize::MAX),
                         shape: still,
                         scroll: 0,
                         key: named(&root, &query),
@@ -3193,7 +3209,7 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                     &head,
                     ListSpec {
                         area: f.page,
-                        lit: None,
+                        lit: Lit::None,
                         shape: page.still(),
                         scroll: 0,
                         key: own.clone() + "\u{1f}head",
@@ -3964,7 +3980,7 @@ fn steps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             &rows,
             ListSpec {
                 area: left,
-                lit: Some(behind.lit),
+                lit: Lit::Trail(behind.lit),
                 shape: Shape::PLACE,
                 scroll: behind.scroll,
                 key: name,
@@ -4733,7 +4749,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
             &rows,
             ListSpec {
                 area: over,
-                lit: None,
+                lit: Lit::None,
                 shape: still,
                 scroll: 0,
                 key: format!("{key}\u{1f}head"),
@@ -4770,7 +4786,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
                 &holds,
                 ListSpec {
                     area: under,
-                    lit: None,
+                    lit: Lit::None,
                     shape: still,
                     scroll: 0,
                     key: format!("{key}\u{1f}holds"),
@@ -4799,7 +4815,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
                 &steps,
                 ListSpec {
                     area: right,
-                    lit: None,
+                    lit: Lit::None,
                     shape,
                     scroll: 0,
                     key,
@@ -4824,7 +4840,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
             &rows,
             ListSpec {
                 area: over,
-                lit: None,
+                lit: Lit::None,
                 shape: still,
                 scroll: 0,
                 key: format!("{key}\u{1f}head"),
@@ -4847,7 +4863,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
                 &holds,
                 ListSpec {
                     area: left,
-                    lit: None,
+                    lit: Lit::None,
                     shape: still,
                     scroll: 0,
                     key: format!("{key}\u{1f}holds"),
@@ -4880,7 +4896,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
                 &steps,
                 ListSpec {
                     area: right,
-                    lit: None,
+                    lit: Lit::None,
                     shape,
                     scroll: 0,
                     key,
@@ -4918,7 +4934,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
             &rows,
             ListSpec {
                 area,
-                lit: None,
+                lit: Lit::None,
                 shape,
                 scroll: 0,
                 key,
@@ -4971,14 +4987,14 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         _ => items.to_vec(),
     };
     let (list_lit, list_scroll, list_words) = match nav {
-        Some(n) => (n.in_list.then_some(n.selected), n.scroll, n.query.clone()),
+        Some(n) => (Lit::trail(n.in_list.then_some(n.selected)), n.scroll, n.query.clone()),
         None => (lit(app), app.scroll, app.input.clone()),
     };
     // a pane keeps its place by its side: both may show one folder
     let active_left = app.files.other.is_none() || app.files.other_side == Side::Right;
     let named = |left: bool, uri: &str, words: &str| format!("files\u{1f}{}\u{1f}{}\u{1f}{}", if left { "left" } else { "right" }, uri, words);
     let own = named(active_left, &uri, &list_words);
-    let anchor = app.file_layout(list_lit).0;
+    let anchor = list_lit.on(app.file_layout(list_lit.row()).0);
     let file_list = |pen: &mut Pen, rows: &[Row], spec| layout::list_at(pen, rows, spec, anchor);
     let file_rows = |pen: &Pen, shape: Shape, a: Area| {
         let mut rows = rows_of(app, pen, &list_items, shape, room(a, shape));
@@ -5080,7 +5096,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             &rows,
             ListSpec {
                 area: oth,
-                lit: None,
+                lit: Lit::None,
                 shape: rows_shape,
                 scroll: other.scroll,
                 key: named(!active_left, &other.uri, &words),
@@ -5198,7 +5214,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 &rows,
                 ListSpec {
                     area: right,
-                    lit: None,
+                    lit: Lit::None,
                     shape,
                     scroll: 0,
                     key,
@@ -5344,7 +5360,6 @@ mod tests {
             lists: vec![],
             pictures: vec![],
             column: None,
-            quiet: false,
             over: vec![],
             map: None,
         }
@@ -5376,7 +5391,7 @@ mod tests {
     pub(super) fn spec(area: Area, shape: Shape) -> layout::ListSpec {
         layout::ListSpec {
             area,
-            lit: None,
+            lit: Lit::None,
             shape,
             scroll: 0,
             key: String::new(),
@@ -5573,13 +5588,13 @@ mod tests {
             key: String::new(),
             off: 60.0,
             lines: 0,
-            lit: Some(1),
+            lit: Lit::Focus(1),
             width: 600.0,
             view: 150.0,
         };
-        assert_eq!(scrolled(&m, &rows, Some(2), 600.0, 150.0, 0, Some(&was)), 60.0);
+        assert_eq!(scrolled(&m, &rows, Lit::Focus(2), 600.0, 150.0, 0, Some(&was)), 60.0);
         // a lit row out of view still brings the list to it
-        let off = scrolled(&m, &rows, Some(4), 600.0, 150.0, 0, Some(&was));
+        let off = scrolled(&m, &rows, Lit::Focus(4), 600.0, 150.0, 0, Some(&was));
         assert!(off > 60.0 && 256.0 <= off + 150.0, "the last row in view: {off}");
     }
 
