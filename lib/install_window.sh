@@ -62,7 +62,7 @@ log=$(mktemp "$logs") || { ended stopped; exit 1; }
 python3 -I "$lib/package_file.py" record set "$rid" log "$log" >/dev/null 2>&1 || :
 head() { printf '\033[H\033[2J\033[1m%s\033[0m\n\n' "$title"; }   # a clean window under the step's name
 if [ -n "$later" ]; then head; printf '%s\n' "$checking"; else printf '\033[H\033[2J'; acc "$name"; fi
-( $s sh "$root" package "$pm" "$$" "$pkg" "$sum" "$plan" "$full_name" </dev/null >>"$log" 2>&1; echo "$?" > "$log.rc" ) &
+( $s sh "$root" package "$pm" "$$" "$pkg" "$sum" "$plan" "$full_name" </dev/null >>"$log" 2>&1; : ) &   # ":" keeps a shell of the person's around sudo: kill -0 below cannot reach root's own process
 exec 3<&0   # this window's own terminal, for throwing away keys while its log is read
 w=$!; n=0; how=''; last=''; also=''
 refused() {   # a refusal: where the system told only after the password, on a clean window, then that nothing came of it
@@ -114,5 +114,5 @@ if [ "$how" = installed ]; then
     printf '%s\n' "$(fmt "$takeout" "$takeout_cmd")"
 fi
 [ -n "$how" ] || ended stopped
-rm -f "$log" "$log.rc"
+rm -f "$log"
 end 0

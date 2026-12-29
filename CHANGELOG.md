@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The window that installs a downloaded package no longer shows a missing
+  file error after its answer.
+
 ## v0.247
 
 - Changing the workspace count waits for the bar to restart. If the bar

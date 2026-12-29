@@ -838,7 +838,8 @@ def record_rw(change=None):
 
 def resolve(runs):
     """A run whose window was closed takes its ending from the root part's last word in its log (@ended); one whose
-    window and root part are both gone with no word is stopped."""
+    window and root part are both gone with no word is stopped. The log is the window's to read and remove: here it goes
+    only once the run has its ending and its window is gone."""
     changed = False
     for r in runs:
         if r.get("ended") != "pending":
@@ -854,20 +855,27 @@ def resolve(runs):
         if said in ("installed", "stopped", "declined"):
             r["ended"] = said
             changed = True
-            try:
-                os.unlink(log)
-            except OSError:
-                pass
         elif not alive(r.get("window", 0)) and (not log or not os.path.exists(log) or time.time() - os.path.getmtime(log) > 3600):
             r["ended"] = "stopped"
+            changed = True
+    for r in runs:
+        log = r.get("log", "")
+        if log and r.get("ended") != "pending" and not alive(r.get("window", 0)):
+            for path in (log, log + ".new"):   # .new: the window's cleaned copy of the last lines
+                try:
+                    os.unlink(path)
+                except OSError:
+                    pass
+            r["log"] = ""
             changed = True
     return changed
 
 
 def alive(pid):
+    """the step's window is still PID: another program may have that number by now, so its command line says"""
     try:
-        os.kill(int(pid), 0)
-        return True
+        with open("/proc/%d/cmdline" % int(pid), "rb") as f:
+            return b"/install_window.sh\0" in f.read()
     except (OSError, ValueError, TypeError):
         return False
 

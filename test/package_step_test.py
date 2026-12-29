@@ -164,6 +164,7 @@ def install(name, path):
             held = False
         (pkg / "tool-lock").write_text("held" if held else "clear")
     if has("tool-slow"): time.sleep(float(read("tool-slow")))
+    while has("tool-hold"): time.sleep(0.05)
     print(read("tool-says", "Setting up %s" % name))
     with (pkg / "installed-files").open("a") as f: f.write(path + "\n")
     for l in lines("adds"):
@@ -266,13 +267,16 @@ sys.exit(2)
 '''
 TOOLS = ("dpkg-deb", "dpkg", "dpkg-query", "apt-get", "apt-cache", "debsig-verify", "systemctl", "rpm", "rpm2cpio", "rpmkeys",
          "dnf", "zypper")
-# sudo: -v asks, refused when the case says so; -n runs what it is given, as sudo says who ran it
+# sudo: -v asks, refused when the case says so; -n runs what it is given, as sudo says who ran it, and stays on after
+# it for as long as the case holds it
 SUDO = '''#!/bin/sh
 if [ "$1" = -v ]; then echo '[sudo] password:'; [ ! -e "$HOME/refuse" ] || exit 1; exit 0; fi
 [ "$1" = -n ] && shift
 SUDO_USER=${SUDO_USER-%s}; SUDO_UID=${SUDO_UID-%d}; export SUDO_USER SUDO_UID
 echo "$*" >> "$HOME/sudo.log"
-exec "$@"
+rc=0; "$@" || rc=$?
+while [ -e "$HOME/hold" ]; do sleep 0.05; done
+exit "$rc"
 ''' % (ME, MY_UID)
 # the provider's half alone (src/install.sh): the window it would open is a file the case runs itself
 HALF = '''REPO=$1; shift
@@ -467,6 +471,17 @@ class Home:
         got = subprocess.run([sys.executable, "-I", str(REPO / "lib/package_file.py"), "record", "list"], env=self.env,
                              capture_output=True, text=True, timeout=30)
         return json.loads(got.stdout)
+
+    def saved(self, ended, seconds=30):
+        """until the newest run's ending is in the record, read as a file: "record list" would look for it itself"""
+        record, end = self.root / "state/spark-shell/system/downloads.record", time.time() + seconds
+        while json.loads(record.read_text().splitlines()[-1])["ended"] != ended:
+            self.case.assertLess(time.time(), end, "the window never saved " + ended)
+            time.sleep(0.05)
+
+    def run_logs(self):
+        """the logs of the runs, and what the window made beside them"""
+        return sorted(p.name for p in (self.root / "state/spark-shell/system").glob("install.*"))
 
     def root_half(self, *args, env=None):
         """step_root.sh package ARGS as sudo runs it: its keys, its status"""
@@ -754,6 +769,39 @@ class Run(unittest.TestCase):
         self.assertTrue((h.pkg / "tool-ended").exists(), "the package tool ran to its end")
         time.sleep(1)
         self.assertEqual([r["ended"] for r in h.record()], ["installed"], "the ending from the root part")
+        self.assertEqual(h.run_logs(), [])
+
+    def test_the_log_stays_until_its_window_is_gone(self):
+        for what in ("the window goes on", "killed after the ending", "killed before the ending"):
+            with self.subTest(what):
+                h = Home(self)
+                h.set("tool-hold", "")
+                h.open(h.package())
+                w = h.window()
+                self.addCleanup(w.p.kill)
+                w.until("type yes to install hello: ")
+                w.send("yes\n")
+                w.until("installing hello")
+                before = what == "killed before the ending"
+                os.kill(w.p.pid, signal.SIGKILL if before else signal.SIGSTOP)   # stopped: it reads nothing for now
+                if before:
+                    w.end()
+                self.assertEqual(h.record()[0]["ended"], "pending")
+                (h.pkg / "tool-hold").unlink()
+                deadline = time.time() + 30
+                while h.record()[0]["ended"] == "pending" and time.time() < deadline:
+                    time.sleep(0.05)
+                self.assertEqual(h.record()[0]["ended"], "installed", "the ending from the root part")
+                if not before:
+                    self.assertTrue(Path(h.record()[0]["log"]).exists(), "its window has not read it to the end")
+                    os.kill(w.p.pid, signal.SIGCONT if what == "the window goes on" else signal.SIGKILL)
+                    if what == "the window goes on":
+                        w.until("press Enter to close")
+                        w.send("\n")
+                    code, out = w.end()
+                    self.assertNotIn("install.", out, "no word about the log's file")
+                    self.assertEqual(h.record()[0]["ended"], "installed")
+                self.assertEqual(h.run_logs(), [])
 
     def test_a_failed_install_names_what_it_added_and_the_system_s_repair(self):
         h = Home(self)
@@ -932,16 +980,22 @@ class Record(unittest.TestCase):
         h = Home(self)
         log = h.root / "install.log"
         log.write_text("@installing hello\n@installed\n")
-        rid = self.rec(h, "add", "hello 2.0", "~/downloads", "a" * 64, "sudo apt remove hello", str(os.getpid()))   # its window open
+        window = subprocess.Popen(["sh", "-c", "read -r _", "/install_window.sh"], stdin=subprocess.PIPE)   # named as the step's window is
+        self.addCleanup(window.communicate)
+        rid = self.rec(h, "add", "hello 2.0", "~/downloads", "a" * 64, "sudo apt remove hello", str(window.pid))   # its window open
         self.rec(h, "set", rid, "log", str(log))
         self.assertEqual(h.record()[0]["ended"], "pending", "the root part has not said its last word")
         with log.open("a") as f:
             f.write("@ended installed\n")
         self.assertEqual(h.record()[0]["ended"], "installed")
+        self.assertTrue(log.exists(), "its window is still open")
+        window.communicate()
+        self.assertEqual(h.record()[0]["ended"], "installed")
         self.assertFalse(log.exists())
-        # a window gone with no word from a root part: stopped
-        self.rec(h, "add", "gone 1.0", "~/downloads", "a" * 64, "sudo apt remove gone", "999999")
-        self.assertEqual(h.record()[0]["ended"], "stopped")
+        # a window gone with no word from a root part: stopped, even when another program has its process id by now
+        for pid in ("999999", str(os.getpid())):
+            self.rec(h, "add", "gone 1.0", "~/downloads", "a" * 64, "sudo apt remove gone", pid)
+            self.assertEqual(h.record()[0]["ended"], "stopped")
 
     def test_the_list_and_a_run_s_page_are_the_person_s(self):
         h = Home(self)
@@ -1260,6 +1314,7 @@ class Later(unittest.TestCase):
                     w.end()
                 self.assertEqual(h.installs(), [])
                 self.assertEqual([r["ended"] for r in h.record()], ["declined"])
+                self.assertEqual(h.run_logs(), [])
                 self.assertEqual([p for p in (h.native / "var/lib/spark-shell").iterdir() if p.is_dir()], [], "the copy is gone")
 
     def test_forty_names_every_one_shown_in_rows_of_72(self):
@@ -1317,10 +1372,14 @@ class Later(unittest.TestCase):
                     h.set("root-deps", deps)
                     if deps != "libnowhere":
                         h.set("available", deps + "\n")
+                (h.root / "hold").touch()   # the root part is still there when the window saves the ending: it reads its log again
                 h.open(h.package())
                 w = h.window()
                 w.until("type yes to install hello: ")
                 w.send("yes\n")
+                w.until("nothing was installed")
+                h.saved("declined")
+                (h.root / "hold").unlink()
                 w.until("press Enter to close")
                 w.send("\n")
                 code, out = w.end()
