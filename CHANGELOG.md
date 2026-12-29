@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- On Arch, setting up printing now installs what PDF files need to print.
+  If printing was set up before, Settings > Printing offers to add it.
+
 ## v0.247
 
 - Changing the workspace count waits for the bar to restart. If the bar

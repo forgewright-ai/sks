@@ -130,14 +130,15 @@ provide_printers_rows() {   # -> the printers section as the dialog shows it: a 
     fi
     # what is missing is a step where this computer can take it (set up printing), else one fact; a step that ran and
     # left CUPS silent is the fact from then on, until CUPS answers
-    _pps=fact
+    _pps=fact; _ppd=none
     if [ -n "$_ppe" ]; then printers_failed || _pps=$(printers_step_state)
-    else rm -f "$STATE_DIR/system/step.printing.failed"; fi
+    else rm -f "$STATE_DIR/system/step.printing.failed"; _ppd=$(printers_pdf_state)
+        [ "$_ppd" != none ] || rm -f "$STATE_DIR/system/step.printing-pdf.failed"; fi
     [ -z "$_ppe" ] || echo '{}' > "$TMP/printers.json"
     _ppk=false; ! command -v scanimage >/dev/null 2>&1 || _ppk=true   # scanners' rows stand under these: the link is theirs
     _ppz=true; [ "$_ppk" = false ] || [ "$(python3 -I "$REPO/lib/scanners.py" status added 2>/dev/null | jq '.scanners | length')" = 0 ] || _ppz=false
     _ppn=$(jq '.queues // [] | length' "$TMP/printers.json")
-    jq -c --slurpfile T "$(lang_json)" --arg error "$_ppe" --arg step "$_pps" --argjson scanners "$_ppk" --argjson none "$_ppz" --arg count "$(tln "${_ppn:-0}" '%d printer' '%d printers')" "$PRINTERS_JQ"'
+    jq -c --slurpfile T "$(lang_json)" --arg error "$_ppe" --arg step "$_pps" --arg pdf "$_ppd" --argjson scanners "$_ppk" --argjson none "$_ppz" --arg count "$(tln "${_ppn:-0}" '%d printer' '%d printers')" "$PRINTERS_JQ"'
         def scrub: '"$SCRUB_JQ"';
         .default as $d | (.queues // []) as $qs
         | {title: ("printers" | tr),
@@ -155,6 +156,9 @@ provide_printers_rows() {   # -> the printers section as the dialog shows it: a 
                        + [$qs[] | .name as $n
                         | {id: ("printers:printer:" + $n), text: (called | scrub), sign: "opens", children: place, columns: [said("") | scrub]} | row]
                        + (if ($qs | length) == 0 then [{id: "printers:none", text: ("no printers added yet" | tr), muted: true} | row] else [] end)
+                       # what a PDF needs is missing under a CUPS that answers: its step, after the printers and a gap
+                       + (if $pdf == "step" then [{id: "printers:pdf", text: ("set up pdf printing" | tr), group: "", tool: {name: "printers_setup", arguments: {}, said: "set up"}, row_kind: "does"} | row]
+                          elif $pdf == "admin" then [{id: "printers:pdf", text: ("pdf printing" | tr), group: "", columns: ["needs an administrator" | tr], muted: true, row_kind: "fact"} | row] else [] end)
                        + (jobrows($qs) | map(.text |= scrub))
                        # add a device: last on printing, under scanners; here only where scanners has no rows of its own
                        + (if $scanners then [] else [{id: "printers:add", text: ("add a device" | tr), sign: "opens", group: "", children: "spark-shell://printers/rows/add"} | row] end) end)}
@@ -267,6 +271,11 @@ printers_step_state() {   # -> step | admin | family | root
 }
 printers_step() {   # the step "set up printing" in its terminal window, a person's alone
     [ "$(printers_step_state)" = step ] || { echo "$(tl 'printing is not set up from here on this computer')"; return 1; }
+    if [ "${PROVIDE_PAGE:-}" != scanners ] && printer_status > /dev/null 2>&1; then   # the scanners page's step is for the scanner tool
+        [ "$(printers_pdf_state)" != step ] || { printers_pdf_step; return; }
+        # nothing of the printers page is missing, a stale page's press; a typed command still sets up the scanner tool
+        [ -z "${PROVIDE_PAGE:-}" ] && ! command -v scanimage >/dev/null 2>&1 || { echo "$(tl 'printing is already set up')"; return 1; }
+    fi
     _pss=cups; [ "$(init_shape)" = systemd ] || _pss=cupsd
     {
         printf 'say\t%s\n' "$(tl 'set up printing')" "$(tl 'installs %s' "$PKG_PRINTING")" "$(tl 'starts %s now and with the computer' "$_pss")" \
@@ -278,6 +287,24 @@ printers_step() {   # the step "set up printing" in its terminal window, a perso
         printf 'forget\t%s\n' "$(printers_admin_kept)"   # CUPS's no kept for this session: asked again once the step ends well
     } > "$TMP/step.plan"
     system_step printing "$TMP/step.plan"
+}
+# PDF printing's step: CUPS draws a PDF for a printer with its filter gstoraster, which runs gs. A computer set up
+# before its family's PKG_PRINTING named ghostscript has the filter and no gs: that one package is installed and nothing
+# of CUPS is touched. Both are looked for where CUPS runs them, never on this account's PATH. A failed install is the
+# window's to say and the step stays; its mark (step.printing-pdf.failed) goes once nothing is missing
+printers_pdf_state() {   # -> step | admin | none
+    [ -x "$ROOT/usr/lib/cups/filter/gstoraster" ] && [ ! -x "$ROOT/usr/bin/gs" ] || { echo none; return 0; }
+    case " ${PKG_PRINTING:-} " in *' ghostscript '*) ;; *) echo none; return 0 ;; esac
+    _pds=$(printers_step_state)
+    case $_pds in step|admin) echo "$_pds" ;; *) echo none ;; esac
+}
+printers_pdf_step() {   # the step "set up pdf printing" in its terminal window, a person's alone
+    {
+        printf 'say\t%s\n' "$(tl 'set up pdf printing')" "$(tl 'installs %s' ghostscript)"
+        printf 'arg\t%s\n' "$PM" ghostscript
+        printf 'ask\t%s\n' "$(tl 'pdf printing is not set up without a typed yes')"
+    } > "$TMP/step.plan"
+    system_step printing-pdf "$TMP/step.plan"
 }
 # Network discovery (the design's switch, on printing's add page and on network): avahi-daemon looks for printers and
 # scanners and announces nothing of this computer (lib/step_root.sh step_discovery). Off on a new install; a person turns

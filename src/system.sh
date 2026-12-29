@@ -708,7 +708,7 @@ system_step() {   # system_step STEP PLAN -> one line; PLAN: say<tab>LINE, the w
     # step's name; arg<tab>WORD, the root half's arguments; ask<tab>LINE, the line said when no yes is typed: the window
     # then asks a typed yes after the words, before the password (wi-fi's, the security reviewer's terms); forget<tab>PATH,
     # a file of this account's the window removes when the step ends well (printing's kept no from CUPS)
-    case $1 in wifi|printing|discovery) ;; *) echo "$(tl '%s is not a step' "$1")"; return 1 ;; esac
+    case $1 in wifi|printing|printing-pdf|discovery) ;; *) echo "$(tl '%s is not a step' "$1")"; return 1 ;; esac
     wm_up || { echo "$(tl 'a terminal window needs the desktop')"; return 1; }
     _tsn=''; _tsa=''; _tsw=''; _tsy=''; _tsf=''
     while IFS="$TAB" read -r _tsk _tsv; do

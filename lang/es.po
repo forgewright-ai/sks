@@ -14697,6 +14697,18 @@ msgstr "CUPS está configurado, pero solo un administrador puede añadir impreso
 msgid "not set up from here"
 msgstr "no se configura desde aquí"
 
+msgid "printing is already set up"
+msgstr "la impresión ya está configurada"
+
+msgid "set up pdf printing"
+msgstr "configurar la impresión de pdf"
+
+msgid "pdf printing"
+msgstr "impresión de pdf"
+
+msgid "pdf printing is not set up without a typed yes"
+msgstr "la impresión de pdf no se configura sin escribir sí"
+
 msgid "printing is not set up without a typed yes"
 msgstr "la impresión no se configura sin escribir sí"
 
