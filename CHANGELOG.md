@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Copied details, colors and screenshots stay on the clipboard after
+  the window you copied them from closes.
+
 ## v0.247
 
 - Changing the workspace count waits for the bar to restart. If the bar

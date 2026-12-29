@@ -6,13 +6,51 @@ each page calls are stand-ins that keep what they were told in the scratch home.
 import json
 import os
 from pathlib import Path
+import signal
+import socket
+import subprocess
 import sys
+import time
 import unittest
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "test"))
 import home_controls_test as hc  # noqa: E402
 from mcp_client import Provider  # noqa: E402
+
+# a wl-copy that leaves a holder behind, as the real one does: the holder has what it read in its memory alone and hands
+# it to each who connects to its socket; copied.json says how it was started. Its 1 and 2 stay as they were given
+HOLDER = '''#!/usr/bin/env python3
+import json, os, socket, sys
+root = os.environ["HOME"]
+fds = {}
+for fd in os.listdir("/proc/self/fd"):
+    try: fds[fd] = os.readlink("/proc/self/fd/" + fd)
+    except OSError: pass   # the listing's own
+held = sys.stdin.buffer.read()
+offer = socket.socket(socket.AF_UNIX)
+offer.bind(root + "/clipboard.sock"); offer.listen()
+pid = os.fork()
+if pid:
+    with open(root + "/copied.json", "w") as f:
+        json.dump({"pid": pid, "args": sys.argv[1:], "fds": fds, "env": sorted(os.environ)}, f)
+    os._exit(0)
+while True:
+    peer, _ = offer.accept()
+    peer.sendall(held); peer.close()
+'''
+# a wl-copy that never ends, deaf to TERM
+HUNG = '#!/bin/sh\ntrap "" TERM\necho $$ > "$HOME/copy.new"; mv "$HOME/copy.new" "$HOME/copy.pid"\nwhile :; do sleep 1; done\n'
+# a provider started as its host starts it: at the head of a group of its own, the host's endpoints at 9 (Consent) and 8,
+# its lifetime pipe at 12, their names said; the pipe's other end stays open, as its end is the host's
+HOSTED = '''import os, sys
+end, host = os.pipe()
+os.set_inheritable(host, True)
+for fd, name in ((8, "SPARK_SHELL_AUTH_AGENT_FD"), (12, "SPARK_SHELL_LIFETIME_FD")):
+    os.dup2(end, fd); os.environ[name] = str(fd)
+os.setpgid(0, 0)
+os.execvp(sys.argv[1], sys.argv[1:])
+'''
 
 
 class System(hc.Pages):
@@ -72,6 +110,163 @@ class System(hc.Pages):
         out = (self.root / "copied").read_text()
         for word in ("spark-shell", "version", "hardware", "operating system", "desktop", "spark-dialog", "Fixture Linux"):
             self.assertIn(word, out)
+
+    # --- the clipboard
+    def wl_copy(self, text):
+        copy = self.root / "bin/wl-copy"
+        copy.write_text(text)
+        copy.chmod(0o755)
+
+    def copied_before(self):
+        """The clipboard with "earlier" on it, put there by another program."""
+        self.wl_copy(HOLDER)
+        subprocess.run([str(self.root / "bin/wl-copy")], input=b"earlier", env=self.env, check=True, timeout=30)
+        self.copied()
+
+    def assert_not_copied(self, said):
+        """SAID is a failure, and what was on the clipboard before is still there."""
+        self.assertTrue(said["isError"], said)
+        self.assertNotIn("details copied", json.dumps(said))
+        self.assertEqual(self.paste(), b"earlier")
+
+    def hosted(self, **env):
+        return Provider([sys.executable, "-c", HOSTED, "sh", str(REPO / "spark-shell"), "provide", "system"], {**self.env, **env})
+
+    def end_group(self, pid):
+        """The group of PID ended as a client that closes ends it: TERM, then KILL."""
+        for sign in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.killpg(pid, sign)
+            except ProcessLookupError:
+                return
+            time.sleep(0.5)
+
+    def copied(self):
+        """How the holder was started; it is ended with the case."""
+        said = json.loads((self.root / "copied.json").read_text())
+        self.addCleanup(self.end, said["pid"])
+        return said
+
+    def end(self, pid):
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+    def paste(self):
+        with socket.socket(socket.AF_UNIX) as peer:
+            peer.settimeout(5)
+            try:
+                peer.connect(str(self.root / "clipboard.sock"))
+            except ConnectionRefusedError:
+                self.fail("nothing holds what was copied")
+            with peer.makefile("rb") as offered:
+                return offered.read()
+
+    def hung_copy(self):
+        """The pid of the wl-copy that never ends, once it runs."""
+        kept, until = self.root / "copy.pid", time.monotonic() + 30
+        while not kept.exists() and time.monotonic() < until:
+            time.sleep(0.02)
+        pid = int(kept.read_text())
+        self.addCleanup(self.end, pid)
+        return pid
+
+    def assert_ended(self, pid):
+        until = time.monotonic() + 5
+        while time.monotonic() < until:
+            try:
+                if Path("/proc/%d/stat" % pid).read_text().rsplit(") ", 1)[1][0] == "Z":
+                    return
+            except (FileNotFoundError, ProcessLookupError):
+                return
+            time.sleep(0.02)
+        self.fail("the copy still runs")
+
+    @unittest.skipUnless(Path("/proc/self/fd").exists(), "what a holder holds is read by /proc, Linux's")
+    def test_copied_details_outlive_the_provider_and_hold_nothing_of_its_host_s(self):
+        self.wl_copy(HOLDER)
+        with self.hosted() as p:
+            said = p.call("system_copy_details")
+            holder = self.copied()
+            self.assertEqual(said["structuredContent"]["receipt"], "details copied", said)
+            before = self.paste()
+            self.assertIn(b"Fixture Linux", before)
+            self.end_group(p.p.pid)
+            self.assertEqual(p.p.stdout.read(), "", "the provider's output ends with it")
+            self.assertEqual(self.paste(), before)
+        self.assertEqual(sorted(holder["fds"]), ["0", "1", "2"], holder["fds"])
+        self.assertEqual([n for n in holder["env"] if n.endswith("_FD") and n.startswith("SPARK_SHELL_")], [])
+
+    @unittest.skipUnless(Path("/proc/self/fd").exists(), "what a holder holds is read by /proc, Linux's")
+    def test_a_copied_picture_and_color_outlive_the_shell_that_copied_them(self):
+        self.wl_copy(HOLDER)
+        run = '. "$REPO/src/core.sh"; . "$REPO/src/compositor.sh"; wm_copy "$@"; echo "status $?"; sleep 60'
+        for args, what in ((["--type", "image/png"], b"\x89PNG\r\n\x1a\n" + bytes(range(256)) * 1024), ([], b"#8caaee")):
+            with self.subTest(args=args):
+                (self.root / "clipboard.sock").unlink(missing_ok=True)
+                (self.root / "what").write_bytes(what)
+                with open(self.root / "what", "rb") as given:
+                    shell = subprocess.Popen(["sh", "-c", run, "copy", *args], env={**self.env, "REPO": str(REPO)}, stdin=given,
+                                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
+                self.assertEqual(shell.stdout.readline(), b"status 0\n")
+                holder = self.copied()
+                self.end_group(shell.pid)
+                self.assertEqual(shell.communicate(timeout=5)[0], b"")
+                self.assertEqual(holder["args"], args)
+                self.assertEqual(self.paste(), what)
+
+    def test_a_copy_that_fails_is_said_with_its_status(self):
+        self.copied_before()
+        self.wl_copy("#!/bin/sh\ncat >/dev/null; exit 7\n")
+        with self.hosted() as p:
+            said = p.call("system_copy_details")
+        self.assert_not_copied(said)
+        self.assertIn("cannot copy: the clipboard did not take it", json.dumps(said))
+        run = '. "$REPO/src/core.sh"; . "$REPO/src/compositor.sh"; wm_copy </dev/null'
+        self.assertEqual(subprocess.run(["sh", "-c", run], env={**self.env, "REPO": str(REPO)}, timeout=30).returncode, 7)
+
+    def test_a_copy_with_no_wl_copy_says_so(self):
+        self.copied_before()
+        tools = self.root / "tools"   # this machine's, wl-copy left out
+        tools.mkdir()
+        for folder in self.env["PATH"].split(":"):
+            for tool in Path(folder).iterdir() if Path(folder).is_dir() else ():
+                if tool.name != "wl-copy" and not (tools / tool.name).is_symlink():
+                    (tools / tool.name).symlink_to(tool)
+        with self.hosted(PATH=str(tools)) as p:
+            said = p.call("system_copy_details")
+        self.assert_not_copied(said)
+        self.assertIn("cannot copy: wl-copy is not installed", json.dumps(said))
+
+    @unittest.skipUnless(Path("/proc/self/stat").exists(), "whether the copy still runs is read by /proc, Linux's")
+    def test_a_copy_that_hangs_is_unconfirmed_and_ended(self):
+        self.copied_before()
+        self.wl_copy(HUNG)
+        with self.hosted(SPARK_SHELL_CALL_TIMEOUT="5") as p:
+            said = p.call("system_copy_details")
+            self.assertEqual(said["structuredContent"]["status"], "unconfirmed", said)
+            self.assert_ended(self.hung_copy())
+            self.assert_not_copied(said)
+
+    @unittest.skipUnless(Path("/proc/self/stat").exists(), "whether the copy still runs is read by /proc, Linux's")
+    def test_a_call_stopped_before_the_copy_is_done_ends_the_copy(self):
+        self.copied_before()
+        self.wl_copy(HUNG)
+        for how in ("cancelled", "the provider's group ended"):
+            with self.subTest(how=how), self.hosted() as p:
+                (self.root / "copy.pid").unlink(missing_ok=True)
+                p.n += 1
+                p.p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": p.n, "method": "tools/call", "params": {"name": "system_copy_details", "arguments": {}}}) + "\n")
+                p.p.stdin.flush()
+                pid = self.hung_copy()
+                if how == "cancelled":
+                    p.p.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": p.n}}) + "\n")
+                    p.ask("ping")
+                else:
+                    self.end_group(p.p.pid)
+                self.assert_ended(pid)
+                self.assertEqual(self.paste(), b"earlier")
 
     # --- system
     def test_system_is_four_rows_and_about_with_no_lines(self):
