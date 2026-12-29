@@ -4155,6 +4155,28 @@ else: (home/'recovered').touch()
                     if stop == 'cancel':   # room for the native work to start before the limit, as measured here
                         limit = min(20, max(2, int(started * 4) + 1))
 
+    def test_a_stop_never_kills_a_number_another_process_has_by_then(self):
+        # The worker may be reaped between the TERM and the KILL. Its number, taken again, shows as another birth.
+        script = '''set -eu
+REPO=$1; TMP=$HOME; PROVIDE_SECTIONS=notes
+. "$REPO/src/store.sh"
+. "$REPO/src/mcp.sh"
+proc_born() { cat "$HOME/born"; }
+sleep() { echo "$BORN_LATER" > "$HOME/born"; }
+echo first > "$HOME/born"
+( trap '' TERM; : > "$HOME/ready"; exec sleep 30 ) & held=$!
+while [ ! -e "$HOME/ready" ]; do :; done
+provide_stop_worker "$held"
+if proc_ended "$held"; then echo ended; else echo spared; fi
+kill -KILL "$held" 2>/dev/null || :
+'''
+        for later, said in (('first', 'ended'), ('another', 'spared')):
+            with self.subTest(later=later):
+                (self.home / 'ready').unlink(missing_ok=True)
+                got = subprocess.run(['sh', '-c', script, 'stop', str(REPO)], env=dict(self.env, BORN_LATER=later), text=True,
+                    stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
+                self.assertEqual((got.returncode, got.stdout.strip()), (0, said), got.stderr)
+
 
 def archive_engine():
     spec = importlib.util.spec_from_file_location("archive", REPO / "lib/archive.py")
