@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.248
 
 - In Home and every menu, either the search or one row has the focus, and
   the hint says which. Down or Enter goes from the empty search to the
