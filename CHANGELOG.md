@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Stopping an action now also stops the programs it started on Linux
+  systems that do not list a process's children. Before, a change such
+  as the volume could still land after the action was cancelled.
+
 ## v0.247
 
 - Changing the workspace count waits for the bar to restart. If the bar
