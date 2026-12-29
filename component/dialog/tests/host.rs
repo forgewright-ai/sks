@@ -3415,6 +3415,7 @@ fn a_search_opens_the_rows_it_found() {
     );
     assert!(pump(&mut app, &rx, |a| a.folder.as_ref().is_some_and(|(_, _, r)| r.title == "find notes")));
     assert_eq!(tool_calls(&calls)[0]["name"], "files_find");
+    app.down();
     app.left();
     assert!(
         matches!(&app.view, View::Folder(0, u) if u.ends_with("aG9tZQ")),

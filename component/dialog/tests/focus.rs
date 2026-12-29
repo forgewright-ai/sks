@@ -1,6 +1,7 @@
 // One focus at any moment: the search or one row. What a frame paints, what the keys do and what the key row says agree.
 mod common;
 use common::*;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use serde_json::json;
 use spark_dialog::app::{App, Config, Helper, HintKey, Item, Mode, Provider, Talk, View, DESTS};
 use spark_dialog::draw::Step;
@@ -397,4 +398,248 @@ fn the_wheel_scrolls_the_list_under_the_search() {
 #[test]
 fn the_key_row_says_what_has_the_focus() {
     focus_is_said_in_the_language();
+}
+
+/// A key of the keyboard as main.rs takes it: pressed, held (its repeats) or let go.
+fn key(a: &mut App, code: KeyCode, kind: KeyEventKind) {
+    let k = KeyEvent::new_with_kind(code, KeyModifiers::NONE, kind);
+    if !a.takes(&k) {
+        return;
+    }
+    match (a.cfg.keys.action(k), code) {
+        (Some(action), _) => a.hint_key(action),
+        (None, KeyCode::Char(c)) => a.text_key(c),
+        _ => {}
+    }
+}
+
+fn press(a: &mut App, code: KeyCode) {
+    key(a, code, KeyEventKind::Press);
+    key(a, code, KeyEventKind::Release);
+}
+
+fn hold(a: &mut App, code: KeyCode, repeats: usize) {
+    key(a, code, KeyEventKind::Press);
+    for _ in 0..repeats {
+        focus(a);
+        key(a, code, KeyEventKind::Repeat);
+    }
+}
+
+/// A nested menu with its rows in, the search focused.
+fn nested(names: &[&str]) -> App {
+    let mut a = page(&["alpha", "beta"]);
+    press(&mut a, KeyCode::Down);
+    press(&mut a, KeyCode::Enter);
+    refresh(&mut a, names);
+    a
+}
+
+#[test]
+fn space_flips_no_switch_that_took_the_focused_ones_place() {
+    let switches = |names: &[&str]| {
+        let one = |n: &&str| {
+            json!({"id": format!("notes:{n}"), "text": n, "switch": {"on": false,
+                "turn_on": {"name": "notes_set", "arguments": {"on": "yes"}}, "turn_off": {"name": "notes_set", "arguments": {"on": "no"}}}})
+        };
+        json!({"title": "notes", "rows": names.iter().map(one).collect::<Vec<_>>()})
+    };
+    for bound in [true, false] {
+        let mut a = window(View::Section(0), vec![provider("notes", &switches(&["one", "two"]))]);
+        press(&mut a, KeyCode::Down);
+        assert_eq!(focus(&mut a), row("one"));
+        a.providers[0].rows = model::rows(&switches(&["two"]).to_string()).unwrap();
+        let space = |a: &mut App| if bound { press(a, KeyCode::Char(' ')) } else { a.typed(' ') };
+        space(&mut a);
+        assert!(a.reply.is_none(), "{:?}", a.reply);
+        assert_eq!(focus(&mut a), row("two"));
+        space(&mut a);
+        assert!(a.reply.is_some(), "seen, it is the one flipped (no provider runs here, and the reply says so)");
+    }
+}
+
+/// The rows of the page shown read again.
+fn refresh(a: &mut App, names: &[&str]) {
+    let fresh = model::rows(&rows(names).to_string()).unwrap();
+    match a.view.clone() {
+        View::Folder(p, uri) => a.folder = Some((p, uri, fresh)),
+        _ => a.providers[0].rows = fresh,
+    }
+}
+
+type Menu<'a> = (&'a str, &'a dyn Fn(&[&str]) -> App);
+const MENUS: [Menu; 2] = [("a menu", &page), ("a menu under it", &nested)];
+
+#[test]
+fn a_refresh_keeps_the_focus_on_the_same_row_wherever_it_moves() {
+    let changes: [(&str, &[&str]); 3] = [
+        ("inserted above", &["new", "one", "two", "three"]),
+        ("removed above", &["two", "three"]),
+        ("reordered", &["three", "one", "two"]),
+    ];
+    for (menu, open) in MENUS {
+        for (what, names) in changes {
+            for framed in [true, false] {
+                let mut a = open(&["one", "two", "three"]);
+                press(&mut a, KeyCode::Down);
+                press(&mut a, KeyCode::Down);
+                assert_eq!(focus(&mut a), row("two"));
+                refresh(&mut a, names);
+                if framed {
+                    assert_eq!(focus(&mut a), row("two"), "{menu}: {what}");
+                }
+                press(&mut a, KeyCode::Enter);
+                assert_eq!(
+                    a.view,
+                    View::Folder(0, "spark-shell://notes/rows/two".into()),
+                    "{menu}: {what}, a frame between: {framed}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_row_that_takes_the_focused_ones_place_is_shown_before_enter_opens_it() {
+    for (menu, open) in MENUS {
+        for (names, next) in [(["one", "three"].as_slice(), "three"), (&["one"], "one")] {
+            let mut a = open(&["one", "two", "three"]);
+            press(&mut a, KeyCode::Down);
+            press(&mut a, KeyCode::Down);
+            assert_eq!(focus(&mut a), row("two"));
+            refresh(&mut a, names);
+            let view = a.view.clone();
+            press(&mut a, KeyCode::Enter);
+            assert_eq!((a.view.clone(), focus(&mut a)), (view, row(next)), "{menu}: Enter opens nothing");
+            press(&mut a, KeyCode::Enter);
+            assert_eq!(a.view, View::Folder(0, format!("spark-shell://notes/rows/{next}")), "{menu}: seen, it opens");
+        }
+    }
+}
+
+#[test]
+fn a_list_read_again_and_empty_for_a_moment_keeps_the_focused_row() {
+    let mut a = nested(&["one", "two", "three"]);
+    press(&mut a, KeyCode::Down);
+    press(&mut a, KeyCode::Down);
+    focus(&mut a);
+    refresh(&mut a, &[]);
+    paint(&mut a, &[], 600.0, 834.0);
+    refresh(&mut a, &["new", "one", "two"]);
+    assert_eq!(focus(&mut a), row("two"));
+}
+
+#[test]
+fn the_gallery_read_again_keeps_the_focused_work() {
+    let mut a = gallery();
+    press(&mut a, KeyCode::Down);
+    press(&mut a, KeyCode::Down);
+    let Focus::Row(work) = focus(&mut a) else { panic!("a work has the focus") };
+    let (_, _, fresh) = a.folder.as_mut().unwrap();
+    let at = fresh.rows.iter().position(|r| r.text == work).unwrap();
+    let other = (0..fresh.rows.len())
+        .rfind(|n| *n != at && fresh.rows[*n].group == fresh.rows[at].group)
+        .unwrap();
+    fresh.rows.swap(at, other);
+    assert_eq!(focus(&mut a), row(&work));
+    a.folder.as_mut().unwrap().2.rows.retain(|r| r.text != work);
+    let before = (a.view.clone(), a.jobs.len());
+    press(&mut a, KeyCode::Enter);
+    assert_eq!((a.view.clone(), a.jobs.len()), before, "a work gone: Enter opens and applies nothing");
+    assert!(a.running.is_none() && a.queue.is_empty(), "{:?}", a.reply);
+    assert!(matches!(focus(&mut a), Focus::Row(_)));
+}
+
+#[test]
+fn homes_results_read_again_keep_the_focused_one() {
+    let mut a = home();
+    a.providers = vec![provider("notes", &rows(&["memo one", "memo two", "memo three"]))];
+    type_words(&mut a, "memo");
+    press(&mut a, KeyCode::Down);
+    press(&mut a, KeyCode::Down);
+    let was = focus(&mut a);
+    let Focus::Row(name) = &was else { panic!("a result has the focus") };
+    let mut names = vec!["memo new", "memo one", "memo two", "memo three"];
+    names.retain(|n| n != name);
+    names.push(name);
+    a.providers[0].rows = model::rows(&rows(&names).to_string()).unwrap();
+    assert_eq!(focus(&mut a), was);
+    names.pop();
+    a.providers[0].rows = model::rows(&rows(&names).to_string()).unwrap();
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(a.view, View::Home, "gone: Enter opens nothing");
+}
+
+#[test]
+fn left_right_and_space_in_an_empty_nested_search_stay_in_it() {
+    let mut a = nested(&["one", "two"]);
+    let view = a.view.clone();
+    for code in [KeyCode::Left, KeyCode::Right, KeyCode::Left] {
+        press(&mut a, code);
+        assert_eq!((a.view.clone(), focus(&mut a)), (view.clone(), Focus::Search), "{code:?}");
+        assert!(a.reply.is_none(), "{code:?}: {:?}", a.reply);
+    }
+    let hints = a.key_places(1).unwrap();
+    let left = |p: &spark_dialog::key_row::Place| p.live && p.actions.contains(&HintKey::Left);
+    assert!(![&hints.esc, &hints.enter, &hints.third, &hints.actions].into_iter().any(left), "{hints:?}");
+    press(&mut a, KeyCode::Char(' '));
+    assert_eq!((a.view.clone(), focus(&mut a), a.input.as_str()), (view, Focus::Search, " "));
+    press(&mut a, KeyCode::Backspace);
+    // on a row Left is still the way back, and Esc is from the search
+    press(&mut a, KeyCode::Down);
+    press(&mut a, KeyCode::Left);
+    assert_eq!(a.view, View::Section(0));
+    let mut a = nested(&["one", "two"]);
+    press(&mut a, KeyCode::Esc);
+    assert_eq!(a.view, View::Section(0));
+}
+
+#[test]
+fn a_held_enter_moves_the_focus_once_and_opens_nothing() {
+    let mut a = home();
+    hold(&mut a, KeyCode::Enter, 5);
+    assert_eq!((a.view.clone(), focus(&mut a)), (View::Home, row("apps")));
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(a.view, View::Apps, "a press of its own opens it");
+    // the Enter that opens a menu goes no further into it
+    let mut a = page(&["alpha", "beta"]);
+    press(&mut a, KeyCode::Down);
+    key(&mut a, KeyCode::Enter, KeyEventKind::Press);
+    refresh(&mut a, &["one", "two"]);
+    let view = a.view.clone();
+    for _ in 0..5 {
+        key(&mut a, KeyCode::Enter, KeyEventKind::Repeat);
+        assert_eq!((a.view.clone(), focus(&mut a)), (view.clone(), Focus::Search));
+    }
+    // a named result that another replaced: the press shows it, its repeats do not open it
+    let mut a = page(&["memo one", "other"]);
+    type_words(&mut a, "memo");
+    focus(&mut a);
+    refresh(&mut a, &["memo two", "other"]);
+    hold(&mut a, KeyCode::Enter, 5);
+    assert_eq!((a.view.clone(), focus(&mut a)), (View::Section(0), row("memo two")));
+}
+
+#[test]
+fn a_held_down_then_enter_opens_the_row_it_reached_once() {
+    let mut a = page(&["alpha", "beta", "gamma"]);
+    hold(&mut a, KeyCode::Down, 1);
+    assert_eq!(focus(&mut a), row("beta"));
+    hold(&mut a, KeyCode::Enter, 3);
+    assert_eq!(a.view, View::Folder(0, "spark-shell://notes/rows/beta".into()));
+    refresh(&mut a, &["one"]);
+    key(&mut a, KeyCode::Enter, KeyEventKind::Repeat);
+    assert_eq!(focus(&mut a), Focus::Search);
+}
+
+#[test]
+fn the_keypads_enter_moves_the_focus_and_the_next_opens() {
+    use spark_dialog::keypad::Press;
+    let mut a = home();
+    a.finger = true;
+    a.focus_prompt();
+    a.pad_press(Press::Enter);
+    assert_eq!((a.view.clone(), focus(&mut a)), (View::Home, row("apps")));
+    a.pad_press(Press::Enter);
+    assert_eq!(a.view, View::Apps);
 }

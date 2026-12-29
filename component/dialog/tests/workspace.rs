@@ -236,6 +236,7 @@ fn a_heading_is_the_filter_and_esc_shows_all() {
     app.apps_heading("layouts");
     assert_eq!(app.subtitle(), "4 windows", "a click on the heading shown alone widens it");
     app.apps_heading(TWO);
+    app.down();
     app.left();
     assert_eq!(app.subtitle(), "4 windows", "Left is a door of the same step");
     app.escape();

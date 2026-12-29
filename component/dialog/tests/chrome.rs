@@ -790,7 +790,7 @@ fn the_home_is_nine_lowercase_places_in_three_groups_that_breathe_when_the_windo
 
 #[test]
 fn back_has_more_doors_than_its_chip() {
-    // the dialog design notes (v0.124.3): with nothing typed, Left and Backspace go back a level, and the header's place
+    // the dialog design notes (v0.124.3): Left on a row and Backspace with nothing typed go back a level, and the header's place
     // name is a target for a click; none of them closes the dialog from home
     let t0 = std::time::Instant::now();
     let mut app = home();
@@ -801,6 +801,9 @@ fn back_has_more_doors_than_its_chip() {
     app.clicked(0, t0);
     assert_eq!(app.view, View::Apps);
     assert!(app.can_go_back());
+    app.left();
+    assert_eq!(app.view, View::Apps, "in the empty search Left has nothing to edit");
+    app.down();
     app.left();
     assert_eq!(app.view, View::Home, "Left goes back, as Right opens");
     app.clicked(0, t0 + std::time::Duration::from_secs(1)); // a click of its own: one close behind is a double click's

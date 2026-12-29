@@ -144,11 +144,12 @@ impl Default for Bindings {
 
 impl Bindings {
     /// Whether a terminal's key event counts: a release never does, and a key held counts once for copy, move and
-    /// trash, so holding F5, F6 or F8 walks down no folder; every other key repeats.
+    /// trash, so holding F5, F6 or F8 walks down no folder, and for Enter, so the press that moves the focus or opens a
+    /// page runs nothing there; every other key repeats.
     pub fn takes(&self, key: &KeyEvent) -> bool {
         match key.kind {
             KeyEventKind::Press => true,
-            KeyEventKind::Repeat => !matches!(self.action(*key), Some(HintKey::Copy | HintKey::Move | HintKey::Trash)),
+            KeyEventKind::Repeat => !matches!(self.action(*key), Some(HintKey::Copy | HintKey::Move | HintKey::Trash | HintKey::Enter)),
             KeyEventKind::Release => false,
         }
     }
@@ -384,7 +385,7 @@ mod tests {
     }
 
     #[test]
-    fn a_held_f5_f6_or_f8_counts_once_and_every_other_key_repeats() {
+    fn a_held_f5_f6_f8_or_enter_counts_once_and_every_other_key_repeats() {
         use ratatui::crossterm::event::KeyEventKind;
         let keys = Bindings::default();
         let held = |text: &str, kind: KeyEventKind| {
@@ -392,12 +393,12 @@ mod tests {
             k.kind = kind;
             keys.takes(&k)
         };
-        for key in ["F5", "F6", "F8"] {
+        for key in ["F5", "F6", "F8", "Enter"] {
             assert!(held(key, KeyEventKind::Press), "{}", key);
-            assert!(!held(key, KeyEventKind::Repeat), "{} held walks down no folder", key);
+            assert!(!held(key, KeyEventKind::Repeat), "{} held counts once", key);
             assert!(!held(key, KeyEventKind::Release), "{}", key);
         }
-        for key in ["Down", "Up", "PageDown", "F2", "F7", "F9", "Backspace", "Enter", "x"] {
+        for key in ["Down", "Up", "PageDown", "F2", "F7", "F9", "Backspace", "x"] {
             assert!(held(key, KeyEventKind::Press), "{}", key);
             assert!(held(key, KeyEventKind::Repeat), "{} keeps repeating", key);
             assert!(!held(key, KeyEventKind::Release), "{}: a release is no key", key);

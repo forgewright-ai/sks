@@ -6,6 +6,10 @@
   the hint says which. Down or Enter goes from the empty search to the
   first row, and Up from the first row goes back with your words as they
   were. The wheel scrolls the list under the search.
+- A list that is read again keeps the focus on the same row, wherever it
+  moves. If the row is gone, you see the next one before Enter opens it.
+  A held Enter acts once, and Left in the empty search stays there: Esc
+  goes back.
 
 ## v0.247
 

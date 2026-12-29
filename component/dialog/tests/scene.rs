@@ -695,6 +695,7 @@ fn right_goes_in_a_level_and_left_goes_back_one() {
     a.down();
     a.right();
     assert_eq!(a.view, View::Apps, "Right on a place opens it");
+    a.down();
     a.left();
     assert_eq!(a.view, View::Home, "Left goes back a level");
     // an app lit in the list: Right shows its details, never opens the app; Left is the list again
@@ -728,7 +729,9 @@ fn right_goes_in_a_level_and_left_goes_back_one() {
     lit(&mut a, |x| matches!(x, spark_dialog::apps::Action::Technical(_)));
     a.right();
     assert_eq!(a.apps.page, Page::Technical("foot.desktop".into()), "technical details has an arrow: a level");
+    a.down();
     a.left();
+    a.down();
     a.left();
     assert!(a.apps.page == Page::List && !a.apps.pane, "two levels back: the list");
     // words typed: the arrows are the line's

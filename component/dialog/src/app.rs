@@ -1444,6 +1444,9 @@ pub struct App {
     /// The result the words name, as the person knows it: by their own typing, or as the last frame said it. Enter at
     /// the line runs no other: one a later answer put in its place takes the light first.
     hinted: Option<String>,
+    /// The row with the keys as the person last put them on it or saw it: its page and whether
+    /// a file or a folder is picked there, its place and what it is.
+    focused: Option<(ClickPage, bool, usize, String)>,
     /// The dialog is drawn by the layout in pixels (scene.rs), in a window of its own: the lists are single
     /// spaced, since the layout spaces its rows itself; home keeps a row lit at the empty line; an app's details
     /// can stand beside the list. main.rs sets it.
@@ -1740,6 +1743,7 @@ impl App {
             question_back: None,
             list_keys: false,
             hinted: None,
+            focused: None,
             pixels: false,
             pane_fits: false,
             framed: false,
@@ -2405,10 +2409,7 @@ impl App {
                     key_settings_steps(&mut rows.rows, self.cfg.keys.label(HintKey::Open));
                     key_removals(&mut rows.rows, self.cfg.keys.label(HintKey::Delete));
                     // rows landing under a search move the list: the light follows the words, or the row a key lit (#339)
-                    let before = self.searching().then(|| self.picks().get(self.sel).cloned()).flatten().map(|it| {
-                        let key = self.prov_of(&it).zip(self.row_ref(&it).map(|r| r.id.clone()));
-                        (it, key)
-                    });
+                    let before = self.pick_key(self.sel).filter(|_| self.searching());
                     self.providers[idx].rows = rows;
                     self.hold_rows(idx);
                     self.providers[idx].ready = true;
@@ -2487,10 +2488,7 @@ impl App {
                 let Some(rows) = model::rows(text).filter(|_| text.len() <= mcp::RESOURCE_MAX) else {
                     return;
                 };
-                let before = self.picks().get(self.sel).cloned().map(|it| {
-                    let key = self.prov_of(&it).zip(self.row_ref(&it).map(|r| r.id.clone()));
-                    (it, key)
-                });
+                let before = self.pick_key(self.sel);
                 if self.hits_for != words {
                     self.hits.clear();
                     self.hits_for = words;
@@ -4443,10 +4441,7 @@ impl App {
         found.sort_by(|a, b| b.0.total_cmp(&a.0));
         self.section_first(&mut found);
         found.truncate(semantic::TOP);
-        let before = self.picks().get(self.sel).cloned().map(|it| {
-            let key = self.prov_of(&it).zip(self.row_ref(&it).map(|r| r.id.clone()));
-            (it, key)
-        });
+        let before = self.pick_key(self.sel);
         self.meaning_anchors = found.iter().map(|(_, _, a)| a.clone()).collect();
         self.meaning = Some((words, found.into_iter().map(|(s, it, _)| (s, it)).collect()));
         if self.in_list {
@@ -4490,7 +4485,7 @@ impl App {
     /// The list changed under the light, a provider's finds having come in (#169): where the words chose the row, it
     /// is the one they name best now; where a key chose it, it stays on that row, wherever it moved, and a row that is
     /// gone gives the keys back to the line: Enter runs no row that slid into its place.
-    fn relight(&mut self, before: Option<(Item, Option<(usize, String)>)>) {
+    fn relight(&mut self, before: Option<String>) {
         if !self.in_list {
             return;
         }
@@ -4500,19 +4495,54 @@ impl App {
             // names its best match when no row is named by them (v0.130)
             return self.hint_words();
         }
-        let Some((it, key)) = before else { return };
-        let picks = self.picks();
-        let at = picks.iter().position(|x| match &key {
-            Some((p, id)) => self.prov_of(x) == Some(*p) && self.row_ref(x).is_some_and(|r| &r.id == id),
-            None => *x == it,
-        });
-        match at {
+        let Some(key) = before else { return };
+        match self.pick_of(&key) {
             Some(i) => self.sel = i,
             None => {
-                self.hinted = Some(key.map_or_else(|| format!("{it:?}"), |(_, id)| id));
+                self.hinted = Some(key);
                 self.focus_line();
             }
         }
+    }
+
+    /// The pick that is `key` (pick_key), the nearest to the light where a list shows it twice.
+    fn pick_of(&self, key: &str) -> Option<usize> {
+        let same = |n: &usize| self.pick_key(*n).as_deref() == Some(key);
+        (0..self.picks().len()).filter(same).min_by_key(|n| n.abs_diff(self.sel))
+    }
+
+    /// The rows may have been read again under the row with the keys: the keys stay on it, wherever it moved. False
+    /// where it is gone and another stands in its place, which the next frame shows before a key acts on it.
+    fn hold_focus(&mut self) -> bool {
+        let Some((page, picks, at, key)) = self.focused.clone().filter(|_| self.list_focus()) else {
+            return true;
+        };
+        if self.mode != Mode::Normal || at != self.sel || page != self.click_page() || picks != self.picks_a_file() {
+            return true; // a key or a page moved it since
+        }
+        if let Some(n) = self.pick_of(&key) {
+            self.sel = n;
+            return true;
+        }
+        let rows = self.picks().len();
+        if rows > 0 {
+            self.sel = self.sel.min(rows - 1);
+        }
+        // the row a value was changed on, its id another since, is no other row
+        self.keep_lit.is_some() && self.pick_key(self.sel) == self.keep_lit
+    }
+
+    /// The row with the keys now, as hold_focus knows it again. A list with no rows yet keeps the last one.
+    fn note_focus(&mut self) {
+        if !self.list_focus() {
+            self.focused = None;
+        } else if let Some(key) = self.pick_key(self.sel) {
+            self.focused = Some((self.click_page(), self.picks_a_file(), self.sel, key));
+        }
+    }
+
+    fn picks_a_file(&self) -> bool {
+        self.picking.is_some() || self.attaching.is_some()
     }
 
     /// The list is what a search from Home found: the groups, or the rest of one kind (#169).
@@ -4821,9 +4851,11 @@ impl App {
         line.then(|| self.pick_key(self.sel)).flatten()
     }
 
-    /// A frame is about to say what the words name (main.rs calls it before each): that is the result Enter runs. Rows
-    /// that changed under the words are matched again first.
+    /// A frame is about to say what the words name, or which row has the keys (main.rs calls it before each): that is
+    /// what Enter runs. Rows that changed under either are matched again first.
     pub fn say_hint(&mut self) {
+        self.hold_focus();
+        self.note_focus();
         if self.mode != Mode::Normal || self.input.is_empty() || self.list_focus() {
             return;
         }
@@ -5325,6 +5357,9 @@ impl App {
         // Space with the keys on the list, or in a preview: back from it, a switch, a check (#120, #163)
         let listed = self.list_focus() || self.preview_key();
         if c == ' ' && listed && self.mode == Mode::Normal && self.pending.is_none() {
+            if !self.hold_focus() {
+                return self.note_focus();
+            }
             if self.view == View::Preview {
                 // a sound or a video: Space plays and pauses, as a player's does (#151); else back to the list
                 if self.preview_plays() {
@@ -6006,8 +6041,9 @@ impl App {
         if self.map_walk(false) || self.step_value(false) {
             return;
         }
-        // nothing typed, outside the Calendar: Left goes back a level (the dialog design notes)
-        if !self.is_calendar() && self.can_go_back() {
+        // on a row, outside the Calendar: Left goes back a level (the dialog design notes). In the search it edits, and
+        // an empty one has nothing to edit: Esc is the way back
+        if !self.is_calendar() && !self.line_focus() && self.can_go_back() {
             return self.back_key();
         }
         if self.input.is_empty() && (!self.in_list || self.is_calendar()) {
@@ -9599,6 +9635,7 @@ impl App {
         self.keep_lit = None;
         self.list_keys = true;
         self.chip_focus = None; // a control that had the keys lets them go
+        self.note_focus();
     }
 
     /// A click or a tap on row `n` (the click rule, the dialog design notes): a menu's row acts at once; an object's row
@@ -10323,6 +10360,17 @@ impl App {
         if self.row_key_typed(key) {
             return;
         }
+        let moves = matches!(
+            key,
+            HintKey::Up | HintKey::Down | HintKey::PageUp | HintKey::PageDown | HintKey::Start | HintKey::End | HintKey::Escape | HintKey::Quit
+        );
+        if self.hold_focus() || moves {
+            self.key_acts(key);
+        }
+        self.note_focus();
+    }
+
+    fn key_acts(&mut self, key: HintKey) {
         match key {
             // a control holds the keys over a list with details beside it: the list behind it stands still
             HintKey::Up | HintKey::Down | HintKey::PageUp | HintKey::PageDown | HintKey::Start | HintKey::End if self.in_list && self.chip_focus.is_some() => {}

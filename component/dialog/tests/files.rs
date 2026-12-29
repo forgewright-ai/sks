@@ -2552,6 +2552,7 @@ fn right_goes_in_a_level_left_goes_back_one_and_tab_changes_the_pane() {
     assert!(app.files.other.is_none());
     // Left goes back a level: the folder it came from, its row lit as it was
     at(&mut app, DOCS, docs_rows());
+    app.down();
     app.left();
     assert!(matches!(&app.view, View::Folder(_, u) if u == HOME), "Left went back: {:?}", app.view);
     app.folder = Some((0, HOME.into(), model::rows(&home_rows().to_string()).unwrap()));
@@ -2573,6 +2574,7 @@ fn right_goes_in_a_level_left_goes_back_one_and_tab_changes_the_pane() {
     assert!(matches!(&app.view, View::Folder(_, u) if u == DOCS) && app.files.page == Page::List);
     // from the place's first folder Left goes back to where files was opened from
     let mut app = files_app();
+    app.down();
     app.left();
     assert_eq!(app.view, View::Home, "Left is back in files as everywhere");
     // Ctrl+Tab opens the second pane at the right on the same folder, and the bar goes to it
@@ -4379,7 +4381,10 @@ fn every_way_back_to_a_folder_hands_the_list_the_keys_on_the_folder_you_came_fro
                 light_row(&mut app, "..");
                 app.enter();
             }
-            "left" => app.left(),
+            "left" => {
+                app.down();
+                app.left();
+            }
             "arrow" => app.back_key(),  // the back arrow by the crumbs
             _ => app.files_go_to(HOME), // the crumb of your home
         }
