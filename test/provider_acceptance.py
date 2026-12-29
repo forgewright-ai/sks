@@ -3,6 +3,7 @@
 import atexit
 import datetime as dt
 from concurrent.futures import ThreadPoolExecutor
+import fcntl
 import importlib.util
 from itertools import product
 import json
@@ -2792,6 +2793,27 @@ cmd_dialog "$2"
                 path.write_text('#!/bin/sh\nexit 127\n')
                 path.chmod(0o700)
 
+    def without_child_lists(self):
+        """The program as on a kernel built without /proc/PID/task/TID/children: a tree of links whose store looks
+        for a list no kernel has."""
+        tree = self.home / 'no-child-lists'
+        (tree / 'src').mkdir(parents=True)
+        for entry in REPO.iterdir():
+            if entry.name not in ('.git', 'src', 'spark-shell'):
+                (tree / entry.name).symlink_to(entry)
+        for entry in (REPO / 'src').iterdir():
+            if entry.name != 'store.sh':
+                (tree / 'src' / entry.name).symlink_to(entry)
+        store = (REPO / 'src/store.sh').read_text()
+        self.assertEqual(store.count('/task/*/children'), 1, "the kernel's lists are not read as this fixture replaces them")
+        (tree / 'src/store.sh').write_text(store.replace('/task/*/children', '/task/*/no-such-list'))
+        shutil.copy2(PROGRAM, tree / 'spark-shell')   # the program resolves a link to itself
+        return tree / 'spark-shell'
+
+    def programs(self):
+        """The program with the kernel's lists of children, and without them where /proc is."""
+        return [PROGRAM] + ([self.without_child_lists()] if sys.platform.startswith('linux') else [])
+
     def test_undo_journals_never_grant_authority_and_validate_the_whole_plan(self):
         notes = self.home / "notes"
         notes.mkdir()
@@ -2990,10 +3012,10 @@ al_write 1
         journal = self.home / "state/spark-shell/panel/undo"
         journal.parent.mkdir(parents=True, exist_ok=True)
         marker = self.home / "worker.pid"
-        for argv in (["want","set output volume to 30 percent"], ["panel","undo","all"]):
+        for program, argv in product(self.programs(), (["want","set output volume to 30 percent"], ["panel","undo","all"])):
             marker.unlink(missing_ok=True)
             journal.write_text('@tool\t'+json.dumps({'name':'output_volume','arguments':{'volume':30}})+'\tundo\n')
-            process = subprocess.Popen([str(PROGRAM),*argv], env=self.env,
+            process = subprocess.Popen([str(program),*argv], env=self.env,
                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             try:
                 end = time.monotonic()+15
@@ -4010,6 +4032,128 @@ printf '%s\\0' "$_field1" "$_field2" "$_field3" "$_field4" "$_field5"
                     reader.join(timeout=2)
                     process.stdout.close()
                     process.stderr.close()
+
+    def held_change(self):
+        """A volume change whose native work waits for the fixture's barrier: started by a thread of the native client,
+        and deaf to TERM and HUP, so only the end of the call's own process tree ends it. Beside it a recovery in a
+        session of its own, as the display's timer is, which outlives the call."""
+        state = self.sound_fixture()
+        native = self.home / 'native.py'
+        native.write_text("""import json,os,pathlib,signal,sys,time
+for number in (signal.SIGHUP, signal.SIGTERM): signal.signal(number, signal.SIG_IGN)
+home = pathlib.Path(os.environ['HOME']); role = sys.argv[1]
+(home/(role+'.new')).write_text(str(os.getpid())); os.replace(home/(role+'.new'), home/(role+'.pid'))
+end = time.monotonic()+60
+while not (home/'barrier').exists():
+    if time.monotonic() > end: sys.exit(1)
+    time.sleep(.02)
+if role == 'change': (home/'sound.json').write_text(json.dumps({'level':30,'muted':False}))
+else: (home/'recovered').touch()
+""")
+        client = self.home / 'bin/wpctl'
+        code = client.read_text()
+        held = " if s.get('fail'): sys.exit(1)"
+        self.assertEqual(code.count(held), 1)
+        client.write_text(code.replace(held, """ if s.get('hold'):
+  import subprocess,threading
+  def work():
+   subprocess.Popen([sys.executable,str(p.parent/'native.py'),'recovery'],start_new_session=True)
+   subprocess.run([sys.executable,str(p.parent/'native.py'),'change'])
+  worker=threading.Thread(target=work); worker.start(); worker.join(); sys.exit(0)
+""" + held))
+        return state
+
+    def stop_held_change(self, state, program, stop, limit):
+        """One held change stopped by STOP; the seconds its native work took to start."""
+        for name in ('barrier', 'recovered', 'change.pid', 'recovery.pid'):
+            (self.home / name).unlink(missing_ok=True)
+        state.write_text(json.dumps({'level':70,'muted':False,'hold':True}))
+        portable = self.home / 'bin/python3'   # the input's reader without Python
+        portable.unlink(missing_ok=True)
+        if stop == 'portable cancel':
+            portable.write_text('#!/bin/sh\ncase "$*" in *authorization.py*available*) exit 1;; esac\nexec ' + sys.executable + ' "$@"\n')
+            portable.chmod(0o700)
+        env = dict(self.env, SPARK_SHELL_CALL_TIMEOUT=str(limit if stop == 'timeout' else 60))
+        argv = [str(self.home / 'bin/sh'), str(program), 'provide', 'output']
+        ends = os.pipe() if stop == 'client death' else os.openpty() if stop == 'terminal exit' else ()
+        passed = ()
+        if stop == 'client death':   # the host's lifetime pipe, as lib/authorization.py hands it on
+            ends = (fcntl.fcntl(ends[0], fcntl.F_DUPFD_CLOEXEC, 10), ends[1], ends[0])
+            env['SPARK_SHELL_LIFETIME_FD'] = str(ends[0]); passed = (ends[0],)
+        if stop == 'terminal exit':
+            passed = (ends[1],)
+            argv = [sys.executable, '-c', 'import fcntl,os,sys,termios; os.setsid(); fcntl.ioctl(int(sys.argv[1]),termios.TIOCSCTTY,0); os.execv(sys.argv[2],sys.argv[2:])', str(ends[1]), *argv]
+        process = subprocess.Popen(argv, env=env, pass_fds=passed, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        held = {'client death': 1, 'terminal exit': 0}.get(stop)   # the end only the client, or the terminal, holds
+        for index, descriptor in enumerate(ends):
+            if index != held:
+                os.close(descriptor)
+        messages = queue.Queue()
+        reader = threading.Thread(target=lambda: [messages.put(json.loads(line)) for line in process.stdout], daemon=True)
+        reader.start()
+        def send(*packets):
+            process.stdin.write(''.join(json.dumps(packet)+'\n' for packet in packets)); process.stdin.flush()
+        try:
+            send(rpc(0,'initialize',protocolVersion='2025-06-18',capabilities={},clientInfo={'name':'test','version':'0'}))
+            self.assertEqual(messages.get(timeout=20)['id'], 0)
+            called = time.monotonic()
+            send({'jsonrpc':'2.0','method':'notifications/initialized'}, call(1,'output_volume',volume=30))
+            while not all((self.home / (role+'.pid')).exists() for role in ('change', 'recovery')) and time.monotonic()-called < 30:
+                time.sleep(.02)
+            started = time.monotonic()-called
+            change, recovery = (int((self.home / (role+'.pid')).read_text()) for role in ('change', 'recovery'))
+            if stop in ('client death', 'terminal exit'):
+                if stop == 'client death':
+                    process.stdin.close()
+                os.close(ends[held]); held = None
+                self.assertNotEqual(process.wait(timeout=15), 0)
+            else:
+                if stop == 'timeout':
+                    self.assertEqual(messages.get(timeout=30)['result']['structuredContent']['status'], 'unconfirmed')
+                else:
+                    send({'jsonrpc':'2.0','method':'notifications/cancelled','params':{'requestId':1}})
+                send(rpc(2,'ping'))
+                self.assertEqual(messages.get(timeout=10)['id'], 2)
+            os.kill(recovery, 0)
+            (self.home / 'barrier').touch()
+            end = time.monotonic()+5
+            while not (self.home / 'recovered').exists() and time.monotonic() < end:
+                time.sleep(.02)
+            self.assertTrue((self.home / 'recovered').exists(), 'the detached recovery did not survive')
+            time.sleep(.1)   # a change let past the same barrier has landed too: it looks every 20 ms
+            self.assertEqual(json.loads(state.read_text())['level'], 70, 'the change landed after its call was stopped')
+            self.assert_stopped(change)
+            if process.poll() is None:
+                process.stdin.close()
+                self.assertEqual(process.wait(timeout=15), 0)
+            self.assert_stopped(recovery)
+            self.assertEqual(home_state(self.home), [], 'the provider left a process')
+            return started
+        finally:
+            (self.home / 'barrier').touch()   # whatever a failure left ends by itself
+            if held is not None:
+                os.close(ends[held])
+            if process.poll() is None:
+                process.terminate(); process.wait(timeout=15)
+            reader.join(timeout=2)
+            process.stdin.close(); process.stdout.close()
+
+    def test_a_stopped_call_changes_nothing_afterwards(self):
+        state = self.held_change()
+        limit = 2
+        shells = [shell for shell in map(shutil.which, ('dash', 'bash')) if shell]
+        self.assertTrue(shells)
+        programs = self.programs()
+        for tools in (True, False):
+            if not tools:
+                self.without_process_tools()
+            for shell, program, stop in product(shells, programs, ('cancel', 'portable cancel', 'timeout', 'client death', 'terminal exit')):
+                with self.subTest(shell=Path(shell).name, child_lists=program == PROGRAM, process_tools=tools, stop=stop):
+                    (self.home / 'bin/sh').unlink(missing_ok=True)
+                    (self.home / 'bin/sh').symlink_to(shell)
+                    started = self.stop_held_change(state, program, stop, limit)
+                    if stop == 'cancel':   # room for the native work to start before the limit, as measured here
+                        limit = min(20, max(2, int(started * 4) + 1))
 
 
 def archive_engine():
