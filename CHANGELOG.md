@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The software page under system no longer waits 9 seconds each time
+  after a build of its list was stopped.
+
 ## v0.247
 
 - Changing the workspace count waits for the bar to restart. If the bar

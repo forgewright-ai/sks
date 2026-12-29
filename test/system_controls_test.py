@@ -6,7 +6,11 @@ each page calls are stand-ins that keep what they were told in the scratch home.
 import json
 import os
 from pathlib import Path
+import select
+import shutil
+import signal
 import sys
+import time
 import unittest
 
 REPO = Path(__file__).resolve().parents[1]
@@ -89,6 +93,178 @@ class System(hc.Pages):
         self.assertEqual(rows["system:running"]["columns"], ["3.1 of 15 gb memory in use"])
         about = self.by_id(self.rows("system", "spark-shell://system/rows/details"))
         self.assertEqual(about["system:fact:memory"]["columns"], ["15 gb"])
+
+    # --- the software list: one build at a time, and a stopped one holds nobody up
+    SHELLS = ("dash", "bash")
+    LIMIT = 9   # the seconds a page waits for a live build at most, and waited for a stopped one's lock before
+
+    def software_here(self):
+        """A pacman that says it was asked (a line in builds each time) and answers once the file hold is gone; the
+        list, its lock and the temp folder the provider is given."""
+        (self.root / "os-release").write_text("ID=arch\n")
+        pacman = self.root / "bin/pacman"
+        pacman.write_text("""#!/bin/sh
+case $1 in
+    -Qi) echo asked >> "$HOME/builds"; while [ -e "$HOME/hold" ]; do sleep 0.05; done
+        printf 'Name            : reader\\nVersion         : 1.0-1\\nLicenses        : MIT\\nDescription     : A reader\\nInstall Reason  : Explicitly installed\\n\\n' ;;
+    -Ql) echo 'reader /usr/bin/reader' ;;
+esac
+""")
+        pacman.chmod(0o755)
+        self.hold, self.temp, self.asked = self.root / "hold", self.root / "tmp", self.root / "waiting"
+        self.list = self.root / "state/spark-shell/system/sbom"
+        self.lock = self.list.with_name("sbom.lock")
+        self.temp.mkdir()
+        self.list.parent.mkdir(parents=True, exist_ok=True)
+        self.env.update(TMPDIR=str(self.temp), SPARK_SHELL_CONFIG_HOLD=str(self.asked))   # its .waits: a process waits for a lock
+
+    def clean_software(self):
+        for f in (self.hold, self.list, self.root / "builds", self.asked.with_name("waiting.waits")):
+            f.unlink(missing_ok=True)
+        shutil.rmtree(self.temp)   # a KILL leaves what it cut
+        self.temp.mkdir()
+        if self.lock.is_dir():
+            self.lock.rmdir()
+        self.lock.unlink(missing_ok=True)
+
+    def builds(self):
+        asked = self.root / "builds"
+        return len(asked.read_text().splitlines()) if asked.exists() else 0
+
+    def until(self, there, what):
+        end = time.monotonic() + 60
+        while not there():
+            self.assertLess(time.monotonic(), end, "not within a minute: " + what)
+            time.sleep(0.02)
+
+    def system(self, shell):
+        """The system provider under SHELL in a session of its own, as sk starts it."""
+        own = "import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])"
+        return Provider([sys.executable, "-c", own, shell, str(REPO / "spark-shell"), "provide", "system"], self.env)
+
+    def ask_software(self, provider):
+        provider.n += 1
+        provider.p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": provider.n, "method": "resources/read",
+                                           "params": {"uri": "spark-shell://system/rows/software"}}) + "\n")
+        provider.p.stdin.flush()
+
+    def software_said(self, provider):
+        """The software page's rows by id."""
+        got = json.loads(provider.p.stdout.readline())
+        self.assertEqual(got["id"], provider.n)
+        return self.by_id(json.loads(got["result"]["contents"][0]["text"])["rows"])
+
+    def software(self, provider):
+        """The software page's rows by id, and the seconds it took."""
+        began = time.monotonic()
+        self.ask_software(provider)
+        return self.software_said(provider), time.monotonic() - began
+
+    def group_there(self, group):
+        try:
+            os.killpg(group, 0)
+            return True
+        except ProcessLookupError:
+            return False
+
+    def stopped_build(self, shell, how):
+        """A provider ended while its first build of the list is under way, with all it started: by a signal to its
+        group, or as sk closes one, its input closed first and TERM to the group once it ended."""
+        self.hold.touch()
+        with self.system(shell) as p:
+            self.until(self.builds, "the background build")
+            if how == "close":
+                p.p.stdin.close()
+                p.p.wait(timeout=60)
+                self.assertTrue(self.group_there(p.p.pid), "the build outlives its provider until the group is ended")
+            os.killpg(p.p.pid, signal.SIGKILL if how == "KILL" else signal.SIGTERM)
+            p.p.wait(timeout=60)
+            self.until(lambda: not self.group_there(p.p.pid), "the provider's group ended")
+        self.assertFalse(self.list.exists())
+        self.hold.unlink()
+
+    def test_a_stopped_build_of_the_software_list_holds_up_no_page_and_no_later_build(self):
+        self.software_here()
+        for shell in self.SHELLS:
+            for how in ("close", "TERM", "KILL"):
+                with self.subTest(shell=shell, how=how, then="the page"):
+                    self.clean_software()
+                    self.stopped_build(shell, how)
+                    left = list(self.temp.iterdir())
+                    with self.system(shell) as p:
+                        rows, took = self.software(p)
+                    self.assertEqual(rows["system:software:tools"]["columns"], ["1"])
+                    self.assertLess(took, self.LIMIT, "the page waited for a lock nobody holds")
+                    self.assertFalse(self.lock.exists())
+                    if how != "KILL":
+                        self.assertEqual(left, [], "a temp folder left by the stopped build")
+                with self.subTest(shell=shell, how=how, then="a later background build"):
+                    self.clean_software()
+                    self.stopped_build(shell, how)
+                    with self.system(shell):
+                        self.until(self.list.exists, "a later background build")
+                        self.until(lambda: not self.lock.exists(), "its lock dropped")
+
+    def test_a_fresh_software_list_is_used_at_once_whoever_holds_its_lock(self):
+        self.software_here()
+        for shell in self.SHELLS:
+            with self.subTest(shell=shell):
+                self.clean_software()
+                self.list.write_text("tool\treader\t1.0-1\tMIT\tchosen\tA reader\treader\t\n")
+                self.lock.write_text("%d\n\n" % os.getpid())   # a live holder's
+                with self.system(shell) as p:
+                    rows, took = self.software(p)
+                self.assertEqual(rows["system:software:tools"]["columns"], ["1"])
+                self.assertLess(took, self.LIMIT)
+                self.assertEqual(self.builds(), 0)
+                self.assertTrue(self.lock.exists(), "a live holder's lock was taken")
+
+    def test_a_live_build_of_the_software_list_is_waited_for_and_never_doubled(self):
+        self.software_here()
+        for shell in self.SHELLS:
+            with self.subTest(shell=shell):
+                self.clean_software()
+                self.hold.touch()
+                with self.system(shell), self.system(shell) as second:
+                    try:
+                        self.until(self.builds, "the background build")
+                        began = time.monotonic()
+                        self.ask_software(second)   # the build outlasts the limit
+                        self.until(lambda: self.builds() > 1 or select.select([second.p.stdout], [], [], 0)[0], "an answer")
+                        self.assertEqual(self.builds(), 1, "a second build beside the live one")
+                        self.assertGreaterEqual(time.monotonic() - began, self.LIMIT - 1)
+                        self.assertEqual(self.software_said(second)["system:fact:none"]["text"], "pacman did not answer in 9 seconds; open the page again to try once more")
+                        waits = self.asked.with_name("waiting.waits")
+                        waits.unlink()
+                        self.ask_software(second)
+                        self.until(waits.exists, "the page waiting for the build")
+                        self.hold.unlink()   # the build ends while the page waits
+                        self.assertEqual(self.software_said(second)["system:software:tools"]["columns"], ["1"])
+                        self.assertEqual(self.builds(), 1)
+                    finally:
+                        self.hold.unlink(missing_ok=True)   # or its providers never end
+
+    def test_an_older_release_s_empty_software_lock_is_cleared_once_it_is_old(self):
+        self.software_here()
+        for shell in self.SHELLS:
+            for make in (self.lock.touch, self.lock.mkdir):
+                with self.subTest(shell=shell, lock=make.__name__):
+                    self.clean_software()
+                    make()
+                    os.utime(self.lock, (time.time() - 180,) * 2)
+                    with self.system(shell) as p:
+                        rows, took = self.software(p)
+                    self.assertEqual(rows["system:software:tools"]["columns"], ["1"])
+                    self.assertLess(took, self.LIMIT)
+                    self.assertEqual(self.builds(), 1)
+                    self.assertFalse(self.lock.exists())
+            with self.subTest(shell=shell, lock="a new one"):   # an older provider may still be building
+                self.clean_software()
+                self.lock.touch()
+                with self.system(shell) as p:
+                    self.software(p)
+                self.assertEqual(self.builds(), 0, "a build beside an older provider's")
+                self.assertTrue(self.lock.exists())
 
 
     # --- notifications
