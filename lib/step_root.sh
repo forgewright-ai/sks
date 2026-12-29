@@ -174,9 +174,12 @@ printing_group() {   # the person who ran the step joins lpadmin, where CUPS giv
     for _g in $_ug; do [ "$_g" = root ] || ! printf '%s\n' "$_sg" | grep -qxF -- "$_g" || return 0; done
     key printing-admin-only; key keep
 }
-step_printing_pdf() {   # step_printing_pdf PM PACKAGE -- the one package CUPS's filter lacks; CUPS, its settings and its services as they are
-    [ "$#" -eq 2 ] || { key bad-argument; exit 2; }
-    installs "$1" "$2" || exit 1
+step_printing_pdf() {   # step_printing_pdf PM -- ghostscript, the one package CUPS's filter lacks; CUPS, its settings and its services as they are
+    [ "$#" -eq 1 ] || { key bad-argument; exit 2; }
+    case $1 in apt|pacman|xbps|dnf|zypper) ;; *) key bad-argument; exit 2 ;; esac
+    installs "$1" ghostscript || exit 1
+    [ -x "$R/usr/bin/gs" ] || { key no-renderer; exit 1; }   # a manager may report success with the program missing
+    key installed ghostscript; key keep
 }
 # --- network discovery (src/printers.sh discovery_step): avahi-daemon looks for printers and scanners on the network
 # and announces nothing of this computer. It runs on a settings file of ours, never the person's avahi-daemon.conf:

@@ -793,6 +793,8 @@ step_said() {   # step_said STEP -> KEY<tab>WORDS per key lib/step_root.sh says,
         cups-network "$(tl 'CUPS is set to listen on the network: it is not started')" \
         checking-cups "$(tl 'checking that CUPS answers')" \
         cups-silent "$(tl 'CUPS does not answer')" \
+        no-renderer "$(tl 'gs was not found after the install: PDF printing is not set up')" \
+        installed "$(tl '%s is installed' @@)" \
         lpadmin-joined "$(tl 'you are in the lpadmin group: you can add and remove printers without a password')" \
         lpadmin-failed "$(tl 'you could not be added to the lpadmin group: CUPS stays set up')" \
         printing-admin-only "$(tl 'CUPS is set up, but only an administrator can add printers on this computer')"

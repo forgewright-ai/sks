@@ -14701,17 +14701,20 @@ msgstr "o CUPS está configurado, mas só um administrador pode adicionar impres
 msgid "not set up from here"
 msgstr "não se configura por aqui"
 
-msgid "printing is already set up"
-msgstr "a impressão já está configurada"
+msgid "PDF printing is not set up from here on this computer"
+msgstr "a impressão de PDF não é configurada daqui neste computador"
 
-msgid "set up pdf printing"
-msgstr "configurar a impressão de pdf"
+msgid "gs was not found after the install: PDF printing is not set up"
+msgstr "gs não foi encontrado após a instalação: a impressão de PDF não está configurada"
 
-msgid "pdf printing"
-msgstr "impressão de pdf"
+msgid "set up PDF printing"
+msgstr "configurar a impressão de PDF"
 
-msgid "pdf printing is not set up without a typed yes"
-msgstr "a impressão de pdf não é configurada sem digitar sim"
+msgid "PDF printing"
+msgstr "impressão de PDF"
+
+msgid "PDF printing is not set up without a typed yes"
+msgstr "a impressão de PDF não é configurada sem digitar sim"
 
 msgid "printing is not set up without a typed yes"
 msgstr "a impressão não é configurada sem digitar sim"
