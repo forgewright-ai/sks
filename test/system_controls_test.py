@@ -244,6 +244,46 @@ esac
                     finally:
                         self.hold.unlink(missing_ok=True)   # or its providers never end
 
+    def test_a_cancelled_software_page_ends_its_own_build_alone(self):
+        self.software_here()
+        cancel = lambda p: (p.p.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": p.n}}) + "\n"), p.p.stdin.flush())
+        waits = self.asked.with_name("waiting.waits")
+        for shell in self.SHELLS:
+            with self.subTest(shell=shell, build="the cancelled page's"):   # another page that waits for it builds the list itself
+                self.clean_software()
+                self.list.write_text("tool\treader\n")   # fresh, so no provider builds ahead
+                with self.system(shell) as first, self.system(shell) as second:
+                    try:
+                        self.list.unlink()
+                        self.hold.touch()
+                        self.ask_software(first)
+                        self.until(self.builds, "the first page's build")
+                        self.ask_software(second)
+                        self.until(lambda: self.builds() > 1 or waits.exists(), "the second page waiting")
+                        self.assertEqual(self.builds(), 1, "a second build beside the live one")
+                        cancel(first)
+                        self.until(lambda: self.builds() > 1, "the second page's own build")
+                        self.hold.unlink()
+                        self.assertEqual(self.software_said(second)["system:software:tools"]["columns"], ["1"])
+                        self.assertEqual(self.builds(), 2)
+                    finally:
+                        self.hold.unlink(missing_ok=True)
+            with self.subTest(shell=shell, build="the one ahead"):   # the provider's, not the page's
+                self.clean_software()
+                self.hold.touch()
+                with self.system(shell) as first:
+                    try:
+                        self.until(self.builds, "the background build")
+                        self.ask_software(first)
+                        self.until(waits.exists, "the page waiting")
+                        cancel(first)
+                        first.ask("ping")   # answered once the cancelled page is over
+                        self.hold.unlink()
+                        self.until(self.list.exists, "the background build's list")
+                        self.assertEqual(self.builds(), 1)
+                    finally:
+                        self.hold.unlink(missing_ok=True)
+
     def test_an_older_release_s_empty_software_lock_is_cleared_once_it_is_old(self):
         self.software_here()
         for shell in self.SHELLS:
