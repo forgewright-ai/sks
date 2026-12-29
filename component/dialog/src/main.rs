@@ -691,6 +691,7 @@ fn pressed(app: &App, target: &scene::Target) -> Option<Known> {
         scene::Target::Pick(n) | scene::Target::Check(n) | scene::Target::Step(n, _) | scene::Target::Option(n, _) => app.known(*n),
         scene::Target::OtherRow(n) | scene::Target::ListRow(n) => app.files_row_key(*n, matches!(target, scene::Target::OtherRow(_))).map(Known::plain),
         scene::Target::PaneRow(n) => app.details_row_key(*n).map(Known::plain),
+        scene::Target::Shown(_) | scene::Target::Act(_) => app.known(app.shown_pick()?),
         _ => None,
     }
 }
@@ -2454,6 +2455,11 @@ mod tests {
         assert_eq!(on(&app, 2), two);
         app.providers[0].rows.rows[2].children = Some("spark-shell://notes/rows/two".into());
         assert_ne!(on(&app, 2), two, "it would open what no one saw it open");
+        (app.in_list, app.sel) = (true, 2);
+        let step = pressed(&app, &scene::Target::Act(0));
+        assert_eq!(step, on(&app, 2), "a step and a key beside the list are the lit row's");
+        app.providers[0].rows.rows.remove(2);
+        assert_ne!(pressed(&app, &scene::Target::Act(0)), step);
         assert_eq!(pressed(&app, &scene::Target::Home), None, "a place that is no row is what it was");
     }
 

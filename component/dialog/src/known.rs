@@ -30,32 +30,30 @@ impl RowId {
     }
 }
 
-/// A row as it was shown: what it is, what Enter on it opens or runs, and what Delete runs.
+/// A row as it was shown: what it is, what it opens, and the steps it runs, in the order its actions list them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Known {
     pub id: RowId,
     opens: Option<String>,
-    runs: Option<Call>,
-    removes: Option<Call>,
+    runs: Vec<Call>,
 }
 
 impl Known {
     /// A row whose own id says what it does.
     pub fn plain(id: RowId) -> Self {
-        Known {
-            id,
-            opens: None,
-            runs: None,
-            removes: None,
-        }
+        Known { id, opens: None, runs: vec![] }
     }
 
     pub fn of(id: RowId, row: &Row) -> Self {
         Known {
             id,
             opens: row.children.clone(),
-            runs: row.switch.as_ref().map(|s| s.flip()).or_else(|| row.tool.clone()),
-            removes: row.delete.clone(),
+            runs: row
+                .switch
+                .iter()
+                .map(|s| s.flip())
+                .chain(row.tool.iter().chain(&row.more).chain(&row.delete).cloned())
+                .collect(),
         }
     }
 }

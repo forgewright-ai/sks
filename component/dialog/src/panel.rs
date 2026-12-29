@@ -2,6 +2,7 @@
 //! opens the lit row's actions on the right of the window, over the list's values. The page under it stays as it
 //! was; the panel holds the keys until Esc, F9, an action, another key, or the light on another row.
 use crate::app::{App, HintKey, Mode, View};
+use crate::known::Known;
 use crate::model::{Call, Row};
 
 /// The panel over a page: the page, the row and whose it is, the page's other keys, and the action lit.
@@ -9,6 +10,8 @@ pub struct Panel {
     pub view: View,
     pub prov: usize,
     pub row: Row,
+    /// The row as it stood when the panel opened: once it is another, or does another thing, the panel is not its.
+    pub of: Known,
     /// The page's keys no place of the key row holds, each a chip beside its words after the row's actions (line
     /// 103): wallpaper, palette, new, move. A key one of the row's actions wears is left to that action.
     pub keys: Vec<crate::ui::KeyGroup>,
@@ -81,8 +84,8 @@ impl App {
     /// The panel while it stands: on its page, its row still lit, nothing asked.
     pub fn panel(&self) -> Option<&Panel> {
         let p = self.panel.as_ref()?;
-        let (_, lit) = self.lit_row().filter(|_| self.in_list)?;
-        (self.mode == Mode::Normal && p.view == self.view && lit.id == p.row.id).then_some(p)
+        let stands = self.in_list && self.mode == Mode::Normal && p.view == self.view;
+        (stands && self.known(self.sel).as_ref() == Some(&p.of)).then_some(p)
     }
 
     /// Whether the keys no place of the key row holds are listed with F9's actions, so the key row has its four places
@@ -122,7 +125,9 @@ impl App {
         };
         let worn: Vec<String> = row.tool.iter().chain(row.more.iter()).filter_map(|c| c.key.clone()).collect();
         let keys = keys.into_iter().filter(|g| !g.iter().any(|(t, chip, _)| *chip && worn.contains(t))).collect();
+        let Some(of) = self.known(self.sel) else { return false };
         self.panel = Some(Panel {
+            of,
             view: self.view.clone(),
             prov,
             row,

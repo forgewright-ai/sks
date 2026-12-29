@@ -766,6 +766,36 @@ fn a_function_key_acts_on_no_row_that_took_the_named_ones_place() {
 }
 
 #[test]
+fn the_actions_panel_runs_no_step_that_took_the_shown_ones_place() {
+    let memo = |label: &str, steps: [&str; 2]| {
+        let more = steps.map(|n| json!({"name": n, "arguments": {}, "said": n}));
+        let r = json!({"id": "row:1", "text": format!("memo {label}"), "children": format!("spark-shell://{label}/rows/1"), "more": more});
+        provider(label, &json!({"title": label, "rows": [r]}))
+    };
+    let opened = |providers: Vec<Provider>| {
+        let mut a = window(View::Home, providers);
+        type_words(&mut a, "memo");
+        press(&mut a, KeyCode::Down);
+        focus(&mut a);
+        press(&mut a, KeyCode::F(9));
+        assert!(a.panel().is_some());
+        a.say_hint();
+        a
+    };
+    // its steps in another order
+    let mut a = opened(vec![memo("notes", ["first", "second"])]);
+    a.providers[0] = memo("notes", ["second", "first"]);
+    press(&mut a, KeyCode::Enter);
+    assert_eq!((&a.view, a.reply.is_none(), a.panel.is_none()), (&View::Home, true, true), "{:?}", a.reply);
+    // another provider's row of the same id in its place
+    let mut a = opened(vec![memo("notes", ["first", "second"]), memo("calendar", ["other", "second"])]);
+    let gone = a.panel().unwrap().prov;
+    a.providers[gone].rows.rows.clear();
+    press(&mut a, KeyCode::Enter);
+    assert_eq!((&a.view, a.reply.is_none(), a.panel.is_none()), (&View::Home, true, true), "{:?}", a.reply);
+}
+
+#[test]
 fn a_downloaded_model_keeps_the_focus_wherever_it_moves() {
     let models = |names: &[(&str, &str)]| names.iter().map(|(n, s)| (n.to_string(), s.to_string())).collect::<Vec<_>>();
     let mut a = window(View::Models, vec![]);

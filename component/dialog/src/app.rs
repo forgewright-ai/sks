@@ -4925,6 +4925,9 @@ impl App {
     /// what Enter runs.
     pub fn say_hint(&mut self) {
         self.follow_rows();
+        if self.panel().is_none() {
+            self.panel = None;
+        }
         if !self.words_known() {
             self.hint_words();
         }
@@ -10461,6 +10464,7 @@ impl App {
         if let Some(click) = &mut self.last_click {
             click.file_anchor = None;
         }
+        self.follow_rows();
         if (self.panel.is_some() && self.panel_key(key)) || self.files_panel_key(key) {
             return;
         }
