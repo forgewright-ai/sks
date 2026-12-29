@@ -271,7 +271,8 @@ printers_step_state() {   # -> step | admin | family | root
 }
 printers_step() {   # the step "set up printing" in its terminal window, a person's alone
     [ "$(printers_step_state)" = step ] || { echo "$(tl 'printing is not set up from here on this computer')"; return 1; }
-    if [ "${PROVIDE_PAGE:-}" != scanners ] && printer_status > /dev/null 2>&1; then   # the scanners page's step is for the scanner tool
+    # CUPS answers as the printers page reads it, its client on PATH first; the scanners page's step is for the scanner tool
+    if [ "${PROVIDE_PAGE:-}" != scanners ] && command -v lpstat >/dev/null 2>&1 && printer_status > /dev/null 2>&1; then
         [ "$(printers_pdf_state)" != step ] || { printers_pdf_step; return; }
         # nothing of the printers page is missing, a stale page's press; a typed command still sets up the scanner tool
         [ -z "${PROVIDE_PAGE:-}" ] && ! command -v scanimage >/dev/null 2>&1 || { echo "$(tl 'printing is already set up')"; return 1; }
