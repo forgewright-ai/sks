@@ -3034,6 +3034,46 @@ al_write 1
                 process.stdout.close()
                 process.stderr.close()
 
+    def test_a_command_ends_beside_a_worker_it_cannot_end(self):
+        # core.sh's own traps, on a TERM: the worker is deaf to it and has no birth to know it by
+        script = '''set -eu
+REPO=$1; PROVIDE_SECTIONS=notes
+. "$REPO/src/core.sh"
+. "$REPO/src/store.sh"
+. "$REPO/src/mcp.sh"
+proc_born() { :; }
+( trap '' TERM; : > "$TMP/deaf"; exec sleep 20 ) & CALL_WORKER=$!
+while [ ! -e "$TMP/deaf" ]; do sleep .02; done
+printf '%s\\n' "$CALL_WORKER" "$TMP" > "$HOME/command.new"; mv "$HOME/command.new" "$HOME/command"
+wait "$CALL_WORKER"
+'''
+        said = self.home / 'command'
+        for shell in filter(None, map(shutil.which, ('dash', 'bash'))):
+            with self.subTest(shell=Path(shell).name):
+                said.unlink(missing_ok=True)
+                process = subprocess.Popen([shell, '-c', script, 'command', str(REPO)], env=self.env,
+                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                worker = None
+                try:
+                    end = time.monotonic()+10
+                    while not said.exists() and time.monotonic() < end:
+                        time.sleep(.02)
+                    worker, scratch = said.read_text().splitlines()
+                    asked = time.monotonic()
+                    process.terminate()
+                    self.assertEqual(process.wait(timeout=40), 143)
+                    self.assertLess(time.monotonic()-asked, 10, 'the command waited for a worker it could not end')
+                    os.kill(int(worker), 0)   # left, not killed
+                    self.assertFalse(Path(scratch).exists())
+                finally:
+                    if process.poll() is None:
+                        process.kill(); process.wait(timeout=10)
+                    if worker is not None:
+                        try:
+                            os.kill(int(worker), signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+
     def test_terminal_request_has_priority_over_optional_context(self):
         words = "please inspect " + "a" * 1900
         result = self.want([], words)
