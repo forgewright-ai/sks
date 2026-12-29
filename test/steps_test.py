@@ -15,6 +15,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
 # every case runs in an empty folder and must leave it empty: a provider that writes beside itself (a quote that ends a
@@ -1000,7 +1001,7 @@ class PdfPrinting(PrintingCase):
         """the window the row opens, run with TYPED on its own terminal"""
         env = dict(self.h.env, SPARK_LANG=lang)
         with Provider(["sh", str(REPO / "spark-shell"), "provide", "printers"], env) as p:
-            got = p.call("printers_setup")
+            got = p.call("printers_setup_pdf")
         self.assertEqual(got.get("structuredContent"), {"opened": True, "status": "succeeded"}, got)
         return self.h.window(tty=typed, env=env)
 
@@ -1021,7 +1022,7 @@ class PdfPrinting(PrintingCase):
         new = [r for r in after if r["id"] == "printers:pdf"]
         self.assertEqual([r for r in after if r not in new], before)
         self.assertEqual([(r["row_kind"], r["text"], r["tool"]) for r in new],
-                         [("does", "set up pdf printing", {"name": "printers_setup", "arguments": {}, "said": "set up"})])
+                         [("does", "set up PDF printing", {"name": "printers_setup_pdf", "arguments": {}, "said": "set up"})])
         self.untouched()
 
     def test_an_account_that_is_no_administrator_reads_a_fact(self):
@@ -1029,7 +1030,7 @@ class PdfPrinting(PrintingCase):
         (self.h.root / "groups").write_text("users\n")
         rows = self.pdf_rows()
         self.assertEqual(len(rows), 1, rows)
-        self.fact(rows[0], "printers:pdf", "pdf printing", "needs an administrator")
+        self.fact(rows[0], "printers:pdf", "PDF printing", "needs an administrator")
 
     def test_without_a_typed_yes_nothing_changes(self):
         self.cups_answers()
@@ -1037,7 +1038,7 @@ class PdfPrinting(PrintingCase):
         for typed in ("no\n\n", "\n\n", "\x04\n"):   # no, an empty line, the end of the input
             code, out = self.repair(typed)
             self.assertNotEqual(code, 0, out)
-            self.assertIn("pdf printing is not set up without a typed yes", out)
+            self.assertIn("PDF printing is not set up without a typed yes", out)
             self.assertNotIn("[sudo] password:", out)
             self.untouched()
             self.assertEqual(self.rows(), before, typed)
@@ -1051,14 +1052,15 @@ class PdfPrinting(PrintingCase):
             code, out = self.repair()
             self.assertEqual(code, 0, out)
             lines = out.splitlines()
-            self.assertEqual(lines[:2], ["set up pdf printing", "installs ghostscript"], out)
-            self.assertIn("type yes to set up pdf printing: [sudo] password:", lines)
+            self.assertEqual(lines[:2], ["set up PDF printing", "installs ghostscript"], out)
+            self.assertIn("type yes to set up PDF printing: [sudo] password:", lines)
+            self.assertLess(out.index("\nghostscript is installed\n"), out.index("press Enter to close"), out)   # read before it closes
             self.untouched(["pacman -S --needed --noconfirm ghostscript"])
             self.assertEqual(self.cups_conf.read_bytes(), conf)
             self.assertEqual(self.rows(), before)
             (self.h.root / "window").unlink()
-            again = p.call("printers_setup")
-        self.assertEqual(again["structuredContent"], {"status": "failed", "receipt": "printing is already set up"}, again)
+            again = p.call("printers_setup_pdf")
+        self.assertEqual(again["structuredContent"], {"status": "failed", "receipt": "ghostscript is already installed"}, again)
         self.assertFalse((self.h.root / "window").exists())
         self.untouched(["pacman -S --needed --noconfirm ghostscript"])
 
@@ -1122,28 +1124,113 @@ class PdfPrinting(PrintingCase):
 
     def test_the_words_in_each_language(self):
         self.cups_answers()
-        for lang, text, prompt, word, refusal, fact in (
-                ("pt_BR", "configurar a impressão de pdf", "digite sim para configurar a impressão de pdf: ", "sim",
-                 "a impressão de pdf não é configurada sem digitar sim", ("impressão de pdf", "precisa de um administrador")),
-                ("es", "configurar la impresión de pdf", "escribe sí para configurar la impresión de pdf: ", "sí",
-                 "la impresión de pdf no se configura sin escribir sí", ("impresión de pdf", "necesita un administrador"))):
+        for lang, text, prompt, word, refusal, installed, fact in (
+                ("pt_BR", "configurar a impressão de PDF", "digite sim para configurar a impressão de PDF: ", "sim",
+                 "a impressão de PDF não é configurada sem digitar sim", "ghostscript está instalado", ("impressão de PDF", "precisa de um administrador")),
+                ("es", "configurar la impresión de PDF", "escribe sí para configurar la impresión de PDF: ", "sí",
+                 "la impresión de PDF no se configura sin escribir sí", "ghostscript está instalado", ("impresión de PDF", "necesita un administrador"))):
             self.assertEqual([r["text"] for r in self.pdf_rows(lang=lang)], [text])
             code, out = self.repair("no\n\n", lang)
             self.assertIn(prompt, out)
             self.assertIn(refusal, out)
             code, out = self.repair(word + "\n\n\n", lang)
             self.assertEqual(code, 0, out)
+            self.assertIn(installed, out)
             (self.native / "usr/bin/gs").unlink()
             (self.h.root / "groups").write_text("users\n")
             self.assertEqual([(r["text"], *r["columns"]) for r in self.pdf_rows(lang=lang)], [fact])
             (self.h.root / "groups").write_text("sudo wheel\n")
 
-    def test_the_root_half_takes_a_package_manager_and_one_package(self):
-        for args in ([], ["pacman"], ["pacman", "ghostscript", "cups"], ["upstart", "ghostscript"]):
-            run = subprocess.run(["/bin/sh", str(REPO / "lib/step_root.sh"), "printing-pdf", *args], env=self.h.env,
-                                 capture_output=True, text=True, timeout=10)
-            self.assertEqual((run.returncode != 0, run.stdout.splitlines()[-1]), (True, "@bad-argument"), args)
-        self.assertEqual(self.lines("root.log"), [])
+    def pressed(self, tool, change, lang="en"):
+        """TOOL pressed on a page read before CHANGE was made: its answer"""
+        (self.h.root / "window").unlink(missing_ok=True)
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "printers"], dict(self.h.env, SPARK_LANG=lang)) as p:
+            listed = [r["tool"]["name"] for r in p.rows("printers") if r["tool"]]
+            self.assertIn(tool, listed)
+            change()
+            return p.call(tool)["structuredContent"]
+
+    def test_a_pdf_row_pressed_after_the_computer_changed_is_refused_with_no_window(self):
+        def cups_silent(): (self.h.root / "cups-up").unlink()
+        def client_gone(): (self.h.bins / "lpstat").unlink()
+        def filter_gone(): (self.native / "usr/lib/cups/filter/gstoraster").unlink()
+        def renderer_there(): self.cups_answers(renderer=True)
+        def no_administrator(): (self.h.root / "groups").write_text("users\n")
+        silent = ("CUPS does not answer", "CUPS no responde", "o CUPS não responde")
+        for change, lines in (
+                (cups_silent, silent), (client_gone, silent),
+                (filter_gone, ("PDF printing is not set up from here on this computer", "la impresión de PDF no se configura desde aquí en este equipo",
+                               "a impressão de PDF não é configurada daqui neste computador")),
+                (renderer_there, ("ghostscript is already installed", "ghostscript ya está instalado", "ghostscript já está instalado")),
+                (no_administrator, ("needs an administrator", "necesita un administrador", "precisa de um administrador"))):
+            for lang, line in zip(("en", "es", "pt_BR"), lines):
+                with self.subTest(change=change.__name__, lang=lang):
+                    self.cups_answers()
+                    (self.h.root / "groups").write_text("sudo wheel\n")
+                    for kept in self.h.root.rglob("printers.status*"):
+                        kept.unlink()
+                    self.assertEqual(self.pressed("printers_setup_pdf", change, lang), {"status": "failed", "receipt": line})
+                    self.assertFalse((self.h.root / "window").exists())
+                    self.untouched()
+
+    def test_another_family_has_no_pdf_step_to_call(self):
+        self.cups_answers()
+        (self.h.root / "os-release").write_text("ID=debian\n")
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "printers"], self.h.env) as p:
+            got = p.call("printers_setup_pdf")
+        self.assertEqual(got["structuredContent"]["status"], "failed", got)
+        self.assertFalse((self.h.root / "window").exists())
+        self.untouched()
+
+    def test_set_up_printing_stays_the_full_set_up_when_cups_answers_by_then(self):
+        self.cups_answers()
+        (self.h.root / "cups-up").unlink()
+        got = self.pressed("printers_setup", (self.h.root / "cups-up").touch)
+        self.assertEqual(got, {"opened": True, "status": "succeeded"})
+        code, out = self.h.window(tty="no\n\n")
+        self.assertEqual(out.splitlines()[:2], ["set up printing", "installs cups sane sane-airscan ghostscript"], out)
+        self.untouched()
+
+    def test_a_success_the_package_manager_says_with_no_renderer_there_is_a_failure(self):
+        stub(self.h.bins, "pacman", '#!/bin/sh\necho "pacman $*" >> "$HOME/root.log"\n')
+        self.cups_answers()
+        for lang, word, line in (
+                ("en", "yes", "gs was not found after the install: PDF printing is not set up"),
+                ("es", "sí", "no se encontró gs tras la instalación: la impresión de PDF no está configurada"),
+                ("pt_BR", "sim", "gs não foi encontrado após a instalação: a impressão de PDF não está configurada")):
+            with self.subTest(lang=lang):
+                code, out = self.repair(word + "\n\n\n", lang)
+                self.assertNotEqual(code, 0, out)
+                self.assertIn(line, out)
+                self.assertTrue(self.h.failed("printing-pdf"))
+                self.assertEqual([r["row_kind"] for r in self.pdf_rows()], ["does"])
+
+    def test_the_pdf_step_is_a_person_s_alone_as_printing_s_is(self):
+        self.cups_answers()
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "printers"], self.h.env) as p:
+            tools = {t["name"]: t for t in p.ask("tools/list")["result"]["tools"]}
+            p.rows("printers")
+            with mock.patch("mcp_client.PROTECTED", set()):   # a call no person approved
+                got = p.ask("tools/call", {"name": "printers_setup_pdf", "arguments": {}})
+        setup, pdf = tools["printers_setup"], tools["printers_setup_pdf"]
+        self.assertEqual(pdf["_meta"], {"spark-shell/opens": True, "spark-shell/person": True})
+        self.assertEqual((pdf["_meta"], pdf["inputSchema"]), (setup["_meta"], setup["inputSchema"]))
+        self.assertEqual({**pdf["annotations"], "title": ""}, {**setup["annotations"], "title": ""})
+        self.assertIn("requires local human authorization", got["error"]["message"])
+        self.assertFalse((self.h.root / "window").exists())
+
+    def test_the_root_half_takes_a_known_package_manager_and_nothing_else(self):
+        for args in ([], ["pacman", "ghostscript"], ["pacman", "cups"], ["pacman", "ghostscript", "cups"], ["pacman", "--config"],
+                     ["--config", "pacman"], ["upstart"], ["sh"]):
+            with self.subTest(args=args):
+                run = subprocess.run(["/bin/sh", str(REPO / "lib/step_root.sh"), "printing-pdf", *args], env=self.h.env,
+                                     capture_output=True, text=True, timeout=10)
+                self.assertEqual((run.returncode, run.stdout.splitlines()), (2, ["@bad-argument"]))
+                self.assertEqual(self.lines("root.log"), [])
+        run = subprocess.run(["/bin/sh", str(REPO / "lib/step_root.sh"), "printing-pdf", "pacman"], env=self.h.env,
+                             capture_output=True, text=True, timeout=10)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertEqual(self.lines("root.log"), ["pacman -S --needed --noconfirm ghostscript"])
 
 
 # network discovery's stand-ins: the service runs while avahi-up is there; every call is a line of a log, the reads
