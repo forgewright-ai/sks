@@ -5493,10 +5493,17 @@ impl App {
     }
 
     /// Whether a key counts: as its binding says, and Delete held counts once where it removes, so holding it walks
-    /// down no list.
+    /// down no list, and Backspace held ends where it would go back a level: that takes a press of its own.
     pub fn takes(&self, key: &ratatui::crossterm::event::KeyEvent) -> bool {
-        let held = key.kind == ratatui::crossterm::event::KeyEventKind::Repeat && self.cfg.keys.action(*key) == Some(HintKey::Delete);
-        self.cfg.keys.takes(key) && !(held && self.list_holds_keys())
+        let held = (key.kind == ratatui::crossterm::event::KeyEventKind::Repeat)
+            .then(|| self.cfg.keys.action(*key))
+            .flatten();
+        let ends = match held {
+            Some(HintKey::Delete) => self.list_holds_keys(),
+            Some(HintKey::Backspace) => self.can_go_back(),
+            _ => false,
+        };
+        self.cfg.keys.takes(key) && !ends
     }
 
     /// The prompt's own use of a key: the letter typed, Delete and Backspace at the cursor.

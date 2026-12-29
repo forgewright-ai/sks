@@ -643,3 +643,36 @@ fn the_keypads_enter_moves_the_focus_and_the_next_opens() {
     a.pad_press(Press::Enter);
     assert_eq!(a.view, View::Apps);
 }
+
+#[test]
+fn a_held_backspace_clears_the_words_and_stops_at_the_empty_search() {
+    let typed = |a: &mut App| type_words(a, "memo");
+    // dictated words come in as pasted ones do
+    let pasted = |a: &mut App| a.paste("two pasted\nor spoken lines");
+    for words in [&typed as &dyn Fn(&mut App), &pasted] {
+        let mut a = nested(&["one", "two"]);
+        let view = a.view.clone();
+        words(&mut a);
+        let letters = a.input.chars().count();
+        hold(&mut a, KeyCode::Backspace, letters + 5);
+        assert_eq!((a.view.clone(), focus(&mut a), a.input.as_str()), (view, Focus::Search, ""));
+        key(&mut a, KeyCode::Backspace, KeyEventKind::Release);
+        // a press of its own goes back, one level however long it is held
+        hold(&mut a, KeyCode::Backspace, 5);
+        assert_eq!(a.view, View::Section(0));
+    }
+}
+
+#[test]
+fn the_keypads_backspace_clears_a_letter_a_tap_and_goes_back_from_the_empty_search() {
+    use spark_dialog::keypad::Press;
+    let mut a = nested(&["one", "two"]);
+    let view = a.view.clone();
+    type_words(&mut a, "me");
+    for left in ["m", ""] {
+        a.pad_press(Press::Delete);
+        assert_eq!((a.view.clone(), a.input.as_str()), (view.clone(), left));
+    }
+    a.pad_press(Press::Delete);
+    assert_eq!(a.view, View::Section(0));
+}

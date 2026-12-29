@@ -9,7 +9,7 @@
 - A list that is read again keeps the focus on the same row, wherever it
   moves. If the row is gone, you see the next one before Enter opens it.
   A held Enter acts once, and Left in the empty search stays there: Esc
-  goes back.
+  goes back. A held Backspace clears your words and stops there.
 
 ## v0.247
 
