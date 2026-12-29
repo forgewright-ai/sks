@@ -3600,12 +3600,28 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
         self.assertTrue((self.home/'cancel.1').exists())
 
     @staticmethod
+    def kernel_children(pid):
+        """PID's children as the kernel lists them, or, on a kernel without the lists, every process that names it as
+        its parent. A PID that is gone is an error, never a process without children."""
+        try:
+            return Path(f'/proc/{pid}/task/{pid}/children').read_text().split()
+        except FileNotFoundError:
+            os.stat(f'/proc/{pid}/task/{pid}')
+        children = []
+        for status in Path('/proc').glob('[0-9]*/status'):
+            try:
+                if f'PPid:\t{pid}' in status.read_text(errors='replace').splitlines():
+                    children.append(status.parent.name)
+            except (FileNotFoundError, ProcessLookupError):
+                pass   # it ended meanwhile
+        return children
+
+    @staticmethod
     def children_matching(pid, command):
         if sys.platform.startswith('linux'):
             # Minimal distribution images have no ps or procps.
-            children = Path(f'/proc/{pid}/task/{pid}/children').read_text().split()
             matches = []
-            for child in children:
+            for child in Foundation.kernel_children(pid):
                 try:
                     args = Path(f'/proc/{child}/cmdline').read_bytes().replace(b'\0', b' ').decode(errors='replace')
                     if command in args:
@@ -3624,6 +3640,25 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
             with patch.object(Path, 'read_bytes', side_effect=PermissionError()):
                 with self.assertRaises(PermissionError):
                     self.children_matching(10, 'lib/mcp_input.py')
+
+    @unittest.skipUnless(sys.platform.startswith('linux'), 'the kernel lists of children are Linux ones')
+    def test_child_discovery_without_the_kernels_lists(self):
+        read = Path.read_text
+        def without_lists(path, *args, **kwargs):
+            if path.name == 'children':
+                raise FileNotFoundError(path)
+            return read(path, *args, **kwargs)
+        child = subprocess.Popen([sys.executable, '-c', 'import sys; sys.stdin.read()', 'a-child-of-this-test'], stdin=subprocess.PIPE)
+        try:
+            with patch.object(Path, 'read_text', without_lists):
+                self.assertEqual(self.children_matching(os.getpid(), 'a-child-of-this-test'), [child.pid])
+                self.assertEqual(self.children_matching(child.pid, 'a-child-of-this-test'), [])
+                child.stdin.close(); child.wait(timeout=10)
+                self.assertEqual(self.children_matching(os.getpid(), 'a-child-of-this-test'), [])
+                with self.assertRaises(FileNotFoundError):
+                    self.children_matching(child.pid, 'a-child-of-this-test')
+        finally:
+            child.stdin.close(); child.wait(timeout=10)
 
     def test_a_killed_input_reader_closes_subscriptions_and_the_provider(self):
         self.without_process_tools()
@@ -4157,25 +4192,92 @@ else: (home/'recovered').touch()
 
     def test_a_stop_never_kills_a_number_another_process_has_by_then(self):
         # The worker may be reaped between the TERM and the KILL. Its number, taken again, shows as another birth.
+        # The KILL lands late here: only the process's own end says it is over, not the stop's return.
         script = '''set -eu
 REPO=$1; TMP=$HOME; PROVIDE_SECTIONS=notes
 . "$REPO/src/store.sh"
 . "$REPO/src/mcp.sh"
 proc_born() { cat "$HOME/born"; }
 sleep() { echo "$BORN_LATER" > "$HOME/born"; }
+kill() { if [ "$1" = -KILL ]; then ( command sleep .3; command kill "$@" ) & else command kill "$@"; fi; }
 echo first > "$HOME/born"
-( trap '' TERM; : > "$HOME/ready"; exec sleep 30 ) & held=$!
-while [ ! -e "$HOME/ready" ]; do :; done
-provide_stop_worker "$held"
-if proc_ended "$held"; then echo ended; else echo spared; fi
-kill -KILL "$held" 2>/dev/null || :
+provide_stop_worker "$2"
 '''
-        for later, said in (('first', 'ended'), ('another', 'spared')):
+        for later in ('first', 'another'):
             with self.subTest(later=later):
-                (self.home / 'ready').unlink(missing_ok=True)
-                got = subprocess.run(['sh', '-c', script, 'stop', str(REPO)], env=dict(self.env, BORN_LATER=later), text=True,
-                    stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
-                self.assertEqual((got.returncode, got.stdout.strip()), (0, said), got.stderr)
+                ready = self.home / 'ready'
+                ready.unlink(missing_ok=True)
+                held = subprocess.Popen(['sh', '-c', "trap '' TERM; : > \"$HOME/ready\"; exec sleep 30"], env=self.env, stdin=subprocess.DEVNULL)
+                try:
+                    end = time.monotonic()+10
+                    while not ready.exists() and time.monotonic() < end:
+                        time.sleep(.02)
+                    self.assertTrue(ready.exists())
+                    subprocess.run(['sh', '-c', script, 'stop', str(REPO), str(held.pid)], env=dict(self.env, BORN_LATER=later),
+                        stdin=subprocess.DEVNULL, check=True, timeout=15)
+                    if later == 'first':
+                        self.assertEqual(held.wait(timeout=10), -signal.SIGKILL)
+                    else:
+                        with self.assertRaises(subprocess.TimeoutExpired, msg='a number with another birth was killed'):
+                            held.wait(timeout=1)
+                finally:
+                    held.kill(); held.wait(timeout=10)
+
+    def test_only_a_proven_process_is_killed(self):
+        # Every signal is recorded and none is sent: the number is no process of this test's.
+        script = '''set -eu
+REPO=$1; TMP=$HOME; PROVIDE_SECTIONS=notes
+. "$REPO/src/store.sh"
+. "$REPO/src/mcp.sh"
+kill() { echo "$*" >> "$HOME/signals"; }
+sleep() { echo "$BORN_LATER" > "$HOME/born"; }
+proc_ended() { return 1; }; proc_group() { echo 1; }; proc_children() { :; }
+proc_born() { cat "$HOME/born"; }
+echo "$BORN" > "$HOME/born"
+provide_stop_worker 4242
+'''
+        asked = ['-STOP 4242', '-TERM 4242', '-CONT 4242']
+        for shell, (born, later, killed) in product(filter(None, map(shutil.which, ('dash', 'bash'))),
+                (('41', '41', True), ('41', '42', False), ('41', '', False), ('', '41', False), ('', '', False))):
+            with self.subTest(shell=Path(shell).name, born=born, later=later):
+                signals = self.home / 'signals'
+                signals.unlink(missing_ok=True)
+                subprocess.run([shell, '-c', script, 'stop', str(REPO)], env=dict(self.env, BORN=born, BORN_LATER=later),
+                    stdin=subprocess.DEVNULL, check=True, timeout=15)
+                self.assertEqual(signals.read_text().splitlines(), asked + (['-KILL 4242'] if killed else []))
+
+    def test_a_worker_that_cannot_be_proven_never_holds_the_stop(self):
+        # Deaf to TERM and with no birth to know it by, it is neither killed nor waited for, and the answer says so.
+        script = '''set -eu
+REPO=$1; TMP=$HOME; PROVIDE_SECTIONS=notes
+. "$REPO/src/store.sh"
+. "$REPO/src/mcp.sh"
+proc_born() { :; }
+provide_python_ok() { return 1; }
+sec=notes; _tok=''; _call_key=1; _method=tools/call
+rm -f "$TMP/ready"
+( trap '' TERM; : > "$TMP/ready"; exec sleep 20 ) >/dev/null 2>&1 & _w=$!; held=$_w
+while [ ! -e "$TMP/ready" ]; do sleep .02; done
+provide_wait_call 1 3>&1 || echo stopped
+if kill -0 "$held" 2>/dev/null; then echo left; fi
+kill -KILL "$held"
+'''
+        cancel = self.home / 'cancel.1'
+        for shell, stop in product(filter(None, map(shutil.which, ('dash', 'bash'))), ('cancel', 'timeout')):
+            with self.subTest(shell=Path(shell).name, stop=stop):
+                cancel.unlink(missing_ok=True)
+                if stop == 'cancel':
+                    cancel.touch()
+                called = time.monotonic()
+                got = subprocess.run([shell, '-c', script, 'stop', str(REPO)], env=dict(self.env, SPARK_SHELL_CALL_TIMEOUT='1'),
+                    text=True, stdin=subprocess.DEVNULL, capture_output=True, timeout=40)
+                said = got.stdout.splitlines()
+                self.assertEqual(said[-2:], ['stopped', 'left'], got.stderr)
+                self.assertLess(time.monotonic()-called, 10)
+                if stop == 'cancel':
+                    self.assertEqual(len(said), 2)   # a cancelled call has no answer
+                else:
+                    self.assertEqual(json.loads(said[0])['result']['structuredContent']['status'], 'unconfirmed')
 
 
 def archive_engine():
