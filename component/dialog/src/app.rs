@@ -4619,7 +4619,7 @@ impl App {
             List::OtherPane => self.files_other_rows(),
             List::Behind => self.files_rows_behind(),
             List::Details => self.details_rows(),
-            List::Shown => self.shown_pick().and_then(|n| self.known(n)).into_iter().collect(),
+            List::Shown => self.shown_pick().and_then(|n| self.row_now(n)).into_iter().collect(),
         }
     }
 
@@ -4639,7 +4639,7 @@ impl App {
     /// What the row at a place does now.
     pub fn snapshot(&self, (list, n): Spot) -> Option<ActionSnapshot<'static>> {
         match list {
-            List::Page => self.known(n).map(ActionSnapshot::keep),
+            List::Page => self.known(n),
             _ => self.rows_in(list).into_iter().nth(n).map(ActionSnapshot::keep),
         }
     }
@@ -4709,7 +4709,7 @@ impl App {
         let Some(n) = self.picks().iter().position(|it| self.row_ref(it).is_some_and(&wears)) else {
             return false;
         };
-        let now = self.known(n);
+        let now = self.row_now(n);
         let stands = self.frame_shown.as_ref().is_none_or(|f| {
             let wore = f.rows(List::Page).iter().find(|was| was.row().is_some_and(&wears));
             f.page == self.row_page() && wore == now.as_ref()
@@ -9858,7 +9858,11 @@ impl App {
     }
 
     /// The row on pick `n` as it stands: what it is and all it does.
-    pub fn known(&self, n: usize) -> Option<ActionSnapshot<'_>> {
+    pub fn known(&self, n: usize) -> Option<ActionSnapshot<'static>> {
+        self.row_now(n).map(ActionSnapshot::keep)
+    }
+
+    fn row_now(&self, n: usize) -> Option<ActionSnapshot<'_>> {
         self.picks().get(n).map(|it| self.snapshot_of(it))
     }
 
@@ -9916,7 +9920,7 @@ impl App {
             return self.actions_key();
         }
         // the row and what it does, not its place: a list may move, or be another, between the two clicks
-        let row = self.known(n).map(ActionSnapshot::keep);
+        let row = self.known(n);
         let id = |row: &Option<ActionSnapshot>| row.as_ref().map(|r| r.id.clone());
         let page = self.click_page();
         let previous = self.last_click.as_ref().filter(|c| now.saturating_duration_since(c.at) < DOUBLE_CLICK);
