@@ -879,6 +879,7 @@ cmd_provide() {   # cmd_provide SECTION
 
 provide_stop_worker() (   # PID -- stop descendants before their parent; the owning caller waits to reap it
     proc_ended "$1" && exit 0   # a zombie has no work to stop; avoid probing its former descendants
+    _born=$(proc_born "$1")
     kill -STOP "$1" 2>/dev/null || exit 0
     _group=$(proc_group "$1")
     for _child in $(proc_children "$1"); do
@@ -888,7 +889,8 @@ provide_stop_worker() (   # PID -- stop descendants before their parent; the own
     kill -TERM "$1" 2>/dev/null || :
     kill -CONT "$1" 2>/dev/null || :
     sleep 0.05
-    kill -KILL "$1" 2>/dev/null || :
+    # reaped by now, its number may be another process's
+    [ "$(proc_born "$1")" != "$_born" ] || kill -KILL "$1" 2>/dev/null || :
 )
 
 provide_subscription() {   # one watcher per URI; duplicate subscribe is idempotent
