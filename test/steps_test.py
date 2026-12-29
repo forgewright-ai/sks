@@ -625,14 +625,14 @@ def without(folder, names):
                 (folder / name).symlink_to(path)
 
 
-class Printing(unittest.TestCase):
-    """The printing and scanners pages with no CUPS: the step set up printing, and the facts beside it"""
+class PrintingCase(unittest.TestCase):
+    """A scratch computer with no CUPS, its printing pages and the window their step opens"""
 
     def setUp(self):
         h = self.h = Home(self)
         machine = h.root / "machine"
         without(machine, {"lpstat", "lpadmin", "lpinfo", "lpoptions", "lp", "cancel", "cupsenable", "cupsdisable", "cupsaccept", "scanimage",
-                          "sudo", "swaymsg", "apt-get", "systemctl", "id", "uname", "timeout", "sv", "usermod", "gpasswd", "adduser"})
+                          "sudo", "swaymsg", "apt-get", "pacman", "gs", "systemctl", "id", "uname", "timeout", "sv", "usermod", "gpasswd", "adduser"})
         h.env["PATH"] = f"{h.bins}:{machine}"
         stub(h.bins, "timeout", '#!/bin/sh\nshift\nexec "$@"\n')
         stub(h.bins, "uname", '#!/bin/sh\ncase "$*" in -s|"") echo Linux ;; *) exec /usr/bin/uname "$@" ;; esac\n')
@@ -673,6 +673,18 @@ class Printing(unittest.TestCase):
 
     def fact(self, r, key, text, value):
         self.assertEqual((r["id"], r.get("row_kind"), r["tool"], r["text"], r["columns"]), (key, "fact", None, text, [value]), r)
+
+    def setup_step(self, section="printers", typed="yes\n\n\n"):
+        """the window printers_setup opens, run with TYPED on its own terminal: the yes, then Enter where it waits"""
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", section], self.h.env) as p:
+            got = p.call("printers_setup")
+        self.assertEqual(got.get("structuredContent"), {"opened": True, "status": "succeeded"}, got)
+        self.cups_installed()   # the install puts CUPS's client there
+        return self.h.window(tty=typed)
+
+
+class Printing(PrintingCase):
+    """The printing and scanners pages with no CUPS: the step set up printing, and the facts beside it"""
 
     def test_no_cups_is_the_step(self):
         rows = self.rows()
@@ -731,14 +743,6 @@ class Printing(unittest.TestCase):
                     for r in self.rows(section, lang):
                         said = " ".join([r["text"], *r["columns"]])
                         self.assertFalse([b for b in ROWS_BAD if b in said], (section, lang, said))
-
-    def setup_step(self, section="printers", typed="yes\n\n\n"):
-        """the window printers_setup opens, run with TYPED on its own terminal: the yes, then Enter where it waits"""
-        with Provider(["sh", str(REPO / "spark-shell"), "provide", section], self.h.env) as p:
-            got = p.call("printers_setup")
-        self.assertEqual(got.get("structuredContent"), {"opened": True, "status": "succeeded"}, got)
-        self.cups_installed()   # the install puts CUPS's client there
-        return self.h.window(tty=typed)
 
     def test_one_enter_a_typed_yes_and_one_password_give_add_a_device(self):
         code, out = self.setup_step()
@@ -930,6 +934,216 @@ class Printing(unittest.TestCase):
         self.assertNotEqual(code, 0)
         self.assertIn("CUPS does not answer", out)
         self.assertEqual(self.rows()[0]["id"], "printers:why")
+
+
+# a computer whose CUPS answers with one printer, the default one, and a call that would change a queue is a mark the
+# case finds; pacman puts gs where ghostscript was asked for
+LPSTAT_ONE = """#!/bin/sh
+[ -e "$HOME/cups-up" ] || { echo 'lpstat: scheduler is not running' >&2; exit 1; }
+case "$*" in
+    -r) echo 'scheduler is running' ;;
+    '-l -p') printf 'printer Office is idle.  enabled since today\\n\\tDescription: Office\\n' ;;
+    -v) echo 'device for Office: ipp://192.0.2.7/ipp/print' ;;
+    -d) echo 'system default destination: Office' ;;
+esac
+"""
+CUPS_CHANGE = '#!/bin/sh\necho "$(basename "$0") $*" >> "$HOME/cups.log"\n'
+PACMAN = """#!/bin/sh
+echo "pacman $*" >> "$HOME/root.log"
+[ ! -e "$HOME/install-fails" ] || { echo 'error: failed to retrieve some files'; exit 1; }
+case " $* " in *' ghostscript '*) mkdir -p "$SPARK_SHELL_ROOT/usr/bin"; printf '#!/bin/sh\\n' > "$SPARK_SHELL_ROOT/usr/bin/gs"; chmod 755 "$SPARK_SHELL_ROOT/usr/bin/gs" ;; esac
+"""
+
+
+class PdfPrinting(PrintingCase):
+    """Arch, where CUPS's filters come without the program that draws a PDF for the printer (gs): a new set up takes it,
+    and a computer set up before is offered that one package, everything of CUPS left as it is"""
+
+    def setUp(self):
+        super().setUp()
+        h = self.h
+        (h.root / "os-release").write_text("ID=arch\n")
+        (h.root / "uid").write_text("1000\n")
+        stub(h.bins, "pacman", PACMAN)
+        for name in ("lpadmin", "cupsenable", "cupsdisable", "cupsaccept", "cancel", "lp"):
+            stub(h.bins, name, CUPS_CHANGE)
+        stub(h.bins, "lpoptions", '#!/bin/sh\ncase "$*" in "-p "*) exit 0 ;; esac\necho "lpoptions $*" >> "$HOME/cups.log"\n')
+        self.native = h.root / "native"
+        self.cups_conf = self.native / "etc/cups/cupsd.conf"
+
+    def cups_answers(self, renderer=False, gstoraster=True):
+        """CUPS as it stands after an earlier set up"""
+        stub(self.h.bins, "lpstat", LPSTAT_ONE)
+        (self.h.root / "cups-up").touch()
+        for there, path in ((gstoraster, "usr/lib/cups/filter/gstoraster"), (renderer, "usr/bin/gs")):
+            (self.native / path).parent.mkdir(parents=True, exist_ok=True)
+            if there:
+                stub((self.native / path).parent, Path(path).name, "#!/bin/sh\n")
+            else:
+                (self.native / path).unlink(missing_ok=True)
+
+    def lines(self, name):
+        path = self.h.root / name
+        return path.read_text().splitlines() if path.exists() else []
+
+    def untouched(self, root=()):
+        """what ran as root, and nothing else: no queue, default, service, group or setting of CUPS"""
+        self.assertEqual(self.lines("root.log"), list(root))
+        self.assertEqual(len(self.lines("sudo.log")), len(root))   # one call to root, or none
+        for log in ("cups.log", "groups.log"):
+            self.assertEqual(self.lines(log), [], log)
+
+    def pdf_rows(self, **kw):
+        return [r for r in self.rows(**kw) if r["id"] == "printers:pdf"]
+
+    def repair(self, typed="yes\n\n\n", lang="en"):
+        """the window the row opens, run with TYPED on its own terminal"""
+        env = dict(self.h.env, SPARK_LANG=lang)
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "printers"], env) as p:
+            got = p.call("printers_setup")
+        self.assertEqual(got.get("structuredContent"), {"opened": True, "status": "succeeded"}, got)
+        return self.h.window(tty=typed, env=env)
+
+    def test_a_new_set_up_names_and_installs_the_renderer(self):
+        code, out = self.setup_step()
+        self.assertEqual(code, 0, out)
+        said = "installs cups sane sane-airscan ghostscript"
+        self.assertLess(out.index(said), out.index("[sudo] password:"), out)
+        self.assertEqual([l for l in self.lines("root.log") if l.startswith("pacman")],
+                         ["pacman -S --needed --noconfirm cups sane sane-airscan ghostscript"])
+
+    def test_a_computer_set_up_before_is_offered_one_row_more(self):
+        self.cups_answers(renderer=True)
+        before = self.rows()
+        self.assertEqual([r["id"] for r in before], ["printers:default", "printers:printer:Office", "printers:add"])
+        self.cups_answers()
+        after = self.rows()
+        new = [r for r in after if r["id"] == "printers:pdf"]
+        self.assertEqual([r for r in after if r not in new], before)
+        self.assertEqual([(r["row_kind"], r["text"], r["tool"]) for r in new],
+                         [("does", "set up pdf printing", {"name": "printers_setup", "arguments": {}, "said": "set up"})])
+        self.untouched()
+
+    def test_an_account_that_is_no_administrator_reads_a_fact(self):
+        self.cups_answers()
+        (self.h.root / "groups").write_text("users\n")
+        rows = self.pdf_rows()
+        self.assertEqual(len(rows), 1, rows)
+        self.fact(rows[0], "printers:pdf", "pdf printing", "needs an administrator")
+
+    def test_without_a_typed_yes_nothing_changes(self):
+        self.cups_answers()
+        before = self.rows()
+        for typed in ("no\n\n", "\n\n", "\x04\n"):   # no, an empty line, the end of the input
+            code, out = self.repair(typed)
+            self.assertNotEqual(code, 0, out)
+            self.assertIn("pdf printing is not set up without a typed yes", out)
+            self.assertNotIn("[sudo] password:", out)
+            self.untouched()
+            self.assertEqual(self.rows(), before, typed)
+
+    def test_a_typed_yes_installs_the_renderer_alone_once(self):
+        self.cups_answers()
+        conf = self.cups_conf.read_bytes()
+        before = [r for r in self.rows() if r["id"] != "printers:pdf"]
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "printers"], self.h.env) as p:
+            p.rows("printers")   # a page read before the set up, and used after it
+            code, out = self.repair()
+            self.assertEqual(code, 0, out)
+            lines = out.splitlines()
+            self.assertEqual(lines[:2], ["set up pdf printing", "installs ghostscript"], out)
+            self.assertIn("type yes to set up pdf printing: [sudo] password:", lines)
+            self.untouched(["pacman -S --needed --noconfirm ghostscript"])
+            self.assertEqual(self.cups_conf.read_bytes(), conf)
+            self.assertEqual(self.rows(), before)
+            (self.h.root / "window").unlink()
+            again = p.call("printers_setup")
+        self.assertEqual(again["structuredContent"], {"status": "failed", "receipt": "printing is already set up"}, again)
+        self.assertFalse((self.h.root / "window").exists())
+        self.untouched(["pacman -S --needed --noconfirm ghostscript"])
+
+    def test_a_failed_install_is_said_and_can_be_tried_again(self):
+        self.cups_answers()
+        (self.h.root / "install-fails").touch()
+        code, out = self.repair()
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("error: failed to retrieve some files", out)
+        self.assertIn("the step stopped: earlier changes stay", out)
+        self.untouched(["pacman -S --needed --noconfirm ghostscript"])
+        self.assertTrue(self.h.failed("printing-pdf"))
+        self.assertFalse(self.h.failed("printing"))   # CUPS's own set up did not fail
+        self.assertEqual([r["row_kind"] for r in self.pdf_rows()], ["does"])
+        (self.h.root / "install-fails").unlink()
+        code, out = self.repair()
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.pdf_rows(), [])
+
+    def test_a_failure_is_forgotten_once_the_renderer_is_there(self):
+        self.cups_answers()
+        failed = self.h.root / "state/spark-shell/system/step.printing-pdf.failed"
+        failed.parent.mkdir(parents=True, exist_ok=True)
+        failed.write_text("1\n")
+        self.rows()
+        self.assertTrue(failed.exists())
+        self.cups_answers(renderer=True)   # installed by hand
+        self.rows()
+        self.assertFalse(failed.exists())
+
+    def test_a_cups_that_shares_on_the_network_is_left_as_it_is(self):
+        self.cups_answers()
+        self.cups_conf.write_text("Port 631\nBrowsing Yes\n")
+        code, out = self.repair()
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.cups_conf.read_text(), "Port 631\nBrowsing Yes\n")
+        self.untouched(["pacman -S --needed --noconfirm ghostscript"])   # no systemctl: cups-browsed runs on
+
+    def test_without_the_filter_or_with_cups_silent_nothing_is_claimed(self):
+        self.cups_answers(gstoraster=False)
+        self.assertEqual(self.pdf_rows(), [])
+        self.cups_answers()
+        (self.h.root / "cups-up").unlink()
+        for kept in self.h.root.rglob("printers.status*"):   # its ten seconds' answer forgotten, as time does
+            kept.unlink()
+        self.step_row(self.rows()[0], "printers:setup")   # printing's own set up, which takes the renderer too
+
+    def test_a_family_with_no_step_or_no_renderer_of_ours_has_no_row(self):
+        self.cups_answers()
+        for release in ('ID=opensuse-tumbleweed\nID_LIKE="opensuse suse"\n', "ID=alpine\n", "ID=debian\n"):
+            (self.h.root / "os-release").write_text(release)
+            self.assertEqual(self.pdf_rows(), [], release)
+
+    def test_the_scanners_page_keeps_its_own_set_up(self):
+        self.cups_answers()   # no scanner tool and no renderer: each page's row does what it says
+        self.step_row(self.rows("scanners")[0], "scanners:row:setup")
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "scanners"], self.h.env) as p:
+            p.call("printers_setup")
+        code, out = self.h.window(tty="no\n\n")
+        self.assertIn("installs cups sane sane-airscan ghostscript", out)
+
+    def test_the_words_in_each_language(self):
+        self.cups_answers()
+        for lang, text, prompt, word, refusal, fact in (
+                ("pt_BR", "configurar a impressão de pdf", "digite sim para configurar a impressão de pdf: ", "sim",
+                 "a impressão de pdf não é configurada sem digitar sim", ("impressão de pdf", "precisa de um administrador")),
+                ("es", "configurar la impresión de pdf", "escribe sí para configurar la impresión de pdf: ", "sí",
+                 "la impresión de pdf no se configura sin escribir sí", ("impresión de pdf", "necesita un administrador"))):
+            self.assertEqual([r["text"] for r in self.pdf_rows(lang=lang)], [text])
+            code, out = self.repair("no\n\n", lang)
+            self.assertIn(prompt, out)
+            self.assertIn(refusal, out)
+            code, out = self.repair(word + "\n\n\n", lang)
+            self.assertEqual(code, 0, out)
+            (self.native / "usr/bin/gs").unlink()
+            (self.h.root / "groups").write_text("users\n")
+            self.assertEqual([(r["text"], *r["columns"]) for r in self.pdf_rows(lang=lang)], [fact])
+            (self.h.root / "groups").write_text("sudo wheel\n")
+
+    def test_the_root_half_takes_a_package_manager_and_one_package(self):
+        for args in ([], ["pacman"], ["pacman", "ghostscript", "cups"], ["upstart", "ghostscript"]):
+            run = subprocess.run(["/bin/sh", str(REPO / "lib/step_root.sh"), "printing-pdf", *args], env=self.h.env,
+                                 capture_output=True, text=True, timeout=10)
+            self.assertEqual((run.returncode != 0, run.stdout.splitlines()[-1]), (True, "@bad-argument"), args)
+        self.assertEqual(self.lines("root.log"), [])
 
 
 # network discovery's stand-ins: the service runs while avahi-up is there; every call is a line of a log, the reads
