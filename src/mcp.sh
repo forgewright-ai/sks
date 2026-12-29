@@ -158,7 +158,7 @@ provide_main() {   # provide_main SECTION
     _subscription_index=0
     REM_DELETED=$TMP/deleted   # kept for undo until the provider ends
     LAYOUT_DELETED=$TMP/deleted-layouts
-    trap '{ provide_stop_ticks; [ -z "$CALL_WORKER" ] || { provide_stop_worker "$CALL_WORKER"; wait "$CALL_WORKER" 2>/dev/null || :; }; provide_unwatch_all; [ -z "$READER" ] || { provide_stop_worker "$READER"; wait "$READER" 2>/dev/null || :; }; wifi_session_stop; vpn_session_stop; firewall_session_stop; files_stop; files_sound_stop; } 2>/dev/null || :; rm -rf "$TMP"' EXIT
+    trap '{ provide_stop_ticks; [ -z "$CALL_WORKER" ] || { provide_stop_worker "$CALL_WORKER"; provide_reap_worker "$CALL_WORKER"; }; provide_unwatch_all; [ -z "$READER" ] || { provide_stop_worker "$READER"; provide_reap_worker "$READER"; }; wifi_session_stop; vpn_session_stop; firewall_session_stop; files_stop; files_sound_stop; } 2>/dev/null || :; rm -rf "$TMP"' EXIT
     trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM   # so the EXIT trap runs
     # the observers start at the first read, call or subscribe (provide_dispatch's refresh), never before initialize is
     # answered: the dialog gives initialize 5 s, and an observer's start alone may wait that long at a cold login
@@ -762,7 +762,7 @@ provide_wait_call() {   # ID -- monitor the existing worker; no reply after a ca
         else sleep 0.1; fi
     done
     provide_stop_ticks
-    wait "$_w" 2>/dev/null || :
+    if [ -n "$_stopped" ]; then provide_reap_worker "$_w"; else wait "$_w" 2>/dev/null || :; fi
     CALL_WORKER=''
     if [ -n "$_stopped" ]; then
         PANEL_PASS=''; BT_BRIDGE=''; PANEL_INV=''; PANEL_INV_READ=''; PANEL_JOURNAL=''
@@ -889,16 +889,24 @@ provide_stop_worker() (   # PID -- stop descendants before their parent; the own
     kill -TERM "$1" 2>/dev/null || :
     kill -CONT "$1" 2>/dev/null || :
     sleep 0.05
-    # reaped by now, its number may be another process's
-    [ "$(proc_born "$1")" != "$_born" ] || kill -KILL "$1" 2>/dev/null || :
+    # reaped by now, its number may be another process's: only the birth read before proves it is not
+    [ -z "$_born" ] || [ "$(proc_born "$1")" != "$_born" ] || kill -KILL "$1" 2>/dev/null || :
 )
+provide_reap_worker() {   # PID -- a stopped worker reaped; one spared the KILL and deaf to TERM is left after two seconds
+    _reaped=0
+    until proc_ended "$1"; do
+        [ "$_reaped" -lt 40 ] || return 0
+        sleep 0.05; _reaped=$((_reaped + 1))
+    done
+    wait "$1" 2>/dev/null || :
+}
 
 provide_subscription() {   # one watcher per URI; duplicate subscribe is idempotent
     _thumb_notify=''
     case $3 in "spark-shell://$sec/rows") ;; spark-shell://system/rows/running) [ "$sec" = system ] || { rpc_error "$1" -32002 'no resource at that uri'; return; } ;; *) rpc_error "$1" -32002 'that resource does not support subscriptions'; return ;; esac
     _subpid=$(awk -F '\t' -v u="$3" '$1 == u {print $2}' "$TMP/subscriptions")
     if [ "$2" = resources/unsubscribe ]; then
-        [ -z "$_subpid" ] || [ "$_subpid" = - ] || { provide_stop_worker "$_subpid"; wait "$_subpid" 2>/dev/null || :; }
+        [ -z "$_subpid" ] || [ "$_subpid" = - ] || { provide_stop_worker "$_subpid"; provide_reap_worker "$_subpid"; }
         rm -rf "$PLOCK.rows.${3##*/}"   # the stopped watcher may have died before writing its wake
         [ "$sec" != firewall ] || firewall_session_stop
         awk -F '\t' -v u="$3" '$1 != u' "$TMP/subscriptions" > "$TMP/subscriptions.new"
@@ -933,7 +941,7 @@ provide_subscription() {   # one watcher per URI; duplicate subscribe is idempot
 }
 provide_unwatch_all() {
     while IFS="$TAB" read -r _uri _pid _subkey; do
-        [ "$_pid" = - ] || { provide_stop_worker "$_pid"; wait "$_pid" 2>/dev/null || :; }
+        [ "$_pid" = - ] || { provide_stop_worker "$_pid"; provide_reap_worker "$_pid"; }
     done < "$TMP/subscriptions"
 }
 
