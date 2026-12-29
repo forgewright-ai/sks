@@ -1,0 +1,89 @@
+#!/bin/sh
+# spark-shell pre-commit gate: the privacy patterns spark uses, syntax,
+# and ASCII docs. A missing tool is a NOTICE, never a silent pass.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+fail=0
+notice() { printf 'NOTICE: %s\n' "$*"; }
+bad() { printf 'pre-commit: %s\n' "$*"; fail=1; }
+
+# --- 1. privacy gate: staged content only -------------------------------
+# Only the staged upstream notice may carry Nord's published contact.
+python3 -I -B test/palette_notices.py --staged
+staged_files=$(git diff --cached --no-renames --name-only --diff-filter=ACMR)
+if [ -n "$staged_files" ]; then
+    local_terms=${SPARK_PRIVACY_TERMS:-${XDG_CONFIG_HOME:-$HOME/.config}/spark/privacy-terms}
+    terms=$(cat .privacy-terms "$local_terms" 2>/dev/null \
+            | sed 's/#.*//; s/^[[:space:]]*//; s/[[:space:]]*$//' | grep -v '^$' | sort -u | paste -sd'|' -)
+    [ -n "$terms" ] || notice "no privacy word list ($(printf '%s' "$local_terms" | sed "s|^$HOME|~|")) -- generic patterns only"
+    added=$(git diff --cached --no-renames --diff-filter=ACMR -U0 -- . ':(exclude).privacy-terms' \
+            | grep '^+' | grep -v '^+++' || true)
+    if [ -n "$added" ]; then
+        if [ -n "$terms" ]; then
+            hit=$(printf '%s\n' "$added" | grep -iEn "\\b($terms)\\b" || true)
+            [ -z "$hit" ] || bad "banned word in staged change:
+$hit"
+        fi
+        email_diff=$(git diff --cached --no-renames --diff-filter=ACM -U0 -- . ':(exclude).privacy-terms' ':(exclude)LICENSES/palettes/nord.txt')
+        hit=$(printf '%s\n' "$email_diff" | grep '^+' | grep -v '^+++' | sed -E 's/[A-Za-z0-9._-]+@[A-Za-z0-9.-]+\.(service|socket|timer|target)//g' \
+              | grep -En '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' \
+              | grep -v 'you@example.com' || true)
+        [ -z "$hit" ] || bad "e-mail address in staged change"
+        hit=$(printf '%s\n' "$added" \
+              | grep -En '\b(10\.[0-9]+\.[0-9]+\.[0-9]+|192\.168\.[0-9]+\.[0-9]+|172\.(1[6-9]|2[0-9]|3[01])\.[0-9]+\.[0-9]+)\b' || true)
+        [ -z "$hit" ] || bad "private IPv4 address in staged change:
+$hit"
+        hit=$(printf '%s\n' "$added" | grep -En '(^.|[^[:alnum:]/._-])/(home|Users)/[A-Za-z0-9_-]+' || true)
+        [ -z "$hit" ] || bad "home path naming a user in staged change:
+$hit"
+        # secret shapes, spark's own (SECRET_SHAPES in spark's text.py)
+        # as grep -E: a private key block, an AWS key,
+        # a GitHub token, a Slack token, an sk- key. A hit names the shape,
+        # never the line; a line marked `spark:allow-secret` (a test
+        # fixture) is skipped.
+        lines=$(printf '%s\n' "$added" | grep -v 'spark:allow-secret' || true)
+        shapes=
+        for shape in \
+            'a private key=-----BEGIN [A-Z ]*PRIVATE KEY-----' \
+            'an AWS access key=(^|[^[:alnum:]_])AKIA[0-9A-Z]{16}([^[:alnum:]_]|$)' \
+            'a GitHub token=(^|[^[:alnum:]_])(ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{22,})' \
+            'a Slack token=(^|[^[:alnum:]_])xox[baprs]-[A-Za-z0-9-]{10,}' \
+            'an API key=(^|[^[:alnum:]_])sk-[A-Za-z0-9]{20,}'; do
+            if printf '%s\n' "$lines" | grep -Eq -e "${shape#*=}"; then
+                shapes="${shapes:+$shapes, }${shape%%=*}"
+            fi
+        done
+        [ -z "$shapes" ] || bad "a secret shape in the staged diff: $shapes"
+    fi
+fi
+
+# --- 2. syntax ------------------------------------------------------------
+for f in spark-shell src/*.sh test/shell_test.sh .githooks/pre-commit; do
+    sh -n "$f" || bad "sh -n $f"
+done
+if command -v shellcheck >/dev/null 2>&1; then
+    # -e SC1107: a shellcheck before 0.10 (Ubuntu 24.04's) calls the extended-analysis directive unknown
+    shellcheck -x -S warning -e SC1107 spark-shell test/shell_test.sh test/wifi_proof.sh test/login_upgrade_proof.sh test/dhcp_proof.sh || bad "shellcheck"
+else notice "shellcheck not found; skipped"; fi
+python3 -m py_compile test/layout_desktop_proof.py test/modules_check.py test/paths_check.py lib/wifi.py test/wifi_test.py lib/layout.py test/layout_test.py test/display_test.py test/sound_test.py test/home_controls_test.py test/sway_stand_in.py test/network_controls_test.py test/steps_test.py lib/netowner.py lib/terminal.py test/terminal_test.py lib/bluetooth.py test/bluetooth_test.py lib/printers.py test/printers_test.py lib/launch.py test/launch_test.py lib/network.py test/network_test.py lib/dhcp.py test/dhcp_test.py test/dhcp_native.py test/dhcp_server.py lib/reminders.py test/provider_acceptance.py lib/animation.py lib/office.py test/office_test.py || bad "python syntax"
+if [ "$(uname)" = Darwin ]; then
+    SPARK_SHELL_NO_APPLY=1 /usr/bin/python3 test/terminal_test.py >/dev/null || bad "terminal_test"
+fi
+python3 -m py_compile test/system_controls_test.py || bad "python syntax: system_controls_test"
+
+# --- 3. docs, script and templates stay ASCII (read on a console) -----
+tab=$(printf '\t')
+for f in README.md CHANGELOG.md CREDITS.md LICENSE config.example spark-shell src/*.sh test/shell_test.sh lib/terminal.py test/terminal_test.py lib/saver.py test/saver_test.py $(find template distro gallery/theme -type f | sort); do
+    hit=$(LC_ALL=C grep -n "[^ -~${tab}]" "$f" | head -3 || true)
+    [ -z "$hit" ] || bad "non-ASCII in $f:
+$hit"
+done
+
+# --- 4. no hex color in a template: the look is the 16 palette slots ---
+# (the desktop's foot.ini and sway/config carry @HEX_*@ placeholders;
+# the palette's own rrggbb lands at render time, never in the tree)
+hit=$(grep -rnE '#[0-9a-fA-F]{6}' template | head -3 || true)
+[ -z "$hit" ] || bad "hex color in a template (name a slot instead):
+$hit"
+
+[ "$fail" -eq 0 ] || { printf 'pre-commit: refused\n'; exit 1; }

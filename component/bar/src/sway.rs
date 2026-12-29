@@ -1,0 +1,199 @@
+//! sway's IPC: the workspaces, a command, the outputs, the binding mode, and the workspace, output and
+//! mode events, over SWAYSOCK.
+
+use serde_json::Value;
+use std::io::{self, Read, Write};
+use std::os::unix::net::UnixStream;
+use std::time::Duration;
+
+const MAGIC: &[u8; 6] = b"i3-ipc";
+pub const RUN_COMMAND: u32 = 0;
+pub const GET_WORKSPACES: u32 = 1;
+pub const SUBSCRIBE: u32 = 2;
+pub const GET_OUTPUTS: u32 = 3;
+pub const GET_TREE: u32 = 4;
+pub const GET_CONFIG: u32 = 9;
+pub const GET_BINDING_STATE: u32 = 12;
+/// An event's type: the high bit and the event's number.
+pub const EVENT_WORKSPACE: u32 = 0x8000_0000;
+pub const EVENT_OUTPUT: u32 = 0x8000_0001;
+pub const EVENT_MODE: u32 = 0x8000_0002;
+pub const EVENT_WINDOW: u32 = 0x8000_0003;
+
+fn socket() -> io::Result<UnixStream> {
+    let path = std::env::var_os("SWAYSOCK").ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no sway here (SWAYSOCK)"))?;
+    let s = UnixStream::connect(path)?;
+    s.set_read_timeout(Some(Duration::from_secs(3)))?;
+    s.set_write_timeout(Some(Duration::from_secs(3)))?;
+    Ok(s)
+}
+
+/// A message on the wire: the magic, the payload's length and its type, then the payload.
+pub fn frame(kind: u32, payload: &[u8]) -> Vec<u8> {
+    let mut m = Vec::with_capacity(14 + payload.len());
+    m.extend_from_slice(MAGIC);
+    m.extend_from_slice(&(payload.len() as u32).to_ne_bytes());
+    m.extend_from_slice(&kind.to_ne_bytes());
+    m.extend_from_slice(payload);
+    m
+}
+
+/// The whole messages at the front of `buf`, taken out of it; a partial one stays for the next read.
+pub fn split(buf: &mut Vec<u8>) -> Vec<(u32, Vec<u8>)> {
+    let mut out = vec![];
+    loop {
+        if buf.len() < 14 {
+            break;
+        }
+        if &buf[..6] != MAGIC {
+            buf.clear();
+            break;
+        }
+        let len = u32::from_ne_bytes(buf[6..10].try_into().unwrap()) as usize;
+        let kind = u32::from_ne_bytes(buf[10..14].try_into().unwrap());
+        if buf.len() < 14 + len {
+            break;
+        }
+        out.push((kind, buf[14..14 + len].to_vec()));
+        buf.drain(..14 + len);
+    }
+    out
+}
+
+/// A connection for requests: one answer to each.
+pub struct Ipc {
+    s: UnixStream,
+}
+
+impl Ipc {
+    pub fn connect() -> io::Result<Ipc> {
+        Ok(Ipc { s: socket()? })
+    }
+
+    pub fn request(&mut self, kind: u32, payload: &str) -> io::Result<Value> {
+        let answer = exchange(&mut self.s, kind, payload);
+        if answer.is_err() {
+            // a request that failed (sway slow past the wait) may still be answered: left on this connection, that
+            // answer would be read as the next request's, and every one after it would be one behind. What comes
+            // after asks on a connection of its own
+            if let Ok(s) = socket() {
+                self.s = s;
+            }
+        }
+        answer
+    }
+
+    /// Every output's workspaces, as sway lists them.
+    pub fn workspaces(&mut self) -> io::Result<Value> {
+        self.request(GET_WORKSPACES, "")
+    }
+
+    /// The binding mode sway is in, by its name.
+    pub fn binding_state(&mut self) -> io::Result<Value> {
+        self.request(GET_BINDING_STATE, "")
+    }
+
+    /// sway's config as it was read: the text a binding mode's keys are found in.
+    pub fn config(&mut self) -> io::Result<String> {
+        let v = self.request(GET_CONFIG, "")?;
+        Ok(v["config"].as_str().unwrap_or_default().to_string())
+    }
+
+    pub fn tree(&mut self) -> io::Result<Value> {
+        self.request(GET_TREE, "")
+    }
+
+    pub fn run(&mut self, command: &str) -> io::Result<Value> {
+        self.request(RUN_COMMAND, command)
+    }
+
+    /// The output sway has the focus on, by name.
+    pub fn focused_output(&mut self) -> Option<String> {
+        let outs = self.request(GET_OUTPUTS, "").ok()?;
+        outs.as_array()?.iter().find(|o| o["focused"] == true)?["name"].as_str().map(String::from)
+    }
+}
+
+/// One request and its answer on a connection. sway answers with the request's own type: an answer of another
+/// type is not this request's.
+fn exchange(s: &mut (impl Read + Write), kind: u32, payload: &str) -> io::Result<Value> {
+    s.write_all(&frame(kind, payload.as_bytes()))?;
+    let mut head = [0u8; 14];
+    s.read_exact(&mut head)?;
+    if &head[..6] != MAGIC {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "sway answered something else"));
+    }
+    let len = u32::from_ne_bytes(head[6..10].try_into().unwrap()) as usize;
+    let got = u32::from_ne_bytes(head[10..14].try_into().unwrap());
+    let mut body = vec![0u8; len];
+    s.read_exact(&mut body)?;
+    if got != kind {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "sway answered another request"));
+    }
+    json(&body)
+}
+
+/// An answer's JSON. A window names its own app id, and sway hands on whatever bytes it chose: bytes that are no text
+/// are read as the replacement sign, so one window's name never costs the rest of the answer.
+fn json(body: &[u8]) -> io::Result<Value> {
+    serde_json::from_str(&String::from_utf8_lossy(body)).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+}
+
+/// A connection that hears sway's events of those kinds: non-blocking, for the event loop.
+pub fn subscribe(kinds: &[&str]) -> io::Result<UnixStream> {
+    let mut s = socket()?;
+    s.write_all(&frame(SUBSCRIBE, serde_json::to_string(kinds).unwrap_or_default().as_bytes()))?;
+    let mut head = [0u8; 14];
+    s.read_exact(&mut head)?;
+    let len = u32::from_ne_bytes(head[6..10].try_into().unwrap()) as usize;
+    let mut body = vec![0u8; len];
+    s.read_exact(&mut body)?;
+    let ok: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+    if ok["success"] != true {
+        return Err(io::Error::other("sway refused the events"));
+    }
+    s.set_nonblocking(true)?;
+    Ok(s)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_answer_with_bytes_that_are_no_text_is_read() {
+        let v = json(b"{\"app_id\":\"caf\xe9\",\"id\":7}").unwrap();
+        assert_eq!(v["id"], 7);
+        assert_eq!(v["app_id"], "caf\u{fffd}");
+        assert!(json(b"{\"id\":").is_err());
+    }
+
+    #[test]
+    fn an_answer_to_another_request_is_no_answer() {
+        // sway answered the request before this one late: its answer waits on the connection, and is not taken for
+        // this request's
+        let (mut ours, mut sways) = UnixStream::pair().unwrap();
+        sways.write_all(&frame(GET_OUTPUTS, br#"[{"success":true}]"#)).unwrap();
+        let e = exchange(&mut ours, GET_WORKSPACES, "").unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::InvalidData);
+        // its own answer is read whole
+        let (mut ours, mut sways) = UnixStream::pair().unwrap();
+        sways.write_all(&frame(GET_WORKSPACES, br#"{"nodes":[]}"#)).unwrap();
+        assert_eq!(exchange(&mut ours, GET_WORKSPACES, "").unwrap(), serde_json::json!({"nodes": []}));
+    }
+
+    #[test]
+    fn frames_split_whole_and_keep_a_partial_one() {
+        let mut buf = frame(EVENT_WORKSPACE, br#"{"change":"focus"}"#);
+        buf.extend(frame(EVENT_WORKSPACE, b"{}"));
+        let tail = frame(EVENT_WORKSPACE, br#"{"change":"empty"}"#);
+        buf.extend(&tail[..10]);
+        let got = split(&mut buf);
+        assert_eq!(got.len(), 2);
+        assert_eq!(got[0], (EVENT_WORKSPACE, br#"{"change":"focus"}"#.to_vec()));
+        assert_eq!(buf.len(), 10);
+        buf.extend(&tail[10..]);
+        assert_eq!(split(&mut buf), vec![(EVENT_WORKSPACE, br#"{"change":"empty"}"#.to_vec())]);
+        assert!(buf.is_empty());
+    }
+}

@@ -1,0 +1,84 @@
+spark-shell
+
+SPDX-License-Identifier: AGPL-3.0-only
+
+The project code in this tree uses the GNU Affero General Public
+License, version 3 only. See LICENSE for the terms and warranty
+disclaimer. Commercial use is permitted under those terms.
+
+Earlier releases keep their licenses. The MIT permission and copyright
+notice in LICENSES/MIT.txt still apply to the material received under
+that license, including earlier code incorporated into this version.
+Keep that notice with copies or substantial portions of that material.
+
+Project configuration in this release follows AGPL-3.0-only. This
+includes the boot messages and Plymouth configuration, the project's
+look, palette and family settings, and the collection indexes. It
+excludes imported themes and palettes. Names, facts and file digests
+identify their subjects and grant no rights in them.
+
+Separate documentation and creative works
+
+Forgewright-ai offers the following works under Creative Commons
+Attribution-ShareAlike 4.0 International (CC-BY-SA-4.0), to the extent
+it holds the rights. See LICENSES/CC-BY-SA-4.0.txt and
+https://creativecommons.org/licenses/by-sa/4.0/ for the terms.
+
+* New original prose in README.md, CHANGELOG.md, CREDITS.md and
+  test/release_inventory.md. Prose inherited from v0.246 retains
+  the MIT notice. New executable examples, including the rollback
+  procedure and verification scripts, follow AGPL-3.0-only. Earlier
+  examples and quoted third-party material keep their existing terms.
+* The reminder sound in asset/chime.wav, the rendered pictures in
+  asset/boot/ and the animation GIFs in gallery/animation/. The
+  programs that generate them, font files and source palettes keep
+  their separate terms.
+
+When sharing these works, credit forgewright-ai, name the work, link
+to https://github.com/forgewright-ai/spark-shell and the license, retain
+supplied notices and indicate changes. Share adaptations on the terms
+in section 3(b). The license grants no trademark rights. It excludes
+all logos and favicons, other artwork and third-party material. No
+additional condition applies to the exercise of earlier permissions.
+
+Project identity (LicenseRef-Forgewright-Identity)
+
+The twelve logo and favicon files in asset/ are the project's existing
+identity as shipped in v0.246. They are outside both new grants.
+This notice grants no trademark rights or other new permission to
+use these marks. It does not change any earlier permissions.
+
+The palette files in gallery/theme/ retain the terms named in their
+headers. See CREDITS.md for attribution and the upstream notices.
+The color settings adapt the named palettes for spark-shell. The
+recorded comparisons do not identify original import revisions.
+
+The project's release checks include three machine-readable test
+fixtures in test/release_downloads.json, test/release_origins.json
+and test/release_palettes.json. Their software terms cover the test
+data created here. They do not extend to any work identified by
+a reference, a digest or an upstream notice.
+
+Separate notices and third-party terms still apply. The code license
+does not relicense artwork, fonts, recordings, documentation, libraries,
+models or programs installed separately. See CREDITS.md for sources.
+The gallery-v3 imports retain their MIT notice in LICENSES/MIT.txt.
+The notice for Monaspace v1.400 is in LICENSES/Monaspace.txt.
+
+The upstream project notices for the optional voice engine are in
+LICENSES/sherpa-onnx.txt and LICENSES/onnxruntime.txt. Setup places these
+and the ONNX Runtime ThirdPartyNotices.txt beside the local libraries.
+Other terms can apply to the runtime bundle and the models it uses.
+
+Release source and notices
+
+At https://github.com/forgewright-ai/sks/releases choose the
+exact version you are running. The files spark-shell-source.tar and
+spark-shell-notices-and-crates.tar provide the source, build scripts,
+notices and installation instructions for that version. See
+test/release_inventory.md for rebuilding and relinking the guard.
+
+If you modify the program and users interact with it over a network,
+offer them the corresponding source of your running version as
+described in section 13 of LICENSE. Include your modifications and
+the scripts needed to build and install it.

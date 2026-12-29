@@ -1,0 +1,24 @@
+#!/bin/sh
+# spark-shell pre-push gate (#155): the fast part of what CI runs (the lint
+# checks, the dialog's fmt, clippy and tests, every python3 test of ci.yml),
+# so a push never costs a CI round on a check this machine can run. The
+# suite takes minutes and is CI's (#194).
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+# The publishing checkout never imports old tags. Check the proposed objects,
+# then run the same gate in a separate disposable tree without push credentials.
+fixture=${SPARK_SHELL_FIXTURES:?set SPARK_SHELL_FIXTURES to the clean offline test checkout}
+python3 -I -B test/release_legacy.py --check-push "$fixture"
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+mkdir "$scratch/.cargo"
+cache=${CARGO_HOME:-$HOME/.cargo}
+ln -s "$cache/registry" "$scratch/.cargo/registry"
+cd "$fixture"
+env -i PATH="$PATH" HOME="$scratch" TMPDIR="$scratch" \
+    RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" CARGO_NET_OFFLINE=true \
+    SPARK_PRIVACY_TERMS="${SPARK_PRIVACY_TERMS:-${XDG_CONFIG_HOME:-$HOME/.config}/spark/privacy-terms}" \
+    SPARK_SHELL_NO_APPLY=1 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null \
+    GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=file GIT_TERMINAL_PROMPT=0 sh -eu -c '
+exec sh test/gate.sh --quick
+'

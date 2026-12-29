@@ -1,0 +1,55 @@
+{
+  "title": "The Permanent Collection",
+  "sections": [
+    {
+      "id": "chromatic-nocturnes",
+      "title": "Chromatic Nocturnes",
+      "description": "Dark color fields, restrained light, and expressive accent palettes.",
+      "works": [
+        "catppuccin-mocha",
+        "everforest-dark",
+        "gruvbox-dark",
+        "rose-pine",
+        "selenized-dark",
+        "tokyonight-night",
+        "dracula",
+        "nord"
+      ],
+      "lead": "gruvbox-dark"
+    },
+    {
+      "id": "light-color-studies",
+      "title": "Light & Color Studies",
+      "description": "Luminosity, airy grounds, tonal harmony, and daylight chromatics.",
+      "works": [
+        "catppuccin-latte",
+        "everforest-light",
+        "gruvbox-light",
+        "rose-pine-dawn",
+        "selenized-light",
+        "tokyonight-day",
+        "one-light",
+        "solarized-light"
+      ],
+      "lead": "everforest-light"
+    }
+  ],
+  "exhibitions": [],
+  "dispositions": {
+    "gruvbox-light": {
+      "status": "supporting"
+    },
+    "rose-pine": {
+      "status": "supporting"
+    },
+    "catppuccin-latte": {
+      "status": "supporting"
+    },
+    "one-light": {
+      "status": "supporting"
+    },
+    "tokyonight-day": {
+      "status": "supporting"
+    }
+  }
+}

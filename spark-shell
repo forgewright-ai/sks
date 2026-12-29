@@ -1,0 +1,483 @@
+#!/bin/sh
+# spark-shell -- sets up the terminal, its colors and a simple desktop
+#
+#   spark-shell on                    set up the terminal (asks first)
+#   spark-shell on desktop            add the desktop on Linux (asks first)
+#   spark-shell off desktop           remove the desktop, keep the terminal
+#   spark-shell on login              a login screen on tty1 (Linux, asks)
+#   spark-shell off login             the console login on tty1 again
+#   spark-shell off                   undo it all (packages stay installed)
+#   spark-shell on --dry-run          show what on would change, change nothing
+#   spark-shell on --yes              do not ask first: the screen's parts
+#   spark-shell on terminal           the terminal, no new part (asks first)
+#   spark-shell status                show what is set up
+#   spark-shell check                 test the setup, exit 0 when all is ok
+#   spark-shell firewall [status]     the firewall's state and rules
+#   spark-shell firewall --help       the firewall's commands
+#   spark-shell update                move to the newest signed release, then on
+#   spark-shell theme NAME|none       set the colors and the look, or none
+#   spark-shell theme export NAME [FORMAT]  print a palette for a terminal
+#   spark-shell theme export NAME spark-theme  the theme as a file in Downloads
+#   spark-shell theme [list]          show the look in use, or list them all
+#   spark-shell theme save [NAME]     keep the look in use as a saved theme
+#   spark-shell theme delete NAME     delete a theme of yours
+#   spark-shell theme rename NAME NEW  a theme of yours by a new name
+#   spark-shell theme duplicate NAME NEW  any theme as a new one of yours
+#   spark-shell theme color NAME #rrggbb  one of the theme's 20 colors
+#   spark-shell theme colors NAME     the theme in another theme's colors
+#   spark-shell theme pointer NAME [SIZE]  the pointer, or default
+#   spark-shell theme clock on|off    the clock over the art at rest
+#   spark-shell theme pair NAME|none  the theme's other variant
+#   spark-shell theme portrait FILE   a turned screen's picture, or none
+#   spark-shell theme panel 2|3 FILE  a picture for the 2nd or 3rd screen
+#   spark-shell theme loop NAME FILE  an MP4 loop for a picture, or none
+#   spark-shell theme reel open|close FILE  the dialog's own reels
+#   spark-shell theme back            the look before this one, again
+#   spark-shell theme wallpaper X     a drawing, a picture, a color or default
+#   spark-shell theme text N          the text size everywhere; bigger, smaller
+#   spark-shell theme transparency N  the windows' transparency; more, less
+#   spark-shell theme saver [NAME]    the idle screen's savers, or pick one
+#   spark-shell theme family NAME     the glyph family: stone, star, banner
+#   spark-shell theme face NAME       the text's face, one of Monaspace's five
+#   spark-shell theme motion on|off   a moving wallpaper, where it can move
+#   spark-shell theme picture PATH    a theme from a picture of yours
+#   spark-shell theme "WORDS"         a whole theme from words, read by spark
+#   spark-shell theme gallery         the themes and wallpapers in the gallery
+#   spark-shell theme exhibition      the exhibition online now
+#   spark-shell theme keep NAME       it, or one of its works, kept here
+#   spark-shell theme let go NAME     one you kept, off this computer
+#   spark-shell theme online on|off   Home reads the exhibition from github.com
+#   spark-shell theme install NAME    one from the gallery, checked as a release
+#   spark-shell theme install FILE    a theme file (.spark-theme), checked as data
+#   spark-shell theme check FILE      a theme file judged, nothing changed
+#   spark-shell theme publish NAME    a theme of yours offered to the Gallery
+#   spark-shell theme variant dark|light  the theme's other variant
+#   spark-shell theme screens         what each screen shows, from the left
+#   spark-shell font FACE SIZE|none   set the console font, or use its own
+#   spark-shell font list             list the fonts you can use
+#   spark-shell quiet login on|off    hide the notice before the login (Linux)
+#   spark-shell quiet boot on|off     hide the boot menu and messages (Linux)
+#   spark-shell quiet                 show both settings
+#   spark-shell layout "WORDS"        open apps for that task, picked by spark
+#   spark-shell layout save [NAME]    save the last layout
+#   spark-shell layout [NAME]         list the saved layouts, or open one
+#   spark-shell layout delete NAME    delete a saved layout
+#   spark-shell layout rename NAME NEW
+#                                     give a saved layout a new name
+#   spark-shell layout back           the layout before this one, again
+#   spark-shell apps                  choose the apps a layout may open
+#   spark-shell notes                 list your notes, the newest first
+#   spark-shell notes new|NAME        a new note, or that one, in your editor
+#   spark-shell notes add WORDS       a new note; "NAME: WORDS" adds a line
+#   spark-shell notes find WORDS      the notes that say it, and the line
+#   spark-shell reminders             the reminders ahead, in their groups
+#   spark-shell reminders add DAY TIME WORDS
+#                                     tomorrow 9:00 call the dentist
+#   spark-shell reminders done|snooze|restore NAME
+#                                     done (kept 30 days), in 10 minutes, back
+#   spark-shell desktop               start the desktop now (from a console)
+#   spark-shell desktop keys          list the desktop's keys
+#   spark-shell desktop lock          lock the screen now (Super+Escape)
+#   spark-shell desktop idle [off]    the idle screen now, or down
+#   spark-shell desktop capture screen|area|window
+#                                     a PNG in ~/pictures/screenshots (Print)
+#   spark-shell desktop display       the idle and lock minutes, the brightness
+#   spark-shell desktop display idle|lock N
+#                                     idle screen or lock after N idle minutes
+#   spark-shell desktop display brightness N|up|down
+#                                     a screen's brightness, 1 to 100; a
+#                                     screen's NAME after it, else the focused
+#   spark-shell desktop keyboard [us br|use NAME|next]
+#                                     the keyboard's layouts, one to type in, or
+#                                     the next one
+#   spark-shell desktop keyboard add NAME|remove NAME
+#                                     a layout more, or one less
+#   spark-shell desktop keyboard osk on|off|toggle|header on|off
+#                                     the on-screen keyboard and its header
+#   spark-shell desktop keyboard repeat-delay N|repeat-rate N|caps KEY
+#                                     key repeat, and caps, control or escape
+#   spark-shell desktop keyboard compose none|ralt|menu|rwin
+#                                     the key that composes accents
+#   spark-shell desktop mouse [speed N|acceleration adaptive|flat]
+#   spark-shell desktop mouse natural-scroll on|off
+#   spark-shell desktop mouse scroll-speed N|primary left|right
+#                                     the mouse's speed, scroll and buttons
+#   spark-shell desktop touchpad [speed N|tap on|off|natural-scroll on|off]
+#   spark-shell desktop touchpad scroll-speed N|right-click fingers|corners
+#   spark-shell desktop touchpad typing-off on|off|mouse-off on|off
+#                                     the touchpad's speed, tap, scroll and clicks
+#   spark-shell desktop portals       refresh the desktop portal environment
+#   spark-shell desktop time [format 12|24|week sunday|monday|zone NAME]
+#   spark-shell desktop time auto on|off|date YYYY-MM-DD|time HH:MM
+#                                     clock preferences, native time zone and time
+#   spark-shell desktop screen [NAME scale N|mode WxH|on|off|left-of NAME]
+#                                     list the screens, or set one (transform,
+#                                     main, vrr, hdr and mirror too); they stay
+#                                     edge to edge as screens come and go
+#   spark-shell desktop touch [ID NAME|auto]
+#                                     touchscreens and pens, or put one by its
+#                                     id on a screen; it turns with that screen
+#   spark-shell desktop window float|left|right|up|down|max|min|restore [ID]
+#                                     float or tile the window, snap,
+#                                     maximize or minimize it, or bring back
+#                                     a minimized window
+#   spark-shell desktop window refit  the windows the keys placed, to their
+#                                     places on the screen as it is now
+#   spark-shell desktop pad [keys|toggle]
+#                                     minimized windows, keys on them, or
+#                                     hide or show them
+#   spark-shell desktop pad place PLACE WIDTH SIDE [HEIGHT]
+#                                     where minimized windows stand, and
+#                                     their size
+#   spark-shell desktop pad show [icons|names|theme]
+#                                     minimized windows as icons or names
+#   spark-shell desktop pad header [on|off]
+#                                     a header that says how many wait
+#   spark-shell desktop voice [status|toggle|off]  the ear types what you say
+#   spark-shell desktop notifications [do-not-disturb on|off|dismiss|open]
+#   spark-shell desktop notifications restore ID
+#                                     do not disturb, history, the keys on
+#                                     the notifications
+#   spark-shell desktop media [play|pause|toggle|next|previous|stop]
+#                                     what plays, or a step for it
+#   spark-shell desktop storage [mount|unmount|open|eject|unlock|lock NAME]
+#                                     the drives plugged in, the free space
+#   spark-shell desktop storage connect|disconnect|forget URL
+#                                     a network drive: smb://server/share,
+#                                     smb://user@server/share or
+#                                     nfs://server/path; its password goes
+#                                     to the keyring
+#   spark-shell desktop storage login URL on|off
+#                                     connect a saved one at each login
+#   spark-shell desktop network [ipv4|ipv6] show|auto|restore IF
+#                                     a connection's ip address
+#   spark-shell desktop network address IF ADDRESS GATEWAY|dns IF SERVERS
+#                                     a manual address or dns servers
+#   spark-shell desktop power [lock|suspend|logout|restart|shutdown]
+#                                     lock, log out, suspend, restart, shut down
+#   spark-shell bar volume up|down|mute|mic
+#                                     the volume keys; mic mutes the
+#                                     microphone
+#   spark-shell bar on|off            show or hide the desktop bar
+#   spark-shell bar top|bottom|left|right
+#                                     where the bar stands
+#   spark-shell bar size [auto|N]     the bar's text size, auto by the screen
+#   spark-shell bar show icons|names|theme
+#                                     the bar's modules as icons or names
+#   spark-shell bar motion on|off     numbers roll, long text scrolls
+#   spark-shell bar tray [on|off]     the apps' icons at the bar's end
+#   spark-shell bar workspaces [COUNT]
+#                                     workspaces always on the bar, 1 to 10
+#   spark-shell bar module [NAME VALUE]
+#                                     list the modules, or set one: hidden,
+#                                     shown, number or gauge
+#   spark-shell bar move NAME PLACE   a module in its group, or a group among the
+#                                     groups, to first, last, left, right, before
+#                                     NAME or after NAME; move default: the
+#                                     default order
+#   spark-shell bar settings NAME     a module's settings in home
+#   spark-shell bar keys              the keyboard on the bar (Super+equal)
+#   spark-shell home                  home's settings, each as it is
+#   spark-shell home show icons|names|theme
+#                                     apps as icons or names
+#   spark-shell home spacing SET      space around the apps: none, groups, rows
+#   spark-shell home semantic on|off  search by meaning, or by words alone
+#   spark-shell home attach on|off    the composer's plus, which attaches a file
+#   spark-shell home types WORDS...   the file endings attach lists: txt md
+#   spark-shell home model on|off     the composer's model chip
+#   spark-shell dialog [SECTION]      open home (Super+Space), SECTION first
+#   spark-shell dialog chat           conversation inside home
+#   spark-shell dialog about          the version, license and credits
+#   spark-shell semantic start|stop|status
+#                                     the server of home's search by meaning
+#   spark-shell want "WORDS"          ask for it, "mute everything": steps run;
+#                                     a question's are shown, not run
+#                                     a rejected step holds the whole plan
+#   spark-shell want --json "WORDS"   the steps spark picks, as JSON; none run
+#   spark-shell want --attach FILE "WORDS"
+#                                     ask about a text file (txt md)
+#   spark-shell panel [SECTION]       home's list as text, for scripts
+#   spark-shell panel output volume N|mute|unmute|use NAME
+#                                     output volume, mute, device
+#                                     (microphone the same)
+#   spark-shell panel wifi|bluetooth|vpn [ACTION ARG]
+#                                     wi-fi, bluetooth, vpn as text, or a step
+#   spark-shell provide SECTION       a dialog section as an MCP server on stdio
+#   spark-shell sbom [NAME]           list the installed software, or one
+#   spark-shell sbom --json           write the list as a CycloneDX 1.5 file
+#
+# A layout opens as windows on the desktop and as terminal windows
+# anywhere else: add --desktop or --terminal to choose. Add -v to see
+# every step.
+#
+# The one interface to spark is ~/.config/spark/theme.env, the palette
+# `spark-shell theme NAME` writes; spark itself is optional. spark-shell
+# is POSIX sh for Linux and macOS: the terminal, its colors and a sway
+# desktop. Its choices live in ~/.config/spark-shell/config, one
+# KEY=value a line. The root files (the console's palette, font, login
+# screen and kernel line) are written with sudo, only when they differ.
+# SPARK_SHELL_ROOT=DIR (tests only) prefixes every root path with DIR.
+# shellcheck extended-analysis=false   # 0.11.0's data flow analysis of this file takes over 10 GB
+set -eu
+
+# echo as printf: dash's echo reads a backslash as an escape (\033, \c)
+echo() { printf '%s\n' "$*"; }
+
+# Super+equal (bar keys): a key typed right after it reached the window behind while the modules loaded, about 60 ms
+# (#188). The bar is signalled first, only when its own pid file names this install's spark-bar; then the rest runs
+# and says what happened. Any doubt leaves the signal to sparkbar_keys, as before
+BAR_KEYS_SENT=''
+bar_keys_fast() {
+    _bkf=$XDG_RUNTIME_DIR/spark-shell-bar.pid
+    [ -f "$_bkf" ] && [ ! -L "$_bkf" ] && [ "$(stat -c %u "$_bkf")" = "$(id -u)" ] || return 1
+    _bkp=''; read -r _bkp < "$_bkf" || [ -n "$_bkp" ] || return 1
+    case $_bkp in ''|*[!0-9]*) return 1 ;; esac
+    _bkb=$(readlink -f "${SPARK_SHELL_BAR:-${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/spark-bar}") && [ -n "$_bkb" ] || return 1
+    [ "$(readlink "/proc/$_bkp/exe")" = "$_bkb" ] || return 1   # a reused pid, another program or a bar replaced since ("(deleted)")
+    case $(tr '\0' ' ' < "/proc/$_bkp/cmdline") in *' notifications'*|'') return 1 ;; *spark-bar*) ;; *) return 1 ;; esac   # as sparkbar_pid: a spark-bar, never the notifications' drawer
+    kill -USR1 "$_bkp"
+}
+if [ $# = 2 ] && [ "$1 $2" = 'bar keys' ] &&[ -n "${XDG_RUNTIME_DIR:-}" ] && bar_keys_fast 2>/dev/null; then BAR_KEYS_SENT=1; fi
+
+# ~/.local/bin/spark-shell is a symlink into the clone: resolve it
+SELF=$0
+while [ -L "$SELF" ]; do
+    _t=$(readlink "$SELF")
+    case $_t in /*) SELF=$_t ;; *) SELF=$(dirname "$SELF")/$_t ;; esac
+done
+REPO=$(cd "$(dirname "$SELF")" && pwd)
+
+# A window key (desktop window WORDS: Super+Ctrl+arrow and the rest) is pressed often and waited on: it sources only
+# the modules the keys use, in their order, and reads the config's values without checking it whole, half the time of
+# a press (v0.176). Before it starts a pad it sources the rest and checks the config (window_keys_rest).
+# test/modules_check.py holds that the list has every function and global a key needs
+WINDOW_KEYS='core lang store compositor terminal config render console bar dialog winpad sparkbar layout desktop window'
+window_keys() {   # window_keys WORDS -- desktop window WORDS by the short path
+    for _wk in $WINDOW_KEYS; do
+        # shellcheck source=/dev/null   # the modules sourced below, by name
+        . "$REPO/src/$_wk.sh"
+    done
+    WINDOW_KEYS_SHORT=1
+    runtime_adopt
+    config_keys_load
+    lang_init
+    layout_window "$@"
+}
+window_keys_rest() {   # the modules a window key did not source, in their order, and the config checked whole
+    [ -n "${WINDOW_KEYS_SHORT:-}" ] || return 0
+    WINDOW_KEYS_SHORT=''
+    for _wk in $(sed -n 's/^\. "\$REPO\/src\/\([a-z_]*\)\.sh"$/\1/p' "$SELF"); do
+        case " $WINDOW_KEYS " in *" $_wk "*) ;; *)
+            # shellcheck source=/dev/null   # the modules sourced below, by name
+            . "$REPO/src/$_wk.sh" ;; esac
+    done
+    config_load
+}
+if [ "${1:-} ${2:-}" = 'desktop window' ]; then
+    case " $* " in *' -'*) ;; *) shift 2; window_keys "$@"; exit ;; esac   # a flag or -h: the whole program reads it
+fi
+
+# the modules, sourced in this order
+# shellcheck source=src/core.sh
+. "$REPO/src/core.sh"
+# shellcheck source=src/lang.sh
+. "$REPO/src/lang.sh"
+# shellcheck source=src/store.sh
+. "$REPO/src/store.sh"
+# shellcheck source=src/compositor.sh
+. "$REPO/src/compositor.sh"
+# shellcheck source=src/terminal.sh
+. "$REPO/src/terminal.sh"
+# shellcheck source=src/config.sh
+. "$REPO/src/config.sh"
+# shellcheck source=src/look.sh
+. "$REPO/src/look.sh"
+# shellcheck source=src/packages.sh
+. "$REPO/src/packages.sh"
+# shellcheck source=src/render.sh
+. "$REPO/src/render.sh"
+# shellcheck source=src/seat.sh
+. "$REPO/src/seat.sh"
+# shellcheck source=src/sound.sh
+. "$REPO/src/sound.sh"
+# shellcheck source=src/login.sh
+. "$REPO/src/login.sh"
+# shellcheck source=src/console.sh
+. "$REPO/src/console.sh"
+# shellcheck source=src/palette.sh
+. "$REPO/src/palette.sh"
+# shellcheck source=src/font.sh
+. "$REPO/src/font.sh"
+# shellcheck source=src/quiet.sh
+. "$REPO/src/quiet.sh"
+# shellcheck source=src/graphics.sh
+. "$REPO/src/graphics.sh"
+# shellcheck source=src/setup.sh
+. "$REPO/src/setup.sh"
+# shellcheck source=src/plan.sh
+. "$REPO/src/plan.sh"
+# shellcheck source=src/bar.sh
+. "$REPO/src/bar.sh"
+# shellcheck source=src/media.sh
+. "$REPO/src/media.sh"
+# shellcheck source=src/facts.sh
+. "$REPO/src/facts.sh"
+# shellcheck source=src/panel.sh
+. "$REPO/src/panel.sh"
+# shellcheck source=src/devices.sh
+. "$REPO/src/devices.sh"
+# shellcheck source=src/vpn.sh
+. "$REPO/src/vpn.sh"
+# shellcheck source=src/firewall.sh
+. "$REPO/src/firewall.sh"
+# shellcheck source=src/sections.sh
+. "$REPO/src/sections.sh"
+# shellcheck source=src/editor.sh
+. "$REPO/src/editor.sh"
+# shellcheck source=src/notes.sh
+. "$REPO/src/notes.sh"
+# shellcheck source=src/reminders.sh
+. "$REPO/src/reminders.sh"
+# shellcheck source=src/timer.sh
+. "$REPO/src/timer.sh"
+# shellcheck source=src/notifications.sh
+. "$REPO/src/notifications.sh"
+# shellcheck source=src/hold.sh
+. "$REPO/src/hold.sh"
+# shellcheck source=src/arrange.sh
+. "$REPO/src/arrange.sh"
+# shellcheck source=src/storage.sh
+. "$REPO/src/storage.sh"
+# shellcheck source=src/netdrive.sh
+. "$REPO/src/netdrive.sh"
+# shellcheck source=src/printers.sh
+. "$REPO/src/printers.sh"
+# shellcheck source=src/power.sh
+. "$REPO/src/power.sh"
+# shellcheck source=src/vault.sh
+. "$REPO/src/vault.sh"
+# shellcheck source=src/clipboard.sh
+. "$REPO/src/clipboard.sh"
+# shellcheck source=src/accounts.sh
+. "$REPO/src/accounts.sh"
+# shellcheck source=src/undo.sh
+. "$REPO/src/undo.sh"
+# shellcheck source=src/ask.sh
+. "$REPO/src/ask.sh"
+# shellcheck source=src/rows.sh
+. "$REPO/src/rows.sh"
+# shellcheck source=src/sentences.sh
+. "$REPO/src/sentences.sh"
+# shellcheck source=src/system.sh
+. "$REPO/src/system.sh"
+# shellcheck source=src/mcp.sh
+. "$REPO/src/mcp.sh"
+# shellcheck source=src/files.sh
+. "$REPO/src/files.sh"
+# shellcheck source=src/preview.sh
+. "$REPO/src/preview.sh"
+# shellcheck source=src/jobs.sh
+. "$REPO/src/jobs.sh"
+# shellcheck source=src/files_provider.sh
+. "$REPO/src/files_provider.sh"
+# shellcheck source=src/install.sh
+. "$REPO/src/install.sh"
+# shellcheck source=src/dialog.sh
+. "$REPO/src/dialog.sh"
+# shellcheck source=src/winpad.sh
+. "$REPO/src/winpad.sh"
+# shellcheck source=src/sparkbar.sh
+. "$REPO/src/sparkbar.sh"
+# shellcheck source=src/screen_keyboard.sh
+. "$REPO/src/screen_keyboard.sh"
+# shellcheck source=src/memory.sh
+. "$REPO/src/memory.sh"
+# shellcheck source=src/battery.sh
+. "$REPO/src/battery.sh"
+# shellcheck source=src/voice.sh
+. "$REPO/src/voice.sh"
+# shellcheck source=src/semantic.sh
+. "$REPO/src/semantic.sh"
+# shellcheck source=src/home.sh
+. "$REPO/src/home.sh"
+# shellcheck source=src/theme.sh
+. "$REPO/src/theme.sh"
+# shellcheck source=src/appearance.sh
+. "$REPO/src/appearance.sh"
+# shellcheck source=src/art.sh
+. "$REPO/src/art.sh"
+# shellcheck source=src/gallery.sh
+. "$REPO/src/gallery.sh"
+# shellcheck source=src/exhibition.sh
+. "$REPO/src/exhibition.sh"
+# shellcheck source=src/exhibition_page.sh
+. "$REPO/src/exhibition_page.sh"
+# shellcheck source=src/layout.sh
+. "$REPO/src/layout.sh"
+# shellcheck source=src/sbom.sh
+. "$REPO/src/sbom.sh"
+# shellcheck source=src/desktop.sh
+. "$REPO/src/desktop.sh"
+# shellcheck source=src/screen.sh
+. "$REPO/src/screen.sh"
+# shellcheck source=src/trial.sh
+. "$REPO/src/trial.sh"
+# shellcheck source=src/window.sh
+. "$REPO/src/window.sh"
+
+usage() {
+    sed -n '2,/^# The one interface/p' "$0" | sed '$d' | sed '$d' | sed 's/^# \{0,1\}//'   # the command list
+}
+
+main() {
+    sub=${1:-status}
+    shift 2>/dev/null || true
+    # Native firewall arguments have their own parser; interface names can
+    # equal legacy global flags and must remain byte-exact.
+    [ "$sub" != firewall ] || { cmd_firewall "$@"; return; }
+    # the flags out of the words, every other word kept byte-exact;
+    # --windows and --rooms are older spellings of --desktop and --terminal
+    n=$#
+    while [ "$n" -gt 0 ]; do
+        a=$1; shift; n=$((n - 1))
+        case $a in
+            --dry-run) MODE=dry ;; --yes) YES=1 ;; --verbose|-v) VERBOSE=1 ;;
+            --desktop|--windows) LAYOUT_ON=desktop ;; --terminal|--rooms) LAYOUT_ON=terminal ;;
+            *) set -- "$@" "$a" ;;
+        esac
+    done
+    case ${1:-} in -h|--help) usage; return 0 ;; esac   # a verb's -h answers first
+    runtime_adopt
+    lang_init
+    case $sub in
+        -h|--help|help) usage ;;
+        on) cmd_on "$@" ;;
+        off) cmd_off "$@" ;;
+        apply) cmd_on "$@" ;;
+        follow) cmd_follow ;;
+        check) cmd_check ;;
+        update) cmd_update ;;
+        bar) cmd_bar "$@" ;;
+        home) cmd_home "$@" ;;
+        panel) cmd_panel "$@" ;;
+        dialog) cmd_dialog "$@" ;;
+        want) cmd_want "$@" ;;
+        provide) cmd_provide "$@" ;;
+        semantic) cmd_semantic "$@" ;;
+        theme) cmd_theme "$@" ;;
+        font) cmd_font "$@" ;;
+        quiet) cmd_quiet "$@" ;;
+        sbom) cmd_sbom "$@" ;;
+        desktop) cmd_desktop "$@" ;;
+        login) cmd_login "$@" ;;
+        layout) cmd_layout "$@" ;;
+        apps) REFUSE_AS=apps; cmd_apps_verb ;;
+        notes) cmd_notes "$@" ;;
+        reminders) cmd_reminders "$@" ;;
+        status) cmd_status ;;
+        --dry-run) MODE=dry; cmd_on ;;
+        *) usage >&2; exit 2 ;;
+    esac
+}
+
+main "$@"

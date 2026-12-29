@@ -1,0 +1,304 @@
+#!/bin/sh
+# rendered by spark-shell from template/usr/local/lib/spark-shell/accounts -- spark-shell off desktop removes it
+# The accounts' root steps, run through sudo by an administrator (the @ADMIN_GROUP@ group) and nothing else:
+#   accounts check                        nothing: whether sudo runs this without a password
+#   accounts add NAME standard            the new password on stdin
+#   accounts role NAME admin|standard
+#   accounts disable NAME | enable NAME
+#   accounts remove NAME keep|delete      keep: the home folder stays, root's alone
+#   accounts password NAME                the new password on stdin
+#   accounts group-add GROUP | group-remove GROUP            a group made here, listed in MADE
+#   accounts member-add GROUP NAME | member-remove GROUP NAME   in a group made here
+#   accounts downloads NAME on|off       whether NAME may run downloaded programs from home, listed in DOWNLOADS
+# stdin begins with the line "spark-shell accounts" (STDIN_MARK): where sudo took no password, the line before it is
+# no step's, so the administrator's own password is never taken as a new one. Accounts are the people's (UID_MIN to
+# UID_MAX), groups their own (GID_MIN to GID_MAX): never root, a system account or a system group. The last
+# administrator, a signed-in account and the caller's own stay, and an account that may run every command as root
+# is changed only by an administrator who may too. A new account or group never takes a name root's rules know (sudo,
+# doas, polkit, udev, pam, a container's group), and a step that would let an account run more as root is undone.
+# One step runs at a time. No other command runs, and a password moves on stdin alone.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+umask 077
+ADMIN=@ADMIN_GROUP@
+KEPT=/var/lib/spark-shell/accounts
+MADE_DIR=/var/lib/spark-shell-accounts   # the groups made here, NAME:GID a line, readable by all: the rows offer steps on these alone
+MADE=$MADE_DIR/groups
+# the accounts that may run downloaded programs from home (the switch "run downloaded programs"), NAME:UID a line, root's
+# and readable by all: an account reads its own line and nothing more, on only where both match (an account made again
+# under the same name starts off). Absent, no account may: off on every install
+DOWNLOADS=$MADE_DIR/downloads
+# names that bring power wherever the software that owns them is installed, now or later
+POWER=' root adm admin wheel sudo sudoers staff shadow disk kvm docker podman lxd incus incus-admin libvirt libvirt-qemu systemd-journal lpadmin netdev input tty '
+# where a name gives an account or a group's members more: sudo, doas, polkit (rules and the old .pkla), pam, docker, libvirt
+POWER_PLACES='/etc/sudoers /etc/sudoers.d /etc/doas.conf /etc/polkit-1 /usr/share/polkit-1/rules.d /usr/local/share/polkit-1/rules.d /run/polkit-1/rules.d /var/lib/polkit-1 /etc/pam.d /etc/security/group.conf /etc/docker /etc/libvirt'
+UDEV_PLACES='/etc/udev/rules.d /usr/lib/udev/rules.d /lib/udev/rules.d /run/udev/rules.d'
+no() { printf 'accounts: %s\n' "$*" >&2; exit 1; }
+def() { _d=$(awk -v k="$1" '$1 == k { print $2; exit }' /etc/login.defs 2>/dev/null); case $_d in ''|*[!0-9]*) printf '%s\n' "$2" ;; *) printf '%s\n' "$_d" ;; esac; }
+UID_LO=$(def UID_MIN 1000); UID_HI=$(def UID_MAX 60000); GID_LO=$(def GID_MIN 1000); GID_HI=$(def GID_MAX 60000)
+[ "$(id -u)" = 0 ] || no "runs as root, through sudo"
+CALLER=${SUDO_USER:-}
+[ -n "$CALLER" ] || no "runs through sudo, for an administrator"
+# a name is lowercase letters, digits, - and _, never a dash first and never all digits (getent would read a number)
+name_ok() { case $1 in ''|-*|*[!a-z0-9_-]*) return 1 ;; esac; case $1 in *[!0-9]*) ;; *) return 1 ;; esac; [ ${#1} -le 31 ]; }
+person() {   # person NAME -- an existing account of a person's
+    name_ok "$1" || no "$1 is not an account's name"
+    [ "$(getent passwd "$1" | cut -d: -f1)" = "$1" ] || no "no account $1"
+    _u=$(getent passwd "$1" | cut -d: -f3) || true
+    [ -n "$_u" ] || no "no account $1"
+    [ "$_u" -ge "$UID_LO" ] && [ "$_u" -le "$UID_HI" ] || no "$1 is the system's, not a person's"
+}
+own_group() {   # own_group GROUP -- an existing group of the people's own; never the administrators' (role changes it)
+    name_ok "$1" || no "$1 is not a group's name"
+    [ "$1" != "$ADMIN" ] || no "$ADMIN is the administrators' group: an account's role changes who is in it"
+    _g=$(getent group "$1" | cut -d: -f3) || true
+    [ -n "$_g" ] || no "no group $1"
+    [ "$_g" -ge "$GID_LO" ] && [ "$_g" -le "$GID_HI" ] || no "$1 is a system group: it stays as it is"
+}
+admins() {   # -> the administrators who can sign in, one a line: the group's members and the accounts it is the own group of
+    _ag=$(getent group "$ADMIN" | cut -d: -f3) || true
+    { getent group "$ADMIN" | cut -d: -f4 | tr ',' '\n'; [ -z "$_ag" ] || getent passwd | awk -F: -v g="$_ag" '$4 == g { print $1 }'; } \
+        | sort -u | while IFS= read -r _a; do
+            [ -n "$_a" ] && can_sign_in "$_a" && printf '%s\n' "$_a"
+        done
+}
+disabled() { case $(getent passwd "$1" | cut -d: -f7) in */nologin|*/false) return 0 ;; *) return 1 ;; esac; }
+can_sign_in() {   # can_sign_in NAME -- a person's account (never root, never the system's), not disabled, its password set, not expired
+    _cu=$(getent passwd "$1" | cut -d: -f3) || return 1
+    case $_cu in ''|*[!0-9]*) return 1 ;; esac
+    [ "$_cu" -ge "$UID_LO" ] && [ "$_cu" -le "$UID_HI" ] || return 1
+    ! disabled "$1" || return 1
+    _cs=$(getent shadow "$1") || return 1
+    case $(printf '%s' "$_cs" | cut -d: -f2) in '$'*) ;; *) return 1 ;; esac
+    _cx=$(printf '%s' "$_cs" | cut -d: -f8)
+    case $_cx in ''|*[!0-9]*) return 0 ;; esac
+    [ "$_cx" -gt "$(( $(date +%s) / 86400 ))" ]
+}
+last_admin() {   # last_admin NAME -- refused when NAME is an administrator and the one enabled one left
+    admins | grep -qx "$1" || return 0
+    [ "$(admins | grep -cvx "$1")" -gt 0 ] || no "$1 is the last administrator: make another one first"
+}
+names_in() {   # names_in NAME PATH... -- a line of these that is no comment names NAME, a word in any case, as sudo reads groups
+    _nn=$1; shift
+    # #1000 is sudo's user number, no comment
+    grep -rhsiE -- "(^|[^a-z0-9_-])$_nn([^a-z0-9_-]|\$)" "$@" 2>/dev/null | grep -qvE '^[[:space:]]*(#([^0-9]|$)|//|/?[*])'
+}
+powered() {   # powered NAME -- refused for a name root's rules know: as an account's or a group's, it would bring more than a name
+    case $POWER in *" $1 "*) no "$1 is a name that brings power (sudo, the disks, containers): pick another" ;; esac
+    # shellcheck disable=SC2086
+    ! names_in "$1" $POWER_PLACES || no "a rule of sudo, doas, polkit, pam, docker or libvirt names $1: pick another name"
+    # shellcheck disable=SC2086
+    ! grep -rqsiE -- "(GROUP|OWNER)[:+]?=[[:space:]]*\"$1\"" $UDEV_PLACES || no "a udev rule gives $1 a device: pick another name"
+}
+made_here() {   # made_here GROUP -- a group group-add made, no account's own, and still no name root's rules know
+    _mg=$(getent group "$1" | cut -d: -f3)
+    grep -qxF -- "$1:$_mg" "$MADE" 2>/dev/null || no "$1 was not made here: only the groups made in accounts change here"
+    ! getent passwd | awk -F: -v g="$_mg" '$4 == g { f = 1 } END { exit !f }' || no "$1 is an account's own group"
+    powered "$1"
+}
+# a line of sudo -l that runs every command as root: (ALL : ALL) ALL, (ALL) NOPASSWD: ALL, (root, postgres) ALL, (#0) ALL,
+# (ALL) /usr/sbin/reboot, ALL, (ALL) ALL, !/bin/su -- a Runas list holding ALL, root or #0, a command list holding ALL
+ROOT_ALL='^[[:space:]]*\(([^):]*[ ,])?(ALL|root|#0)([ ,][^):]*)?([[:space:]]*:[^)]*)?\)[[:space:]]*([^,]*,[[:space:]]*)*([A-Z_]+:[[:space:]]*)*ALL([[:space:],]|$)'
+# root_can NAME -- sudo lets NAME run a shell as root, by sudo's own rules (every Runas, alias and list form), or every
+# command but some
+root_can() { sudo -n -l -U "$1" -u root /bin/sh >/dev/null 2>&1 || sudo -n -l -U "$1" 2>/dev/null | grep -qE "$ROOT_ALL"; }
+# reach NAME -- an account that may run every command as root is the caller's to change only if the caller may too:
+# the helper never makes an administrator more than root's rules made them
+reach() { ! root_can "$1" || root_can "$CALLER" || no "$1 may run every command as root, and you may not: an administrator who may changes it"; }
+not_in_use() {   # not_in_use NAME -- refused for the caller and for an account with a process running
+    [ "$1" != "$CALLER" ] || no "that is your own account"
+    ! pgrep -u "$1" >/dev/null 2>&1 || no "$1 is logged in now: they log out first"
+}
+new_password() {   # -> the password on stdin, one line, checked
+    IFS= read -r _p || true
+    [ -n "$_p" ] || no "a password is needed"
+    [ ${#_p} -le 1024 ] || no "a password is at most 1024 characters"
+    printf '%s' "$_p"
+}
+shell_of() { getent passwd "$1" | cut -d: -f7; }
+# set_password NAME PASSWORD -- a SHA-512 hash in shadow, by chpasswd's own crypt: where chpasswd goes through PAM alone,
+# a stack that permits and changes nothing (Void's) leaves the account locked. Said done only once shadow holds a hash
+set_password() {
+    printf '%s:%s\n' "$1" "$2" | chpasswd -c SHA512 2>/dev/null || return 1
+    case $(getent shadow "$1" | cut -d: -f2) in '$'*) return 0 ;; *) return 1 ;; esac
+}
+# A new account starts from the install of the administrator who set this helper up, at its release: that release's
+# history and the binaries it pins, read as that administrator (named here when this file was made, never root) and
+# written as the account, so root reads and writes none of it. On Void the account joins seatd's group, as on desktop does for its
+# own. Its desktop is made by its own spark-shell on desktop, run as the account once its password is set
+FROM_OWNER='@SPARK_SHELL_OWNER@'
+FROM_REPO='@SPARK_SHELL_REPO@'
+FROM_DATA='@SPARK_SHELL_DATA@'
+FROM_ORIGIN=https://github.com/forgewright-ai/sks
+from_own() {   # from_own PATH UID -- PATH itself, no link, is the install owner's
+    [ ! -L "$1" ] && [ -e "$1" ] && [ "$(stat -c %u "$1")" = "$2" ]
+}
+seed() {   # seed NAME -- spark-shell in the new home, before the account has a password: no one signs in meanwhile
+    [ -n "$FROM_OWNER" ] && [ -n "$FROM_REPO" ] || return 0
+    _sh_uid=$(id -u "$FROM_OWNER" 2>/dev/null) && [ "$_sh_uid" != 0 ] || return 1
+    from_own "$FROM_REPO" "$_sh_uid" && from_own "$FROM_DATA" "$_sh_uid" || return 1
+    _sh_home=$(getent passwd "$1" | cut -d: -f6)
+    [ -d "$_sh_home" ] || return 1
+    _sh_from=$(getent passwd "$FROM_OWNER" | cut -d: -f6); _sh_b=$_sh_home/.spark-shell.bundle
+    [ ! -e "$_sh_home/.spark-shell" ] && [ ! -L "$_sh_home/.spark-shell" ] || return 1
+    # the release the install holds, the newest release tag in its history: never a commit past it, the working copy,
+    # the clone's config or a file git does not hold
+    # A partial install must never fetch while making an account. Only the new account opens the local bundle.
+    seed_as() {
+        _sa_user=$1; _sa_home=$2; shift 2
+        runuser -u "$_sa_user" -- env -i HOME="$_sa_home" PATH="$PATH" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null \
+            GIT_ALLOW_PROTOCOL= GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1 "$@"
+    }
+    _sh_t=$(seed_as "$FROM_OWNER" "$_sh_from" git -C "$FROM_REPO" describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*' HEAD 2>/dev/null) || return 1
+    case $_sh_t in v[0-9]*.[0-9]*) ;; *) return 1 ;; esac; case $_sh_t in *[!A-Za-z0-9._-]*) return 1 ;; esac
+    # Refuse a release from before this source. Include its merged release tags and trees, but only the
+    # selected release's blobs and locally available signer history. Explicit object IDs survive the filter.
+    seed_as "$FROM_OWNER" "$_sh_from" sh -ec '
+        cd "$1"
+        ref=refs/tags/$2
+        git show "$ref:template/usr/local/lib/spark-shell/accounts" | grep -Fx "FROM_ORIGIN=$3" >/dev/null
+        refs=$(git tag --list --merged "$ref" --format="%(refname)" "v[0-9]*.[0-9]*")
+        blobs=$(git ls-tree -r --object-only "$ref")
+        signers=$(git rev-list --objects --no-object-names --filter=object:type=blob --missing=allow-promisor "$ref" -- allowed-signers)
+        printf "%s\n" "$refs" "$blobs" "$signers" | git bundle create -q - --filter=blob:none --stdin
+    ' sh "$FROM_REPO" "$_sh_t" "$FROM_ORIGIN" \
+        | runuser -u "$1" -- sh -c 'umask 077; cat > "$1" && [ -s "$1" ]' sh "$_sh_b" || { runuser -u "$1" -- rm -f -- "$_sh_b"; return 1; }
+    # Git cannot clone a filtered bundle. Import the tags locally and check out the release offline.
+    _sh_c=0; seed_as "$1" "$_sh_home" sh -ec '
+        git init -q --template= "$2"
+        cd "$2"
+        git config http.followRedirects false
+        git config "http.$4.followRedirects" false
+        git remote add origin "$4"
+        git config remote.origin.promisor true
+        git config remote.origin.partialclonefilter blob:none
+        GIT_ALLOW_PROTOCOL=file git fetch -q --no-tags --no-write-fetch-head --no-recurse-submodules "$1" "refs/tags/*:refs/tags/*"
+        git checkout -q --detach "refs/tags/$3"
+    ' sh "$_sh_b" "$_sh_home/.spark-shell" "$_sh_t" "$FROM_ORIGIN" || _sh_c=1
+    runuser -u "$1" -- rm -f -- "$_sh_b"; [ "$_sh_c" = 0 ] || return 1
+    runuser -u "$1" -- mkdir -p "$_sh_home/.local/share/spark-shell" || return 1
+    for _sb in spark-dialog spark-bar spark-winpad spark-wallpaper; do
+        [ -e "$FROM_DATA/$_sb" ] || [ -L "$FROM_DATA/$_sb" ] || continue
+        from_own "$FROM_DATA/$_sb" "$_sh_uid" || return 1
+        runuser -u "$FROM_OWNER" -- cat "$FROM_DATA/$_sb" | runuser -u "$1" -- sh -c 'cat > "$1" && chmod 755 "$1"' sh "$_sh_home/.local/share/spark-shell/$_sb" || return 1
+    done
+    [ ! -d /etc/sv/seatd ] || ! getent group _seatd >/dev/null || usermod -aG _seatd "$1" || return 1
+}
+seed_desktop() {   # seed_desktop NAME -- the account's own spark-shell on desktop, as it, left running: a step has 120 s
+    _sh_home=$(getent passwd "$1" | cut -d: -f6)
+    [ -x "$_sh_home/.spark-shell/spark-shell" ] || return 0
+    setsid -f runuser -u "$1" -- env -i HOME="$_sh_home" USER="$1" LOGNAME="$1" PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 \
+        "$_sh_home/.spark-shell/spark-shell" on desktop --yes </dev/null >/dev/null 2>&1 9>&-
+}
+nologin() { for _n in /usr/sbin/nologin /sbin/nologin /usr/bin/nologin; do [ ! -x "$_n" ] || { printf '%s\n' "$_n"; return; }; done; printf '/bin/false\n'; }
+downloads_set() {   # downloads_set NAME on|off -- NAME's line in DOWNLOADS, written whole and renamed into place
+    [ "$2" = on ] || [ -e "$DOWNLOADS" ] || return 0
+    _du=''; [ "$2" != on ] || { _du=$(getent passwd "$1" | cut -d: -f3); case $_du in ''|*[!0-9]*) return 1 ;; esac; }
+    mkdir -p "$MADE_DIR" && chmod 0755 "$MADE_DIR" && { grep -v -- "^$1:" "$DOWNLOADS" 2>/dev/null || :; [ "$2" != on ] || printf '%s:%s\n' "$1" "$_du"; } > "$DOWNLOADS.new" \
+        && chmod 0644 "$DOWNLOADS.new" && mv -f "$DOWNLOADS.new" "$DOWNLOADS"
+}
+STDIN_MARK='spark-shell accounts'
+verb=${1:-}; [ $# -gt 0 ] && shift
+[ "$verb" = check ] && { echo ok; exit 0; }
+IFS= read -r _mark || true
+[ "$_mark" = "$STDIN_MARK" ] || no "sudo took no password, or stdin is not spark-shell's: nothing changed"
+_mark=''
+# one step at a time: another call's step never lands between a check and its change
+if command -v flock >/dev/null 2>&1; then exec 9>/run/spark-shell-accounts.lock; flock 9; fi
+case $verb in
+    add)
+        [ $# = 2 ] || no "add NAME standard"
+        name_ok "$1" || no "$1 is not a name an account takes: lowercase letters, digits, - and _"
+        ! getent passwd "$1" >/dev/null 2>&1 || no "there is an account $1 already"
+        ! getent group "$1" >/dev/null 2>&1 || no "there is a group $1 already"
+        [ "$2" = standard ] || no "a new account is standard: role makes an administrator"
+        powered "$1"
+        _pw=$(new_password) || exit 1
+        _sh=/bin/sh; [ ! -x /bin/bash ] || _sh=/bin/bash
+        useradd -m -s "$_sh" "$1" || no "useradd refused $1"
+        if ! seed "$1"; then userdel -r "$1" 2>/dev/null || :; no "spark-shell could not be copied into its home: no account made"; fi
+        # a rule of root's that names a user or a group no one had (Ubuntu's %admin) never meets a new account: checked
+        # with every group the account has now, seatd's among them
+        if root_can "$1"; then userdel -r "$1" 2>/dev/null || :; no "sudo would let $1 run every command as root: no account made"; fi
+        if ! set_password "$1" "$_pw"; then userdel -r "$1" 2>/dev/null || :; no "the password was refused: no account made"; fi
+        seed_desktop "$1"
+        printf '%s added, %s\n' "$1" "$2" ;;
+    role)
+        [ $# = 2 ] || no "role NAME admin|standard"
+        person "$1"; reach "$1"
+        case $2 in
+            admin) gpasswd -a "$1" "$ADMIN" >/dev/null && printf '%s is an administrator\n' "$1" ;;
+            standard) [ "$1" != "$CALLER" ] || no "that is your own account: another administrator changes it"
+                last_admin "$1"; gpasswd -d "$1" "$ADMIN" >/dev/null 2>&1 || :; printf '%s is a standard account\n' "$1" ;;
+            *) no "a role is admin or standard" ;;
+        esac ;;
+    disable)
+        [ $# = 1 ] || no "disable NAME"
+        person "$1"; reach "$1"; not_in_use "$1"; last_admin "$1"
+        disabled "$1" && { printf '%s is disabled already\n' "$1"; exit 0; }
+        mkdir -p "$KEPT"; shell_of "$1" > "$KEPT/$1.shell"
+        usermod -L -e 1 -s "$(nologin)" "$1" || no "usermod refused"
+        printf '%s is disabled: it cannot log in\n' "$1" ;;
+    enable)
+        [ $# = 1 ] || no "enable NAME"
+        person "$1"; reach "$1"
+        disabled "$1" || { printf '%s is enabled already\n' "$1"; exit 0; }
+        _sh=/bin/sh; [ ! -x /bin/bash ] || _sh=/bin/bash; [ ! -s "$KEPT/$1.shell" ] || _sh=$(cat "$KEPT/$1.shell")
+        usermod -U -e '' -s "$_sh" "$1" || no "usermod refused"
+        rm -f "$KEPT/$1.shell"
+        printf '%s is enabled\n' "$1" ;;
+    remove)
+        [ $# = 2 ] || no "remove NAME keep|delete"
+        person "$1"; reach "$1"; not_in_use "$1"; last_admin "$1"
+        _rid=$(getent passwd "$1" | cut -d: -f3); _home=$(getent passwd "$1" | cut -d: -f6)
+        case $2 in keep) userdel "$1" ;; delete) userdel -r "$1" 2>/dev/null ;; *) no "keep or delete the home folder" ;; esac || no "userdel refused $1"
+        rm -f "$KEPT/$1.shell"
+        downloads_set "$1" off || :   # a later account of the same name starts off
+        # a kept home folder becomes root's alone: an account made later can take the old number, never these files
+        if [ "$2" = keep ] && [ -d "$_home" ] && [ ! -L "$_home" ] && [ "$_home" != / ] && [ "$(stat -c %u -- "$_home" 2>/dev/null)" = "$_rid" ]; then
+            chown -hR 0:0 -- "$_home" && chmod 0700 -- "$_home" || no "$1 is removed, but its home folder $_home could not be made root's"
+        fi
+        if [ "$2" = keep ]; then printf "%s is removed; its home folder stays, root's alone\\n" "$1"; else printf '%s is removed, with its home folder\n' "$1"; fi ;;
+    password)
+        [ $# = 1 ] || no "password NAME"
+        person "$1"; reach "$1"
+        _pw=$(new_password) || exit 1
+        set_password "$1" "$_pw" || no "the password was refused"
+        printf "%s's password is changed\\n" "$1" ;;
+    group-add)
+        [ $# = 1 ] || no "group-add GROUP"
+        name_ok "$1" || no "$1 is not a name a group takes: lowercase letters, digits, - and _"
+        ! getent group "$1" >/dev/null 2>&1 || no "there is a group $1 already"
+        powered "$1"
+        groupadd "$1" || no "groupadd refused $1"
+        _gid=$(getent group "$1" | cut -d: -f3)
+        mkdir -p "$MADE_DIR" && chmod 0755 "$MADE_DIR" && { grep -vx -- "$1:.*" "$MADE" 2>/dev/null || :; printf '%s:%s\n' "$1" "$_gid"; } > "$MADE.new" \
+            && chmod 0644 "$MADE.new" && mv -f "$MADE.new" "$MADE" || { groupdel "$1" 2>/dev/null || :; no "the list of groups made here could not be written: no group made"; }
+        printf 'the group %s is made\n' "$1" ;;
+    group-remove)
+        [ $# = 1 ] || no "group-remove GROUP"
+        own_group "$1"; made_here "$1"
+        groupdel "$1" || no "groupdel refused $1"
+        { grep -vx -- "$1:.*" "$MADE" || :; } > "$MADE.new" && chmod 0644 "$MADE.new" && mv -f "$MADE.new" "$MADE" || :
+        printf 'the group %s is removed\n' "$1" ;;
+    member-add|member-remove)
+        [ $# = 2 ] || no "$verb GROUP NAME"
+        own_group "$1"; made_here "$1"; person "$2"; reach "$2"
+        # what sudo lets the account do, before and after: a change undoes the step (a rule sudo reads from anywhere)
+        _before=$(sudo -n -l -U "$2" 2>&1 || :)
+        if [ "$verb" = member-add ]; then gpasswd -a "$2" "$1" >/dev/null || no "gpasswd refused"
+        else gpasswd -d "$2" "$1" >/dev/null 2>&1 || no "$2 is not in $1"; fi
+        if [ "$(sudo -n -l -U "$2" 2>&1 || :)" != "$_before" ]; then
+            if [ "$verb" = member-add ]; then gpasswd -d "$2" "$1" >/dev/null 2>&1 || :; else gpasswd -a "$2" "$1" >/dev/null 2>&1 || :; fi
+            no "that changes what sudo lets $2 do: undone"
+        fi
+        if [ "$verb" = member-add ]; then printf '%s is in %s\n' "$2" "$1"; else printf '%s is out of %s\n' "$2" "$1"; fi ;;
+    downloads)
+        [ $# = 2 ] || no "downloads NAME on|off"
+        person "$1"
+        case $2 in on|off) ;; *) no "downloads is on or off" ;; esac
+        downloads_set "$1" "$2" || no "the list of accounts that run downloaded programs could not be written: nothing changed"
+        printf '%s: run downloaded programs %s\n' "$1" "$2" ;;
+    *) no "check, add, role, disable, enable, remove, password, group-add, group-remove, member-add, member-remove or downloads" ;;
+esac

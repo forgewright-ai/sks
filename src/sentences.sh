@@ -1,0 +1,41 @@
+# shellcheck extended-analysis=false
+# --- a row's sentence (#a6-home-redesign, lines 131 and 157): what a setting does, written for a person in home's
+# lowercase voice, never its tool's description. The dialog says it on the line above the keys and in full screen's
+# third column. A row whose provider says a line of its own keeps it.
+# sets: ROW_SAID ROW_SENTENCES ROW_SENTENCE_STARTS
+# By the row's id. An apostrophe is written \u0027: the table is one quoted word of sh.
+ROW_SENTENCES='{
+  "bar:row:size": "auto: the text size, larger on a tall screen",
+  "bar:row:tray": "icons apps put on the bar, such as chat",
+  "bar:row:motion": "numbers roll and long text scrolls",
+  "bar:row:pad-width": "at the top or the bottom, or free",
+  "bar:row:pad-height": "too short, an app\u0027s windows share one icon",
+  "bar:row:pad-band": "how many wait, or the title under the pointer",
+  "display:idle": "how long the screen stays on when nobody uses it.",
+  "display:lock": "how long without use before the lock screen",
+  "keyboard:row:compose-key": "press it, then two keys, for an accent or symbol",
+  "keyboard:switch:osk": "Super+K shows or hides it too",
+  "keyboard:switch:header": "drag it to move the floating keyboard",
+  "mouse:row:acceleration": "adaptive: a quick move goes further",
+  "mouse:row:natural-scroll": "reverses the wheel, as on a phone",
+  "mouse:row:primary-button": "right: for the left hand",
+  "touchpad:row:natural-scroll": "the page follows your fingers, as on a phone",
+  "touchpad:row:right-click": "standard: the touchpad\u0027s default",
+  "clock:row:language": "dates and numbers follow it, as do apps opened later",
+  "scanners:find": "on this computer and the network",
+  "accounts:ai": "this account only: passwords and accounts stay yours",
+  "accounts:password": "opens passwd in a terminal",
+  "passwords:keyring": "opens with your login password",
+  "passwords:new": "left blank, a strong one is made",
+  "theme:save": "keep this look as a theme of yours, by a name.",
+}'
+# By the start of the row's id, for rows that carry a device or a network in it.
+ROW_SENTENCE_STARTS='[
+  ["passwords:entry:", "Enter copies it for 30 seconds"]
+]'   # the network pages' how-to lines gone (group three, the UI/UX manager, 2026-12-25); a password's kept (group four)
+# ROW_SAID: a jq definition, sentenced($t), that gives each row with no line of its own its sentence in the language
+# whose words $t holds (lang_json's catalog). A section's read runs it in the jq that writes its answer, after kinded.
+ROW_SAID="def sentenced(\$t): $ROW_SENTENCES as \$s | $ROW_SENTENCE_STARTS as \$starts
+    | def said: . as \$id | (\$s[\$id] // ([\$starts[] | select(.[0] as \$p | \$id | startswith(\$p)) | .[1]] | first));
+    if (.rows | type) == \"array\" then .rows |= map((.id // \"\" | said) as \$w
+        | if (.line // \"\") == \"\" and \$w != null then .line = (\$t[\$w] // \$w) else . end) else . end;"

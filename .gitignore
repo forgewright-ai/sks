@@ -1,0 +1,14 @@
+*~
+.*.swp
+*.bak
+__pycache__/
+*.pyc
+.DS_Store
+# Claude Code's state stays out
+.claude/
+component/dialog/target/
+component/winpad/target/
+component/ear/target/
+component/wallpaper/target/
+component/bar/target/
+component/target/

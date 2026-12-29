@@ -1,0 +1,21 @@
+{
+  "title": "layout",
+  "state": "none saved",
+  "rows": [
+    {
+      "id": "layout:row:none-saved",
+      "sign": "blank",
+      "text": "none saved",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "layouts",
+      "muted": true,
+      "row_kind": "note"
+    }
+  ],
+  "short": [
+    "layout:row:none-saved"
+  ]
+}

@@ -1,0 +1,30 @@
+[package]
+name = "spark-winpad"
+version = "0.176.2"
+edition = "2021"
+rust-version = "1.98"
+license = "AGPL-3.0-only"
+repository = "https://github.com/forgewright-ai/spark-shell"
+publish = false
+description = "The windows of the desktop: the pad for the minimized ones, the buttons on each title band, the focus order"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "spark-winpad"
+path = "src/main.rs"
+
+[dependencies]
+spark-theme = { path = "../theme" }
+serde_json = "1"
+unicode-width = "0.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+smithay-client-toolkit = { version = "0.21", default-features = false, features = ["calloop", "system"] }
+wayland-client = { version = "0.31", features = ["dlopen"] }
+wayland-backend = { version = "0.3", features = ["client_system", "dlopen"] }
+wayland-sys = { version = "0.31", features = ["client", "dlopen"] }
+libloading = "0.9"
+calloop = { version = "0.14", features = ["signals"] }
+libc = "0.2"

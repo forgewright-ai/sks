@@ -1,0 +1,418 @@
+{
+  "scope": "The comparison covers the sixteen shell palette files grouped by the projects credited in CREDITS.md. Each revision identifies an upstream snapshot checked at or before the first visible shell commit. No original import revision is recorded. Additional references document terminal variants and palette values. A matching color alone does not establish origin or grant rights.",
+  "firstTree": "822760dbe196f8a8d4739c2cf88cc32a54de663a",
+  "adjustment": "8cff6ab54a470c8e9cdca983bb2c06cc5516524b",
+  "projects": {
+    "catppuccin": {
+      "upstream": "https://github.com/catppuccin/catppuccin",
+      "revision": "d09787dd98ca6fba08af5ef2ae94a7e09f17daca",
+      "license": "MIT",
+      "notice": "LICENSES/palettes/catppuccin.txt",
+      "noticeSha256": "814096d2c34cc216c624738a49356f32b7237733b4f7edb0685f4e50ef5074ba",
+      "noticeSource": {
+        "url": "https://github.com/catppuccin/catppuccin/blob/d09787dd98ca6fba08af5ef2ae94a7e09f17daca/LICENSE",
+        "blob": "006383b861d7a9b11ebbaf84ec679b0e3c189bac",
+        "sha256": "814096d2c34cc216c624738a49356f32b7237733b4f7edb0685f4e50ef5074ba"
+      },
+      "sources": [
+        {
+          "url": "https://github.com/catppuccin/catppuccin/blob/d09787dd98ca6fba08af5ef2ae94a7e09f17daca/README.md",
+          "blob": "b3c8cbffc30ced669b405291a5fef41b0b4418f5",
+          "sha256": "6f5151cdd4fe3e94dac978a9b88444c888698af37ff8e654088cd043d33411b2"
+        }
+      ],
+      "noticeKind": "license"
+    },
+    "dracula": {
+      "upstream": "https://github.com/dracula/dracula-theme",
+      "revision": "8d33e5492b56740c4857c5ebe7c5d5ab4040caf1",
+      "license": "MIT",
+      "notice": "LICENSES/palettes/dracula.txt",
+      "noticeSha256": "38b806a7e799cca4e9821e6f8d65cf0d8bfaaddbe454b41f12e5baad52d310f1",
+      "noticeSource": {
+        "url": "https://github.com/dracula/dracula-theme/blob/8d33e5492b56740c4857c5ebe7c5d5ab4040caf1/LICENSE",
+        "blob": "539c60a65b75495af04d3a28f887d89b50d919b2",
+        "sha256": "38b806a7e799cca4e9821e6f8d65cf0d8bfaaddbe454b41f12e5baad52d310f1"
+      },
+      "sources": [
+        {
+          "url": "https://github.com/dracula/dracula-theme/blob/8d33e5492b56740c4857c5ebe7c5d5ab4040caf1/README.md",
+          "blob": "a737b59ff9e4944f0eac8a95a7defecfefb066c1",
+          "sha256": "3f798014d8e25a4c15f6ad26bc767d99bfc367ec3f9883bd4b5ce0fe562647d0"
+        }
+      ],
+      "noticeKind": "license",
+      "additionalReference": {
+        "license": "MIT",
+        "notice": "LICENSES/palettes/dracula-alacritty.txt",
+        "noticeSha256": "cec9a8b95af931c9ae66cc8bf793899251db01a13f0d68d26b92c9f44b87a8d5",
+        "noticeSource": {
+          "url": "https://github.com/dracula/alacritty/blob/c8a3a13404b78d520d04354e133b5075d9b785e1/LICENSE",
+          "blob": "7c7971f3a4ed4acb8382511324448435f02bea33",
+          "sha256": "cec9a8b95af931c9ae66cc8bf793899251db01a13f0d68d26b92c9f44b87a8d5"
+        },
+        "source": {
+          "url": "https://github.com/dracula/alacritty/blob/c8a3a13404b78d520d04354e133b5075d9b785e1/dracula.toml",
+          "blob": "0a56c295f2255ef3f212b428c17cf075b0ae6a54",
+          "sha256": "e9de3a792548c8112168c1dd18b5651d1ebee2893975cda4ccd9c4c0430c87b8"
+        }
+      }
+    },
+    "everforest": {
+      "upstream": "https://github.com/sainnhe/everforest",
+      "revision": "85a86eb62409e3ec88713bff3d1b9d7374e112e4",
+      "license": "MIT",
+      "notice": "LICENSES/palettes/everforest.txt",
+      "noticeSha256": "6504b9e62794cb58b61c90ea5fe598274086119f2126b8d8245708b2bfcc0e36",
+      "noticeSource": {
+        "url": "https://github.com/sainnhe/everforest/blob/85a86eb62409e3ec88713bff3d1b9d7374e112e4/LICENSE",
+        "blob": "546ed63436d1f30a9b06115f1b6b0e94a352ae22",
+        "sha256": "6504b9e62794cb58b61c90ea5fe598274086119f2126b8d8245708b2bfcc0e36"
+      },
+      "sources": [
+        {
+          "url": "https://github.com/sainnhe/everforest/blob/85a86eb62409e3ec88713bff3d1b9d7374e112e4/palette.md",
+          "blob": "d87b402ba299e864820dd3a42067e0ad45d2e7d5",
+          "sha256": "76c4b1a1bb612a0bdb39db0f5af944ea2fb83495423398e7dfb6d540c7120414"
+        }
+      ],
+      "noticeKind": "license"
+    },
+    "gruvbox": {
+      "upstream": "https://github.com/morhetz/gruvbox",
+      "revision": "ef8864bb42bf244f0295d1c5a403b27e3d139695",
+      "license": "MIT",
+      "notice": "LICENSES/palettes/gruvbox-declaration.txt",
+      "noticeSha256": "a6834147abf42c6e3219cbb28e1dc5848965d4f711800a1a7d5812fd7b5c0bc3",
+      "noticeSource": {
+        "url": "https://github.com/morhetz/gruvbox/blob/ef8864bb42bf244f0295d1c5a403b27e3d139695/README.md",
+        "blob": "008de69c071f2b783b8822739e0d6258dbde18c4",
+        "sha256": "6e6575904dc53bdfc5745ec3edcf019b3e44b43b9a96570d59a33465ed2b954c",
+        "lines": [
+          115,
+          119
+        ]
+      },
+      "sources": [
+        {
+          "url": "https://github.com/morhetz/gruvbox/blob/ef8864bb42bf244f0295d1c5a403b27e3d139695/colors/gruvbox.vim",
+          "blob": "66246fba24fd49eeb50dd833094d272f0bbab640",
+          "sha256": "55116926ba2b625837d9ae89349a5688d60d0b32acdbd8887e1c0d225f079c3d"
+        },
+        {
+          "url": "https://github.com/morhetz/gruvbox/blob/ef8864bb42bf244f0295d1c5a403b27e3d139695/package.json",
+          "blob": "355c1808a28ae35eb0a42c195654e64cbcbe8aaf",
+          "sha256": "394c454f753fd4d1dbfe20248bdc56aeb1e9edd9866f6f5e7b786de4b1b2b958"
+        }
+      ],
+      "review": "The README license section is reproduced verbatim. package.json declares MIT. No standalone LICENSE, LICENSE.md, LICENSE.txt or COPYING was found in the upstream default branch history.",
+      "noticeKind": "declaration"
+    },
+    "nord": {
+      "upstream": "https://github.com/nordtheme/nord",
+      "revision": "1cef71605416a222e57225b544540ce0fcec18d4",
+      "license": "MIT",
+      "notice": "notices/palettes/nord.txt",
+      "noticeSha256": "25ac8188d670bd2ad2ce2f4f55ab88573010ee9f7a4502543cb1eea1e2274f8a",
+      "noticeSource": {
+        "url": "https://github.com/nordtheme/nord/blob/1cef71605416a222e57225b544540ce0fcec18d4/license",
+        "blob": "996f8fb61226844c6bbd2167a8b1a118be10609f",
+        "sha256": "25ac8188d670bd2ad2ce2f4f55ab88573010ee9f7a4502543cb1eea1e2274f8a"
+      },
+      "sources": [
+        {
+          "url": "https://github.com/nordtheme/nord/blob/1cef71605416a222e57225b544540ce0fcec18d4/src/nord.css",
+          "blob": "e492c4f2a717544c5414d0241601663e70b93d84",
+          "sha256": "b931ac3732582b2066b2d6cadec02d9820ba7081e6e3e404c31cb62d9315a962"
+        }
+      ],
+      "noticeKind": "license",
+      "homepage": "https://www.nordtheme.com"
+    },
+    "one-light": {
+      "upstream": "https://github.com/atom/atom",
+      "revision": "1c3bd35ce238dc0491def9e1780d04748d8e18af",
+      "license": "MIT",
+      "notice": "LICENSES/palettes/one-light.txt",
+      "noticeSha256": "e1bd6bab503e4d7990504df1e646f6e7465a9096648304335e4c0b55c88f1f54",
+      "noticeSource": {
+        "url": "https://github.com/atom/atom/blob/1c3bd35ce238dc0491def9e1780d04748d8e18af/packages/one-light-syntax/LICENSE.md",
+        "blob": "4e47b02a28a95c1d3001e4b747ce0638f11475e1",
+        "sha256": "e1bd6bab503e4d7990504df1e646f6e7465a9096648304335e4c0b55c88f1f54"
+      },
+      "sources": [
+        {
+          "url": "https://github.com/atom/atom/blob/1c3bd35ce238dc0491def9e1780d04748d8e18af/packages/one-light-syntax/styles/colors.less",
+          "blob": "6ce9c13f39c56d91dc945bc2a469edbb0b2f23ca",
+          "sha256": "7ec83cc164932a33eec7ed28719460fce00f9588a13a99d74030b619c7472647"
+        },
+        {
+          "url": "https://github.com/atom/one-light-syntax/blob/d84579027410c576086dfca14d934c4bd74b0438/styles/colors.less",
+          "blob": "ca513b9dc5a87aae583f77efbc516c92c221012d",
+          "sha256": "f22d02919b3986ed73484eb6d6ae706a7d8781244ce71c3a85194d50118b9937"
+        },
+        {
+          "url": "https://github.com/atom/one-light-syntax/blob/d84579027410c576086dfca14d934c4bd74b0438/LICENSE.md",
+          "blob": "4e47b02a28a95c1d3001e4b747ce0638f11475e1",
+          "sha256": "e1bd6bab503e4d7990504df1e646f6e7465a9096648304335e4c0b55c88f1f54"
+        }
+      ],
+      "noticeKind": "license",
+      "review": "The One Light package carries its own 2016 GitHub notice in the Atom monorepo. Colors were compared after rounding HSL values to eight-bit RGB."
+    },
+    "rose-pine": {
+      "upstream": "https://github.com/rose-pine/rose-pine-theme",
+      "revision": "781bb844aae0bcec2763b23a4c7d3cc6aede780c",
+      "license": "MIT",
+      "notice": "LICENSES/palettes/rose-pine.txt",
+      "noticeSha256": "fb2535bcb42729f0547691eea7feee12d6870d184d704a7a929513973974d7bd",
+      "noticeSource": {
+        "url": "https://github.com/rose-pine/rose-pine-theme/blob/781bb844aae0bcec2763b23a4c7d3cc6aede780c/LICENSE",
+        "blob": "590df783a65ff767ffbb0953369273e58d85d48b",
+        "sha256": "fb2535bcb42729f0547691eea7feee12d6870d184d704a7a929513973974d7bd"
+      },
+      "sources": [
+        {
+          "url": "https://github.com/rose-pine/rose-pine-theme/blob/781bb844aae0bcec2763b23a4c7d3cc6aede780c/README.md",
+          "blob": "0450869fc9a34778df61cd75bd8d66d217acdc64",
+          "sha256": "e140af0486df714e7aaafeeda8b714a37f80089a83a9141694cbac0e695218b5"
+        }
+      ],
+      "noticeKind": "license",
+      "additionalReference": {
+        "license": "MIT",
+        "notice": "LICENSES/palettes/rose-pine-alacritty.txt",
+        "noticeSha256": "b2ec9e48689252be5807d35d80689bbc40481c54d1f228c94dde8ffad1bdc824",
+        "noticeSource": {
+          "url": "https://github.com/rose-pine/alacritty/blob/a6f7c8245e5bba639befe52e1e025f84ba8b3ee5/LICENSE",
+          "blob": "7ef727b73c1d0bc96e753b1072d8b10171103c8f",
+          "sha256": "b2ec9e48689252be5807d35d80689bbc40481c54d1f228c94dde8ffad1bdc824"
+        },
+        "source": {
+          "url": "https://github.com/rose-pine/alacritty/blob/a6f7c8245e5bba639befe52e1e025f84ba8b3ee5/dist/rose-pine-dawn.toml",
+          "blob": "0e0444ad8c2cd17f4e73727173a5370acf5eab20",
+          "sha256": "79530e5aa79dc5dca672677815c214ea7eb6fc4de07f8a23eccde2643e608743"
+        },
+        "otherSource": {
+          "url": "https://github.com/rose-pine/alacritty/blob/a6f7c8245e5bba639befe52e1e025f84ba8b3ee5/dist/rose-pine.toml",
+          "blob": "ff757b26764debbc8251d08365f95c261f19a3f4",
+          "sha256": "3217929b3cf4d992c0392dae69c9726b3bba13ffde8a471d1727457e48a8d3f5"
+        }
+      }
+    },
+    "selenized": {
+      "upstream": "https://github.com/jan-warchol/selenized",
+      "revision": "9a753d5c575c48e29eeb2be745d9571b4cec42b3",
+      "license": "MIT",
+      "notice": "LICENSES/palettes/selenized.txt",
+      "noticeSha256": "5e6a14d9542f4b61e1f50928420fac7b757460f55f170e7145d52e1056997e39",
+      "noticeSource": {
+        "url": "https://github.com/jan-warchol/selenized/blob/9a753d5c575c48e29eeb2be745d9571b4cec42b3/LICENSE.txt",
+        "blob": "fb1c7407185da46b2c4151b5bfa8bf526066ed6a",
+        "sha256": "5e6a14d9542f4b61e1f50928420fac7b757460f55f170e7145d52e1056997e39"
+      },
+      "sources": [
+        {
+          "url": "https://github.com/jan-warchol/selenized/blob/9a753d5c575c48e29eeb2be745d9571b4cec42b3/the-values.md",
+          "blob": "bbac183ac958b27224419a5c427f92aa6026cfe7",
+          "sha256": "379c3c64b97eb137960b0cc02e16f00716ad582f398a4c80a167655ca9dbfa5f"
+        }
+      ],
+      "noticeKind": "license"
+    },
+    "solarized": {
+      "upstream": "https://github.com/altercation/solarized",
+      "revision": "62f656a02f93c5190a8753159e34b385588d5ff3",
+      "license": "MIT",
+      "notice": "notices/palettes/solarized.txt",
+      "noticeSha256": "494aefdabf86acce06bd63001ad8aedad4ee38da23509d3f917d95aa3368b9a6",
+      "noticeSource": {
+        "url": "https://github.com/altercation/solarized/blob/62f656a02f93c5190a8753159e34b385588d5ff3/LICENSE",
+        "blob": "ee08d7e44f15108ef5359550399dad55955b56ca",
+        "sha256": "494aefdabf86acce06bd63001ad8aedad4ee38da23509d3f917d95aa3368b9a6"
+      },
+      "sources": [
+        {
+          "url": "https://github.com/altercation/solarized/blob/62f656a02f93c5190a8753159e34b385588d5ff3/README.md",
+          "blob": "d18ee9450251ea1b9a02ebd4d6fce022df9eb5e4",
+          "sha256": "f10571c994648365faab9c4f83bdd7699aa2cd056f111af5e29099c2673c5bc1"
+        }
+      ],
+      "noticeKind": "license",
+      "homepage": "https://ethanschoonover.com/solarized/"
+    },
+    "tokyonight": {
+      "upstream": "https://github.com/folke/tokyonight.nvim",
+      "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+      "license": "Apache-2.0",
+      "notice": "LICENSES/palettes/tokyonight.txt",
+      "noticeSha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "noticeSource": {
+        "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/LICENSE",
+        "blob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+        "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+      },
+      "sources": [
+        {
+          "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/extras/alacritty/tokyonight_day.toml",
+          "blob": "14fee5f9d7b68393102639429c08e5554fc519ee",
+          "sha256": "f590d760c2214e8f3266aa6b12518900bf6c6783c6ae2814ffae58664b8db37c"
+        },
+        {
+          "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/extras/alacritty/tokyonight_night.toml",
+          "blob": "b5130ca2310dc3cbdba786714f123319c68b8daf",
+          "sha256": "ed637fd21797c5f86baa19f482b2efdeec79fd16ee96a6dcec6901482ec3d318"
+        },
+        {
+          "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/storm.lua",
+          "blob": "dfba7a1b2277628e6a9b87ad4a1dad8387b4d2f6",
+          "sha256": "a96775b3b2bae3da751322806f7daaf2f8c9242cf4b52493732c62dc45c8894c"
+        },
+        {
+          "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/extras/lua/tokyonight_day.lua",
+          "blob": "7b4ad14f022e0a4eda3416d1d589d7e6f257f0c8",
+          "sha256": "32e64b3fa2788d66a5fe87e16d5b0ce58520227f4eccc5dc89572de606f59a2e"
+        }
+      ],
+      "noticeKind": "license",
+      "review": "The shell maps terminal roles independently. Day foreground and accent changed at the adjustment commit."
+    }
+  },
+  "files": {
+    "gallery/theme/catppuccin-latte.env": {
+      "project": "catppuccin",
+      "sha256": "905fb521bac824076f12666b2c866249c495d849ecf8b9871b0b400d34ba7b2f",
+      "firstTreeSha256": "905fb521bac824076f12666b2c866249c495d849ecf8b9871b0b400d34ba7b2f"
+    },
+    "gallery/theme/catppuccin-mocha.env": {
+      "project": "catppuccin",
+      "sha256": "2440505ec62e4ab970fb07468b3159a95c0e258174c8b7aa673a34c2a3e3a957",
+      "firstTreeSha256": "2440505ec62e4ab970fb07468b3159a95c0e258174c8b7aa673a34c2a3e3a957"
+    },
+    "gallery/theme/dracula.env": {
+      "project": "dracula",
+      "sha256": "1bcdcaddf570e6e4727ff77c3bde63d2bd31b3930a7ddeab2bcc5c7254aa685d",
+      "firstTreeSha256": "1bcdcaddf570e6e4727ff77c3bde63d2bd31b3930a7ddeab2bcc5c7254aa685d"
+    },
+    "gallery/theme/everforest-dark.env": {
+      "project": "everforest",
+      "sha256": "ab61f07768a187196fe903f6fff5ea1b6e9c4e79aecfd615214f18fd73ceb5ca",
+      "firstTreeSha256": "ab61f07768a187196fe903f6fff5ea1b6e9c4e79aecfd615214f18fd73ceb5ca"
+    },
+    "gallery/theme/everforest-light.env": {
+      "project": "everforest",
+      "sha256": "db6b16685eee2125a981fdaed07a79caa1368aefff5aa67dc98d4ae73732a093",
+      "firstTreeSha256": "fc753d14b07907a3361a5a963d582e90c39c4830e748f31ab976499293a238a0",
+      "changedRoles": {
+        "THEME_FG": {
+          "before": "#5c6a72",
+          "after": "#55626a"
+        },
+        "THEME_ACCENT": {
+          "before": "#8da101",
+          "after": "#7c8d01"
+        }
+      },
+      "outsideComparedValues": {
+        "THEME_FG": "#55626a",
+        "THEME_ACCENT": "#7c8d01"
+      }
+    },
+    "gallery/theme/gruvbox-dark.env": {
+      "project": "gruvbox",
+      "sha256": "836bc7175019c271eee9142aa3ecd3099e6a3a73642670bc4a5ba36955d5c1d1",
+      "firstTreeSha256": "836bc7175019c271eee9142aa3ecd3099e6a3a73642670bc4a5ba36955d5c1d1"
+    },
+    "gallery/theme/gruvbox-light.env": {
+      "project": "gruvbox",
+      "sha256": "6a45d7516ac3b9934f12eab824c27cb957ea7815d7691232250a1d34769d4d14",
+      "firstTreeSha256": "6a45d7516ac3b9934f12eab824c27cb957ea7815d7691232250a1d34769d4d14"
+    },
+    "gallery/theme/nord.env": {
+      "project": "nord",
+      "sha256": "d45d1025ad2107502fc18abfb8c6128233812576e7745005a31c6f2ac9d13d68",
+      "firstTreeSha256": "d45d1025ad2107502fc18abfb8c6128233812576e7745005a31c6f2ac9d13d68"
+    },
+    "gallery/theme/one-light.env": {
+      "project": "one-light",
+      "sha256": "4bbd971124f578ab39581ba97c01a235c92364fae0c86867087754e246ad99e2",
+      "firstTreeSha256": "4bbd971124f578ab39581ba97c01a235c92364fae0c86867087754e246ad99e2"
+    },
+    "gallery/theme/rose-pine-dawn.env": {
+      "project": "rose-pine",
+      "sha256": "7009aa34347b425678b4f79f4ca33f36444e81ec051477adefd6764b0554df68",
+      "firstTreeSha256": "7009aa34347b425678b4f79f4ca33f36444e81ec051477adefd6764b0554df68"
+    },
+    "gallery/theme/rose-pine.env": {
+      "project": "rose-pine",
+      "sha256": "58c60662c7392929a3667d393dc1e141673f781876fac8b152ecfd20379f71d4",
+      "firstTreeSha256": "58c60662c7392929a3667d393dc1e141673f781876fac8b152ecfd20379f71d4"
+    },
+    "gallery/theme/selenized-dark.env": {
+      "project": "selenized",
+      "sha256": "79e29da5b8bd26ccf3285ba720ccd73a545abd6ccdc526c8b6c8e130d9fd18e1",
+      "firstTreeSha256": "c0f43ef29050c20525e39c956265ed377b49c500f07c588a3b2b995de10b31e3",
+      "changedRoles": {
+        "THEME_FG": {
+          "before": "#adbcbc",
+          "after": "#b3c1c1"
+        }
+      },
+      "outsideComparedValues": {
+        "THEME_FG": "#b3c1c1"
+      }
+    },
+    "gallery/theme/selenized-light.env": {
+      "project": "selenized",
+      "sha256": "26f918b943ff6d7fef9bbf88062c42d2a1d7e925be69c6357539e247aa6b0f28",
+      "firstTreeSha256": "fc5798c9c35d944cd77c323200e52adfbc8403ae7c4ab3a67ce234526674ace8",
+      "changedRoles": {
+        "THEME_FG": {
+          "before": "#53676d",
+          "after": "#4e6167"
+        }
+      },
+      "outsideComparedValues": {
+        "THEME_FG": "#4e6167"
+      }
+    },
+    "gallery/theme/solarized-light.env": {
+      "project": "solarized",
+      "sha256": "ae39ccdc226cc3947461bf50d086877120caf17277cdf90a2321212b88b960e0",
+      "firstTreeSha256": "f23e3e13ee92b3f5056fb3e336be2f906a1b0b2077d17352638ae0370ab758f5",
+      "changedRoles": {
+        "THEME_FG": {
+          "before": "#657b83",
+          "after": "#52636a"
+        }
+      },
+      "outsideComparedValues": {
+        "THEME_FG": "#52636a"
+      }
+    },
+    "gallery/theme/tokyonight-day.env": {
+      "project": "tokyonight",
+      "sha256": "1cbb1be7c4888732fb03480362f48158303235e4decfbe96055113391b0b27dd",
+      "firstTreeSha256": "f1601130aec8fae42ef2189c9552b6d5f32b979047d6b1d7c10c99c2cf08c007",
+      "changedRoles": {
+        "THEME_FG": {
+          "before": "#3760bf",
+          "after": "#2e4f9e"
+        },
+        "THEME_ACCENT": {
+          "before": "#2e7de9",
+          "after": "#2074e8"
+        }
+      },
+      "outsideComparedValues": {
+        "THEME_FG": "#2e4f9e",
+        "THEME_ACCENT": "#2074e8"
+      }
+    },
+    "gallery/theme/tokyonight-night.env": {
+      "project": "tokyonight",
+      "sha256": "14899e46026c40c6f38fb53fbe58d5a2e3be3b0a1e0e17856eba92a79fc937eb",
+      "firstTreeSha256": "14899e46026c40c6f38fb53fbe58d5a2e3be3b0a1e0e17856eba92a79fc937eb"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "title": "vpn",
+  "state": "not available",
+  "rows": [
+    {
+      "id": "vpn:unavailable",
+      "text": "needs NetworkManager",
+      "muted": true,
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "row_kind": "note"
+    }
+  ],
+  "short": [
+    "vpn:unavailable"
+  ]
+}

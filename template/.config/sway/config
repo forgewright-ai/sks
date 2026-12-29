@@ -1,0 +1,448 @@
+# rendered by spark-shell from templates/.config/sway/config -- your own lines go in ~/.config/sway/config.d
+# sway, kept simple: it tiles windows. The bar at the top shows the
+# workspaces and hardware. A title band names each window. An X11
+# app (Steam, a game) runs through Xwayland, which sway starts only when
+# one opens (#170). A new window is foot running your login shell. The borders,
+# the bar and the background use the palette, or the wallpaper (then
+# with gaps between windows).
+# spark-shell desktop starts the desktop from a console, and
+# spark-shell desktop keys lists the keys. The desktop opens with one
+# terminal, a terminal like any other: Super+Shift+e leaves the desktop.
+
+set $mod Mod4
+set $term foot
+
+xwayland enable
+# Give services started by the session bus the running desktop environment.
+exec @REPO@/spark-shell desktop portals
+output * bg @WALL_BG@
+# each screen's own still (a portrait, a panel, a scene's view), in the first frame: drawn once, never output *'s then its own
+include "@ART_STILLS_CONF@"
+# A scene's still on each portrait screen in its own shape (#188), and the moving wallpaper when the
+# theme has it on: spark-wallpaper plays each screen's loop over the still (#187). At a reload too,
+# since a reload puts the line above back on every screen.
+exec_always @REPO@/spark-shell desktop --motion
+# The screens as spark-shell desktop screen set them (scale, mode, place, on or off)
+include "@SCREENS_CONF@"
+# The screens watched: one always on, all edge to edge from 0,0 at each plug, unplug or change
+# (X11 takes no click left of or above 0, #171), and the mirrors kept running.
+exec_always @REPO@/spark-shell desktop screen --watch
+# An X11 window's start names the main screen X11's primary, the first screen a game takes (#173).
+for_window [shell="xwayland"] exec @REPO@/spark-shell desktop screen --x11-main
+# The keyboard's layouts, as spark-shell desktop keyboard set them
+@KB_LAYOUT@
+@KB_VARIANT@
+input type:keyboard repeat_delay @KEY_REPEAT_DELAY@
+input type:keyboard repeat_rate @KEY_REPEAT_RATE@
+input type:keyboard xkb_options @KEY_CAPS@
+# The mouse's and the touchpad's settings follow new devices and the next login too.
+input type:pointer pointer_accel @MOUSE_SPEED@
+input type:pointer accel_profile @MOUSE_ACCEL@
+input type:pointer natural_scroll @MOUSE_SCROLL@
+input type:pointer scroll_factor @MOUSE_SCROLL_SPEED@
+input type:pointer left_handed @MOUSE_PRIMARY@
+input type:touchpad pointer_accel @TOUCHPAD_SPEED@
+input type:touchpad tap @TOUCHPAD_TAP@
+input type:touchpad natural_scroll @TOUCHPAD_SCROLL@
+input type:touchpad scroll_factor @TOUCHPAD_SCROLL_SPEED@
+@TOUCHPAD_CLICK@
+input type:touchpad dwt @TOUCHPAD_TYPING_OFF@
+input type:touchpad events @TOUCHPAD_MOUSE_OFF@
+gaps inner @GAPS_INNER@
+gaps outer @GAPS_OUTER@
+workspace_layout @WS_LAYOUT@
+# The window's chrome: a title band, the app's name at its left and what it shows beside it in
+# muted, and a one-pixel frame in the band's own shade. The focused window wears the accent with
+# the ground's color as text, as the bar's workspace block; the others four percent above the
+# ground with muted text, so the focus reads at a glance; urgent keeps the alarm. The
+# indicator is the frame's own color, the accent: sway paints the side of a window alone in a
+# split, where the next one opens, in the indicator's color, and a paler line there read as a
+# thicker border than the frame's other sides (v0.150). The drop area of a moving window is
+# that color too, which sway draws at half its strength.
+# The close, minimize and fill buttons are the start of every title, tile-or-float its right end: sway's
+# own pixels, so they move with their window. The pad tells sway how each window's are drawn, by its
+# focus, the pointer and whether it floats, and takes their clicks.
+font pango:@TEXT_LINE_FONT@
+default_border @BORDER@
+default_floating_border @BORDER@
+# The pad's buttons stand by these and by the titles' font: one of config.d's is not followed
+titlebar_border_thickness 1
+titlebar_padding 12 4
+title_align left
+floating_modifier $mod normal
+# key: A title's buttons close, minimize and fill; at its right end, float or tile.
+for_window [shell=".*"] title_format "@BAND_GLYPHS@@BAND_MIC@@BAND_TITLE@"
+# The terminal's band: terminal, then the folder the prompt is in (the prompt hook titles it)
+for_window [app_id="@TERM_APPS@"] title_format "@BAND_GLYPHS@@BAND_MIC@@BAND_TERM_TITLE@"
+# The pointer (#22): the spark pointer, white on a dark palette and black on a light one, or the theme
+# POINTER names, at its size; sway hands the name and the size to every program it starts
+seat * xcursor_theme @POINTER_NAME@ @POINTER_SIZE@
+
+# border  background  text  indicator  child_border
+client.focused          #@PANEL_BG@ #@PANEL_BG@ #@PANEL_FG@ #@PANEL_BG@ #@PANEL_BG@
+client.focused_inactive #@PANEL_LOW@ #@PANEL_LOW@ #@HEX_MUTED@ #@PANEL_LOW@ #@PANEL_LOW@
+client.unfocused        #@PANEL_LOW@ #@PANEL_LOW@ #@HEX_MUTED@ #@PANEL_LOW@ #@PANEL_LOW@
+client.urgent           #@HEX_ANSI_1@ #@HEX_ANSI_1@ #@PANEL_INK_URGENT@ #@HEX_ANSI_1@ #@HEX_ANSI_1@
+
+# The bar, at the top of the screen or at its bottom (BAR_POSITION): the
+# workspaces, ten places in the glyph family's pair and a plate with the
+# number where you are, then what this machine has of the windows on the
+# pad, lan, bluetooth, wifi, sound out and mic, a reminder that is due,
+# brightness, the keyboard's layout, battery, the time and the
+# notifications.
+# spark-bar draws it from spark-shell bar status (started at login, and
+# by a reload where none runs), a line every 15 s and
+# at once after a click; where spark-bar cannot run, sway's own bar runs
+# the same command and draws its blocks, and where the bar is hidden it
+# runs the command unseen.
+# Sound's sign mutes, its gauge takes a click and the wheel, its number
+# opens the section. The keyboard's sign goes to the next layout, the
+# pad's hides the pad or shows it; a click on any other sign opens its
+# section.
+# spark-shell bar module NAME hidden, shown, number or gauge chooses
+# how much of a module the bar shows, bar
+# top|bottom moves it, bar off --desktop hides it, in the running
+# session too, with no reload. Its motion is off with BAR_MOTION=no. Its
+# text is BAR_TEXT's size, or the text size made larger on a screen of
+# many pixels (auto). The apps' own icons (the tray) are off unless
+# BAR_TRAY=yes: beside spark-bar, a bar of sway's hosts them alone, over
+# the strip spark-bar leaves clear at its right end on the first screen;
+# spark-shell bar tray --place makes it, at login and after a reload,
+# which drops it.
+@BAR_OWN@exec_always @REPO@/spark-shell bar start
+@BAR_HOST@exec_always @REPO@/spark-shell bar tray --place
+@BAR_SWAY@bar {
+@BAR_SWAY@    id @WM_LINE@
+@BAR_SWAY@    position @BAR_POSITION@
+@BAR_SWAY@    mode @BAR_MODE@
+@BAR_SWAY@    font pango:@BAR_LINE_FONT@
+@BAR_SWAY@    tray_output @BAR_TRAY@
+@BAR_SWAY@    status_command @REPO@/spark-shell bar status
+@BAR_SWAY@    workspace_buttons yes
+@BAR_SWAY@    # workspaces are named number:glyph (spark-shell bar status names them): the glyph alone
+@BAR_SWAY@    strip_workspace_numbers yes
+@BAR_SWAY@    status_padding 2
+@BAR_SWAY@    status_edge_padding 10
+@BAR_SWAY@    colors {
+@BAR_SWAY@        background #@HEX_BG@@BAR_ALPHA@
+@BAR_SWAY@        statusline #@HEX_FG@
+@BAR_SWAY@        separator #@HEX_MUTED@
+@BAR_SWAY@        # border background text
+@BAR_SWAY@        focused_workspace #@HEX_ACCENT@ #@HEX_ACCENT@ #@PANEL_INK@
+@BAR_SWAY@        active_workspace #@HEX_MUTED@ #@HEX_MUTED@ #@HEX_BG@
+@BAR_SWAY@        inactive_workspace #@HEX_BG@@BAR_ALPHA@ #@HEX_BG@@BAR_ALPHA@ #@HEX_MUTED@
+@BAR_SWAY@        urgent_workspace #@HEX_ANSI_1@ #@HEX_ANSI_1@ #@PANEL_INK_URGENT@
+@BAR_SWAY@        binding_mode #@HEX_ACCENT@ #@HEX_ACCENT@ #@PANEL_INK@
+@BAR_SWAY@    }
+@BAR_SWAY@}
+
+# key: Super+Return opens a terminal window.
+# action: terminal.open
+bindsym $mod+Return exec $term
+# The dialog: one window in the middle of the screen, 60 by 40 cells, a
+# surface a shade lighter than the palette's background, with air around
+# its text. spark-dialog draws its own window and takes each new look as
+# it comes; where it cannot open one, foot's window holds it, with its
+# size and colors from dialog.ini. A click on a bar block uses the same
+# open-or-focus action.
+# key: Super+Space opens home; held, it listens and types the words in the terminal.
+# action: home.open
+bindsym --no-repeat $mod+space exec @REPO@/spark-shell desktop voice press
+bindsym --release $mod+space exec @REPO@/spark-shell desktop voice release
+# key: Super+period held dictates too, with your prefix and suffix around the words.
+# action: voice.wrap
+bindsym --no-repeat $mod+period exec @REPO@/spark-shell desktop voice press wrap
+bindsym --release $mod+period exec @REPO@/spark-shell desktop voice release wrap
+# the dialog's window wears the band every window wears: its buttons, its
+# name, a drag by it. It maps unseen, band and all, and the dialog shows it
+# once its opening is drawn, so nothing comes before the animation (#167).
+# Only while it tiles, as every window maps: after a reload sway runs a
+# rule again when a window's title changes, and this one made an open
+# dialog unseen (v0.166). With the focus in a floating group (Super+b or
+# Super+v on a floating window) sway maps a new window inside that group,
+# and floating enable then acts on the group: the dialog goes to a
+# workspace of its own and back first, so it floats alone (v0.176.3)
+for_window [app_id="spark-dialog" tiling] move container to workspace spark-home, move container to workspace current, floating enable, border @BORDER@, move position center, opacity 0
+# a video a preview plays (#125): laid over its frame, never taking the keys from the dialog; it maps unseen and is
+# shown where it plays, in one command (#157); only while it tiles, as the dialog's
+for_window [app_id="spark-preview" tiling] floating enable, border none, opacity 0
+no_focus [app_id="spark-preview"]
+# key: Super+q closes the window. A second press on a window that did not close opens home at the windows, where its row offers to end the program.
+# action: window.close
+bindsym $mod+q mark --add _spark_close; kill; exec @REPO@/spark-shell desktop window closing
+# key: Super+Shift+c reloads sway after spark-shell on.
+# action: desktop.reload
+bindsym $mod+Shift+c reload
+# key: Super+Shift+e leaves the desktop.
+# action: desktop.exit
+bindsym $mod+Shift+e exec @REPO@/spark-shell desktop power logout || swaymsg exit
+
+# key: Super+arrow moves the focus to the window in sight, and Super+h/j/k/l too.
+# key: Super+Tab goes back to the window before, and again to the one before that.
+# action: default.focus-left
+bindsym $mod+h focus left
+# action: default.focus-down
+bindsym $mod+j focus down
+# action: default.focus-up
+bindsym $mod+k exec @REPO@/spark-shell desktop keyboard osk toggle
+# action: default.focus-right
+bindsym $mod+l focus right
+# action: default.focus-left.left
+bindsym $mod+Left exec @REPO@/spark-shell desktop window focus left
+# action: default.focus-down.down
+bindsym $mod+Down exec @REPO@/spark-shell desktop window focus down
+# action: default.focus-up.up
+bindsym $mod+Up exec @REPO@/spark-shell desktop window focus up
+# action: default.focus-right.right
+bindsym $mod+Right exec @REPO@/spark-shell desktop window focus right
+# The order the windows were focused in is the pad's; a press within a second walks it further
+# action: desktop.desktop-window-back
+bindsym $mod+Tab exec @REPO@/spark-shell desktop window back
+# The window keys (#182, v0.175): a placed window floats at that half or quarter of its screen,
+# below the bar and inside the gaps. Each press reads where the window sits and the edge the pad
+# (spark-winpad) stands at on its screen: Super+Ctrl+Left then Super+Ctrl+Down puts it in the
+# bottom left quarter. Toward the pad, a half at that edge or its quarters go to the pad, and the
+# window's entry there takes the keyboard: Enter, or Super+Ctrl+arrow away from the pad, brings it
+# back; Esc leaves it there. Two quick taps of one arrow send the window to the screen that way.
+# key: Super+Ctrl+arrow places the window at a half, a quarter, then minimizes it.
+# key: Super+Ctrl+arrow twice quickly sends the window to the next screen.
+# key: Super+m minimizes the window; Super+minus puts the keys on minimized windows.
+# key: Super+Shift+f fills the screen below the bar, or puts the window back.
+# key: Super+Shift+space floats the window, or tiles it again.
+# action: desktop.desktop-window-left
+bindsym --no-repeat $mod+Ctrl+Left exec @REPO@/spark-shell desktop window tap left
+# action: desktop.desktop-window-down
+bindsym --no-repeat $mod+Ctrl+Down exec @REPO@/spark-shell desktop window tap down
+# action: desktop.desktop-window-up
+bindsym --no-repeat $mod+Ctrl+Up exec @REPO@/spark-shell desktop window tap up
+# action: desktop.desktop-window-right
+bindsym --no-repeat $mod+Ctrl+Right exec @REPO@/spark-shell desktop window tap right
+# action: desktop.desktop-window-min
+bindsym $mod+m exec @REPO@/spark-shell desktop window min
+# action: desktop.desktop-window-max
+bindsym $mod+Shift+f exec @REPO@/spark-shell desktop window toggle
+# action: desktop.desktop-window-float
+bindsym $mod+Shift+space exec @REPO@/spark-shell desktop window float
+# action: desktop.desktop-pad-keys
+bindsym $mod+minus exec @REPO@/spark-shell desktop pad keys
+# A new window (#262): on a workspace whose windows the keys placed and that has no tiled window,
+# a window that opens tiled would open under them; it floats to the largest place no window
+# covers instead, a half first, then a quarter, or at two thirds of the screen, centered, when no
+# place is free. Anywhere else it tiles. spark-shell reads the windows once and decides; the
+# dialog, the idle screen and a window sway floats itself open as before.
+for_window [tiling] mark --add _spark-shell.new, exec @REPO@/spark-shell desktop window new
+# key: Super+Shift+arrow moves the window a place over, then to the next screen.
+# key: Super+Shift+h/j/k/l move the window in the tiling too.
+# action: default.move-left
+bindsym $mod+Shift+h move left
+# action: default.move-down
+bindsym $mod+Shift+j move down
+# action: default.move-up
+bindsym $mod+Shift+k move up
+# action: default.move-right
+bindsym $mod+Shift+l move right
+# action: desktop.desktop-window-move-left
+bindsym $mod+Shift+Left exec @REPO@/spark-shell desktop window move left
+# action: desktop.desktop-window-move-down
+bindsym $mod+Shift+Down exec @REPO@/spark-shell desktop window move down
+# action: desktop.desktop-window-move-up
+bindsym $mod+Shift+Up exec @REPO@/spark-shell desktop window move up
+# action: desktop.desktop-window-move-right
+bindsym $mod+Shift+Right exec @REPO@/spark-shell desktop window move right
+
+# key: Super+f makes a window fill the screen.
+# key: Super+r resizes the window, until Enter.
+# key: The mouse resizes too: drag the strip between two windows.
+# key: Super+right-drag resizes a window by its corner, Super+left-drag moves it.
+# action: window.fullscreen
+bindsym $mod+f fullscreen
+# key: Super+w makes tabs, Super+Shift+s a stack, Super+e side by side again.
+# key: Super+b puts the next window beside this one, and Super+v below it.
+# action: layout.split-horizontal
+bindsym $mod+b splith
+# action: layout.split-vertical
+bindsym $mod+v splitv
+# action: layout.stack
+bindsym $mod+Shift+s layout stacking
+# action: layout.tabs
+bindsym $mod+w layout tabbed
+# action: layout.toggle-split
+bindsym $mod+e layout toggle split
+# key: Super+Alt+Space switches focus between floating and tiled windows.
+# action: window.focus-mode
+bindsym $mod+Mod1+space focus mode_toggle
+# action: window.focus-parent
+bindsym $mod+a focus parent
+
+# key: Super+1..0 go to workspaces 1 to 10; with Shift the window goes there.
+# action: default.workspace-number-1
+bindsym $mod+1 workspace number 1
+# action: default.workspace-number-2
+bindsym $mod+2 workspace number 2
+# action: default.workspace-number-3
+bindsym $mod+3 workspace number 3
+# action: default.workspace-number-4
+bindsym $mod+4 workspace number 4
+# action: default.workspace-number-5
+bindsym $mod+5 workspace number 5
+# action: default.workspace-number-6
+bindsym $mod+6 workspace number 6
+# action: default.workspace-number-7
+bindsym $mod+7 workspace number 7
+# action: default.workspace-number-8
+bindsym $mod+8 workspace number 8
+# action: default.workspace-number-9
+bindsym $mod+9 workspace number 9
+# action: default.workspace-number-10
+bindsym $mod+0 workspace number 10
+# action: default.move-container-to-workspace-number-1
+bindsym $mod+Shift+1 move container to workspace number 1
+# action: default.move-container-to-workspace-number-2
+bindsym $mod+Shift+2 move container to workspace number 2
+# action: default.move-container-to-workspace-number-3
+bindsym $mod+Shift+3 move container to workspace number 3
+# action: default.move-container-to-workspace-number-4
+bindsym $mod+Shift+4 move container to workspace number 4
+# action: default.move-container-to-workspace-number-5
+bindsym $mod+Shift+5 move container to workspace number 5
+# action: default.move-container-to-workspace-number-6
+bindsym $mod+Shift+6 move container to workspace number 6
+# action: default.move-container-to-workspace-number-7
+bindsym $mod+Shift+7 move container to workspace number 7
+# action: default.move-container-to-workspace-number-8
+bindsym $mod+Shift+8 move container to workspace number 8
+# action: default.move-container-to-workspace-number-9
+bindsym $mod+Shift+9 move container to workspace number 9
+# action: default.move-container-to-workspace-number-10
+bindsym $mod+Shift+0 move container to workspace number 10
+# The workspace before or after, in order across the screens (#185); Shift takes the window along,
+# as it does with the numbers.
+# key: Super+PageUp/PageDown go to the previous or next workspace.
+# key: Super+Shift+PageUp/PageDown take the window there too.
+# action: default.workspace-prev
+bindsym $mod+Prior workspace prev
+# action: default.workspace-next
+bindsym $mod+Next workspace next
+# action: default.move-container-to-workspace-prev-workspace-prev
+bindsym $mod+Shift+Prior move container to workspace prev, workspace prev
+# action: default.move-container-to-workspace-next-workspace-next
+bindsym $mod+Shift+Next move container to workspace next, workspace next
+
+# key: Super+Escape locks the screen; it locks by itself after idle minutes.
+# --locked: a lock whose program ended keeps the screens hidden, and the same key brings a new one
+# action: desktop.desktop-lock
+bindsym --locked $mod+Escape exec @REPO@/spark-shell desktop lock || @LOCK_FALLBACK@
+# After the idle minutes the idle screen: the wallpaper dimmed to the ground and the time
+# at the lower left, one foot window alone on a workspace named idle, no gaps and no border
+# (fullscreen would be solid). After the lock minutes the lock, as spark-shell
+# desktop display idle|lock N set them (0: never); a key or a move takes the idle screen
+# down. Before the machine sleeps the desktop locks: under logind its own watcher, under
+# runit zzz's hook (spark-shell on desktop).
+for_window [app_id="spark-idle"] border none
+workspace idle gaps inner 0
+workspace idle gaps outer 0
+exec @IDLE_EXEC@
+exec @REPO@/spark-shell desktop power sleep-watch
+
+# The notifications: spark-shell's own server keeps them and spark-bar draws them in the right
+# corner by the bar, in the palette. Started here at login; the session bus starts it too when
+# a program notifies and none runs (~/.local/share/dbus-1/services).
+exec @REPO@/spark-shell desktop notifications start
+
+# The screen's hold: a program that plays a video asks the session's screen saver name to hold
+# the idle screen and the lock, and lets go when it stops. Started here at login; the session bus
+# starts it too when a program asks and none runs (~/.local/share/dbus-1/services).
+exec @REPO@/spark-shell desktop hold start
+
+# The clipboard's history, when settings > home turned it on: its watcher, started again if it ends.
+exec @REPO@/spark-shell desktop clipboard start
+
+# key: Super+n puts the keys on the notifications: arrows move, Delete dismisses.
+# action: desktop.desktop-notifications-open
+bindsym $mod+n exec @REPO@/spark-shell desktop notifications open
+
+# key: Super+Shift+v opens the clipboard's history: type to filter, Enter copies, Delete removes.
+# action: desktop.desktop-clipboard-open
+bindsym $mod+Shift+v exec @REPO@/spark-shell desktop home clipboard
+
+# key: Print captures the screen, Shift+Print an area, Super+Print the window.
+# action: desktop.desktop-capture-screen
+bindsym Print exec @REPO@/spark-shell desktop capture screen
+# action: desktop.desktop-capture-area
+bindsym Shift+Print exec @REPO@/spark-shell desktop capture area
+# action: desktop.desktop-capture-window
+bindsym $mod+Print exec @REPO@/spark-shell desktop capture window
+
+# key: Super+Ctrl+space goes to the next keyboard layout.
+# action: desktop.desktop-keyboard-next
+bindsym $mod+Ctrl+space exec @REPO@/spark-shell desktop keyboard next
+
+# The sound, media and brightness keys are bound --locked: they work on the lock screen too.
+# key: The volume and mute keys set the volume, and the microphone mute key mutes the microphone.
+# action: desktop.bar-volume-up
+bindsym --locked XF86AudioRaiseVolume exec @REPO@/spark-shell bar volume up
+# action: desktop.bar-volume-down
+bindsym --locked XF86AudioLowerVolume exec @REPO@/spark-shell bar volume down
+# action: desktop.bar-volume-mute
+bindsym --locked XF86AudioMute exec @REPO@/spark-shell bar volume mute
+# action: desktop.bar-volume-mic
+bindsym --locked XF86AudioMicMute exec @REPO@/spark-shell bar volume mic
+
+# key: The media keys play, pause, skip and stop what plays.
+# action: desktop.desktop-media-toggle
+bindsym --locked XF86AudioPlay exec @REPO@/spark-shell desktop media toggle
+# action: desktop.desktop-media-pause
+bindsym --locked XF86AudioPause exec @REPO@/spark-shell desktop media pause
+# action: desktop.desktop-media-next
+bindsym --locked XF86AudioNext exec @REPO@/spark-shell desktop media next
+# action: desktop.desktop-media-previous
+bindsym --locked XF86AudioPrev exec @REPO@/spark-shell desktop media previous
+# action: desktop.desktop-media-stop
+bindsym --locked XF86AudioStop exec @REPO@/spark-shell desktop media stop
+
+# key: The brightness keys set the screen's brightness.
+# action: desktop.bar-light-up
+bindsym --locked XF86MonBrightnessUp exec @REPO@/spark-shell bar light up
+# action: desktop.bar-light-down
+bindsym --locked XF86MonBrightnessDown exec @REPO@/spark-shell bar light down
+
+# key: Super+equal puts the keyboard on the bar: arrows move and set, Enter acts.
+# action: desktop.bar-keys
+bindsym $mod+equal exec @REPO@/spark-shell bar keys
+
+mode "resize" {
+    # action: resize.resize-shrink-width-10px
+    bindsym h resize shrink width 10px
+    # action: resize.resize-grow-height-10px
+    bindsym j resize grow height 10px
+    # action: resize.resize-shrink-height-10px
+    bindsym k resize shrink height 10px
+    # action: resize.resize-grow-width-10px
+    bindsym l resize grow width 10px
+    # action: resize.resize-shrink-width-10px.left
+    bindsym Left exec @REPO@/spark-shell desktop window resize left
+    # action: resize.resize-grow-height-10px.down
+    bindsym Down resize grow height 10px
+    # action: resize.resize-shrink-height-10px.up
+    bindsym Up resize shrink height 10px
+    # action: resize.resize-grow-width-10px.right
+    bindsym Right exec @REPO@/spark-shell desktop window resize right
+    # action: resize.finish
+    bindsym Return mode "default"
+    # action: resize.finish.escape
+    bindsym Escape mode "default"
+}
+# action: window.resize
+bindsym $mod+r mode "resize"
+
+exec @REPO@/spark-shell desktop --pending
+# The pad (spark-winpad) runs for the session: the glyphs on each title band, the focus order, the minimized windows
+exec @REPO@/spark-shell desktop pad start
+# Home at the first login, nothing at the later ones: no terminal opens by itself (#502). Super+Space or the bar's
+# first cell opens home. Leaving is Super+Shift+e or the power page, which ask.
+exec @REPO@/spark-shell desktop --first
+
+# Your own lines (#170): every file in this folder, read last, so a line there wins over one
+# above. spark-shell never writes there, and an update keeps a change made to this file by hand
+# as config.bak.
+include @HOME@/.config/sway/config.d/*

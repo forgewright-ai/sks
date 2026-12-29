@@ -1,0 +1,21 @@
+{
+  "title": "notifications",
+  "state": "notifications start at your next login",
+  "rows": [
+    {
+      "id": "notifications:row:none",
+      "sign": "blank",
+      "text": "notifications start at your next login",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "muted": true,
+      "row_kind": "note"
+    }
+  ],
+  "short": [
+    "notifications:row:none"
+  ]
+}

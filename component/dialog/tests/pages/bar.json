@@ -1,0 +1,1740 @@
+{
+  "title": "bar",
+  "state": "at the top",
+  "rows": [
+    {
+      "id": "bar:row:place",
+      "sign": "blank",
+      "text": "place",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "place",
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "top",
+            "sent": "top",
+            "tool": {
+              "name": "bar_top",
+              "arguments": {}
+            }
+          },
+          {
+            "shown": "bottom",
+            "sent": "bottom",
+            "tool": {
+              "name": "bar_bottom",
+              "arguments": {}
+            }
+          },
+          {
+            "shown": "left",
+            "sent": "left",
+            "tool": {
+              "name": "bar_left",
+              "arguments": {}
+            }
+          },
+          {
+            "shown": "right",
+            "sent": "right",
+            "tool": {
+              "name": "bar_right",
+              "arguments": {}
+            }
+          },
+          {
+            "shown": "hidden",
+            "sent": "off",
+            "tool": {
+              "name": "bar_off",
+              "arguments": {}
+            }
+          }
+        ],
+        "at": 0,
+        "key": "place",
+        "kind": "pick"
+      }
+    },
+    {
+      "id": "bar:row:size",
+      "sign": "blank",
+      "text": "size",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "step": {
+        "values": [
+          {
+            "shown": "auto 12",
+            "sent": "auto"
+          },
+          {
+            "shown": "6",
+            "sent": "6"
+          },
+          {
+            "shown": "7",
+            "sent": "7"
+          },
+          {
+            "shown": "8",
+            "sent": "8"
+          },
+          {
+            "shown": "9",
+            "sent": "9"
+          },
+          {
+            "shown": "10",
+            "sent": "10"
+          },
+          {
+            "shown": "11",
+            "sent": "11"
+          },
+          {
+            "shown": "12",
+            "sent": "12"
+          },
+          {
+            "shown": "13",
+            "sent": "13"
+          },
+          {
+            "shown": "14",
+            "sent": "14"
+          },
+          {
+            "shown": "15",
+            "sent": "15"
+          },
+          {
+            "shown": "16",
+            "sent": "16"
+          },
+          {
+            "shown": "17",
+            "sent": "17"
+          },
+          {
+            "shown": "18",
+            "sent": "18"
+          },
+          {
+            "shown": "19",
+            "sent": "19"
+          },
+          {
+            "shown": "20",
+            "sent": "20"
+          },
+          {
+            "shown": "21",
+            "sent": "21"
+          },
+          {
+            "shown": "22",
+            "sent": "22"
+          },
+          {
+            "shown": "23",
+            "sent": "23"
+          },
+          {
+            "shown": "24",
+            "sent": "24"
+          },
+          {
+            "shown": "25",
+            "sent": "25"
+          },
+          {
+            "shown": "26",
+            "sent": "26"
+          },
+          {
+            "shown": "27",
+            "sent": "27"
+          },
+          {
+            "shown": "28",
+            "sent": "28"
+          },
+          {
+            "shown": "29",
+            "sent": "29"
+          },
+          {
+            "shown": "30",
+            "sent": "30"
+          },
+          {
+            "shown": "31",
+            "sent": "31"
+          },
+          {
+            "shown": "32",
+            "sent": "32"
+          },
+          {
+            "shown": "33",
+            "sent": "33"
+          },
+          {
+            "shown": "34",
+            "sent": "34"
+          },
+          {
+            "shown": "35",
+            "sent": "35"
+          },
+          {
+            "shown": "36",
+            "sent": "36"
+          },
+          {
+            "shown": "37",
+            "sent": "37"
+          },
+          {
+            "shown": "38",
+            "sent": "38"
+          },
+          {
+            "shown": "39",
+            "sent": "39"
+          },
+          {
+            "shown": "40",
+            "sent": "40"
+          }
+        ],
+        "at": 0,
+        "set": {
+          "name": "bar_size",
+          "arguments": {}
+        },
+        "key": "size",
+        "words": [
+          "smaller",
+          "bigger"
+        ],
+        "kind": "look",
+        "look": "size"
+      },
+      "row_kind": "choice",
+      "line": "auto: the text size, larger on a tall screen"
+    },
+    {
+      "id": "bar:row:workspaces",
+      "sign": "blank",
+      "text": "workspaces",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "step": {
+        "values": [
+          {
+            "shown": "1",
+            "sent": "1"
+          },
+          {
+            "shown": "2",
+            "sent": "2"
+          },
+          {
+            "shown": "3",
+            "sent": "3"
+          },
+          {
+            "shown": "4",
+            "sent": "4"
+          },
+          {
+            "shown": "5",
+            "sent": "5"
+          },
+          {
+            "shown": "6",
+            "sent": "6"
+          },
+          {
+            "shown": "7",
+            "sent": "7"
+          },
+          {
+            "shown": "8",
+            "sent": "8"
+          },
+          {
+            "shown": "9",
+            "sent": "9"
+          },
+          {
+            "shown": "10",
+            "sent": "10"
+          }
+        ],
+        "at": 4,
+        "set": {
+          "name": "bar_workspaces",
+          "arguments": {}
+        },
+        "key": "count",
+        "words": [
+          "fewer",
+          "more"
+        ],
+        "kind": "amount"
+      },
+      "row_kind": "amount"
+    },
+    {
+      "id": "bar:row:show",
+      "sign": "blank",
+      "text": "show",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "step": {
+        "values": [
+          {
+            "shown": "icons",
+            "sent": "icons"
+          },
+          {
+            "shown": "names",
+            "sent": "names"
+          },
+          {
+            "shown": "the theme's",
+            "sent": "theme"
+          }
+        ],
+        "at": 2,
+        "set": {
+          "name": "bar_show",
+          "arguments": {}
+        },
+        "key": "to",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "pick"
+      },
+      "row_kind": "choice",
+      "line": "the theme gives icons"
+    },
+    {
+      "id": "bar:row:tray",
+      "sign": "blank",
+      "text": "system tray",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "switch": {
+        "on": false,
+        "turn_on": {
+          "name": "bar_tray",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "bar_tray",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch",
+      "line": "icons apps put on the bar, such as chat"
+    },
+    {
+      "id": "bar:row:motion",
+      "sign": "blank",
+      "text": "motion",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "switch": {
+        "on": true,
+        "turn_on": {
+          "name": "bar_motion",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "bar_motion",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch",
+      "line": "numbers roll and long text scrolls"
+    },
+    {
+      "id": "bar:row:pad",
+      "sign": "blank",
+      "text": "minimized windows",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "free"
+      ],
+      "children": "spark-shell://bar/rows/pad",
+      "group": null,
+      "row_kind": "choice",
+      "choice": true
+    },
+    {
+      "id": "bar:row:module-pad",
+      "sign": "blank",
+      "text": "minimized count",
+      "tool": null,
+      "more": [
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "pad",
+            "to": "left"
+          },
+          "said": "move earlier"
+        },
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "pad",
+            "to": "right"
+          },
+          "said": "move later"
+        }
+      ],
+      "columns": [],
+      "children": null,
+      "group": "now",
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "hidden",
+            "sent": "hidden"
+          },
+          {
+            "shown": "shown",
+            "sent": "shown"
+          }
+        ],
+        "at": 1,
+        "set": {
+          "name": "bar_module",
+          "arguments": {
+            "name": "pad"
+          }
+        },
+        "key": "to",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "pick"
+      },
+      "place": {
+        "up": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "pad",
+            "to": "left"
+          }
+        },
+        "down": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "pad",
+            "to": "right"
+          }
+        }
+      }
+    },
+    {
+      "id": "bar:row:module-reminder",
+      "sign": "blank",
+      "text": "reminder due",
+      "tool": null,
+      "more": [
+        {
+          "name": "bar_settings",
+          "arguments": {
+            "name": "reminder",
+            "page": "reminders"
+          },
+          "said": "its settings"
+        },
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "reminder",
+            "to": "left"
+          },
+          "said": "move earlier"
+        },
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "reminder",
+            "to": "right"
+          },
+          "said": "move later"
+        }
+      ],
+      "columns": [],
+      "children": null,
+      "group": "now",
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "hidden",
+            "sent": "hidden"
+          },
+          {
+            "shown": "shown",
+            "sent": "shown"
+          }
+        ],
+        "at": 1,
+        "set": {
+          "name": "bar_module",
+          "arguments": {
+            "name": "reminder"
+          }
+        },
+        "key": "to",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "pick"
+      },
+      "place": {
+        "up": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "reminder",
+            "to": "left"
+          }
+        },
+        "down": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "reminder",
+            "to": "right"
+          }
+        }
+      }
+    },
+    {
+      "id": "bar:row:module-media",
+      "sign": "blank",
+      "text": "now playing",
+      "tool": null,
+      "more": [
+        {
+          "name": "bar_settings",
+          "arguments": {
+            "name": "media",
+            "page": "media"
+          },
+          "said": "its settings"
+        },
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "media",
+            "to": "left"
+          },
+          "said": "move earlier"
+        },
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "media",
+            "to": "right"
+          },
+          "said": "move later"
+        }
+      ],
+      "columns": [],
+      "children": null,
+      "group": "now",
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "hidden",
+            "sent": "hidden"
+          },
+          {
+            "shown": "shown",
+            "sent": "shown"
+          }
+        ],
+        "at": 1,
+        "set": {
+          "name": "bar_module",
+          "arguments": {
+            "name": "media"
+          }
+        },
+        "key": "to",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "pick"
+      },
+      "place": {
+        "up": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "media",
+            "to": "left"
+          }
+        },
+        "down": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "media",
+            "to": "right"
+          }
+        }
+      }
+    },
+    {
+      "id": "bar:row:module-wired",
+      "sign": "blank",
+      "text": "wired network",
+      "tool": null,
+      "more": [
+        {
+          "name": "bar_settings",
+          "arguments": {
+            "name": "wired",
+            "page": "wired"
+          },
+          "said": "its settings"
+        },
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "wired",
+            "to": "left"
+          },
+          "said": "move earlier"
+        },
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "wired",
+            "to": "right"
+          },
+          "said": "move later"
+        }
+      ],
+      "columns": [],
+      "children": null,
+      "group": "network",
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "hidden",
+            "sent": "hidden"
+          },
+          {
+            "shown": "shown",
+            "sent": "shown"
+          }
+        ],
+        "at": 1,
+        "set": {
+          "name": "bar_module",
+          "arguments": {
+            "name": "wired"
+          }
+        },
+        "key": "to",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "pick"
+      },
+      "place": {
+        "up": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "wired",
+            "to": "left"
+          }
+        },
+        "down": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "wired",
+            "to": "right"
+          }
+        }
+      }
+    },
+    {
+      "id": "bar:row:module-bluetooth",
+      "sign": "blank",
+      "text": "bluetooth",
+      "tool": null,
+      "more": [
+        {
+          "name": "bar_settings",
+          "arguments": {
+            "name": "bluetooth",
+            "page": "bluetooth"
+          },
+          "said": "its settings"
+        },
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "bluetooth",
+            "to": "left"
+          },
+          "said": "move earlier"
+        },
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "bluetooth",
+            "to": "right"
+          },
+          "said": "move later"
+        }
+      ],
+      "columns": [],
+      "children": null,
+      "group": "network",
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "hidden",
+            "sent": "hidden"
+          },
+          {
+            "shown": "shown",
+            "sent": "shown"
+          }
+        ],
+        "at": 1,
+        "set": {
+          "name": "bar_module",
+          "arguments": {
+            "name": "bluetooth"
+          }
+        },
+        "key": "to",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "pick"
+      },
+      "place": {
+        "up": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "bluetooth",
+            "to": "left"
+          }
+        },
+        "down": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "bluetooth",
+            "to": "right"
+          }
+        }
+      }
+    },
+    {
+      "id": "bar:row:module-wifi",
+      "sign": "blank",
+      "text": "wi-fi",
+      "tool": null,
+      "more": [
+        {
+          "name": "bar_settings",
+          "arguments": {
+            "name": "wifi",
+            "page": "wifi"
+          },
+          "said": "its settings"
+        },
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "wifi",
+            "to": "left"
+          },
+          "said": "move earlier"
+        },
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "wifi",
+            "to": "right"
+          },
+          "said": "move later"
+        }
+      ],
+      "columns": [],
+      "children": null,
+      "group": "network",
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "hidden",
+            "sent": "hidden"
+          },
+          {
+            "shown": "shown",
+            "sent": "shown"
+          },
+          {
+            "shown": "number",
+            "sent": "number"
+          },
+          {
+            "shown": "gauge",
+            "sent": "gauge"
+          }
+        ],
+        "at": 2,
+        "set": {
+          "name": "bar_module",
+          "arguments": {
+            "name": "wifi"
+          }
+        },
+        "key": "to",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "pick"
+      },
+      "place": {
+        "up": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "wifi",
+            "to": "left"
+          }
+        },
+        "down": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "wifi",
+            "to": "right"
+          }
+        }
+      }
+    },
+    {
+      "id": "bar:row:module-brightness",
+      "sign": "blank",
+      "text": "brightness",
+      "tool": null,
+      "more": [
+        {
+          "name": "bar_settings",
+          "arguments": {
+            "name": "brightness",
+            "page": "display"
+          },
+          "said": "its settings"
+        },
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "brightness",
+            "to": "left"
+          },
+          "said": "move earlier"
+        },
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "brightness",
+            "to": "right"
+          },
+          "said": "move later"
+        }
+      ],
+      "columns": [],
+      "children": null,
+      "group": "screen",
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "hidden",
+            "sent": "hidden"
+          },
+          {
+            "shown": "shown",
+            "sent": "shown"
+          },
+          {
+            "shown": "number",
+            "sent": "number"
+          },
+          {
+            "shown": "gauge",
+            "sent": "gauge"
+          }
+        ],
+        "at": 1,
+        "set": {
+          "name": "bar_module",
+          "arguments": {
+            "name": "brightness"
+          }
+        },
+        "key": "to",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "pick"
+      },
+      "place": {
+        "up": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "brightness",
+            "to": "left"
+          }
+        },
+        "down": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "brightness",
+            "to": "right"
+          }
+        }
+      }
+    },
+    {
+      "id": "bar:row:module-microphone",
+      "sign": "blank",
+      "text": "microphone",
+      "tool": null,
+      "more": [
+        {
+          "name": "bar_settings",
+          "arguments": {
+            "name": "microphone",
+            "page": "sound"
+          },
+          "said": "its settings"
+        },
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "microphone",
+            "to": "left"
+          },
+          "said": "move earlier"
+        },
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "microphone",
+            "to": "right"
+          },
+          "said": "move later"
+        }
+      ],
+      "columns": [],
+      "children": null,
+      "group": "sound",
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "hidden",
+            "sent": "hidden"
+          },
+          {
+            "shown": "shown",
+            "sent": "shown"
+          },
+          {
+            "shown": "number",
+            "sent": "number"
+          },
+          {
+            "shown": "gauge",
+            "sent": "gauge"
+          }
+        ],
+        "at": 1,
+        "set": {
+          "name": "bar_module",
+          "arguments": {
+            "name": "microphone"
+          }
+        },
+        "key": "to",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "pick"
+      },
+      "place": {
+        "up": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "microphone",
+            "to": "left"
+          }
+        },
+        "down": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "microphone",
+            "to": "right"
+          }
+        }
+      }
+    },
+    {
+      "id": "bar:row:module-volume",
+      "sign": "blank",
+      "text": "volume",
+      "tool": null,
+      "more": [
+        {
+          "name": "bar_settings",
+          "arguments": {
+            "name": "volume",
+            "page": "sound"
+          },
+          "said": "its settings"
+        },
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "volume",
+            "to": "left"
+          },
+          "said": "move earlier"
+        },
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "volume",
+            "to": "right"
+          },
+          "said": "move later"
+        }
+      ],
+      "columns": [],
+      "children": null,
+      "group": "sound",
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "hidden",
+            "sent": "hidden"
+          },
+          {
+            "shown": "shown",
+            "sent": "shown"
+          },
+          {
+            "shown": "number",
+            "sent": "number"
+          },
+          {
+            "shown": "gauge",
+            "sent": "gauge"
+          }
+        ],
+        "at": 3,
+        "set": {
+          "name": "bar_module",
+          "arguments": {
+            "name": "volume"
+          }
+        },
+        "key": "to",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "pick"
+      },
+      "place": {
+        "up": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "volume",
+            "to": "left"
+          }
+        },
+        "down": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "volume",
+            "to": "right"
+          }
+        }
+      }
+    },
+    {
+      "id": "bar:row:module-cpu",
+      "sign": "blank",
+      "text": "cpu",
+      "tool": null,
+      "more": [
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "cpu",
+            "to": "left"
+          },
+          "said": "move earlier"
+        },
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "cpu",
+            "to": "right"
+          },
+          "said": "move later"
+        }
+      ],
+      "columns": [],
+      "children": null,
+      "group": "vitals",
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "hidden",
+            "sent": "hidden"
+          },
+          {
+            "shown": "shown",
+            "sent": "shown"
+          },
+          {
+            "shown": "number",
+            "sent": "number"
+          },
+          {
+            "shown": "gauge",
+            "sent": "gauge"
+          }
+        ],
+        "at": 0,
+        "set": {
+          "name": "bar_module",
+          "arguments": {
+            "name": "cpu"
+          }
+        },
+        "key": "to",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "pick"
+      },
+      "place": {
+        "up": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "cpu",
+            "to": "left"
+          }
+        },
+        "down": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "cpu",
+            "to": "right"
+          }
+        }
+      }
+    },
+    {
+      "id": "bar:row:module-memory",
+      "sign": "blank",
+      "text": "memory",
+      "tool": null,
+      "more": [
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "memory",
+            "to": "left"
+          },
+          "said": "move earlier"
+        },
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "memory",
+            "to": "right"
+          },
+          "said": "move later"
+        }
+      ],
+      "columns": [],
+      "children": null,
+      "group": "vitals",
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "hidden",
+            "sent": "hidden"
+          },
+          {
+            "shown": "shown",
+            "sent": "shown"
+          },
+          {
+            "shown": "number",
+            "sent": "number"
+          },
+          {
+            "shown": "gauge",
+            "sent": "gauge"
+          }
+        ],
+        "at": 0,
+        "set": {
+          "name": "bar_module",
+          "arguments": {
+            "name": "memory"
+          }
+        },
+        "key": "to",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "pick"
+      },
+      "place": {
+        "up": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "memory",
+            "to": "left"
+          }
+        },
+        "down": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "memory",
+            "to": "right"
+          }
+        }
+      }
+    },
+    {
+      "id": "bar:row:module-temperature",
+      "sign": "blank",
+      "text": "temperature",
+      "tool": null,
+      "more": [
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "temperature",
+            "to": "left"
+          },
+          "said": "move earlier"
+        },
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "temperature",
+            "to": "right"
+          },
+          "said": "move later"
+        }
+      ],
+      "columns": [],
+      "children": null,
+      "group": "vitals",
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "hidden",
+            "sent": "hidden"
+          },
+          {
+            "shown": "shown",
+            "sent": "shown"
+          },
+          {
+            "shown": "number",
+            "sent": "number"
+          },
+          {
+            "shown": "gauge",
+            "sent": "gauge"
+          }
+        ],
+        "at": 0,
+        "set": {
+          "name": "bar_module",
+          "arguments": {
+            "name": "temperature"
+          }
+        },
+        "key": "to",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "pick"
+      },
+      "place": {
+        "up": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "temperature",
+            "to": "left"
+          }
+        },
+        "down": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "temperature",
+            "to": "right"
+          }
+        }
+      }
+    },
+    {
+      "id": "bar:row:module-disk",
+      "sign": "blank",
+      "text": "disk",
+      "tool": null,
+      "more": [
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "disk",
+            "to": "left"
+          },
+          "said": "move earlier"
+        },
+        {
+          "name": "bar_move",
+          "arguments": {
+            "name": "disk",
+            "to": "right"
+          },
+          "said": "move later"
+        }
+      ],
+      "columns": [],
+      "children": null,
+      "group": "vitals",
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "hidden",
+            "sent": "hidden"
+          },
+          {
+            "shown": "shown",
+            "sent": "shown"
+          },
+          {
+            "shown": "number",
+            "sent": "number"
+          },
+          {
+            "shown": "gauge",
+            "sent": "gauge"
+          }
+        ],
+        "at": 0,
+        "set": {
+          "name": "bar_module",
+          "arguments": {
+            "name": "disk"
+          }
+        },
+        "key": "to",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "pick"
+      },
+      "place": {
+        "up": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "disk",
+            "to": "left"
+          }
+        },
+        "down": {
+          "name": "bar_move",
+          "arguments": {
+            "name": "disk",
+            "to": "right"
+          }
+        }
+      }
+    },
+    {
+      "id": "bar:row:module-keyboard",
+      "sign": "blank",
+      "text": "keyboard",
+      "tool": null,
+      "more": [
+        {
+          "name": "bar_settings",
+          "arguments": {
+            "name": "keyboard",
+            "page": "keyboard"
+          },
+          "said": "its settings"
+        }
+      ],
+      "columns": [],
+      "children": null,
+      "group": "keyboard, battery, time, notifications",
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "hidden",
+            "sent": "hidden"
+          },
+          {
+            "shown": "shown",
+            "sent": "shown"
+          }
+        ],
+        "at": 1,
+        "set": {
+          "name": "bar_module",
+          "arguments": {
+            "name": "keyboard"
+          }
+        },
+        "key": "to",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "pick"
+      }
+    },
+    {
+      "id": "bar:row:module-osk",
+      "sign": "blank",
+      "text": "on-screen keyboard",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "keyboard, battery, time, notifications",
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "hidden",
+            "sent": "hidden"
+          },
+          {
+            "shown": "shown",
+            "sent": "shown"
+          }
+        ],
+        "at": 0,
+        "set": {
+          "name": "bar_module",
+          "arguments": {
+            "name": "osk"
+          }
+        },
+        "key": "to",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "pick"
+      }
+    },
+    {
+      "id": "bar:row:module-battery",
+      "sign": "blank",
+      "text": "battery",
+      "tool": null,
+      "more": [
+        {
+          "name": "bar_settings",
+          "arguments": {
+            "name": "battery",
+            "page": "power"
+          },
+          "said": "its settings"
+        }
+      ],
+      "columns": [],
+      "children": null,
+      "group": "keyboard, battery, time, notifications",
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "hidden",
+            "sent": "hidden"
+          },
+          {
+            "shown": "shown",
+            "sent": "shown"
+          }
+        ],
+        "at": 1,
+        "set": {
+          "name": "bar_module",
+          "arguments": {
+            "name": "battery"
+          }
+        },
+        "key": "to",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "pick"
+      }
+    },
+    {
+      "id": "bar:row:module-timer",
+      "sign": "blank",
+      "text": "timer",
+      "tool": null,
+      "more": [
+        {
+          "name": "bar_settings",
+          "arguments": {
+            "name": "timer",
+            "page": "clock"
+          },
+          "said": "its settings"
+        }
+      ],
+      "columns": [],
+      "children": null,
+      "group": "keyboard, battery, time, notifications",
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "hidden",
+            "sent": "hidden"
+          },
+          {
+            "shown": "shown",
+            "sent": "shown"
+          }
+        ],
+        "at": 1,
+        "set": {
+          "name": "bar_module",
+          "arguments": {
+            "name": "timer"
+          }
+        },
+        "key": "to",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "pick"
+      }
+    },
+    {
+      "id": "bar:row:module-time",
+      "sign": "blank",
+      "text": "time",
+      "tool": null,
+      "more": [
+        {
+          "name": "bar_settings",
+          "arguments": {
+            "name": "time",
+            "page": "clock"
+          },
+          "said": "its settings"
+        }
+      ],
+      "columns": [],
+      "children": null,
+      "group": "keyboard, battery, time, notifications",
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "hidden",
+            "sent": "hidden"
+          },
+          {
+            "shown": "shown",
+            "sent": "shown"
+          }
+        ],
+        "at": 1,
+        "set": {
+          "name": "bar_module",
+          "arguments": {
+            "name": "time"
+          }
+        },
+        "key": "to",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "pick"
+      }
+    },
+    {
+      "id": "bar:row:module-notifications",
+      "sign": "blank",
+      "text": "notifications",
+      "tool": null,
+      "more": [
+        {
+          "name": "bar_settings",
+          "arguments": {
+            "name": "notifications",
+            "page": "notifications"
+          },
+          "said": "its settings"
+        }
+      ],
+      "columns": [],
+      "children": null,
+      "group": "keyboard, battery, time, notifications",
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "hidden",
+            "sent": "hidden"
+          },
+          {
+            "shown": "shown",
+            "sent": "shown"
+          }
+        ],
+        "at": 1,
+        "set": {
+          "name": "bar_module",
+          "arguments": {
+            "name": "notifications"
+          }
+        },
+        "key": "to",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "pick"
+      }
+    },
+    {
+      "id": "bar:move default",
+      "sign": "blank",
+      "text": "reset bar order",
+      "tool": {
+        "name": "bar_move",
+        "arguments": {
+          "name": "default"
+        }
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "row_kind": "does"
+    }
+  ],
+  "short": [
+    "bar:row:place",
+    "bar:row:size",
+    "bar:row:workspaces",
+    "bar:row:show",
+    "bar:row:tray",
+    "bar:row:motion",
+    "bar:row:pad",
+    "bar:row:module-pad",
+    "bar:row:module-reminder",
+    "bar:row:module-media",
+    "bar:row:module-wired",
+    "bar:row:module-bluetooth",
+    "bar:row:module-wifi",
+    "bar:row:module-brightness",
+    "bar:row:module-microphone",
+    "bar:row:module-volume",
+    "bar:row:module-cpu",
+    "bar:row:module-memory",
+    "bar:row:module-temperature",
+    "bar:row:module-disk",
+    "bar:row:module-keyboard",
+    "bar:row:module-osk",
+    "bar:row:module-battery",
+    "bar:row:module-timer",
+    "bar:row:module-time",
+    "bar:row:module-notifications",
+    "bar:move default"
+  ]
+}
