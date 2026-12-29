@@ -5,9 +5,10 @@
 mod common;
 use serde_json::json;
 use spark_dialog::app::{App, Config, HintKey, Item, Provider, View};
-use spark_dialog::apps::{preferences::Preferences, Page};
+use spark_dialog::apps::{preferences::Preferences, Action, Page};
 use spark_dialog::draw::{Size, Step};
 use spark_dialog::files::{Pane, Peek, Side};
+use spark_dialog::known::RowId;
 use spark_dialog::palette::Palette;
 use spark_dialog::scene::{self, build, kind, size, Kind, Metrics, Scene, Target};
 
@@ -1031,7 +1032,7 @@ fn a_setting_is_one_row_its_control_at_the_stop() {
     );
     // the place's list, Enter on the one beside the one in use: it is taken, and the light stays on the row
     common::choose_beside(&mut a, true);
-    assert_eq!(a.keep_lit.as_deref(), Some("bar:row:place"));
+    assert_eq!(a.keep_lit.as_ref().and_then(|r| r.given()), Some("bar:row:place"));
     // its step goes to the provider (none runs here, so the dialog says the part that does it stopped)
     assert_eq!(a.mode, spark_dialog::app::Mode::Normal, "no question for a setting");
     assert!(a.reply.as_ref().is_some_and(|r| r.text.contains("stopped")), "{:?}", a.reply);
@@ -1241,7 +1242,11 @@ fn the_bars_text_size_stands_still_and_steps_one_size() {
     let st = auto.providers[0].rows.rows[0].step.clone().unwrap();
     assert_eq!((st.beside(true), st.beside(false)), (Some(index("12")), Some(index("10"))));
     auto.right();
-    assert_eq!(auto.keep_lit.as_deref(), Some("bar:row:text-size"), "Right changes the row in place");
+    assert_eq!(
+        auto.keep_lit.as_ref().and_then(|r| r.given()),
+        Some("bar:row:text-size"),
+        "Right changes the row in place"
+    );
     // from a size, the size beside, and auto where that is auto's own size (11); Left from 6 and Right from 40 nothing
     let at = |size: &str| page(index(size)).providers[0].rows.rows[0].step.clone().unwrap();
     assert_eq!((at("13").beside(true), at("13").beside(false)), (Some(index("14")), Some(index("12"))));
@@ -1678,7 +1683,7 @@ fn a_click_on_a_row_of_the_details_never_acts_on_the_list_or_on_another_row() {
     a.apps.pending = None;
     a.apps.pane = true;
     // a press there keeps what its row does
-    assert!(a.details_row_key(1).is_some_and(|k| k.contains("Launch")) && a.details_row_key(0) != a.details_row_key(1));
+    assert!(matches!(a.details_row_key(1), Some(RowId::App(Action::Launch(_)))) && a.details_row_key(0) != a.details_row_key(1));
     a.apps_pane_row(1, now);
     assert_eq!(a.apps.page, Page::Details("foot.desktop".into()));
     assert_eq!((asked(&a).as_deref(), a.apps.pending_name.as_str()), (Some("launch"), "foot"));
@@ -2230,7 +2235,8 @@ fn two_panes_of_files_stand_side_by_side_each_under_its_folder() {
     assert!(a.files_row_key(1, true) != held && a.files_row_key(0, true) == held);
     a.files.other.as_mut().unwrap().rows = kept;
     // the place is counted among the rows drawn: with words typed in that pane, among the ones they match
-    let ids = |a: &App| (0..9).map_while(|n| a.files_row_key(n, true)).collect::<Vec<_>>();
+    let given = |r: RowId| r.given().unwrap().to_string();
+    let ids = |a: &App| (0..9).map_while(|n| a.files_row_key(n, true)).map(given).collect::<Vec<_>>();
     let all = ids(&a);
     let View::Folder(p, _) = a.view.clone() else { panic!("files") };
     a.prompts.save(&View::Folder(p, folder_uri("/data/me/documents")), "letters");

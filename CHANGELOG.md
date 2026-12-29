@@ -10,6 +10,8 @@
   moves. If the row is gone, you see the next one before Enter opens it.
   A held Enter acts once, and Left in the empty search stays there: Esc
   goes back. A held Backspace clears your words and stops there.
+- When two results have the same name, Enter goes to the first and opens
+  neither. Enter again opens it.
 
 ## v0.247
 

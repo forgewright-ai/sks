@@ -2,6 +2,7 @@
 //! queue. The folder list stays View::Folder with all its machinery; this is what the files section adds.
 use super::*;
 use crate::app::{App, FolderShape, HintKey, Item, Mode, Who, WIDTH};
+use crate::known::RowId;
 use crate::mcp::{self, Kind};
 use crate::reply::Mark;
 use serde_json::{json, Value};
@@ -973,26 +974,30 @@ impl App {
 
     /// The row `n` of the other pane, or of the list beside open details, by its id: a press keeps it while rows move.
     /// Counted as they are drawn: the rows that pane's own words match.
-    pub fn files_row_key(&self, n: usize, other: bool) -> Option<String> {
+    pub fn files_row_key(&self, n: usize, other: bool) -> Option<RowId> {
         if other {
             let (pane, p) = (self.files.other.as_ref()?, self.files()?);
             let words = self.prompts.restore(&View::Folder(p, pane.uri.clone()));
-            return self.files_bar_ids(p, pane.rows.as_ref()?, &words, true).get(n).cloned();
+            return self
+                .files_bar_ids(p, pane.rows.as_ref()?, &words, true)
+                .get(n)
+                .map(|id| RowId::Of(p, id.clone()));
         }
         if let Some(b) = self.behind.as_ref().filter(|_| self.steps_beside()) {
             let it = b.items.iter().filter(|it| self.pickable_item(it)).nth(n)?;
-            return self.row_ref(it).map(|r| r.id.clone());
+            return Some(self.id_of(it));
         }
         let (nav, (p, _, rows)) = (self.files.list_nav()?, self.folder.as_ref()?);
-        self.files_bar_ids(*p, rows, &nav.query, self.panes_drawn()).get(n).cloned()
+        let ids = self.files_bar_ids(*p, rows, &nav.query, self.panes_drawn());
+        ids.get(n).map(|id| RowId::Of(*p, id.clone()))
     }
 
     /// The row `n` of the details beside a list: what it does to what is lit, for apps; the lit file's own, for files.
-    pub fn details_row_key(&self, n: usize) -> Option<String> {
+    pub fn details_row_key(&self, n: usize) -> Option<RowId> {
         if self.view != View::Apps {
-            return self.pick_key(self.sel).map(|k| format!("{k} {n}"));
+            return self.pick_key(self.sel).map(|k| RowId::Detail(Box::new(k), n));
         }
-        self.apps_pane_action(n).map(|a| format!("{a:?}"))
+        self.apps_pane_action(n).map(RowId::App)
     }
 
     /// The other pane's rows read again: its own read of its own folder.

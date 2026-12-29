@@ -210,7 +210,10 @@ fn opened_from_a_page_with_keys_of_its_own_help_leads_with_that_page() {
 #[test]
 fn esc_and_f1_go_back_to_the_same_words_row_and_scroll() {
     let mut app = help_app(None);
-    let wifi = View::Section(idx(&app, "wifi"));
+    let p = idx(&app, "wifi");
+    let rows = ["one", "two"].map(|n| json!({"id": n, "text": format!("on {n}"), "children": format!("spark-shell://wifi/rows/{n}")}));
+    app.providers[p].rows = model::rows(&json!({"title": "wifi", "rows": rows}).to_string()).unwrap();
+    let wifi = View::Section(p);
     for back_by_f1 in [false, true] {
         app.view = wifi.clone();
         app.came_from = vec![View::Home];

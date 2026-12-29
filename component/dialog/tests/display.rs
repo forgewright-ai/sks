@@ -782,6 +782,7 @@ fn a_value_set_in_place_requires_an_explicit_answer_before_another_change() {
             .position(|it| matches!(it, Item::Folder(i) if a.folder.as_ref().unwrap().2.rows[*i].id == id))
             .unwrap();
         (a.in_list, a.sel, a.list_keys) = (true, n, true);
+        a.say_hint(); // a frame shows it
     };
     open(&mut a, "s:scale");
     a.hint_key(HintKey::Right);

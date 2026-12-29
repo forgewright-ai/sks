@@ -1007,6 +1007,7 @@ fn a_muted_switch_found_by_words_is_not_turned() {
             h.typed(c);
         }
         light_id(&mut h, "bar:row:pad-band");
+        h.list_keys = true; // the keyboard has a header too: the words name both, and Down goes to this one
         let view = h.view.clone();
         h.enter();
         let acted = h.view != view || h.reply.is_some();
@@ -1132,7 +1133,11 @@ fn an_amount_steps_with_the_arrows_and_says_change() {
         // one of the two steps it (an end of its list does nothing): with no provider running, its call comes back said
         a.right();
         a.left();
-        assert_eq!(a.keep_lit.as_deref(), Some(id.as_str()), "{label} {id}: the light stays on it");
+        assert_eq!(
+            a.keep_lit.as_ref().and_then(|r| r.given()),
+            Some(id.as_str()),
+            "{label} {id}: the light stays on it"
+        );
         assert!(a.reply.is_some(), "{label} {id}: its call left");
     }
 }

@@ -518,15 +518,32 @@ fn a_row_that_takes_the_focused_ones_place_is_shown_before_enter_opens_it() {
 }
 
 #[test]
-fn a_list_read_again_and_empty_for_a_moment_keeps_the_focused_row() {
-    let mut a = nested(&["one", "two", "three"]);
-    press(&mut a, KeyCode::Down);
-    press(&mut a, KeyCode::Down);
-    focus(&mut a);
-    refresh(&mut a, &[]);
-    paint(&mut a, &[], 600.0, 834.0);
+fn a_list_with_no_rows_leaves_the_keys_to_the_search_until_the_row_is_back() {
+    let emptied = || {
+        let mut a = nested(&["one", "two", "three"]);
+        press(&mut a, KeyCode::Down);
+        press(&mut a, KeyCode::Down);
+        focus(&mut a);
+        refresh(&mut a, &[]);
+        assert_eq!(focus(&mut a), Focus::Search, "no row to show");
+        a
+    };
+    let mut a = emptied();
     refresh(&mut a, &["new", "one", "two"]);
-    assert_eq!(focus(&mut a), row("two"));
+    // back, but not shown yet: Enter opens nothing
+    let view = a.view.clone();
+    press(&mut a, KeyCode::Enter);
+    assert_eq!((a.view.clone(), focus(&mut a)), (view.clone(), row("two")));
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(a.view, View::Folder(0, "spark-shell://notes/rows/two".into()));
+    // another row in its place takes no focus, nor does the row take it from a person who went on typing
+    let mut a = emptied();
+    refresh(&mut a, &["other"]);
+    assert_eq!(focus(&mut a), Focus::Search);
+    let mut a = emptied();
+    type_words(&mut a, "o");
+    refresh(&mut a, &["one", "two"]);
+    assert_eq!((focus(&mut a), a.input.as_str()), (Focus::Search, "o"));
 }
 
 #[test]
@@ -675,4 +692,156 @@ fn the_keypads_backspace_clears_a_letter_a_tap_and_goes_back_from_the_empty_sear
     }
     a.pad_press(Press::Delete);
     assert_eq!(a.view, View::Section(0));
+}
+
+#[test]
+fn a_row_of_another_provider_with_the_same_id_is_another_row() {
+    let found = |label: &str, opens: &str| {
+        let r = json!({"id": "row:1", "text": format!("memo {opens}"), "children": format!("spark-shell://{label}/rows/{opens}")});
+        provider(label, &json!({"title": label, "rows": [r]}))
+    };
+    let mut a = window(View::Home, vec![found("notes", "mine"), found("calendar", "theirs")]);
+    type_words(&mut a, "memo");
+    press(&mut a, KeyCode::Down);
+    let Focus::Row(first) = focus(&mut a) else { panic!("a result has the focus") };
+    let (gone, next) = if first == "memo mine" { (0, "memo theirs") } else { (1, "memo mine") };
+    a.providers[gone].rows.rows.clear();
+    press(&mut a, KeyCode::Enter);
+    assert_eq!((a.view.clone(), focus(&mut a)), (View::Home, row(next)), "shown, not opened");
+}
+
+#[test]
+fn a_row_that_opens_another_page_now_is_shown_before_enter_opens_it() {
+    let mut a = page(&["one", "two"]);
+    press(&mut a, KeyCode::Down);
+    assert_eq!(focus(&mut a), row("one"));
+    a.providers[0].rows.rows[0].children = Some("spark-shell://notes/rows/elsewhere".into());
+    press(&mut a, KeyCode::Enter);
+    assert_eq!((a.view.clone(), focus(&mut a)), (View::Section(0), row("one")));
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(a.view, View::Folder(0, "spark-shell://notes/rows/elsewhere".into()));
+}
+
+#[test]
+fn enter_goes_to_one_of_two_rows_of_a_name_and_opens_neither() {
+    let two = json!({"title": "notes", "rows": [
+        {"id": "a", "text": "memo", "children": "spark-shell://notes/rows/a"},
+        {"id": "b", "text": "memo", "children": "spark-shell://notes/rows/b"}]});
+    let mut a = window(View::Section(0), vec![provider("notes", &two)]);
+    type_words(&mut a, "memo");
+    assert_eq!(focus(&mut a), Focus::Search);
+    let places = a.key_places(1).unwrap();
+    assert_eq!((places.enter.word.as_str(), places.enter.name.as_str()), ("list", ""), "the hint names neither");
+    press(&mut a, KeyCode::Enter);
+    assert_eq!((a.view.clone(), focus(&mut a)), (View::Section(0), row("memo")));
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(a.view, View::Folder(0, "spark-shell://notes/rows/a".into()));
+    // one row listed twice is no other row
+    let one = json!({"id": "a", "text": "memo", "children": "spark-shell://notes/rows/a"});
+    let mut a = window(View::Section(0), vec![provider("notes", &json!({"title": "notes", "rows": [one, one]}))]);
+    type_words(&mut a, "memo");
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(a.view, View::Folder(0, "spark-shell://notes/rows/a".into()));
+}
+
+#[test]
+fn a_function_key_acts_on_no_row_that_took_the_named_ones_place() {
+    let removes = |names: &[&str]| {
+        let one = |n: &&str| json!({"id": format!("notes:{n}"), "text": n, "children": format!("spark-shell://notes/rows/{n}"), "delete": {"name": "notes_remove", "arguments": {"note": n}}});
+        json!({"title": "notes", "rows": names.iter().map(one).collect::<Vec<_>>()})
+    };
+    let mut a = window(View::Section(0), vec![provider("notes", &removes(&["memo one", "other"]))]);
+    type_words(&mut a, "memo");
+    focus(&mut a);
+    a.providers[0].rows = model::rows(&removes(&["other", "memo two"]).to_string()).unwrap();
+    press(&mut a, KeyCode::F(8));
+    assert!(a.reply.is_none(), "{:?}", a.reply);
+    assert_eq!(focus(&mut a), Focus::Search);
+    assert_eq!(a.pick_key(a.sel).unwrap().given(), Some("notes:memo two"), "the row the words name now");
+    a.providers[0].rows.rows[1].delete.as_mut().unwrap().arguments["note"] = json!("other");
+    press(&mut a, KeyCode::F(8));
+    assert!(a.reply.is_none(), "it removes another thing now: {:?}", a.reply);
+    press(&mut a, KeyCode::F(8));
+    assert!(a.reply.is_some(), "seen, it is the one removed (no provider runs here, and the reply says so)");
+}
+
+#[test]
+fn a_downloaded_model_keeps_the_focus_wherever_it_moves() {
+    let models = |names: &[(&str, &str)]| names.iter().map(|(n, s)| (n.to_string(), s.to_string())).collect::<Vec<_>>();
+    let mut a = window(View::Models, vec![]);
+    a.came_from = vec![View::Home];
+    a.models = models(&[("small", "serving"), ("medium", "downloaded"), ("large", "downloaded")]);
+    press(&mut a, KeyCode::Down);
+    press(&mut a, KeyCode::Down);
+    assert_eq!(focus(&mut a), row("medium"));
+    a.models = models(&[("large", "downloaded"), ("small", "serving"), ("medium", "serving")]);
+    assert_eq!(focus(&mut a), row("medium"), "its place and its state are others, not the model");
+    a.models = models(&[("large", "downloaded"), ("small", "serving")]);
+    let jobs = a.jobs.len();
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(a.jobs.len(), jobs, "gone: no other is chosen");
+}
+
+/// The page of a provider that answers for its rows, and those rows, to change.
+struct Served {
+    a: App,
+    rx: std::sync::mpsc::Receiver<spark_dialog::mcp::Incoming>,
+    names: std::sync::Arc<std::sync::Mutex<Vec<&'static str>>>,
+}
+
+impl Served {
+    fn new(names: &[&'static str]) -> Self {
+        let (mut a, rx, tx) = app_with(&["storage"]);
+        let names = std::sync::Arc::new(std::sync::Mutex::new(names.to_vec()));
+        let now = names.clone();
+        let script: Script = Box::new(move |v, send| {
+            if let Some(r) = ordinary("storage", v, &json!([]), &rows(&now.lock().unwrap())) {
+                send(r);
+            }
+        });
+        a.servers.push(stub(0, "storage", script, tx));
+        a.start();
+        assert!(pump(&mut a, &rx, |a| a.providers[0].ready));
+        (a.view, a.came_from) = (View::Section(0), vec![View::Home]);
+        (a.pixels, a.window_focused, a.framed) = (true, true, true);
+        Served { a, rx, names }
+    }
+
+    /// The provider says its rows changed, and the page reads them again.
+    fn refresh(&mut self, names: &[&'static str]) {
+        *self.names.lock().unwrap() = names.to_vec();
+        let said = json!({"jsonrpc": "2.0", "method": "notifications/resources/updated", "params": {"uri": "spark-shell://storage/rows"}});
+        self.a.incoming(spark_dialog::mcp::Incoming::Msg(0, said));
+        let read = |a: &App| a.providers[0].rows.rows.iter().map(|r| r.text.clone()).collect::<Vec<_>>() == names;
+        assert!(pump(&mut self.a, &self.rx, read), "read again");
+    }
+}
+
+/// What a frame shows with nothing done before it: the handler alone left the focus right.
+fn painted_as_left(a: &mut App) -> Focus {
+    let s = frame(a, 600.0, 834.0);
+    painted(a, &s)
+}
+
+#[test]
+fn the_found_row_removed_by_a_refresh_leaves_the_focus_in_the_search_with_its_words() {
+    let mut p = Served::new(&["one", "two", "three"]);
+    type_words(&mut p.a, "two");
+    press(&mut p.a, KeyCode::Down);
+    assert_eq!(focus(&mut p.a), row("two"));
+    p.refresh(&["one", "three"]);
+    assert_eq!((painted_as_left(&mut p.a), p.a.input.as_str()), (Focus::Search, "two"));
+}
+
+#[test]
+fn down_goes_back_to_the_row_the_list_remembers_wherever_a_refresh_moved_it() {
+    let mut p = Served::new(&["one", "two", "three"]);
+    press(&mut p.a, KeyCode::Down);
+    press(&mut p.a, KeyCode::Down);
+    assert_eq!(focus(&mut p.a), row("two"));
+    p.a.focus_prompt();
+    assert_eq!(focus(&mut p.a), Focus::Search);
+    p.refresh(&["new", "one", "two", "three"]);
+    press(&mut p.a, KeyCode::Down);
+    assert_eq!(painted_as_left(&mut p.a), row("two"));
 }

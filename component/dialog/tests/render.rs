@@ -1818,8 +1818,7 @@ fn a_rows_key_is_a_chip() {
 #[test]
 fn a_click_lights_its_row_and_the_kept_light_lets_go() {
     let mut app = manager_app();
-    let id = app.folder.as_ref().unwrap().2.rows[1].id.clone();
-    app.keep_lit = Some(id);
+    app.keep_lit = app.pick_key(1);
     app.sel = 1;
     app.light(0);
     assert!(app.keep_lit.is_none() && app.sel == 0 && app.in_list, "the click's row, the kept light gone");

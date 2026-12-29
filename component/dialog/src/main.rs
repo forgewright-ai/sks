@@ -13,6 +13,7 @@ use spark_dialog::animation::{self, Reel};
 use spark_dialog::app::{App, Config, Helper, Job, View};
 use spark_dialog::draw::{Pic, Step};
 use spark_dialog::grid::{Buffer, Color, Modifier, Rect};
+use spark_dialog::known::Known;
 use spark_dialog::mcp::{Incoming, Server};
 use spark_dialog::palette::{slots_here, Palette};
 use spark_dialog::sixel::Image;
@@ -665,7 +666,7 @@ struct Press {
     off0: f64,
     most: f64,
     target: Option<scene::Target>,
-    row: Option<String>,
+    row: Option<Known>,
     moved: bool,
     /// When it came down: a finger held on a row past LONG_PRESS lights it and opens its actions.
     at: Instant,
@@ -684,12 +685,12 @@ fn kept(press: Option<Press>, kind: MouseEventKind) -> Option<Press> {
     press.filter(|_| !matches!(kind, MouseEventKind::Moved | MouseEventKind::Down(MouseButton::Left)))
 }
 
-/// The row a press is on, by what it is: another may stand in its place when the button is let go.
-fn pressed(app: &App, target: &scene::Target) -> Option<String> {
+/// The row a press is on, as it stands: when the button is let go another may stand in its place, or do another thing.
+fn pressed(app: &App, target: &scene::Target) -> Option<Known> {
     match target {
-        scene::Target::Pick(n) | scene::Target::Check(n) | scene::Target::Step(n, _) | scene::Target::Option(n, _) => app.pick_key(*n),
-        scene::Target::OtherRow(n) | scene::Target::ListRow(n) => app.files_row_key(*n, matches!(target, scene::Target::OtherRow(_))),
-        scene::Target::PaneRow(n) => app.details_row_key(*n),
+        scene::Target::Pick(n) | scene::Target::Check(n) | scene::Target::Step(n, _) | scene::Target::Option(n, _) => app.known(*n),
+        scene::Target::OtherRow(n) | scene::Target::ListRow(n) => app.files_row_key(*n, matches!(target, scene::Target::OtherRow(_))).map(Known::plain),
+        scene::Target::PaneRow(n) => app.details_row_key(*n).map(Known::plain),
         _ => None,
     }
 }
@@ -2447,10 +2448,12 @@ mod tests {
         app.view = View::Section(0);
         let on = |app: &App, n: usize| pressed(app, &scene::Target::Pick(n));
         let two = on(&app, 1);
-        assert_eq!(two.as_deref(), Some("notes:note two"));
+        assert_eq!(two.as_ref().and_then(|r| r.id.given()), Some("notes:note two"));
         app.providers[0].rows = rows(&["new", "one", "two"]);
         assert_ne!(on(&app, 1), two, "another row is there when the button is let go: the click is not its");
         assert_eq!(on(&app, 2), two);
+        app.providers[0].rows.rows[2].children = Some("spark-shell://notes/rows/two".into());
+        assert_ne!(on(&app, 2), two, "it would open what no one saw it open");
         assert_eq!(pressed(&app, &scene::Target::Home), None, "a place that is no row is what it was");
     }
 

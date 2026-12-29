@@ -136,7 +136,7 @@ fn the_three_settings_of_type_and_glyphs_are_one_pattern() {
     // Left and Right change the lit row in place
     assert!(a.reply.is_none());
     a.hint_key(HintKey::Right);
-    assert_eq!(a.keep_lit.as_deref(), Some("face"));
+    assert_eq!(a.keep_lit.as_ref().and_then(|r| r.given()), Some("face"));
 }
 
 /// Whatever is in use, every sample stands where it stood: a size that is none of the usual four stands in for the
