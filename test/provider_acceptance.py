@@ -4139,7 +4139,8 @@ else: (home/'recovered').touch()
         return state
 
     def stop_held_change(self, state, program, stop, limit):
-        """One held change stopped by STOP; the seconds its native work took to start."""
+        """One held change stopped by STOP; the seconds its native work took to start, or None where LIMIT ended the
+        call before it had: nothing was held, so nothing was tested."""
         for name in ('barrier', 'recovered', 'change.pid', 'recovery.pid'):
             (self.home / name).unlink(missing_ok=True)
         state.write_text(json.dumps({'level':70,'muted':False,'hold':True}))
@@ -4173,9 +4174,14 @@ else: (home/'recovered').touch()
             self.assertEqual(messages.get(timeout=20)['id'], 0)
             called = time.monotonic()
             send({'jsonrpc':'2.0','method':'notifications/initialized'}, call(1,'output_volume',volume=30))
-            while not all((self.home / (role+'.pid')).exists() for role in ('change', 'recovery')) and time.monotonic()-called < 30:
+            def begun():
+                return all((self.home / (role+'.pid')).exists() for role in ('change', 'recovery'))
+            while not begun() and messages.empty() and time.monotonic()-called < 30:
                 time.sleep(.02)
             started = time.monotonic()-called
+            if stop == 'timeout' and not begun():
+                self.assertEqual(messages.get(timeout=1)['result']['structuredContent']['status'], 'unconfirmed')
+                return None
             change, recovery = (int((self.home / (role+'.pid')).read_text()) for role in ('change', 'recovery'))
             if stop in ('client death', 'terminal exit'):
                 if stop == 'client death':
@@ -4210,6 +4216,9 @@ else: (home/'recovered').touch()
                 os.close(ends[held])
             if process.poll() is None:
                 process.terminate(); process.wait(timeout=15)
+            end = time.monotonic()+5
+            while home_state(self.home) and time.monotonic() < end:
+                time.sleep(.02)
             reader.join(timeout=2)
             process.stdin.close(); process.stdout.close()
 
@@ -4226,7 +4235,9 @@ else: (home/'recovered').touch()
                 with self.subTest(shell=Path(shell).name, child_lists=program == PROGRAM, process_tools=tools, stop=stop):
                     (self.home / 'bin/sh').unlink(missing_ok=True)
                     (self.home / 'bin/sh').symlink_to(shell)
-                    started = self.stop_held_change(state, program, stop, limit)
+                    while (started := self.stop_held_change(state, program, stop, limit)) is None:
+                        self.assertLess(limit, 20, 'the native work never started')
+                        limit = min(20, limit * 2)
                     if stop == 'cancel':   # room for the native work to start before the limit, as measured here
                         limit = min(20, max(2, int(started * 4) + 1))
 
