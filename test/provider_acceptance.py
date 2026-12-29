@@ -4080,10 +4080,10 @@ else: (home/'recovered').touch()
         if stop == 'client death':   # the host's lifetime pipe, as lib/authorization.py hands it on
             ends = (fcntl.fcntl(ends[0], fcntl.F_DUPFD_CLOEXEC, 10), ends[1], ends[0])
             env['SPARK_SHELL_LIFETIME_FD'] = str(ends[0]); passed = (ends[0],)
-        if stop == 'terminal exit':
-            passed = (ends[1],)
-            argv = [sys.executable, '-c', 'import fcntl,os,sys,termios; os.setsid(); fcntl.ioctl(int(sys.argv[1]),termios.TIOCSCTTY,0); os.execv(sys.argv[2],sys.argv[2:])', str(ends[1]), *argv]
-        process = subprocess.Popen(argv, env=env, pass_fds=passed, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        if stop == 'terminal exit':   # its stderr is its session's terminal, and it hears the hangup whatever started this test
+            argv = [sys.executable, '-c', 'import fcntl,os,signal,sys,termios; os.setsid(); fcntl.ioctl(2,termios.TIOCSCTTY,0); signal.signal(signal.SIGHUP,signal.SIG_DFL); os.execv(sys.argv[1],sys.argv[1:])', *argv]
+        process = subprocess.Popen(argv, env=env, pass_fds=passed, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                   stderr=ends[1] if stop == 'terminal exit' else subprocess.DEVNULL)
         held = {'client death': 1, 'terminal exit': 0}.get(stop)   # the end only the client, or the terminal, holds
         for index, descriptor in enumerate(ends):
             if index != held:
