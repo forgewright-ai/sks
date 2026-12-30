@@ -357,7 +357,9 @@ system_updates_page() {   # -> the updates page: the releases in use as facts, t
              | .line = (("update system" | tr) + " " + $sep + " " + ("in a terminal: %s" | tr | sub("%s"; $up)))) end)]
         | {title: "updates", state: "", rows: ., short: []}'
 }
-SYSTEM_SBOM=$STATE_DIR/system/sbom   # the installed list, kept for an hour: reading every license takes seconds
+# the installed list, kept for an hour: reading every license takes seconds. Not system/sbom, v0.247's name: that lock says no
+# owner, so a live build of that release and a stopped one look the same, and its list may be read half written
+SYSTEM_SBOM=$STATE_DIR/system/software
 system_sbom_fresh() { _tsbt=$(stat -c %Y "$SYSTEM_SBOM" 2>/dev/null || echo 0); [ -s "$SYSTEM_SBOM" ] && [ $(( $(date +%s) - _tsbt )) -lt 3600 ]; }
 system_sbom_build() {   # -> $TMP/sbom collected and kept; its caller holds the lock. Nothing when another build kept one meanwhile
     ! system_sbom_fresh || return 0
@@ -366,8 +368,8 @@ system_sbom_build() {   # -> $TMP/sbom collected and kept; its caller holds the 
 }
 system_sbom_alone() {   # -> 0 once this process built the list, 1 while another builds it; a stopped build's lock is cleared
     mkdir_private "$STATE_DIR/system" || return 1
-    # v0.247 and before made the lock empty: it names no owner, so it is a live build's until it is two minutes old
-    [ -z "$(find "$SYSTEM_SBOM.lock" -prune -mmin +2 2>/dev/null)" ] || [ "$(lock_state "$SYSTEM_SBOM.lock")" != blank ] || lock_clear "$SYSTEM_SBOM.lock" blank "$$" || :
+    # a lock is there with its owner or not at all: an empty one is what a power cut left, never a live build's
+    [ "$(lock_state "$SYSTEM_SBOM.lock")" != blank ] || lock_clear "$SYSTEM_SBOM.lock" blank "$$" || :
     locked "$SYSTEM_SBOM.lock" 'software list' 0 system_sbom_build 2>/dev/null
 }
 system_sbom_warm() {   # the list built ahead in the background when the kept one is old; its own TMP

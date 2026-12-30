@@ -112,8 +112,9 @@ esac
 """)
         pacman.chmod(0o755)
         self.hold, self.temp, self.asked = self.root / "hold", self.root / "tmp", self.root / "waiting"
-        self.list = self.root / "state/spark-shell/system/sbom"
-        self.lock = self.list.with_name("sbom.lock")
+        self.list = self.root / "state/spark-shell/system/software"
+        self.lock = self.list.with_name("software.lock")
+        self.old_list, self.old_lock = self.list.with_name("sbom"), self.list.with_name("sbom.lock")   # v0.247's
         self.temp.mkdir()
         self.list.parent.mkdir(parents=True, exist_ok=True)
         self.env.update(TMPDIR=str(self.temp), SPARK_SHELL_CONFIG_HOLD=str(self.asked))   # its .waits: a process waits for a lock
@@ -123,9 +124,11 @@ esac
             f.unlink(missing_ok=True)
         shutil.rmtree(self.temp)   # a KILL leaves what it cut
         self.temp.mkdir()
-        if self.lock.is_dir():
-            self.lock.rmdir()
-        self.lock.unlink(missing_ok=True)
+        self.old_list.unlink(missing_ok=True)
+        for lock in (self.lock, self.old_lock):
+            if lock.is_dir():
+                lock.rmdir()
+            lock.unlink(missing_ok=True)
 
     def builds(self):
         asked = self.root / "builds"
@@ -284,28 +287,48 @@ esac
                     finally:
                         self.hold.unlink(missing_ok=True)
 
-    def test_an_older_release_s_empty_software_lock_is_cleared_once_it_is_old(self):
+    def test_v0_247_s_software_lock_is_neither_waited_for_nor_touched(self):
+        """Its lock says no owner: just left by a stopped build or old and still a live one's, nothing tells."""
         self.software_here()
         for shell in self.SHELLS:
-            for make in (self.lock.touch, self.lock.mkdir):
-                with self.subTest(shell=shell, lock=make.__name__):
-                    self.clean_software()
-                    make()
-                    os.utime(self.lock, (time.time() - 180,) * 2)
-                    with self.system(shell) as p:
-                        rows, took = self.software(p)
-                    self.assertEqual(rows["system:software:tools"]["columns"], ["1"])
-                    self.assertLess(took, self.LIMIT)
-                    self.assertEqual(self.builds(), 1)
-                    self.assertFalse(self.lock.exists())
-            with self.subTest(shell=shell, lock="a new one"):   # an older provider may still be building
+            for make in (self.old_lock.touch, self.old_lock.mkdir):
+                for age in (0, 180):
+                    with self.subTest(shell=shell, lock=make.__name__, age=age):
+                        self.clean_software()
+                        make()
+                        os.utime(self.old_lock, (time.time() - age,) * 2)
+                        made = self.old_lock.stat()
+                        with self.system(shell) as p:
+                            rows, took = self.software(p)
+                        self.assertIn("system:software:tools", rows, "no list")
+                        self.assertEqual(rows["system:software:tools"]["columns"], ["1"])
+                        self.assertLess(took, self.LIMIT)
+                        self.assertEqual(self.builds(), 1)
+                        self.assertTrue(self.old_lock.exists(), "a lock that may be a live build's was cleared")
+                        self.assertEqual((self.old_lock.stat().st_ino, self.old_lock.stat().st_mtime_ns), (made.st_ino, made.st_mtime_ns))
+
+    def test_v0_247_s_software_list_is_never_read_half_written(self):
+        self.software_here()
+        for shell in self.SHELLS:
+            with self.subTest(shell=shell):
+                self.clean_software()
+                self.old_list.write_text("app\thalf")   # as its mv across file systems leaves it for a moment, or for good when stopped
+                with self.system(shell) as p:
+                    rows, _took = self.software(p)
+                self.assertEqual([rows["system:software:" + k]["columns"] for k in ("apps", "tools")], [["0"], ["1"]])
+                self.assertEqual(self.old_list.read_text(), "app\thalf")
+
+    def test_an_empty_software_lock_a_power_cut_left_is_cleared_at_once(self):
+        self.software_here()
+        for shell in self.SHELLS:
+            with self.subTest(shell=shell):
                 self.clean_software()
                 self.lock.touch()
                 with self.system(shell) as p:
-                    self.software(p)
-                self.assertEqual(self.builds(), 0, "a build beside an older provider's")
-                self.assertTrue(self.lock.exists())
-
+                    rows, took = self.software(p)
+                self.assertEqual(rows["system:software:tools"]["columns"], ["1"])
+                self.assertLess(took, self.LIMIT)
+                self.assertFalse(self.lock.exists())
 
     # --- notifications
     def notifications_here(self, history=()):
