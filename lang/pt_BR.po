@@ -739,7 +739,7 @@ msgid "not set up"
 msgstr "não configurado"
 
 msgid "open system check"
-msgstr "abrir a verificação do sistema"
+msgstr "abrir verificação"
 
 msgid "the native print service refused the request; check its service and permissions"
 msgstr "o serviço de impressão recusou a solicitação; verifique o serviço e as permissões"
@@ -3427,8 +3427,8 @@ msgstr "copiar detalhes"
 msgid "license and credits"
 msgstr "licença e créditos"
 
-msgid "fix and check again"
-msgstr "corrigir e verificar de novo"
+msgid "fix and recheck"
+msgstr "corrigir e testar"
 
 msgid "in a terminal: %s"
 msgstr "em um terminal: %s"
@@ -3436,8 +3436,8 @@ msgstr "em um terminal: %s"
 msgid "the checks with no problem"
 msgstr "as verificações sem problemas"
 
-msgid "check this computer"
-msgstr "verificar este computador"
+msgid "check system"
+msgstr "verificar sistema"
 
 msgid "runs every test"
 msgstr "executa todos os testes"
@@ -11909,17 +11909,17 @@ msgstr "a verificação falhou"
 msgid "check failed: %s"
 msgstr "a verificação falhou: %s"
 
-msgid "it stopped before its last test"
+msgid "stopped before the last test"
 msgstr "parou antes do último teste"
 
-msgid "its result could not be saved"
-msgstr "não foi possível salvar o resultado"
+msgid "could not save the result"
+msgstr "erro ao salvar o resultado"
 
-msgid "last completed check"
-msgstr "última verificação concluída"
+msgid "previous result"
+msgstr "resultado anterior"
 
-msgid "check this computer tests the shell, the config files, the desktop and the login"
-msgstr "verificar este computador testa o shell, os arquivos de configuração, a área de trabalho e o login"
+msgid "check system tests the shell, the config files, the desktop and the login"
+msgstr "verificar sistema testa o shell, os arquivos de configuração, a área de trabalho e o login"
 
 msgid "checking"
 msgstr "verificando"

@@ -48,8 +48,8 @@ system_check_when() {   # system_check_when FILE -> the time FILE's first line h
 system_check_said() {   # system_check_said NOW -> what a person reads of a run that is not done
     case $1 in
         running) tl 'checking this computer, started at %s' "$(system_check_when "$SYSTEM_CHECK_RUN")" ;;
-        stopped) tl 'check failed: %s' "$(tl 'it stopped before its last test')" ;;
-        unsaved) tl 'check failed: %s' "$(tl 'its result could not be saved')" ;;
+        stopped) tl 'check failed: %s' "$(tl 'stopped before the last test')" ;;
+        unsaved) tl 'check failed: %s' "$(tl 'could not save the result')" ;;
         never) tl 'not checked yet' ;;
     esac; echo
 }
@@ -216,8 +216,8 @@ system_glance() {   # system_glance check|updates|space|running|software|about -
 }
 system_glance_check() {   # -> the last check's blocks: when, its problems each with what it says, its fix, what passed
     _tgn=$(system_check_now); _tga=$(tl 'checked')
-    [ "$_tgn" = 'done' ] || { printf 'text\t%s\n' "$(system_check_said "$_tgn")"; _tga=$(tl 'last completed check'); }
-    [ -s "$SYSTEM_CHECK" ] || { printf 'text\t%s\n' "$(tl 'check this computer tests the shell, the config files, the desktop and the login')"; return 0; }
+    [ "$_tgn" = 'done' ] || { printf 'text\t%s\n' "$(system_check_said "$_tgn")"; _tga=$(tl 'previous result'); }
+    [ -s "$SYSTEM_CHECK" ] || { printf 'text\t%s\n' "$(tl 'check system tests the shell, the config files, the desktop and the login')"; return 0; }
     system_check_rows > "$TMP/glance.check"
     printf 'fact\t%s\t%s\n' "$_tga" "$(system_check_when "$SYSTEM_CHECK")"
     printf 'fact\tproblems\t%s\n' "$(grep -cv '^ok	' "$TMP/glance.check" || :)"
@@ -313,14 +313,14 @@ system_check_page() {   # -> the check's page: the check itself first, in every 
             | .columns = [$x.detail + (if $x.command == "" and $x.fix != "" then ": " + $x.fix else "" end)]] as $problems
         | ($p | map(select(.command != "") | .command) | reduce .[] as $c ([]; if index([$c]) then . else . + [$c] end)) as $order
         | [$order[] as $c
-            | row("system:fix:" + $c; "fix and check again") | .columns = [$c] | .tool = {name: "system_fix", arguments: {command: $c}}
-            | .line = (("fix and check again" | tr) + " " + $sep + " " + ("in a terminal: %s" | tr | sub("%s"; $c)))] as $fixes
-        | (if $when + $last == "" then ["check this computer", "runs every test"] else ["check again", "runs every test again"] end) as $ask
+            | row("system:fix:" + $c; "fix and recheck") | .columns = [$c] | .tool = {name: "system_fix", arguments: {command: $c}}
+            | .line = (("fix and recheck" | tr) + " " + $sep + " " + ("in a terminal: %s" | tr | sub("%s"; $c)))] as $fixes
+        | (if $when + $last == "" then ["check system", "runs every test"] else ["check again", "runs every test again"] end) as $ask
         | ([(row("system:check-again"; $ask[0]) | .columns = (if $when == "" then [] else [("checked at %s" | tr | sub("%s"; $when))] end)
                 | .tool = {name: "system_check", arguments: {}} | .line = (($ask[0] | tr) + " " + $sep + " " + ($ask[1] | tr)))]
            + (if $said == "" then [] else [row("system:row:" + $now; $said) | .muted = true] end)
            + (if $when + $last == "" then [] else [gap("3")] end)
-           + (if $last == "" then [] else [row("system:last-check"; "last completed check" | tr) | .columns = [$last] | .muted = true] end)
+           + (if $last == "" then [] else [row("system:last-check"; "previous result" | tr) | .columns = [$last] | .muted = true] end)
            + $problems
            + (if ($fixes | length) > 0 then [gap("1")] + $fixes else [] end)
            + (if ($problems | length) > 0 then [gap("2")] else [] end)

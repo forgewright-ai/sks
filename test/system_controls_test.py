@@ -488,7 +488,7 @@ cmd_check_lines() {
         page = self.check_read(provider)
         again = page["rows"][0]   # in every state: first, the same row, ready to press; its name says whether a check was completed
         self.assertEqual((again["id"], again["text"], again["tool"], again.get("muted")),
-                         ("system:check-again", "check again" if self.record.exists() else "check this computer",
+                         ("system:check-again", "check again" if self.record.exists() else "check system",
                           {"name": "system_check", "arguments": {}}, None), page["rows"])
         return page["state"], [[r["text"], *r["columns"]] for r in page["rows"] if r["text"]]
 
@@ -518,7 +518,7 @@ cmd_check_lines() {
         return self.at(int(self.ran.read_text().split()[0]))
 
     def old_rows(self):
-        return [["last completed check", self.at(self.old_at) + ", 1 problem"], ["programs", "missing: fzf"], ["fix and check again", "spark-shell on"], ["1 passed"]]
+        return [["previous result", self.at(self.old_at) + ", 1 problem"], ["programs", "missing: fzf"], ["fix and recheck", "spark-shell on"], ["1 passed"]]
 
     def test_reading_the_check_page_starts_no_check(self):
         self.check_here()
@@ -533,7 +533,7 @@ cmd_check_lines() {
                             if old:
                                 self.assertEqual((state, rows), ("1 problem", [["check again", "checked at " + self.at(self.old_at)]] + self.old_rows()[1:]))
                             else:
-                                self.assertEqual((state, rows), ("not checked yet", [["check this computer"], ["not checked yet"]]))
+                                self.assertEqual((state, rows), ("not checked yet", [["check system"], ["not checked yet"]]))
                             p.ask("resources/read", {"uri": glance})
                             self.assertEqual(self.by_id(p.rows("system"))["system:check"]["columns"], [state])
                         time.sleep(1)   # one started apart has said so by then
@@ -547,9 +547,9 @@ cmd_check_lines() {
                 with self.system_copy(shell) as p:
                     self.stop.touch()
                     self.send_check(p)
-                    self.assertEqual(self.check_said(p), ("failed", "check failed: it stopped before its last test"))
+                    self.assertEqual(self.check_said(p), ("failed", "check failed: stopped before the last test"))
                     self.assertEqual(self.record.read_text().splitlines()[1:], list(self.OLD), "a check cut short was kept")
-                    self.assertEqual(self.check_page(p), ("", [["check again"], ["check failed: it stopped before its last test"]] + self.old_rows()))
+                    self.assertEqual(self.check_page(p), ("", [["check again"], ["check failed: stopped before the last test"]] + self.old_rows()))
                     self.stop.unlink()
                     before = int(time.time())
                     self.send_check(p)
@@ -558,7 +558,7 @@ cmd_check_lines() {
                     self.assertGreaterEqual(int(at), before)
                     self.assertEqual(self.record_rows(), list(self.NEW))
                     self.assertEqual(self.check_page(p), ("1 problem", [["check again", "checked at " + self.at(int(at))], ["config files", "out of date: sgr.sh"],
-                                                                      ["fix and check again", "spark-shell on"], ["1 passed"], ["1 not applicable"]]))
+                                                                      ["fix and recheck", "spark-shell on"], ["1 passed"], ["1 not applicable"]]))
                 self.assertEqual(self.checks(), 2)
                 self.assertFalse(self.lock.exists())
 
@@ -614,7 +614,7 @@ cmd_check_lines() {
                         self.assertEqual(self.check_page(p)[0], "checking")
                         os.killpg(owner.pid, how)
                         owner.wait(timeout=60)
-                        self.assertEqual(self.check_page(p), ("", [["check again"], ["check failed: it stopped before its last test"]] + self.old_rows()))
+                        self.assertEqual(self.check_page(p), ("", [["check again"], ["check failed: stopped before the last test"]] + self.old_rows()))
                         # one that waits for a check that is stopped runs its own
                         owner = self.check_command(shell)
                         self.until(lambda: self.checks() == 2, "the command's second check")
@@ -690,10 +690,10 @@ cmd_check_lines() {
                 self.stop.touch()
                 with self.system_copy(shell) as p:
                     first = self.check_read(p)["rows"][0]
-                    self.assertEqual((first["text"], first["line"]), ("check this computer", "check this computer \u00b7 runs every test"))
+                    self.assertEqual((first["text"], first["line"]), ("check system", "check system \u00b7 runs every test"))
                     self.send_check(p)
                     self.assertEqual(self.check_said(p)[0], "failed")
-                    self.assertEqual(self.check_page(p)[1], [["check this computer"], ["check failed: it stopped before its last test"]])
+                    self.assertEqual(self.check_page(p)[1], [["check system"], ["check failed: stopped before the last test"]])
                     self.stop.unlink()
                     self.send_check(p)
                     self.assertEqual(self.check_said(p)[0], "succeeded")
@@ -782,7 +782,7 @@ cmd_check_lines() {
                     self.state.chmod(0o500)
                     try:
                         self.send_check(p)
-                        self.assertEqual(self.check_said(p), ("failed", "check failed: its result could not be saved"))
+                        self.assertEqual(self.check_said(p), ("failed", "check failed: could not save the result"))
                         command = self.check_command(shell)
                         self.assertEqual(command.communicate(timeout=60)[0].splitlines(), list(self.NEW[:2]), "the tests still run")
                         self.assertEqual(self.record.read_text().splitlines()[1:], list(self.OLD))
@@ -792,8 +792,8 @@ cmd_check_lines() {
     def test_the_check_page_is_said_in_every_language(self):
         self.check_here()
         for lang, failed, last, checking in (
-                ("pt_BR", "a verificação falhou: parou antes do último teste", "última verificação concluída", "verificando este computador, início: "),
-                ("es", "la comprobación falló: se detuvo antes de la última prueba", "última comprobación completada", "comprobando este equipo, inicio: ")):
+                ("pt_BR", "a verificação falhou: parou antes do último teste", "resultado anterior", "verificando este computador, início: "),
+                ("es", "la comprobación falló: no llegó a la última prueba", "resultado anterior", "comprobando este equipo, inicio: ")):
             with self.subTest(lang=lang):
                 self.clean_check()
                 self.env["SPARK_LANG"] = lang
