@@ -4,7 +4,7 @@ version = "0.146.0"
 edition = "2021"
 rust-version = "1.98"
 license = "AGPL-3.0-only"
-repository = "https://github.com/forgewright-ai/spark-shell"
+repository = "https://github.com/forgewright-ai/sks"
 publish = false
 description = "The ear: the microphone's sound to the words spoken, as they are spoken"
 
