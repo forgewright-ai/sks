@@ -22,7 +22,6 @@ fn bar_page() -> App {
     }
     a.pixels = true;
     a.window_focused = true;
-    a.rest_light();
     a.framed = true;
     let bar = a.providers.iter().position(|p| p.label == "bar").unwrap();
     a.view = View::Section(bar);

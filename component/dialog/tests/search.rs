@@ -195,8 +195,7 @@ fn the_rest_of_a_kind_opens_as_a_list_of_its_own_and_esc_brings_the_search_back(
     typed(&mut r.app, "fi");
     let picks = r.app.picks();
     let more = picks.iter().position(|it| matches!(it, Item::More(Found::Notes, 1))).expect("the notes' rest");
-    r.app.in_list = true;
-    r.app.sel = more;
+    (r.app.in_list, r.app.sel, r.app.list_keys) = (true, more, true);
     r.app.enter();
     assert_eq!(r.app.view, View::Found(Found::Notes, "fi".into()));
     assert_eq!(r.app.title(), "notes");

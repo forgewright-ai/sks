@@ -108,6 +108,8 @@ impl Metrics {
 /// What a click does where it lands.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Target {
+    /// A key of the row whose page is shown, on that page: the row takes the light, then the key acts.
+    Shown(HintKey),
     /// A row of the list, by its place among the rows that can be lit.
     Pick(usize),
     /// A file row's check area, from its edge through its icon: the click selects the row or lets it go.
@@ -220,8 +222,19 @@ pub struct Scrolled {
     pub off: f64,
     pub lines: usize,
     pub lit: Option<usize>,
+    /// Whether that row had the keys: taking them brings it into view again.
+    pub focused: bool,
     pub width: f64,
     pub view: f64,
+}
+
+/// A list of the last frame moved to `off`, as a drag and the wheel move it -> whether that is another place.
+pub fn scroll_to(lists: &mut [Scrolled], key: &str, off: f64) -> bool {
+    let Some(at) = lists.iter_mut().find(|l| l.key == key).filter(|l| l.off != off) else {
+        return false;
+    };
+    at.off = off;
+    true
 }
 
 /// A list where it is drawn: its box, how far it is scrolled and how far it can be.
@@ -268,6 +281,12 @@ impl Scene {
             .rev()
             .find(|h| x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h)
             .map(|h| &h.target)
+    }
+
+    /// Where the wheel takes the list under the pointer, else the page's own, the first: its name and its new place.
+    pub fn wheeled(&self, at: (f64, f64), by: f64) -> Option<(String, f64)> {
+        let l = self.lists.iter().find(|l| l.holds(at.0, at.1)).or(self.lists.first())?;
+        Some((l.at.key.clone(), (l.at.off + by).clamp(0.0, l.most)))
     }
 }
 
@@ -605,12 +624,24 @@ struct Pen<'a> {
     pictures: Vec<PictureAt>,
     /// Where the next list's second words stand, from its left edge, where its page says: the column its options have.
     column: Option<f64>,
-    /// The next list holds no keys (full screen's parent column): its lit row keeps the ground, no accent edge and no
-    /// bold name, so one row wears the light.
+    /// How the row of the app's own lists is drawn.
+    light: Light,
+    /// The next list holds no keys (full screen's parent column): its row is drawn as one left behind.
     quiet: bool,
     /// What a list draws over all of its rows: a screen that is dragged.
     over: Vec<Step>,
     map: Option<crate::display::screens::Fit>,
+}
+
+/// How a list's row is drawn: by who holds the keys, so one thing alone wears the focus.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Light {
+    /// The row with the keys: its ground, the bar in the accent and its name in bold.
+    Focus,
+    /// Left for what holds the keys now, a panel or a value asked: its ground alone.
+    Behind,
+    /// The line holds the keys, and Down goes to it: in view, drawn as any other.
+    Remembered,
 }
 
 impl Pen<'_> {
@@ -928,6 +959,7 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
         lists: vec![],
         pictures: vec![],
         column: None,
+        light: light(app),
         quiet: false,
         over: vec![],
         map: None,
@@ -951,6 +983,7 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
             let room = f.list.right - f.list.left - m.px(36.0);
             let rows = rows_of(app, &pen, items, Shape::PAGE, room);
             pen.column = Some(m.px(Shape::PAGE.pad) + layout::value_stop(m));
+            pen.quiet = true;
             list(
                 &mut pen,
                 &rows,
@@ -1213,7 +1246,7 @@ fn line(app: &App, pen: &mut Pen, g: &Geo) {
         };
         pen.text(tx + room as f64 * m.cw, base, mark, Size::Main, t.muted, false);
     }
-    let typing = !list_focus(app) && app.chip_focus.is_none();
+    let typing = app.line_focus();
     if typing {
         let cx = tx + cc as f64 * m.cw;
         let cw = m.cw * symbol_at(&row, cc).map_or(1, |s| cells(&s)) as f64;
@@ -2821,17 +2854,20 @@ struct Area {
     to: f64,
 }
 
-/// The row lit now: by the app's count, while a row is lit.
+/// The row the app's own list keeps in view, drawn by its light: on the first row with nothing named, the list stands at
+/// its top.
 fn lit(app: &App) -> Option<usize> {
-    app.in_list.then_some(app.sel)
+    (app.in_list || app.sel > 0).then_some(app.sel)
 }
 
-/// Whether the list holds the keys: a lit row then wears the line under its name, and the line shows no cursor.
-/// A row lit by a key; never the row a view keeps lit at its empty line (v0.190: every place, as home), nor the one
-/// the words typed light, where the line still holds them.
-/// Nor while a step asks for a value: the prompt holds the keys then, and the row that asked stays lit under it.
-fn list_focus(app: &App) -> bool {
-    app.in_list && app.chip_focus.is_none() && !app.prompt_form() && (app.list_keys || (app.input.is_empty() && !app.at_rest()))
+fn light(app: &App) -> Light {
+    if app.list_focus() && app.panel().is_none() {
+        Light::Focus
+    } else if app.row_lit().is_some() || (app.in_list && app.panel().is_some()) {
+        Light::Behind
+    } else {
+        Light::Remembered
+    }
 }
 
 // ---------------------------------------------------------------- the bodies
@@ -2977,7 +3013,7 @@ fn apps_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
 /// The lit app's actions, as its F9 panel lists them, still, under its name: F9 moves into them.
 fn apps_lit_acts(app: &App, pen: &mut Pen, area: Area, key: String) {
     let m = *pen.m;
-    let lit_id = app.picks().get(app.sel).filter(|_| app.in_list).and_then(|it| match it {
+    let lit_id = app.picks().get(app.sel).and_then(|it| match it {
         Item::Apps(l) => match &l.action {
             Some(Action::Launch(id)) => Some(id.clone()),
             _ => None,
@@ -2992,7 +3028,8 @@ fn apps_lit_acts(app: &App, pen: &mut Pen, area: Area, key: String) {
         pick: None,
         k: K::Head(app.apps.label(entry).to_lowercase(), None),
     }];
-    // what you do with it, as the drawing has them (group six): open, its details, hide, move; each with its key
+    // what you do with it, as the drawing has them (group six): open, its details, hide, move; each with its key, while
+    // the row is lit or named: the line has the keys until then
     let keys = |k: &[HintKey]| {
         k.iter()
             .map(|k| app.cfg.keys.label(*k).to_string())
@@ -3009,11 +3046,12 @@ fn apps_lit_acts(app: &App, pen: &mut Pen, area: Area, key: String) {
         (Some((a, _)), Some((b, d))) if a == b => format!("{up} {d}"),
         _ => format!("{up} {down}").trim().to_string(),
     };
+    let key_of = |key: String| if app.in_list { key } else { String::new() };
     for (words, key, tail) in [
-        ("open", keys(&[HintKey::Enter]), false),
+        ("open", key_of(keys(&[HintKey::Enter])), false),
         ("details", String::new(), true),
         ("hide", String::new(), false),
-        ("move", move_keys, false),
+        ("move", key_of(move_keys), false),
     ] {
         rows.push(Row {
             h: m.row(),
@@ -3109,9 +3147,9 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                         key: own,
                     },
                 );
-                // nothing lit: the first app's page, as a place shows its first row's (v0.176.3: two empty panes)
+                // nothing lit: the page of the app remembered, the first, as a place shows its first row's (v0.176.3: two empty panes)
                 let first = || {
-                    app.picks().iter().find_map(|it| match it {
+                    app.picks().iter().skip(app.sel).find_map(|it| match it {
                         Item::Apps(l) => match &l.action {
                             Some(Action::Launch(id)) => Some(id.clone()),
                             _ => None,
@@ -3174,6 +3212,7 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                         r.pick = Some(usize::MAX);
                     }
                 }
+                pen.quiet = true;
                 list(
                     pen,
                     &rows,
@@ -3959,6 +3998,7 @@ fn steps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         pen.column = wide_column(app, &m, &behind.items, left.right - left.left);
         let mark = pen.hits.len();
         let name = key.clone() + "\u{1f}list";
+        pen.quiet = true;
         list(
             pen,
             &rows,
@@ -5344,6 +5384,7 @@ mod tests {
             lists: vec![],
             pictures: vec![],
             column: None,
+            light: Light::Focus,
             quiet: false,
             over: vec![],
             map: None,
@@ -5574,12 +5615,13 @@ mod tests {
             off: 60.0,
             lines: 0,
             lit: Some(1),
+            focused: true,
             width: 600.0,
             view: 150.0,
         };
-        assert_eq!(scrolled(&m, &rows, Some(2), 600.0, 150.0, 0, Some(&was)), 60.0);
+        assert_eq!(scrolled(&m, &rows, (Some(2), true), 600.0, 150.0, 0, Some(&was)), 60.0);
         // a lit row out of view still brings the list to it
-        let off = scrolled(&m, &rows, Some(4), 600.0, 150.0, 0, Some(&was));
+        let off = scrolled(&m, &rows, (Some(4), true), 600.0, 150.0, 0, Some(&was));
         assert!(off > 60.0 && 256.0 <= off + 150.0, "the last row in view: {off}");
     }
 

@@ -1,8 +1,8 @@
 //! Where a list's rows go (#a6-home-redesign): the rows come in made (scene::rows_of says what is on the screen),
 //! and this module places and draws them in their box. It never sees the app.
 use super::{
-    cells, choice, cut_middle, frame, screens, Area, End, Icon, ListBox, Mark, Pen, PictureAt, Row, Scrolled, Shape, Size, Step, Target, DRAWN, DRAWN_AIR, K,
-    ROW, ROW_MAX,
+    cells, choice, cut_middle, frame, screens, Area, End, Icon, Light, ListBox, Mark, Pen, PictureAt, Row, Scrolled, Shape, Size, Step, Target, DRAWN,
+    DRAWN_AIR, K, ROW, ROW_MAX,
 };
 
 /// The grid's lengths, in the sheets' pixels (R9): what 1b's grid makes one place of.
@@ -128,7 +128,7 @@ struct Placed {
     column: f64,
     pick: Option<usize>,
     on: bool,
-    /// The lit row's name is bold, but in a quiet list.
+    /// The lit row's name is bold where it holds the keys.
     bold: bool,
     /// Every key keeps the chevron's room.
     beside: bool,
@@ -168,7 +168,9 @@ pub(super) fn list_at(pen: &mut Pen, rows: &[Row], spec: ListSpec, anchor: Optio
     };
     let view = area.bottom - area.top;
     let width = area.right - area.left;
-    let off = scrolled(&m, rows, anchor, width, view, lines, pen.was.iter().find(|w| w.key == key));
+    let light = if std::mem::take(&mut pen.quiet) { Light::Behind } else { pen.light };
+    let focused = light == Light::Focus;
+    let off = scrolled(&m, rows, (anchor, focused), width, view, lines, pen.was.iter().find(|w| w.key == key));
     pen.lists.push(ListBox {
         x: area.from,
         y: area.top,
@@ -180,6 +182,7 @@ pub(super) fn list_at(pen: &mut Pen, rows: &[Row], spec: ListSpec, anchor: Optio
             off,
             lines,
             lit: anchor,
+            focused,
             width,
             view,
         },
@@ -191,7 +194,6 @@ pub(super) fn list_at(pen: &mut Pen, rows: &[Row], spec: ListSpec, anchor: Optio
         h: view,
     });
     let said = pen.column.take();
-    let quiet = std::mem::take(&mut pen.quiet);
     // where a row has both a key and the chevron, every key keeps the chevron's room, so the keys stand in one line
     let beside = rows.iter().any(|r| matches!(&r.k, K::One { tail: true, key, .. } if !key.is_empty()));
     let mut column = said.unwrap_or_else(|| page_column(pen, shape));
@@ -207,8 +209,8 @@ pub(super) fn list_at(pen: &mut Pen, rows: &[Row], spec: ListSpec, anchor: Optio
         if !shown[at] {
             continue;
         }
-        let on = row.pick.is_some() && row.pick == lit;
-        lit_bar(pen, area, top, h, row.pick, on, quiet);
+        let on = light != Light::Remembered && row.pick.is_some() && row.pick == lit;
+        lit_bar(pen, area, top, h, row.pick, on, focused);
         let c = Placed {
             area,
             shape,
@@ -229,7 +231,7 @@ pub(super) fn list_at(pen: &mut Pen, rows: &[Row], spec: ListSpec, anchor: Optio
             column,
             pick: row.pick,
             on,
-            bold: on && !quiet,
+            bold: on && focused,
             beside,
         };
         draw_row(pen, &row.k, &c);
@@ -400,6 +402,7 @@ fn file_columns(pen: &Pen, rows: &[Row], area: Area) -> (f64, f64) {
 /// Set the height before scrolling and hit testing. The whole name is one row and
 /// the lines below the first use the space under the size and day too.
 pub(super) fn wrap_file(pen: &Pen, rows: &mut [Row], area: Area, lit: Option<usize>) {
+    let lit = lit.filter(|_| pen.light != Light::Remembered);
     let Some(at) = lit.and_then(|n| rows.iter().position(|r| r.pick == Some(n))) else {
         return;
     };
@@ -427,14 +430,14 @@ pub(super) fn wrap_file(pen: &Pen, rows: &mut [Row], area: Area, lit: Option<usi
     }
 }
 
-/// The lit row's bar fills the line end to end, and the whole of a row that can be lit takes the click. A quiet list's
-/// lit row keeps the ground alone.
-fn lit_bar(pen: &mut Pen, area: Area, top: f64, h: f64, pick: Option<usize>, on: bool, quiet: bool) {
+/// The lit row's bar fills the line end to end, and the whole of a row that can be lit takes the click. A row
+/// without the keys keeps the ground alone.
+fn lit_bar(pen: &mut Pen, area: Area, top: f64, h: f64, pick: Option<usize>, on: bool, focused: bool) {
     if on {
         let (lit, accent) = (pen.t.lit, pen.t.accent);
         pen.fill(area.from, top, area.to - area.from, h, lit);
         // the lit row's bar in the accent at the list's edge (line 068); its name wears no line (line 061)
-        if !quiet {
+        if focused {
             pen.fill(area.from, top, pen.m.px(LIT_BAR), h, accent);
         }
     }
@@ -1121,16 +1124,24 @@ fn shown_boxed(pen: &mut Pen, c: &Placed, picture: Option<&(String, Option<u32>)
 }
 
 /// How far a list is scrolled. It keeps the place it had in the frame before (a drag moves it there), moved by
-/// what the app's own count of lines changed. When the lit row changes or its box resizes, the lit row is brought
+/// what the app's own count of lines changed. When the lit row changes or takes the keys, or its box resizes, it is brought
 /// into view: with the heading over it where both fit, and with a part of the next row under it, which says
 /// the list goes on. A list drawn for the first time starts from the app's count of lines.
-pub(super) fn scrolled(m: &super::Metrics, rows: &[Row], lit: Option<usize>, width: f64, view: f64, lines: usize, was: Option<&Scrolled>) -> f64 {
+pub(super) fn scrolled(
+    m: &super::Metrics,
+    rows: &[Row],
+    (lit, focused): (Option<usize>, bool),
+    width: f64,
+    view: f64,
+    lines: usize,
+    was: Option<&Scrolled>,
+) -> f64 {
     let total: f64 = rows.iter().map(|r| r.h).sum();
     let most = (total - view).max(0.0);
     let (mut off, seek) = match was {
         Some(w) => (
             w.off + (lines as f64 - w.lines as f64) * m.ch,
-            w.lit != lit || w.width != width || w.view != view,
+            w.lit != lit || (focused && !w.focused) || w.width != width || w.view != view,
         ),
         None => (lines as f64 * m.ch, true),
     };

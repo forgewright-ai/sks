@@ -10,10 +10,10 @@
 //!        | found:KIND (places, apps, files, notes, ...)
 //!   depth=N        the views behind this one (Esc goes back through them)
 //!   rows=N         the rows that can be lit (the row's actions while F9's panel is open)
-//!   lit=N | none   the lit row's index, as the window lights it
+//!   lit=N | none   the index of the row that has the focus, or of the one the words typed name (Enter runs either)
 //!   state=ready | loading
 //!   mode=normal | question | listening
-//!   focus=list | line
+//!   focus=list | line   what holds the keys, and what the window paints as focused: that row, or the search
 //! Never a row's words, a folder's path, the line's words, a draft, a reply or the clipboard.
 use std::fs::OpenOptions;
 use std::io::Write;

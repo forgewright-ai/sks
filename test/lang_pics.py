@@ -25,9 +25,9 @@ def main():
             d.start()
             open_home(d, "5")
             for name, view in VIEWS:
-                if view == "settings":   # the list: down five places from the top, then Enter
+                if view == "settings":   # down to the first place and five more, then Enter
                     d.shell("desktop", "home", "reload") if False else None
-                    for _ in range(5):
+                    for _ in range(6):
                         d.key("-k", "Down")
                     d.key("-k", "Return")
                 elif view:

@@ -35,7 +35,6 @@ fn settings(w: f64, h: f64) -> App {
     a.came_from = vec![View::Home];
     a.pixels = true;
     a.window_focused = true;
-    a.rest_light();
     a.framed = true;
     a.pane_fits = scene::splits(&M, w);
     a.wide = scene::wide(&M, w);

@@ -109,6 +109,7 @@ fn rest(app: &mut App, typed: &str) -> (u64, Vec<Item>) {
 fn answer(app: &mut App, serial: u64, items: &[Item], score: impl Fn(&Item) -> f32) {
     let scores: Vec<f32> = items.iter().map(score).collect();
     app.helper(Helper::Rank(serial), Ok(json!(scores).to_string()));
+    app.say_hint(); // the frame that says what the words name now
 }
 
 /// One thing close, everything else far.

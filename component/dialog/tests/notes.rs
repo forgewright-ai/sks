@@ -359,6 +359,7 @@ fn left_the_location_line_and_the_second_pane_stop_at_the_floor() {
     assert!(said.iter().any(|w| w == "work"), "work on the location line: {said:?}");
     assert!(!said.iter().any(|w| w == "me" || w == "data"), "nothing above the notes folder: {said:?}");
     // Left goes back to the notes folder, then out of the page, never to your home's folder
+    app.down();
     app.left();
     assert!(pump(&mut app, &rx, |a| landed(a, FLOOR)), "Left: the notes folder");
     app.left();

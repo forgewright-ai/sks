@@ -733,6 +733,7 @@ fn act(app: &mut App, target: scene::Target) {
         scene::Target::Pick(n) => app.clicked(n, Instant::now()),
         scene::Target::Check(n) => app.check_clicked(n, Instant::now()),
         scene::Target::Key(key) => app.hint_key(key),
+        scene::Target::Shown(key) => app.shown_key(key),
         scene::Target::Chip(c) => app.chip(c),
         scene::Target::Prompt => app.focus_prompt(),
         scene::Target::Pad(p) => app.pad_press(p),
@@ -765,7 +766,7 @@ fn act(app: &mut App, target: scene::Target) {
         scene::Target::ListRow(n) => app.files_list_row(n, Instant::now()),
         scene::Target::Sort => app.files_sort_next(),
         scene::Target::Swatch(strip, i) => app.picker_click(strip, i),
-        scene::Target::Act(k) => app.act_step(k),
+        scene::Target::Act(k) => app.shown_step(k),
     }
 }
 
@@ -1156,9 +1157,9 @@ fn main() {
             app.follow_motion(Instant::now(), f.open.length(), f.close.length());
             dirty |= app.motion.is_some() || shown_film.is_some();
         }
-        // the layout in pixels: home's row lit at the empty line, an app's details beside the list
+        // what the words name now, and the layout in pixels: an app's details beside the list
         let was = (app.in_list, app.apps.pane, app.apps.pending.is_some());
-        app.rest_light();
+        app.say_hint();
         app.apps_follow();
         // what the file lit shows, for its details beside the list: asked for here, drawn when it comes
         app.files_follow();
@@ -1454,7 +1455,7 @@ fn main() {
                     // the grid is the dialog's own; the terminal is handed its cells
                     spark_dialog::terminal::blit(&b, f.buffer_mut());
                     // the opening alone has no cursor: nothing is there to type into yet (#142)
-                    if !drawn.alone && !app.list_keys && app.chip_focus.is_none() {
+                    if !drawn.alone && app.line_focus() {
                         f.set_cursor_position(drawn.cursor);
                     }
                 });
@@ -2016,7 +2017,9 @@ fn main() {
                         let target = shown.as_ref().and_then(|sc| sc.hit(at_px.0, at_px.1)).cloned();
                         let on_pad = keypad_press(&mut app, target.as_ref(), shown.is_some(), std::mem::take(&mut finger));
                         // a click raises the dialog over a video's player: it stops, unless the click is the key that pauses it (#125)
-                        if !matches!(target, Some(scene::Target::Key(_))) && !drawn.keys.iter().any(|(a, b, y, _)| row == *y && col >= *a && col < *b) {
+                        if !matches!(target, Some(scene::Target::Key(_) | scene::Target::Shown(_)))
+                            && !drawn.keys.iter().any(|(a, b, y, _)| row == *y && col >= *a && col < *b)
+                        {
                             app.stop_video();
                         }
                         // a press on a screen of the map is the map's, not the list's: let go where it began it chooses the
@@ -2148,10 +2151,7 @@ fn main() {
                                     point(&window, &mut out, pointer);
                                 }
                                 let off = (p.off0 - dy).clamp(0.0, p.most);
-                                if let Some(sc) = scrolls.iter_mut().find(|sc| sc.key == p.key).filter(|sc| sc.off != off) {
-                                    sc.off = off;
-                                    dirty = true;
-                                }
+                                dirty |= scene::scroll_to(&mut scrolls, &p.key, off);
                             }
                         } else if let (Some((c0, r0)), Some(cell)) = (drag, cell_size(&window)) {
                             let own = window.as_ref().map(|w| (at_px, drag_px, w.scale() as f64));
@@ -2195,10 +2195,20 @@ fn main() {
                     }
                     MouseEventKind::ScrollUp if app.view == View::Preview => app.preview_wheel(-1, m.modifiers.contains(KeyModifiers::CONTROL)),
                     MouseEventKind::ScrollDown if app.view == View::Preview => app.preview_wheel(1, m.modifiers.contains(KeyModifiers::CONTROL)),
-                    // the wheel moves the bar a row in a list, as the arrows do; three lines in text (the dialog design
-                    // notes). In the layout in pixels too: the list follows its lit row, and a drag scrolls it freely
-                    MouseEventKind::ScrollUp => app.wheel(-1),
-                    MouseEventKind::ScrollDown => app.wheel(1),
+                    // the wheel moves the bar a row in a list that holds the keys, as the arrows do; three lines in text
+                    // (the dialog design notes). In the layout in pixels a list the line has the keys over is scrolled
+                    // as a drag scrolls it, under the pointer
+                    MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
+                        let d = if m.kind == MouseEventKind::ScrollUp { -1 } else { 1 };
+                        match shown
+                            .as_ref()
+                            .filter(|_| app.wheel_scrolls())
+                            .and_then(|sc| sc.wheeled(at_px, d as f64 * 3.0 * app.line_px))
+                        {
+                            Some((key, off)) => dirty |= scene::scroll_to(&mut scrolls, &key, off),
+                            None => app.wheel(d),
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -2437,7 +2447,7 @@ mod tests {
         app.view = View::Section(0);
         let on = |app: &App, n: usize| pressed(app, &scene::Target::Pick(n));
         let two = on(&app, 1);
-        assert_eq!(two.as_deref(), Some("notes:note two"));
+        assert!(two.as_deref().is_some_and(|k| k.ends_with(" notes:note two")));
         app.providers[0].rows = rows(&["new", "one", "two"]);
         assert_ne!(on(&app, 1), two, "another row is there when the button is let go: the click is not its");
         assert_eq!(on(&app, 2), two);
