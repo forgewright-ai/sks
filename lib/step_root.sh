@@ -178,7 +178,7 @@ step_printing_pdf() {   # step_printing_pdf PM -- ghostscript, the one package C
     [ "$#" -eq 1 ] || { key bad-argument; exit 2; }
     case $1 in apt|pacman|xbps|dnf|zypper) ;; *) key bad-argument; exit 2 ;; esac
     installs "$1" ghostscript || exit 1
-    [ -x "$R/usr/bin/gs" ] || { key no-renderer; exit 1; }   # a manager may report success with the program missing
+    [ -f "$R/usr/bin/gs" ] && [ -x "$R/usr/bin/gs" ] || { key no-renderer; exit 1; }   # a manager may report success with the program missing
     key installed ghostscript; key keep
 }
 # --- network discovery (src/printers.sh discovery_step): avahi-daemon looks for printers and scanners on the network

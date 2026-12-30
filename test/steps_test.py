@@ -1205,6 +1205,46 @@ class PdfPrinting(PrintingCase):
                 self.assertTrue(self.h.failed("printing-pdf"))
                 self.assertEqual([r["row_kind"] for r in self.pdf_rows()], ["does"])
 
+    def test_a_folder_where_the_renderer_goes_is_no_renderer(self):
+        stub(self.h.bins, "pacman", '#!/bin/sh\necho "pacman $*" >> "$HOME/root.log"\nmkdir -p "$SPARK_SHELL_ROOT/usr/bin/gs"\n')
+        self.cups_answers()
+        code, out = self.repair()
+        self.assertTrue((self.native / "usr/bin/gs").is_dir())
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("gs was not found after the install: PDF printing is not set up", out)
+        self.assertNotIn("is installed", out)
+        self.assertTrue(self.h.failed("printing-pdf"))
+        self.assertEqual([r["row_kind"] for r in self.pdf_rows()], ["does"])
+
+    def test_a_folder_where_the_filter_was_is_refused_with_no_window(self):
+        self.cups_answers()
+        gstoraster = self.native / "usr/lib/cups/filter/gstoraster"
+
+        def folder():
+            gstoraster.unlink()
+            gstoraster.mkdir()
+        self.assertEqual(self.pressed("printers_setup_pdf", folder),
+                         {"status": "failed", "receipt": "PDF printing is not set up from here on this computer"})
+        self.assertFalse((self.h.root / "window").exists())
+        self.assertEqual(self.pdf_rows(), [])
+        self.untouched()
+
+    def test_a_link_to_the_filter_or_the_renderer_counts_as_it(self):
+        self.cups_answers()
+        gstoraster = self.native / "usr/lib/cups/filter/gstoraster"
+        gstoraster.rename(gstoraster.with_name("gstoraster-1"))
+        gstoraster.symlink_to("gstoraster-1")
+        stub(self.h.bins, "pacman", """#!/bin/sh
+echo "pacman $*" >> "$HOME/root.log"
+mkdir -p "$SPARK_SHELL_ROOT/usr/bin" && cd "$SPARK_SHELL_ROOT/usr/bin" && echo '#!/bin/sh' > gs-1 && chmod 755 gs-1 && ln -s gs-1 gs
+""")
+        self.assertEqual([r["row_kind"] for r in self.pdf_rows()], ["does"])
+        code, out = self.repair()
+        self.assertEqual(code, 0, out)
+        self.assertIn("ghostscript is installed", out)
+        self.assertTrue((self.native / "usr/bin/gs").is_symlink())
+        self.assertEqual(self.pdf_rows(), [])
+
     def test_the_pdf_step_is_a_person_s_alone_as_printing_s_is(self):
         self.cups_answers()
         with Provider(["sh", str(REPO / "spark-shell"), "provide", "printers"], self.h.env) as p:

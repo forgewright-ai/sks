@@ -290,8 +290,8 @@ printers_step() {   # the step "set up printing" in its terminal window, a perso
 # neither set up ever becomes the other, whatever changed since the page was drawn. A failed install is the window's to
 # say and the step stays; its mark (step.printing-pdf.failed) goes once nothing is missing
 printers_pdf_state() {   # -> step | admin | there | none
-    [ ! -x "$ROOT/usr/bin/gs" ] || { echo there; return 0; }
-    [ -x "$ROOT/usr/lib/cups/filter/gstoraster" ] || { echo none; return 0; }
+    [ ! -f "$ROOT/usr/bin/gs" ] || [ ! -x "$ROOT/usr/bin/gs" ] || { echo there; return 0; }
+    [ -f "$ROOT/usr/lib/cups/filter/gstoraster" ] && [ -x "$ROOT/usr/lib/cups/filter/gstoraster" ] || { echo none; return 0; }
     case " ${PKG_PRINTING:-} " in *' ghostscript '*) ;; *) echo none; return 0 ;; esac
     _pds=$(printers_step_state)
     case $_pds in step|admin) echo "$_pds" ;; *) echo none ;; esac
