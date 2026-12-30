@@ -330,7 +330,7 @@ system_details_page() {   # -> about's page, one page that scrolls: spark-shell 
         def row($id; $text): {id: $id, sign: "blank", text: $text, tool: null, more: [], columns: [], children: null, group: "spark-shell"};
         (map(select(.group == "spark-shell"))) as $own | (map(select(.group != "spark-shell"))) as $machine
         | $own
-          + [(row("system:project"; "project") | .columns = ["github.com/forgewright-ai/spark-shell"] | .tool = {name: "about_site", arguments: {}, said: "open"}),
+          + [(row("system:project"; "project") | .columns = ["github.com/forgewright-ai/sks"] | .tool = {name: "about_site", arguments: {}, said: "open"}),
              (row("system:license"; "license") | .columns = ["AGPL-3.0-only"] | .page = ("spark-shell://system/page/" + ("system:license" | b64))),
              (row("system:credits"; "credits") | .columns = [$credits] | .page = ("spark-shell://system/page/" + ("system:credits" | b64)))]
           + $machine

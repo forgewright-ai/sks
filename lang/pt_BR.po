@@ -2517,8 +2517,8 @@ msgstr "nomeia uma PICTURE que seu WALLPAPER não usa"
 msgid "spark-shell theme install NAME saves one, the look as it was."
 msgstr "spark-shell theme install NAME guarda um, sem mudar a aparência."
 
-msgid "spark is not installed, so there is no chat (github.com/forgewright-ai/spark)"
-msgstr "o spark não está instalado, então não há chat (github.com/forgewright-ai/spark)"
+msgid "spark is not installed, so there is no chat (github.com/forgewright-ai/sk)"
+msgstr "o spark não está instalado, então não há chat (github.com/forgewright-ai/sk)"
 
 msgid "the AI is off on this account (settings, accounts): no chat"
 msgstr "a IA está desativada nesta conta (configurações, contas): sem chat"

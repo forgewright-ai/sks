@@ -283,7 +283,7 @@ pub fn about_cut(w: f64, h: f64) -> Vec<String> {
     let about = serde_json::json!({"title": "about", "state": "", "rows": [
         row("system:version", "version", &tr("no version given")), row("system:folder", "install folder", "/var/tmp/u41pics4/repo"),
         {"id": "system:project", "sign": "blank", "text": tr("project"), "tool": {"name": "about_site", "arguments": {}, "said": "open"}, "more": [],
-         "columns": ["github.com/forgewright-ai/spark-shell"], "children": null, "group": "spark-shell", "row_kind": "does"},
+         "columns": ["github.com/forgewright-ai/sks"], "children": null, "group": "spark-shell", "row_kind": "does"},
         {"id": "system:license", "sign": "blank", "text": tr("license"), "tool": null, "more": [], "columns": ["mit"], "children": null, "group": "spark-shell",
          "page": "spark-shell://system/page/x", "row_kind": "goes"},
         row("system:cpu", "processor", "Linux")]});
@@ -300,7 +300,7 @@ pub fn about_cut(w: f64, h: f64) -> Vec<String> {
         let drawn = words(&s);
         cut.extend(drawn.iter().map(|d| d.0.clone()).filter(|t| t.contains('\u{2026}')));
         // the address whole somewhere on each line it takes: every piece of it must stand inside the window
-        let url = "github.com/forgewright-ai/spark-shell";
+        let url = "github.com/forgewright-ai/sks";
         let pieces: Vec<_> = drawn.iter().filter(|d| !d.0.trim().is_empty() && url.contains(d.0.trim())).collect();
         // each place it stands (its column: the page's value, the pane's) says it whole, over the lines it takes
         for start in pieces.iter().filter(|d| d.0.trim().starts_with("github")) {

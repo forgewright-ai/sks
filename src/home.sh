@@ -45,7 +45,7 @@ panel_paint() {   # the panel's window takes the palette and the surface the set
 }
 panel_pulse_kill() { [ -f "$TMP/pulse.pid" ] && kill "$(cat "$TMP/pulse.pid")" 2>/dev/null; rm -f "$TMP/pulse.pid"; :; }   # a march left by a list that fzf stopped reading
 panel_chat_why() {   # -> why there is no chat here, or nothing
-    [ -n "$(spark_bin)" ] || { echo "$(tl 'spark is not installed, so there is no chat (github.com/forgewright-ai/spark)')"; return 0; }
+    [ -n "$(spark_bin)" ] || { echo "$(tl 'spark is not installed, so there is no chat (github.com/forgewright-ai/sk)')"; return 0; }
     [ "$(accounts_ai)" != off ] || echo "$(tl 'the AI is off on this account (settings, accounts): no chat')"
 }
 panel_chat() {   # spark chat takes this window; without spark, one line that waits to be read
@@ -229,7 +229,7 @@ panel_about() {   # panel_about WIDTH -> the splash: the logo, the version, the 
             *) printf '%s\n' "$_l" | wrap_text "$1" ;;
         esac
     done
-    echo; printf '%s%s %s%s %sgithub.com/forgewright-ai/spark-shell%s\n' "$PANEL_DIM" 'AGPL-3.0-only' "$PANEL_SEP" "$PANEL_UNMARK" "$PANEL_MARK" "$PANEL_UNMARK"
+    echo; printf '%s%s %s%s %sgithub.com/forgewright-ai/sks%s\n' "$PANEL_DIM" 'AGPL-3.0-only' "$PANEL_SEP" "$PANEL_UNMARK" "$PANEL_MARK" "$PANEL_UNMARK"
 }
 
 # --- the verb and the click

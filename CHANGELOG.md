@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Messages, About and the README show the current addresses:
+  github.com/forgewright-ai/sks for this project and
+  github.com/forgewright-ai/sk for spark, the local AI.
+
 ## v0.247
 
 - Changing the workspace count waits for the bar to restart. If the bar
