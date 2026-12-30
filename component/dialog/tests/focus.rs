@@ -7,7 +7,8 @@ use spark_dialog::app::{App, Config, Helper, HintKey, Item, Mode, Provider, Talk
 use spark_dialog::draw::Step;
 use spark_dialog::model;
 use spark_dialog::scene::{self, Scene};
-use std::time::Instant;
+use std::sync::mpsc::Receiver;
+use std::time::{Duration, Instant};
 
 const GALLERY: &str = include_str!("look_opens_on/gallery.json");
 
@@ -755,6 +756,153 @@ fn enter_only_goes_to_the_list_where_the_hint_said_so() {
         press(&mut a, KeyCode::Enter);
         assert_eq!(a.view, View::Folder(0, "spark-shell://notes/rows/a".into()), "{what}");
     }
+}
+
+/// A way to the list, by its name.
+type Way = (&'static str, fn(&mut App));
+
+/// A page of settings, an amount and a pick, by a provider whose calls are heard.
+fn settings(muted: bool) -> (App, Receiver<serde_json::Value>) {
+    let row = |id: &str, row_kind: &str, kind: &str| {
+        let values = ["10", "20", "30"].map(|v| json!({"shown": v, "sent": v}));
+        json!({"id": id, "text": id, "muted": muted, "row_kind": row_kind, "step": {"kind": kind, "values": values, "at": 1, "set": {"name": "sound_set", "arguments": {"id": id}}, "key": "value", "words": ["less", "more"]}})
+    };
+    let page = json!({"title": "sound", "rows": [row("other", "amount", "amount"), row("volume", "amount", "amount"), row("device", "choice", "pick")]});
+    let mut p = provider("sound", &page);
+    p.tools = model::tools(&json!({"tools": [{"name": "sound_set", "inputSchema": {"type": "object"}, "annotations": {"destructiveHint": false}}]}));
+    let mut a = window(View::Section(0), vec![p]);
+    let (heard, calls) = std::sync::mpsc::channel();
+    let (tx, _) = std::sync::mpsc::sync_channel(8);
+    let script: Script = Box::new(move |v, _| {
+        if v["method"] == "tools/call" {
+            let _ = heard.send(v.clone());
+        }
+    });
+    a.servers.push(stub(0, "sound", script, tx));
+    (a, calls)
+}
+
+#[test]
+fn a_setting_found_takes_the_focus_by_enter_down_and_the_hint_and_keeps_the_words() {
+    let click = |a: &mut App| {
+        let action = a.key_places(1).unwrap().enter.actions[0];
+        a.hint_key(action);
+    };
+    let ways: [Way; 3] = [
+        ("Enter", |a| press(a, KeyCode::Enter)),
+        ("Down", |a| press(a, KeyCode::Down)),
+        ("the hint", click),
+    ];
+    for (name, muted) in [("volume", false), ("volume", true), ("device", false), ("device", true)] {
+        for (way, go) in ways {
+            let what = format!("{way} on {name}, muted {muted}");
+            let (mut a, calls) = settings(muted);
+            type_words(&mut a, name);
+            a.left();
+            a.left();
+            assert_eq!((focus(&mut a), a.key_places(1).unwrap().enter.word.as_str()), (Focus::Search, "list"), "{what}");
+            go(&mut a);
+            assert_eq!(focus(&mut a), row(name), "{what}");
+            assert_eq!((a.input.as_str(), a.cursor), (name, name.len() - 2), "{what}: the words and the cursor stay");
+            press(&mut a, KeyCode::Up);
+            assert_eq!(
+                (focus(&mut a), a.input.as_str(), a.cursor),
+                (Focus::Search, name, name.len() - 2),
+                "{what}, then Up"
+            );
+            assert!(calls.recv_timeout(Duration::from_millis(60)).is_err(), "{what}: nothing is set");
+        }
+    }
+}
+
+#[test]
+fn the_next_enter_on_a_setting_found_opens_a_picks_names_and_sets_nothing() {
+    for (name, muted, opens) in [
+        ("volume", false, false),
+        ("volume", true, false),
+        ("device", false, true),
+        ("device", true, false),
+    ] {
+        let (mut a, calls) = settings(muted);
+        type_words(&mut a, name);
+        focus(&mut a);
+        press(&mut a, KeyCode::Enter);
+        focus(&mut a);
+        assert_eq!(
+            a.key_places(1).unwrap().enter.word == "open",
+            opens,
+            "{name}, muted {muted}: the key row says it"
+        );
+        press(&mut a, KeyCode::Enter);
+        assert_eq!(matches!(a.view, View::Folder(..)), opens, "{name}, muted {muted}");
+        if !opens {
+            assert_eq!(focus(&mut a), row(name), "{name}, muted {muted}");
+        }
+        assert!(calls.recv_timeout(Duration::from_millis(60)).is_err(), "{name}, muted {muted}: nothing is set");
+    }
+    let (mut a, calls) = settings(false);
+    type_words(&mut a, "volume");
+    press(&mut a, KeyCode::Down);
+    press(&mut a, KeyCode::Right);
+    assert!(calls.recv_timeout(Duration::from_secs(2)).is_ok(), "a call made is heard");
+}
+
+#[test]
+fn a_muted_row_found_does_what_the_hint_says() {
+    let switch = |id: &str| json!({"id": id, "text": "night light", "muted": true, "row_kind": "switch", "switch": {"on": false, "turn_on": {"name": "light_on"}, "turn_off": {"name": "light_off"}}});
+    for (rows, list) in [(json!([switch("a")]), false), (json!([switch("a"), switch("b")]), true)] {
+        let mut a = window(View::Section(0), vec![provider("light", &json!({"title": "light", "rows": rows}))]);
+        type_words(&mut a, "night");
+        focus(&mut a);
+        let enter = a.key_places(1).unwrap().enter;
+        assert_eq!((enter.word == "list", enter.live), (list, list), "{enter:?}");
+        press(&mut a, KeyCode::Enter);
+        assert_eq!((focus(&mut a) == row("night light"), a.input.as_str()), (list, "night"));
+        assert_eq!((a.reply.clone(), a.under_way()), (None, false), "nothing turns");
+    }
+}
+
+/// Every row of every recorded page by its own words, as it is and muted: where the key row says Enter goes to the list,
+/// the focus moves and nothing else does.
+#[test]
+fn enter_moves_the_focus_alone_wherever_the_hint_says_list() {
+    let mut said = 0;
+    for (label, rows) in page_fixtures() {
+        for muted in [false, true] {
+            let mut page = page_app(&label, &rows, 600.0, 834.0);
+            page.providers[0].rows.rows.iter_mut().for_each(|r| r.muted |= muted);
+            let mut words: Vec<String> = page.providers[0].rows.rows.iter().map(|r| r.text.to_lowercase()).collect();
+            words.extend([String::new(), " ".into()]);
+            for words in words {
+                let mut a = page_app(&label, &rows, 600.0, 834.0);
+                a.providers[0].rows = page.providers[0].rows.clone();
+                type_words(&mut a, &words);
+                a.left();
+                a.say_hint();
+                if !a.line_focus() || a.key_places(1).is_none_or(|p| p.enter.word != "list") {
+                    continue;
+                }
+                said += 1;
+                let what = format!("{label}, {words:?}, muted {muted}");
+                let state = |a: &App| {
+                    (
+                        a.view.clone(),
+                        a.mode.clone(),
+                        a.input.clone(),
+                        a.cursor,
+                        a.reply.clone(),
+                        a.jobs.len(),
+                        a.under_way(),
+                    )
+                };
+                let was = state(&a);
+                press(&mut a, KeyCode::Enter);
+                assert!(a.list_focus(), "{what}: the list has the keys");
+                assert_eq!(state(&a), was, "{what}");
+            }
+        }
+    }
+    assert!(said > 200, "{said} times");
 }
 
 #[test]

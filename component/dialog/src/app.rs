@@ -4865,7 +4865,7 @@ impl App {
     /// The result the words typed name now, by what it is; none where they name none, or two rows of one name, or the
     /// list holds the keys.
     fn hinted_now(&self) -> Option<String> {
-        let line = self.in_list && !self.list_focus() && !self.input.is_empty() && !self.names_two();
+        let line = self.in_list && !self.list_focus() && !self.input.is_empty() && !self.enter_goes_to_list();
         line.then(|| self.pick_key(self.sel)).flatten()
     }
 
@@ -5664,31 +5664,25 @@ impl App {
     /// "timer LENGTH WORDS" typed over the calendar and Enter: the clock section's new timer runs with the words after
     /// "timer" as its length and words (#a5-timer). Anything else typed there is left to the calendar as before.
     fn calendar_timer(&mut self) -> bool {
+        let Some((p, call, text)) = self.new_timer() else { return false };
+        self.set_input(String::new());
+        self.pick_step(p, call, &text);
+        true
+    }
+
+    /// The step of the timer typed, with its provider and its row's words.
+    fn new_timer(&self) -> Option<(usize, Call, String)> {
         if self.mode != Mode::Normal || !self.is_calendar() {
-            return false;
+            return None;
         }
-        let typed = self.query().trim().to_string();
-        let Some(rest) = typed.strip_prefix("timer ").map(str::trim).filter(|r| !r.is_empty()) else {
-            return false;
-        };
-        let Some(p) = self.providers.iter().position(|q| q.label == "clock") else {
-            return false;
-        };
-        let Some(row) = self.providers[p]
-            .rows
-            .rows
-            .iter()
-            .find(|r| r.tool.as_ref().is_some_and(|t| t.name == "timer_start"))
-            .cloned()
-        else {
-            return false;
-        };
-        let Some(mut call) = row.tool.clone() else { return false };
+        let rest = self.query().trim().strip_prefix("timer ").map(str::trim).filter(|r| !r.is_empty())?;
+        let p = self.providers.iter().position(|q| q.label == "clock")?;
+        let starts = |r: &&model::Row| r.tool.as_ref().is_some_and(|t| t.name == "timer_start");
+        let row = self.providers[p].rows.rows.iter().find(starts)?;
+        let mut call = row.tool.clone()?;
         call.ask.clear();
         call.arguments.insert("length".to_string(), Value::String(rest.to_string()));
-        self.set_input(String::new());
-        self.pick_step(p, call, &row.text);
-        true
+        Some((p, call, row.text.clone()))
     }
 
     /// The keys that act on the lit row, or the folder on screen: each one says why where it cannot.
@@ -6950,37 +6944,55 @@ impl App {
         }
     }
 
-    /// Enter with the keys at the line, before anything runs -> whether that was all of it. With nothing typed it goes
-    /// to the list, as Down does. With words, the result they name runs at once, but only the one the person knows:
-    /// where a later answer put another in its place, that one takes the light; where it is gone, Enter says so.
+    /// Enter at the line with words typed, before anything runs -> whether that was all of it. The result they name runs
+    /// at once, but only the one the person knows: where a later answer put another in its place, that one takes the
+    /// light; where it is gone, Enter says so.
     fn enter_at_the_line(&mut self) -> bool {
-        let nothing = || spark_theme::lang::tr("nothing is lit: an arrow or a click lights a row");
-        let form = (self.view == View::Apps && self.apps.form()) || (self.files_page_open() && self.files.form());
-        if form {
+        if self.form_at_the_line() {
             return false;
-        }
-        if self.input.trim().is_empty() {
-            if !self.enter_list() {
-                self.refuse(&nothing());
-            }
-            return true;
-        }
-        if self.in_list && self.names_two() {
-            return self.enter_list();
         }
         let now = self.hinted_now();
         if now == self.hinted {
             return false;
         }
         self.hinted = None;
-        if now.is_none() {
-            self.refuse(&nothing());
-            return true;
+        if now.is_none() || !self.enter_list() {
+            self.nothing_lit();
         }
-        self.enter_list()
+        true
+    }
+
+    /// A form of the apps or of files takes the line: Enter saves it.
+    fn form_at_the_line(&self) -> bool {
+        (self.view == View::Apps && self.apps.form()) || (self.files_page_open() && self.files.form())
+    }
+
+    /// Whether Enter at the line only moves the keys to the list, the words and their cursor kept, as Down does: with
+    /// nothing typed, on a value found, muted or not, and on one of two rows of a name. What the key row says of Enter.
+    fn enter_goes_to_list(&self) -> bool {
+        let line = self.mode == Mode::Normal && self.chip_focus.is_none() && !self.list_focus() && !self.staged_now();
+        if !line || self.preview_key() || self.form_at_the_line() || self.new_timer().is_some() {
+            return false;
+        }
+        self.input.trim().is_empty() || (self.in_list && (self.names_two() || self.lit_value()))
+    }
+
+    /// Whether the row the words name or the light is on sets a value of its own, which Enter does not change.
+    fn lit_value(&self) -> bool {
+        self.lit_row().is_some_and(|(_, r)| r.step.is_some() && r.switch.is_none() && !r.quiet)
+    }
+
+    fn nothing_lit(&mut self) {
+        self.refuse(&spark_theme::lang::tr("nothing is lit: an arrow or a click lights a row"));
     }
 
     fn enter_now(&mut self) {
+        if self.enter_goes_to_list() {
+            if !self.enter_list() {
+                self.nothing_lit();
+            }
+            return;
+        }
         // a muted setting: Enter neither turns it nor opens its list, words typed or none
         if self.mode == Mode::Normal && self.lit_muted() {
             return;
@@ -7293,11 +7305,11 @@ impl App {
         if let Some((p, uri)) = self.map_opens(&item) {
             return self.open_children(p, &uri);
         }
-        // a switch flips and a value kept is set, found by words or not; a value row found by words stays lit
+        // a switch flips and a value kept is set, found by words or not; an amount found by words stays lit
         if self.flip_or_keep(&item) {
             return self.follow_lit();
         }
-        if !words.is_empty() && self.row_ref(&item).is_some_and(|r| r.step.is_some()) {
+        if !words.is_empty() && self.row_ref(&item).is_some_and(|r| r.step.as_ref().is_some_and(|st| !st.names())) {
             self.list_keys = true;
             self.keep_lit = self.row_ref(&item).map(|r| r.id.clone());
             return self.follow_lit();
@@ -9898,8 +9910,8 @@ impl App {
             if row.switch.is_some() || row.quiet || row.back {
                 return false;
             }
-            // a value row found by words stays lit (enter_now), its names opened only from the list
-            let names = row.step.as_ref().is_some_and(model::Step::names) && self.input.trim().is_empty();
+            // the names of a value found by words open from the list, never from the line (enter_goes_to_list)
+            let names = row.step.as_ref().is_some_and(model::Step::names) && (self.input.trim().is_empty() || self.list_focus());
             if names || row.children.is_some() {
                 return true;
             }
@@ -10713,8 +10725,7 @@ impl App {
             live: true,
             ..Default::default()
         };
-        let form = (self.view == View::Apps && self.apps.form()) || (self.files_page_open() && self.files.form());
-        if form {
+        if self.form_at_the_line() {
             return;
         }
         if self.input.trim().is_empty() {
@@ -10729,7 +10740,7 @@ impl App {
         places.third = list(&[HintKey::Down]);
         places.actions.key.clear();
         let Some(it) = hinted else { return };
-        if self.names_two() || (self.row_ref(it).is_some_and(|r| r.step.is_some()) && !places.enter.live) {
+        if self.enter_goes_to_list() {
             // a value found, or one of two rows of a name: Enter only goes to it, as Down does
             places.enter = std::mem::take(&mut places.third);
             places.enter.key = self.cfg.keys.labels(&[HintKey::Enter, HintKey::Down]);
