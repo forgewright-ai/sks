@@ -516,7 +516,7 @@ layout_play() {   # layout_play FILE -> the lines sent to sway
 layout_make() {   # layout_make NEED -> the layout laid out
     command -v jq >/dev/null 2>&1 || refuse "$(tl 'jq is not installed (spark-shell on)')"
     spark=$(spark_bin)
-    [ -n "$spark" ] || refuse "spark is not installed -- spark picks the apps for a layout (github.com/forgewright-ai/spark)"
+    [ -n "$spark" ] || refuse "spark is not installed -- spark picks the apps for a layout (github.com/forgewright-ai/sk)"
     layout_apps "$1" > "$TMP/apps"
     [ -s "$TMP/apps" ] || refuse "$(tl 'no apps found on this machine (no desktop entries, no chosen packages)')"
     [ "$LAYOUT_ON" = terminal ] || layout_screens

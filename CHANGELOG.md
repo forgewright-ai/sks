@@ -4,6 +4,9 @@
 
 - The app list is no longer built again each time a file changes in the
   current folder, on a system with no applications folder.
+- Messages, About and the README show the current addresses:
+  github.com/forgewright-ai/sks for this project and
+  github.com/forgewright-ai/sk for spark, the local AI.
 
 ## v0.249
 
