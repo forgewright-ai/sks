@@ -4,7 +4,9 @@
 #
 #   sh test/prove.sh           the gate, the suite as you and as CI's root, the desktop's proofs
 #   sh test/prove.sh --quick   the gate and the suite as you
-#   sh test/prove.sh --list    the steps, one a line; nothing runs
+#   sh test/prove.sh --box     the 12 checks GitHub's full test does not run in full (BOX_CHECKS), and no other: with
+#                              its pass on the same commit they are the whole proof. One this machine cannot run fails
+#   sh test/prove.sh --list    the steps, one a line; nothing runs (after --quick or --box, that run's)
 #
 # A run is fenced before its first step:
 #   - each step has a home, a runtime and a temp folder of its own under PROVE_DIR (/var/tmp/spark-shell-prove);
@@ -29,16 +31,34 @@ out=${PROVE_DIR:-/var/tmp/spark-shell-prove}
 known=${PROVE_KNOWN:-${XDG_CONFIG_HOME:-$HOME/.config}/spark-shell/prove-known}
 cargo_home=${CARGO_HOME:-$HOME/.cargo}; rustup_home=${RUSTUP_HOME:-$HOME/.rustup}
 terms=${SPARK_PRIVACY_TERMS:-${XDG_CONFIG_HOME:-$HOME/.config}/spark/privacy-terms}   # your own word list: the gate reads it from your home, and a step has none
-quick=''; list=''
-case ${1:-} in
-    '') ;;
-    --quick) quick=1 ;;
-    --list) list=1 ;;
-    *) echo "usage: sh test/prove.sh [--quick | --list]" >&2; exit 2 ;;
-esac
+quick=''; box=''; list=''
+for a in "$@"; do
+    case $a in
+        --quick) quick=1 ;;
+        --box) box=1 ;;
+        --list) list=1 ;;
+        *) echo "usage: sh test/prove.sh [--quick | --box] [--list]" >&2; exit 2 ;;
+    esac
+done
 
 PROOFS='layout window desktop winpad band voice bar clipboard lock s1 timer login login-screen hold quit launch preview memory journeys old-server notify-update'   # the desktop job's, in its order; the journeys (test/journeys.py) in a bwrap of their own
+# what a full CI run leaves out, one a line, from the logs of v0.249 on both. The seven from 'suite:' to 'case: icons'
+# lack only a program there (rsvg-convert, numpy or mpv): a CI row that installs the three can take them. The rest
+# need a real sound server, the kernel's firewall, an old release's files or the translations' word file
+BOX_CHECKS="native audio
+native firewall
+proof old-server
+proof notify-update
+suite: provide files: text named as a film or a sound
+suite: theme wallpaper skyline under nord: the drawing drawn again in nord
+suite: every bundled theme is three pictures
+suite: a turned screen beside a theme's picture with no portrait
+suite: provide theme: the wallpaper list's pictures are made at 960 wide
+case: maps display_test Display.test_the_maps_pictures_are_made_apart_and_kept
+case: icons apps_test DesktopEntries.test_icons_are_drawn_at_the_size_asked_into_the_state_cache_and_nothing_else_is_read
+case: words package_step_test Words.test_the_catalogs_hold_the_writer_s_words"
 steps() {
+    [ -z "$box" ] || { printf '%s\n' "$BOX_CHECKS" 'nothing left running' "the system's files as they were"; return; }
     printf '%s\n' gate 'suite'
     [ -n "$quick" ] || { printf '%s\n' 'suite as root' 'native audio' 'native network' 'native VPN' 'native firewall'; for p in $PROOFS; do printf 'proof %s\n' "$p"; done; }
     printf '%s\n' 'nothing left running' "the system's files as they were"
@@ -99,8 +119,8 @@ suite_said() {   # suite_said LOG -- the suite's failures, each known here; fals
     [ -z "$new" ] || { echo "the suite failed, and not as this machine always does ($known):"; printf '%s\n' "$new"; return 1; }
     grep -q '^shell_test: [0-9]* ok' "$1" || { echo "the suite did not reach its end"; return 1; }
 }
-suite_user() {
-    apart "$out/suite" timeout 2400 sh test/shell_test.sh --parallel > "$out/suite.log" 2>&1 || :
+suite_user() {   # suite_user [PART...] -- the parts named, else all
+    apart "$out/suite" timeout 2400 sh test/shell_test.sh --parallel "$@" > "$out/suite.log" 2>&1 || :
     tail -1 "$out/suite.log"; suite_said "$out/suite.log"
 }
 suite_root() {   # a user space where you are root over your own files and your sub ids, a first process that reaps nothing
@@ -109,6 +129,18 @@ suite_root() {   # a user space where you are root over your own files and your 
         exec python3 -I -c "import os, sys, time
 while not os.path.exists(sys.argv[1]): time.sleep(0.5)" "$0/suite-root.done"' "$out" || :
     tail -1 "$out/suite-root.log"; suite_said "$out/suite-root.log"
+}
+suite_box() {   # the suite's parts that hold BOX_CHECKS' lines, and each line said ok
+    suite_user providers theme art || return 1
+    printf '%s\n' "$BOX_CHECKS" | sed -n 's/^suite: //p' | while IFS= read -r l; do
+        grep -qF "  ok   $l" "$out/suite.log" || { echo "the suite did not say ok: $l"; exit 1; }
+    done || return 1
+    # with no numpy the pictures' line is said too, for less
+    ! grep -F 'not judged' "$out/suite.log"
+}
+case_box() {   # case_box FILE CASE -- one case of a python test, run and not skipped
+    said=$(apart "$out/case-$1" timeout 300 python3 -I "$REPO/test/$1.py" -v "$2" 2>&1) || { printf '%s\n' "$said"; return 1; }
+    printf '%s\n' "$said"; printf '%s\n' "$said" | grep -qx OK
 }
 proof() {   # proof NAME -- one of the desktop job's proofs, on a headless sway of its own
     d=$out/proof-$1; pad=$REPO/component/target/release/spark-winpad; bar=$REPO/component/target/release/spark-bar
@@ -161,15 +193,36 @@ left() {   # no process of the run is left. Every step ran with its home under t
     [ -z "$l" ] || { echo "left running:"; printf '%s' "$l"; return 1; }
 }
 
-before=$(measured)
-step gate fenced "$out/gate" sh test/gate.sh --quick
-step suite suite_user
-if [ -z "$quick" ]; then
-    if unshare --user --map-root-user --map-auto true 2>/dev/null; then step 'suite as root' suite_root
-    else echo "skip  suite as root (unshare cannot map your ids here: CI's rows run it)"; fi
+skip() { if [ -n "$box" ]; then printf 'FAIL  %s\n' "$1"; exit 1; else printf 'skip  %s\n' "$1"; fi; }   # nobody else runs --box's checks
+native_audio() {
     if command -v pipewire >/dev/null 2>&1 && command -v wireplumber >/dev/null 2>&1 && wireplumber --version | grep -q '0\.5\.'; then
         step 'native audio' apart "$out/audio" timeout 90 python3 -I test/audio_native_proof.py
-    else echo 'skip  native audio (requires PipeWire and WirePlumber 0.5)'; fi
+    else skip 'native audio (requires PipeWire and WirePlumber 0.5)'; fi
+}
+native_firewall() {
+    if command -v nft >/dev/null 2>&1 && command -v ip >/dev/null 2>&1 && command -v bwrap >/dev/null 2>&1 && python3 -I -c 'import ctypes; ctypes.CDLL("libnftnl.so.11"); ctypes.CDLL("libmnl.so.0")' >/dev/null 2>&1; then
+        step 'native firewall' apart "$out/firewall" timeout 180 python3 -I test/firewall_native_proof.py
+    else skip 'native firewall (requires nftables, libnftnl, libmnl, iproute2 and bwrap)'; fi
+}
+before=$(measured)
+if [ -n "$box" ]; then
+    native_audio
+    native_firewall
+    for p in old-server notify-update; do step "proof $p" proof "$p"; done
+    step 'suite: its five lines' suite_box
+    while read -r kind name file case; do
+        [ "$kind" != case: ] || step "case: $name" case_box "$file" "$case"
+    done <<EOF
+$BOX_CHECKS
+EOF
+else
+    step gate fenced "$out/gate" sh test/gate.sh --quick
+    step suite suite_user
+fi
+if [ -z "$quick$box" ]; then
+    if unshare --user --map-root-user --map-auto true 2>/dev/null; then step 'suite as root' suite_root
+    else echo "skip  suite as root (unshare cannot map your ids here: CI's rows run it)"; fi
+    native_audio
     if command -v NetworkManager >/dev/null 2>&1 && command -v nmcli >/dev/null 2>&1 && command -v bwrap >/dev/null 2>&1 && command -v dnsmasq >/dev/null 2>&1; then
         step 'native network' apart "$out/network" timeout 150 python3 -I test/network_native_proof.py
     else echo 'skip  native network (requires NetworkManager, bwrap and dnsmasq for the isolated DHCPv6 server)'; fi
@@ -184,9 +237,7 @@ if [ -z "$quick" ]; then
             step 'native VPN traffic' apart "$out/vpn-tunnel" timeout 180 python3 -I test/vpn_tunnel_proof.py
         else echo 'skip  native VPN traffic (requires WireGuard, OpenVPN, its installed NetworkManager plugin, OpenSSL and iproute2)'; fi
     else echo 'skip  native VPN (requires NetworkManager and bwrap)'; fi
-    if command -v nft >/dev/null 2>&1 && command -v ip >/dev/null 2>&1 && command -v bwrap >/dev/null 2>&1 && python3 -I -c 'import ctypes; ctypes.CDLL("libnftnl.so.11"); ctypes.CDLL("libmnl.so.0")' >/dev/null 2>&1; then
-        step 'native firewall' apart "$out/firewall" timeout 180 python3 -I test/firewall_native_proof.py
-    else echo 'skip  native firewall (requires nftables, libnftnl, libmnl, iproute2 and bwrap)'; fi
+    native_firewall
     if command -v sway >/dev/null 2>&1 && command -v cargo >/dev/null 2>&1; then
         step "the builds the proofs run" builds
         for p in $PROOFS; do

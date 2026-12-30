@@ -8,7 +8,8 @@
 # failure is named, with its log's end and its whole log kept in $TMPDIR,
 # and the gate stops.
 #   sh test/gate.sh           everything
-#   sh test/gate.sh --quick   all but the two suites (the pre-push hook)
+#   sh test/gate.sh --quick   all but the two suites (test/prove.sh)
+#   sh test/gate.sh --push    ci.yml's lint job alone, about a minute (the pre-push hook): the rest is GitHub's, once
 #   sh test/gate.sh --list    the checks, one a line; nothing runs
 #   sh test/gate.sh --rust    the Rust alone, in minutes: fmt and clippy of every crate CI lints, each in its own folder
 #                             so rustup takes its pinned toolchain, and the tests the gate runs; nothing that
@@ -20,13 +21,14 @@
 set -eu
 cd "$(dirname "$0")/.."
 ci=.github/workflows/ci.yml
-quick=''; list=''; rust_only=''
+quick=''; push=''; list=''; rust_only=''
 case ${1:-} in
     '') ;;
     --quick) quick=1 ;;
+    --push) push=1; quick=1 ;;
     --list) list=1 ;;
     --rust) rust_only=1 ;;
-    *) echo "usage: sh test/gate.sh [--quick | --list | --rust]" >&2; exit 2 ;;
+    *) echo "usage: sh test/gate.sh [--quick | --push | --list | --rust]" >&2; exit 2 ;;
 esac
 logs=$(mktemp -d "${TMPDIR:-/tmp}/gate.XXXXXX")
 trap 'rm -rf "$logs"' EXIT INT TERM
@@ -39,7 +41,12 @@ PATH=$logs/no-root:$PATH; export PATH
 
 # the python3 tests ci.yml runs, each as written there (-I kept); dialog_pty
 # takes the release build as its argument
-py_tests() { grep -oE 'python3( -I)? test/[A-Za-z0-9_]+\.py' "$ci" | awk '!seen[$0]++'; }
+py_tests() { ci_text | grep -oE 'python3( -I)? test/[A-Za-z0-9_]+\.py' | awk '!seen[$0]++'; }
+# with --push the lint job's alone, but the one that reads an old release's files, which a checkout that pushes never holds
+ci_text() {
+    if [ -z "$push" ]; then cat "$ci"
+    else awk '/^  lint:/ { on = 1; next } on && /^  [a-z][a-z0-9-]*:$/ { exit } on && !/update_helpers_test/' "$ci"; fi
+}
 
 # the MB available, or nothing where no meminfo says it (macOS): there the Rust steps always run
 avail_mb() { [ -r "${GATE_PROC:-/proc}/meminfo" ] && awk '$1 == "MemAvailable:" {print int($2 / 1024); exit}' "${GATE_PROC:-/proc}/meminfo"; }
@@ -145,7 +152,8 @@ _name=templates; step templates
 if command -v shellcheck >/dev/null 2>&1; then _name=shellcheck; step shellcheck_ci; else printf 'skip  shellcheck (not found here; CI runs it)\n'; fi
 
 # --- the Rust steps, with room for them; dialog_pty needs their release build
-if [ -n "$rust" ]; then
+if [ -n "$push" ]; then :
+elif [ -n "$rust" ]; then
 rust_pin
 # --- the shared theme
 _name='theme crate'; step sh -c 'cd component/theme && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked'
@@ -170,6 +178,7 @@ while IFS= read -r t; do
         *) step $t ;; esac
 done < "$logs/py"
 
+[ -z "$push" ] || { echo "gate: $n checks passed (the lint job's; GitHub runs the full test)"; exit 0; }
 [ -z "$quick" ] || { echo "gate: $n checks passed (the suites are not run with --quick)"; exit 0; }
 
 # --- the suite on this machine; Linux's is CI's, on real distros (#194)

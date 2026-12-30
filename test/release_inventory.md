@@ -13,11 +13,9 @@ can sign the first new release. Later releases follow the new ancestry.
 Use disposable test checkouts for the old fixtures. Before running the
 local proof, in a separate copy with no publishing credentials, run
 `python3 -I -B test/release_legacy.py --fixtures v0.179 v0.219.1 v0.235 v0.235.1 v0.235.2 v0.236.1 v0.246`.
-Set `SPARK_SHELL_FIXTURES` to the absolute path of this disposable checkout
-before pushing. Use a fresh detached checkout without remotes or shared
-objects, at the exact commit being pushed. The hook verifies the tree
-and seven signed fixtures before running the offline quick gate there.
-Never reuse a fixture checkout for release verification.
+Use a fresh detached checkout without remotes or shared objects, at the
+exact commit under test. A push needs no fixtures. Never reuse a fixture
+checkout for release verification.
 
 Use a separate directory for the staged files and evidence. The checker reads the six
 pinned Linux executables with readelf. It never runs them. The file with

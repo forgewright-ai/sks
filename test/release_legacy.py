@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 import re
 import subprocess
-import sys
 import tempfile
 from typing import NamedTuple
 
@@ -134,47 +133,6 @@ def fixtures(names):
             need(git("rev-parse", ref, repo=repo) == FIXTURES[name][0], "test fixture import changed")
 
 
-def check_push(fixture):
-    source = Path.cwd()
-    need(fixture.is_absolute(), "absolute fixture path required")
-    fixture = fixture.resolve(strict=True)
-    need(source != fixture and source not in fixture.parents and fixture not in source.parents,
-         "use an independent fixture checkout")
-    head, tree = git("rev-parse", "HEAD", "HEAD^{tree}", repo=source).splitlines()
-    need(not git("tag", "--list", *FIXTURES, repo=source), "historical fixtures in publication checkout")
-    updates = list(sys.stdin)
-    need(updates, "missing proposed objects")
-    for line in updates:
-        _, obj, _, _ = line.split()
-        need(re.fullmatch("[0-9a-f]{40}", obj) and
-             git("rev-parse", "--verify", obj + "^{commit}", repo=source) == head,
-             "push must match checked out commit")
-    db = fixture / ".git"
-    need(db.is_dir() and not db.is_symlink() and not (db / "objects/info/alternates").exists(),
-         "use a standalone checkout")
-    options = git("config", "--local", "--name-only", "--list", repo=fixture).splitlines()
-    need(set(options) <= {"core.repositoryformatversion", "core.filemode", "core.bare", "core.logallrefupdates",
-                          "core.ignorecase", "core.precomposeunicode"}, "use a clean checkout without remotes")
-    need(git("rev-parse", "HEAD", "HEAD^{tree}", repo=fixture).splitlines() == [head, tree] and
-         not git("diff-index", "--cached", "--name-only", head, repo=fixture) and
-         not git("status", "--porcelain", "--ignored", "--untracked-files=all", repo=fixture),
-         "fixture checkout must exactly match publication")
-    need(set(git("for-each-ref", "--format=%(refname)", repo=fixture).splitlines()) ==
-         {"refs/tags/" + name for name in FIXTURES}, "unexpected fixture refs")
-    # Status alone trusts stat caches, assume-unchanged and skip-worktree.
-    for row in raw(source, "ls-tree", "-rz", tree).rstrip(b"\0").split(b"\0"):
-        info, name = row.split(b"\t", 1)
-        mode, kind, blob = info.split()
-        path = fixture / os.fsdecode(name)
-        need(path.is_file() and path.resolve() == path and kind == b"blob" and
-             mode == (b"100755" if path.stat().st_mode & 0o100 else b"100644"),
-             "unexpected test file or mode")
-        data = path.read_bytes()
-        need(hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest().encode() == blob,
-             "test file differs from proposed tree")
-    verify_fixtures(fixture, FIXTURES, authority((source / "allowed-signers").read_bytes(), LAST))
-
-
 def verify_fixtures(fixture, names, keys):
     for name in names:
         obj, commit, expected = FIXTURES[name]
@@ -284,11 +242,8 @@ if __name__ == "__main__":
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--fixtures", nargs="+", choices=FIXTURES)
     action.add_argument("--archive", action="store_true")
-    action.add_argument("--check-push", type=Path)
     args = parser.parse_args()
     if args.archive:
         prepare()
-    elif args.check_push:
-        check_push(args.check_push)
     else:
         fixtures(args.fixtures)

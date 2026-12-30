@@ -13200,12 +13200,12 @@ bar_fixture
 theme_fixture '#ff5555'
 mkdir -p "$HOME/.config/spark-shell"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 # the local gate (#155): every python3 test ci.yml runs is in the gate's list, read from ci.yml itself, with the lint and the
-# dialog's checks; the pre-push hook runs its quick part
+# dialog's checks; the pre-push hook runs the lint job's
 _gl=$(sh "$REPO/test/gate.sh" --list 2>/dev/null || :)
 _ci=$(grep -oE 'python3( -I)? test/[A-Za-z0-9_]+\.py' "$REPO/.github/workflows/ci.yml" | awk '!seen[$0]++')
 _gm=$(printf '%s\n' "$_ci" | while IFS= read -r _l; do printf '%s\n' "$_gl" | grep -qxF "$_l" || echo "$_l"; done)
-[ -n "$_ci" ] && [ -z "$_gm" ] && printf '%s\n' "$_gl" | grep -qx 'cargo fmt --check' && printf '%s\n' "$_gl" | grep -qx 'shellcheck' && grep -qx 'exec sh test/gate.sh --quick' "$REPO/.githooks/pre-push" \
-    && ok "test/gate.sh (#155): every python3 test of ci.yml in its list, the lint and the dialog's checks too; the pre-push hook runs its quick part" || bad "gate list" "missing: $_gm; $_gl"
+[ -n "$_ci" ] && [ -z "$_gm" ] && printf '%s\n' "$_gl" | grep -qx 'cargo fmt --check' && printf '%s\n' "$_gl" | grep -qx 'shellcheck' && grep -qx 'exec sh test/gate.sh --push' "$REPO/.githooks/pre-push" \
+    && ok "test/gate.sh (#155): every python3 test of ci.yml in its list, the lint and the dialog's checks too; the pre-push hook runs the lint job's" || bad "gate list" "missing: $_gm; $_gl"
 # the lanes (test/lane.sh): the lane a change takes by what it touches, the one list ci.yml's plan job asks. The paths
 # a case names are read from this tree, as the list reads a module to see whether it acts as root
 _lb=''
@@ -13561,6 +13561,16 @@ case $out in *'another run'*) st=0 ;; esac
 # nineteen of the desktop job's, old-server (this tree's shell against the release before the own steps' name, v0.219.2) and
 # notify-update (an update with the session running)
 [ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 21 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'proof old-server' && sh "$REPO/test/prove.sh" --list | grep -qx 'proof notify-update' && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
+# --box: the 12 checks a full CI run leaves out, each still in the file it names
+_pb=$(sh "$REPO/test/prove.sh" --box --list)
+[ "$(printf '%s\n' "$_pb" | grep -c -e '^native ' -e '^proof ' -e '^suite: ' -e '^case: ')" = 12 ] || _lb="$_lb [--box: $_pb]"
+_pm=$(printf '%s\n' "$_pb" | while read -r _pk _pn _pf _pc; do
+    case $_pk in
+        (suite:) grep -qF "ok \"$_pn $_pf $_pc" "$REPO/test/shell_test.sh" || echo "[$_pn $_pf $_pc]" ;;
+        (case:) grep -qF "def ${_pc#*.}(" "$REPO/test/$_pf.py" || echo "[$_pc]" ;;
+    esac
+done)
+_lb="$_lb$_pm"
 [ -z "$_lb" ] && ok "test/prove.sh: every proof of ci.yml's desktop job is in it, with the gate and the suite as you and as CI's root; a folder it did not make is not touched, and one that cannot be made is said" || bad "prove" "$_lb"
 # the want verb: one entry for words, the plan as JSON, a file asked about
 cat > "$H/.local/bin/spark" <<'STUB'

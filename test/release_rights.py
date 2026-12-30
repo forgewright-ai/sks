@@ -188,10 +188,10 @@ CI_ADDITIONS = {
         "52f49d199ff5ceca82a5da5e452a59f1680bbd3bf443cac05946125be5c61121"),
     ".githooks/pre-push": (
         "b9e0991f6e07cb9e76d7ee60537fb2aa0d484245",
-        "bafa088d607a86287eb3f5b92cc4858929cd204ab65a3e802460c9383d2674e2"),
+        "4b3d8620b8ddb3fb3163153a20d77e54e217b776b9c63d0dc411fff62dcaa71d"),
     "test/gate.sh": (
         "d5c6d981351e201cef2e54036da75342ce7e21b1",
-        "86a316a72f9feb1e9e4c6bb89b0877db007c2ab3b809c29100c64b009051f284"),
+        "bb85e42b458b21f9a9feff808d8fbf8bbc0797026874388cd56a869a6fa166f7"),
 }
 
 

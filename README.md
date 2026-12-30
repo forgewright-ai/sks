@@ -706,8 +706,11 @@ and applies them through `spark-shell theme`. From `component/theme`,
     git config core.hooksPath .githooks
     sh test/gate.sh
 
-`sh test/gate.sh` runs every check CI runs, on this machine; the
-pre-push hook runs `sh test/gate.sh --quick`. `sh test/prove.sh` adds
+The pre-push hook runs `sh test/gate.sh --push`, the lint job's checks,
+in about a minute. The one full test of a commit is CI's. Before a
+release `sh test/prove.sh --box` runs the 12 checks CI does not run in
+full. To look into a failure, `sh test/gate.sh` runs every check CI
+runs, on this machine. `sh test/prove.sh` adds
 the suite as CI's containers run it and the desktop's proofs, each in
 a home of its own with sudo refused. `sh test/lane.sh` names the jobs
 CI runs for a change. The suite,
