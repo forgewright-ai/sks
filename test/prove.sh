@@ -208,7 +208,8 @@ before=$(measured)
 if [ -n "$box" ]; then
     # the commit these results are of, and the writer's words they read: a file no commit holds
     [ -z "$(git status --porcelain)" ] || { echo "prove: commit or remove the changes in this tree first"; exit 1; }
-    echo "commit $(git rev-parse HEAD)"
+    commit=$(git rev-parse HEAD)
+    echo "commit $commit"
     echo "words  $(sha256sum /var/tmp/home-controls/install-step-words.tsv)"
     native_audio
     native_firewall
@@ -257,4 +258,5 @@ after=$(measured)
 if [ "$before" = "$after" ]; then echo "ok    the system's files as they were"
 else echo "FAIL  a file the desktop lives by changed during the run: look at /etc before anything else"; exit 1; fi
 [ ! -s "$out/no-root/asked" ] || echo "note  $(grep -c . "$out/no-root/asked") calls to sudo or doas were refused ($out/no-root/asked)"
-echo "prove: $n steps passed${box:+ at $(git rev-parse HEAD); the logs are in $out}"
+[ -z "$box" ] || { [ "$(git rev-parse HEAD)" = "$commit" ] && [ -z "$(git status --porcelain)" ]; } || { echo "FAIL  the tree changed during the run: these results are of no commit"; exit 1; }
+echo "prove: $n steps passed${box:+ at $commit; the logs are in $out}"
