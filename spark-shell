@@ -12,6 +12,7 @@
 #   spark-shell on terminal           the terminal, no new part (asks first)
 #   spark-shell status                show what is set up
 #   spark-shell check                 test the setup, exit 0 when all is ok
+#   spark-shell check --new           the same, never a check already running
 #   spark-shell firewall [status]     the firewall's state and rules
 #   spark-shell firewall --help       the firewall's commands
 #   spark-shell update                move to the newest signed release, then on
@@ -455,7 +456,7 @@ main() {
         off) cmd_off "$@" ;;
         apply) cmd_on "$@" ;;
         follow) cmd_follow ;;
-        check) cmd_check ;;
+        check) cmd_check "$@" ;;
         update) cmd_update ;;
         bar) cmd_bar "$@" ;;
         home) cmd_home "$@" ;;

@@ -738,8 +738,8 @@ msgstr "amanhã"
 msgid "not set up"
 msgstr "não configurado"
 
-msgid "set up the firewall"
-msgstr "configurar o firewall"
+msgid "open system check"
+msgstr "abrir verificação"
 
 msgid "the native print service refused the request; check its service and permissions"
 msgstr "o serviço de impressão recusou a solicitação; verifique o serviço e as permissões"
@@ -3096,9 +3096,6 @@ msgstr "nenhum gerenciador de pacotes compatível aqui"
 msgid "sway is the desktop: use log out in power"
 msgstr "o sway é a área de trabalho: use encerrar sessão em energia"
 
-msgid "the check printed nothing"
-msgstr "a verificação não imprimiu nada"
-
 msgid "cannot copy: the clipboard did not take it"
 msgstr "não foi possível copiar: a área de transferência não aceitou"
 
@@ -3430,14 +3427,20 @@ msgstr "copiar detalhes"
 msgid "license and credits"
 msgstr "licença e créditos"
 
-msgid "fix"
-msgstr "corrigir"
+msgid "fix and recheck"
+msgstr "corrigir e testar"
 
 msgid "in a terminal: %s"
 msgstr "em um terminal: %s"
 
 msgid "the checks with no problem"
 msgstr "as verificações sem problemas"
+
+msgid "check system"
+msgstr "verificar sistema"
+
+msgid "runs every test"
+msgstr "executa todos os testes"
 
 msgid "check again"
 msgstr "verificar de novo"
@@ -7286,9 +7289,6 @@ msgstr "%s, %s%% de cpu"
 
 msgid "Enter reads every package and its license: apps, tools and parts, each a list, and an export as CycloneDX."
 msgstr "Enter lê cada pacote e sua licença: aplicativos, ferramentas e partes, cada um em uma lista, e uma exportação como CycloneDX."
-
-msgid "Enter tests the shell, the config files, the desktop and the login"
-msgstr "Enter testa o shell, os arquivos de configuração, a área de trabalho e o login"
 
 msgid "by memory"
 msgstr "por memória"
@@ -11891,8 +11891,41 @@ msgstr "categorias"
 msgid "mappings"
 msgstr "mapeamentos"
 
-msgid "checking this computer"
-msgstr "verificando este computador"
+msgid "checking this computer, started at %s"
+msgstr "verificando este computador, início: %s"
+
+msgid "still checking, started at %s"
+msgstr "ainda verificando, início: %s"
+
+msgid "a check is running, started at %s: its result follows"
+msgstr "uma verificação está em andamento, início: %s: o resultado vem a seguir"
+
+msgid "cannot write to %s, nothing ran"
+msgstr "não foi possível escrever em %s, nada foi executado"
+
+msgid "a newer check answered, started at %s"
+msgstr "uma verificação mais recente respondeu, início: %s"
+
+msgid "an earlier check is running, started at %s: a new one follows"
+msgstr "uma verificação anterior está em andamento, início: %s: depois começa uma nova"
+
+msgid "check failed"
+msgstr "a verificação falhou"
+
+msgid "check failed: %s"
+msgstr "a verificação falhou: %s"
+
+msgid "stopped before the last test"
+msgstr "parou antes do último teste"
+
+msgid "could not save the result"
+msgstr "erro ao salvar o resultado"
+
+msgid "previous result"
+msgstr "resultado anterior"
+
+msgid "check system tests the shell, the config files, the desktop and the login"
+msgstr "verificar sistema testa o shell, os arquivos de configuração, a área de trabalho e o login"
 
 msgid "checking"
 msgstr "verificando"

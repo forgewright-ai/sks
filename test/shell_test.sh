@@ -11746,9 +11746,9 @@ if [ "$(uname -s)" != Darwin ]; then
             and (.lines[4] | test("^problems +3$")) and (.lines[5] | test("^passed +1$")) and (. as $p | $p.bold | index($p.lines | index("problems"))) != null
             and any(.lines[]; test("^programs +missing: fzf zoxide$")) and any(.lines[]; . == "the fix: spark-shell desktop, spark-shell on")' >/dev/null \
         && ok "provide system: each row a glance of what it holds, the check's from the last one kept: its time, its problems each with what it says, the fix (v0.174)" || bad "system glance" "$(ans 20)"
-    [ "$(rows 2 | jq -c '[.rows[] | select(.text != "") | [.text, .group, (.columns[0] // ""), (.tool.arguments.command // "")]]')" = '[["programs","problems","missing: fzf zoxide",""],["config files","problems","out of date: .config/spark-shell/sgr.sh",""],["screensaver","problems","no screen saver",""],["fix",null,"spark-shell on","spark-shell on"],["fix",null,"spark-shell desktop","spark-shell desktop"],["1 passed",null,"",""],["1 not applicable",null,"",""],["check again",null,"checked at '"$(date -d "@$(sed -n 1p "$_ts/check.last")" +%H:%M)"'",""]]' ] \
+    [ "$(rows 2 | jq -c '[.rows[] | select(.text != "") | [.text, .group, (.columns[0] // ""), (.tool.arguments.command // "")]]')" = '[["check again",null,"checked at '"$(date -d "@$(sed -n 1p "$_ts/check.last")" +%H:%M)"'",""],["programs","problems","missing: fzf zoxide",""],["config files","problems","out of date: .config/spark-shell/sgr.sh",""],["screensaver","problems","no screen saver",""],["fix and recheck",null,"spark-shell on","spark-shell on"],["fix and recheck",null,"spark-shell desktop","spark-shell desktop"],["1 passed",null,"",""],["1 not applicable",null,"",""]]' ] \
         && [ "$(rows 2 | jq -r .state)" = '3 problems' ] && [ "$(rows 3 | jq -c '[.rows[] | [.text, .columns[0]]]')" = '[["shell startup","sourced from .zshrc"]]' ] \
-        && ok "system check: the problems by plain name, one fix for the two that share it, the passed and the not applicable counted apart, check again with its time" || bad "system check" "$(rows 2)"
+        && ok "system check: check again first with its time, the problems by plain name, one fix for the two that share it, the passed and the not applicable counted apart" || bad "system check" "$(rows 2)"
     [ "$(rows 4 | jq -c '[.rows[] | select(.id | startswith("system:program:")) | [.text, .columns, ([.more[].name] | join(" ")), .line]]')" = "$(jq -cn --arg s "$SEP" --arg o "$_onl" '[["firefox", ["0%", "3.1 MB"], "system_end", "firefox \($s) 0% cpu \($s) 3.1 MB \($s) 2 processes"],
             ["foot", ["0%", "1.6 MB"], "", "foot \($s) 0% cpu \($s) 1.6 MB \($s) 1 process"],
             ["notes-sync.py", ["0%", "1.6 MB"], "system_end", "notes-sync.py \($s) 0% cpu \($s) 1.6 MB \($s) 1 process"], ["spark-dialog", ["0%", "1.6 MB"], "", "spark-dialog \($s) 0% cpu \($s) 1.6 MB \($s) 1 process"],
@@ -11759,34 +11759,6 @@ if [ "$(uname -s)" != Darwin ]; then
     # the memory guard's row closes the page, after a gap: its state, and the step to the other one
     [ "$(rows 4 | jq -c '.rows[-2:] | [.[0].id, (.[1] | .id, .text, .columns, .line, .tool, .switch.on, .switch.turn_off)]')" = "$(jq -cn --arg s "$SEP" '["system:gap:1", "system:memory-guard", "memory guard", ["on"], "memory guard \($s) on", null, true, {name: "system_memory_guard", arguments: {state: "off"}}]')" ] \
         && ok "system running: the memory guard's row last, after a gap, a switch that is on (v0.200)" || bad "system memory guard row" "$(rows 4 | jq -c '.rows[-2:]')"
-# the check's page answers at once (cyan's walk of v0.224.5: blank some 20 seconds): a stale record starts one check
-# apart, which marks its run and takes the mark away as it ends; the page says it is checking, a read while it runs
-# starts none, the watcher's read starts nothing and brings the rows once the mark is gone. The stand-in check waits
-# for a file the test removes, so the test is of order, not speed; a mark the check left behind long ago runs nothing
-if [ "$(uname -s)" != Darwin ]; then
-    _ck=$(tmpd); mkdir -p "$_ck/repo" "$_ck/state/spark-shell"; cp -R "$REPO/src" "$REPO/lang" "$_ck/repo/"; : > "$_ck/hold"
-    printf '#!/bin/sh\necho run >> "%s/runs"\nwhile [ -e "%s/hold" ]; do sleep 0.1; done\n{ date +%%s; echo "ok     rc           sourced"; } > "%s/state/spark-shell/check.last"\n' "$_ck" "$_ck" "$_ck" > "$_ck/repo/spark-shell"; chmod +x "$_ck/repo/spark-shell"
-    printf '1\nok     rc           sourced\n' > "$_ck/state/spark-shell/check.last"
-    ckp() { XDG_STATE_HOME=$_ck/state sh -c 'REPO=$1; shift; for m in "$REPO"/src/*.sh; do . "$m"; done 2>/dev/null; TMP=$(mktemp -d); "$@"; rm -rf "$TMP"' sh "$_ck/repo" "$@" 2>/dev/null; }
-    _c1=$(ckp provide_system_page check | jq -c '[.state, (.rows | map([.id, .muted]))]')
-    _c2=$(ckp provide_system_page check | jq -r '.rows[0].id'); _c3=$(SYSTEM_CHECK_WATCHING=1 ckp provide_system_page check | jq -r '.rows[0].id')
-    _cm=0; [ -e "$_ck/state/spark-shell/check.last.run" ] && _cm=1
-    rm -f "$_ck/hold"
-    _cn=0; while [ "$_cn" -lt 200 ] && [ -e "$_ck/state/spark-shell/check.last.run" ]; do sleep 0.1; _cn=$((_cn + 1)); done
-    _c4=$(SYSTEM_CHECK_WATCHING=1 ckp provide_system_page check | jq -r '.state'); _c5=$(grep -c run "$_ck/runs")
-    [ "$_c1" = '["checking",[["system:row:checking",true]]]' ] && [ "$_c2 $_c3" = 'system:row:checking system:row:checking' ] \
-        && [ "$_cm" = 1 ] && [ ! -e "$_ck/state/spark-shell/check.last.run" ] && [ "$_c4" = 'no problems' ] && [ "$_c5" = 1 ] \
-        && ok "system check: the page answers at once, checking this computer, muted; one check runs apart and marks its own end; the watcher's read brings the rows" \
-        || bad "system check at once" "$_c1 | $_c2 $_c3 | mark $_cm | $_c4 | runs $_c5"
-    # a mark left by a check that died long ago: the next read starts a check, the page is not stuck on checking
-    : > "$_ck/hold"; printf '1\n' > "$_ck/state/spark-shell/check.last.run"; printf '1\nok     rc           sourced\n' > "$_ck/state/spark-shell/check.last"
-    _c6=$(SYSTEM_CHECK_WATCHING=1 ckp provide_system_page check | jq -r '.state'); _c7=$(ckp provide_system_page check | jq -r '.rows[0].id')
-    rm -f "$_ck/hold"
-    _cn=0; while [ "$_cn" -lt 200 ] && [ -e "$_ck/state/spark-shell/check.last.run" ]; do sleep 0.1; _cn=$((_cn + 1)); done
-    [ "$_c6" != checking ] && [ "$_c7" = system:row:checking ] && [ "$(grep -c run "$_ck/runs")" = 2 ] \
-        && ok "system check: a mark older than the longest check is a check that died; the next read starts one" \
-        || bad "system check lost mark" "$_c6 | $_c7 | runs $(grep -c run "$_ck/runs")"
-fi
 # the memory the system page says (purple's line 102, the owner's words): where the firmware sets a share of the machine's
 # memory aside for an integrated GPU, the machine's total (the kernel's memory blocks and the share) and the share; "about"
 # where the blocks cannot be read; a card with memory of its own, or no card, as it was
@@ -11862,8 +11834,8 @@ vfix 48 24 40; _v5=$(vsay); rm -rf "${_vd:?}"
     cat > "$H/fix.want" <<EOF
 printf '%s\n\n' 'spark-shell on'
 $REPO/spark-shell on
-printf '\n%s\n\n' 'spark-shell check'
-$REPO/spark-shell check
+printf '\n%s\n\n' 'spark-shell check --new'
+$REPO/spark-shell check --new
 printf '\npress Enter to close\n'
 read _
 EOF

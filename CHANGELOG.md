@@ -4,6 +4,9 @@
 
 - The software page under system no longer waits 9 seconds each time
   after a build of its list was stopped.
+- The system check runs only when you ask, one at a time. Its page always
+  offers it, says when it is checking or failed, and dates older results.
+  After a fix, a check that began before it no longer counts.
 
 ## v0.247
 
