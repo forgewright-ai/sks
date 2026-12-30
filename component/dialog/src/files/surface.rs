@@ -423,7 +423,7 @@ impl App {
         } else {
             self.files.page != Page::List
         };
-        let c = self.chips();
+        let c = self.tab_stops();
         let at = self.chip_focus.and_then(|f| c.iter().position(|x| *x == f));
         // where the keys go: Ok(false) the first stop, Ok(true) the second, Err(i) a control
         let to = match (at, second, back) {

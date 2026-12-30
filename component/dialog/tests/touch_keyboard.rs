@@ -33,6 +33,22 @@ fn every_result_is_seen_reached_and_tapped_over_the_keypad() {
 }
 
 #[test]
+fn the_control_with_the_keys_is_seen_over_the_keypad() {
+    the_focus_on_the_line_is_seen(false);
+}
+
+#[test]
+fn a_name_is_cut_as_before_with_no_keypad() {
+    let mut a = home(1);
+    a.attachment = Some("/data/quarterly-report-for-the-board-final.pdf".into());
+    (a.cfg.plus, a.providers[0].label) = (true, "files".into());
+    a.keypad_away();
+    let s = paint(&mut a, (360.0, 640.0), &[]);
+    let name = spark_dialog::scrub::cut_middle("quarterly-report-for-the-board-final.pdf", 16);
+    assert!(words(&s).iter().any(|w| w.0 == name));
+}
+
+#[test]
 fn keys_are_a_fingers_and_set_by_the_window_alone() {
     let high = |size: (f64, f64), rows: usize| {
         let mut a = home(rows);

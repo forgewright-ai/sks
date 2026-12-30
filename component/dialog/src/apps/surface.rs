@@ -241,7 +241,7 @@ impl App {
         if !listing && !details {
             return false;
         }
-        let c = self.chips();
+        let c = self.tab_stops();
         let at = self.chip_focus.and_then(|f| c.iter().position(|x| *x == f));
         match (details, at, back) {
             // the details: the list, either way

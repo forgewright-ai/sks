@@ -1433,6 +1433,131 @@ fn keypad_over(a: &mut App) {
     assert!(a.keypad_up());
 }
 
+/// The control of the line with the keys is seen in this frame: its words in the light behind them, clear of the
+/// draft's room, the word that hides the keypad and the other controls, and a tap on it is its own.
+fn control_seen(a: &App, s: &Scene, at: &str) {
+    use spark_dialog::scene::Target;
+    let Some(id) = a.chip_focus else {
+        assert!(a.line_focus() && !fills(s, LIT).iter().any(|f| f.1 == 24.0), "{at}: the line has the keys");
+        return;
+    };
+    let light = fills(s, LIT)
+        .into_iter()
+        .find(|f| f.1 == 24.0)
+        .unwrap_or_else(|| panic!("{at}: no light on {id}"));
+    let (left, right) = (light.0, light.0 + light.2);
+    let hide = s.hits.iter().find(|x| x.target == Target::HidePad).expect("the way to hide it");
+    let least = 48.0 + f64::from(spark_dialog::ui::DRAFT_MIN) * M.cw;
+    assert!(left >= least && right <= hide.x, "{at}: {id} at {light:?}, {hide:?}");
+    let line = s.hits.iter().find(|x| x.target == Target::Prompt).expect("the line");
+    assert!(line.x + line.w >= least && line.x + line.w <= left, "{at}: {line:?} beside {light:?}");
+    let end = |t: &(String, f64, f64, Size, [u8; 3])| t.1 + cells(&t.0) as f64 * M.sw;
+    let small: Vec<_> = words(s).into_iter().filter(|t| t.2 < 48.0 && t.3 == Size::Small).collect();
+    let in_light: Vec<_> = small.iter().filter(|t| t.1 < right && end(t) > left).collect();
+    assert!(in_light.len() == 1 && in_light[0].1 >= left && end(in_light[0]) <= right, "{at}: {in_light:?}");
+    let name = a.attachment.as_deref().and_then(|p| p.rsplit('/').next());
+    match (id, name) {
+        (0, Some(name)) => {
+            let said = &in_light[0].0;
+            let (head, tail) = said.split_once('\u{2026}').unwrap_or((said, ""));
+            assert!(
+                cells(said) >= cells(name).min(3) && name.starts_with(head) && name.ends_with(tail),
+                "{at}: {said}"
+            );
+        }
+        _ => {
+            let word = [(0, "attach"), (3, "talk"), (4, "remove")].iter().find(|(n, _)| *n == id).unwrap().1;
+            assert!(in_light[0].0 == word || in_light[0].0 == spark_theme::lang::tr(word), "{at}: {in_light:?}");
+        }
+    }
+    for x in s.hits.iter().filter(|x| matches!(x.target, Target::Chip(_))) {
+        assert_eq!(s.hit(x.x + x.w / 2.0, x.y + x.h / 2.0), Some(&x.target), "{at}");
+        assert!(x.target == Target::Chip(id) || x.x >= right || x.x + x.w <= left, "{at}: {x:?} over {light:?}");
+    }
+    assert_eq!(s.hit(left + light.2 / 2.0, 34.0), Some(&Target::Chip(id)), "{at}: a tap on it");
+}
+
+/// Every control of the line that takes the keys is seen with them, over home's own keypad: as Tab goes through them
+/// both ways, as the window is turned from each size to each other, and as the keypad comes up under one that has them.
+/// `crowded`: beside talk the language's words leave a file's name no room at 360 px, so it is no stop there.
+pub fn the_focus_on_the_line_is_seen(crowded: bool) {
+    use spark_dialog::app::{Dock, Helper, Provider, Talk};
+    let frame = |a: &mut App, (w, h): (f64, f64)| {
+        a.say_hint();
+        scene::frame(a, &nord(), &M, w, h, &[])
+    };
+    let names = [
+        "a.md",
+        "quarterly-report-for-the-board-final.pdf",
+        "\u{8b70}\u{4e8b}\u{9332}\u{8b70}\u{4e8b}\u{9332}\u{8b70}\u{4e8b}\u{9332}.md",
+        "Relat\u{f3}rio de a\u{e7}\u{f5}es do m\u{ea}s.odt",
+    ];
+    for (name, talk) in names.map(Some).into_iter().chain([None]).flat_map(|n| [(n, false), (n, true)]) {
+        let home = || {
+            let mut a = keypad_home(&["memo".into()]);
+            let mut files = Provider::new("files");
+            files.ready = true;
+            a.providers.push(files);
+            a.cfg.plus = true;
+            (a.cfg.talk, a.voice_on, a.talk) = (talk, true, Talk::Click);
+            a.attachment = name.map(|n| format!("/data/{n}"));
+            a
+        };
+        let stops = |w: f64| -> Vec<usize> {
+            let all = [(0, !(crowded && talk && name.is_some() && w == 360.0)), (4, name.is_some()), (3, talk)];
+            all.into_iter().filter(|(_, here)| *here).map(|(id, _)| id).collect()
+        };
+        let mut a = home();
+        for size in KEYPAD_SIZES {
+            for back in [false, true] {
+                let at = format!("{name:?}, talk {talk}, {size:?}, back {back}");
+                frame(&mut a, size);
+                let mut reached = vec![];
+                loop {
+                    a.tab(back);
+                    let s = frame(&mut a, size);
+                    control_seen(&a, &s, &at);
+                    let Some(id) = a.chip_focus else { break };
+                    reached.push(id);
+                }
+                if back {
+                    reached.reverse();
+                }
+                assert_eq!(reached, stops(size.0), "{at}");
+            }
+        }
+        for from in KEYPAD_SIZES {
+            for id in stops(from.0) {
+                let focus = |a: &mut App| {
+                    frame(a, from);
+                    while a.chip_focus != Some(id) {
+                        a.tab(false);
+                    }
+                };
+                for to in KEYPAD_SIZES {
+                    let at = format!("{name:?}, talk {talk}, control {id}, {from:?} to {to:?}");
+                    let keeps = stops(to.0).contains(&id).then_some(id);
+                    let mut a = home();
+                    focus(&mut a);
+                    let s = frame(&mut a, to);
+                    assert_eq!(a.chip_focus, keeps, "{at}");
+                    control_seen(&a, &s, &at);
+                    // the desktop's keyboard asked for and refused while Tab went on: home's own comes up
+                    let mut a = home();
+                    a.keypad_away();
+                    focus(&mut a);
+                    a.dock = Dock::Asked;
+                    a.helper(Helper::Dock, Err("too little room".into()));
+                    assert!(a.keypad_up() && a.chip_focus == Some(id), "{at}");
+                    let s = frame(&mut a, to);
+                    assert_eq!(a.chip_focus, keeps, "{at}: the keypad came up");
+                    control_seen(&a, &s, &at);
+                }
+            }
+        }
+    }
+}
+
 /// The sizes the keypad is checked at.
 pub const KEYPAD_SIZES: [(f64, f64); 5] = [(512.0, 670.0), (360.0, 640.0), (360.0, 400.0), (670.0, 400.0), (800.0, 512.0)];
 

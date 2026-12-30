@@ -572,3 +572,10 @@ fn every_result_stands_over_the_keypad_in_spanish() {
     spanish();
     common::results_stand_over_the_keypad();
 }
+
+/// The line's controls over home's own keypad, each seen while it has the keys.
+#[test]
+fn the_focus_on_the_line_is_seen_over_the_keypad_in_spanish() {
+    spanish();
+    common::the_focus_on_the_line_is_seen(true);
+}

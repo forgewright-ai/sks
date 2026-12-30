@@ -951,6 +951,18 @@ fn file_icon(r: &crate::model::Row) -> &'static str {
     }
 }
 
+/// The next frame, the app told its size. A control the keypad leaves no room for has not the keys in it.
+pub fn frame(app: &mut App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrolled]) -> Scene {
+    app.size = size(app, m, w, h);
+    let scene = build(app, pal, m, w, h, was);
+    let drawn = |id: &usize| scene.hits.iter().any(|h| h.target == Target::Chip(*id));
+    let left_out = app.chips().into_iter().filter(|id| app.keypad_up() && !drawn(id)).collect();
+    if app.leave_out(left_out) {
+        return build(app, pal, m, w, h, was);
+    }
+    scene
+}
+
 /// The frame and the body of the place shown, for a window of `w` by `h` pixels. `was` is how the lists of the
 /// frame before were scrolled (Scene::lists, each one's `at`): nothing for a first frame.
 pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrolled]) -> Scene {
@@ -1225,7 +1237,9 @@ fn line(app: &App, pen: &mut Pen, g: &Geo) {
         control(pen, &mut x, "remove", 4, false, false, true);
     }
     if chips.contains(&0) {
-        let name = app.attachment.as_deref().map(|a| cut_middle(a.rsplit('/').next().unwrap_or(""), 16));
+        // as long as the room beside the draft, and four cells at least: under that a name says nothing
+        let n = ((x - m.px(20.0) - tx - least) / m.sw).floor().clamp(4.0, 16.0) as usize;
+        let name = app.attachment.as_deref().map(|a| cut_middle(a.rsplit('/').next().unwrap_or(""), n));
         control(
             pen,
             &mut x,

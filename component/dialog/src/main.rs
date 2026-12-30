@@ -1284,8 +1284,7 @@ fn main() {
                         let width = w.face(&family);
                         app.faces.insert(family, width);
                     }
-                    app.size = scene::size(&app, &m, window_px.0, window_px.1);
-                    let sc = scene::build(&app, &pal, &m, window_px.0, window_px.1, &scrolls);
+                    let sc = scene::frame(&mut app, &pal, &m, window_px.0, window_px.1, &scrolls);
                     scrolls = sc.lists.iter().map(|l| l.at.clone()).collect();
                     steps = thumbs.put(sc.steps.clone(), w.scale());
                     drawn = ui::Drawn::default();

@@ -1425,6 +1425,8 @@ pub struct App {
     asks_this_call: usize,
     asks: VecDeque<Instant>,
     pub chip_focus: Option<usize>,
+    /// The controls the last frame had no room for beside its keypad: no stop of Tab's.
+    left_out: Vec<usize>,
     pub about_idx: Option<usize>,
     /// How far the content area is scrolled by Page Up and Page Down.
     pub scroll: usize,
@@ -1739,6 +1741,7 @@ impl App {
             asks_this_call: 0,
             asks: VecDeque::new(),
             chip_focus: None,
+            left_out: vec![],
             about_idx,
             scroll: 0,
             palette: None,
@@ -7810,6 +7813,18 @@ impl App {
         v
     }
 
+    /// The controls Tab stops at: those the frame shows.
+    pub(crate) fn tab_stops(&self) -> Vec<usize> {
+        self.chips().into_iter().filter(|c| !self.left_out.contains(c)).collect()
+    }
+
+    /// The controls a frame had no room for. One that held the keys gives them back to the line, for nobody sees it:
+    /// true, and the frame is drawn again.
+    pub(crate) fn leave_out(&mut self, controls: Vec<usize>) -> bool {
+        self.left_out = controls;
+        self.chip_focus.take_if(|c| self.left_out.contains(c)).is_some()
+    }
+
     /// Tab: the next control; after the last, the prompt again. Shift+Tab goes the other way.
     pub fn tab(&mut self, back: bool) {
         if self.apps_pane_tab(back) || self.files_tab(back) {
@@ -7818,7 +7833,7 @@ impl App {
         if self.steps_beside() && self.mode == Mode::Normal {
             return self.steps_leave();
         }
-        let c = self.chips();
+        let c = self.tab_stops();
         if c.is_empty() {
             return;
         }
