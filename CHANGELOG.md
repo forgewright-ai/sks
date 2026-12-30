@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.249.1
 
 - When two results of one name open the same page, as power does in
   Home, one Enter opens it.
