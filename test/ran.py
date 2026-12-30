@@ -6,8 +6,7 @@ stand in for a run. SHA is any name of a commit, HEAD too. Only a run of a
 push is read: a fork's pull request has none here, and says "no ci run".
 
 It ends 1 when the run is not there, not over or not green, and when no Linux
-row ran the suite on that commit: a row on macOS skips what only /proc can say
-(the suite counts them, "skipped: no /proc"), so it is not evidence alone.
+row ran the suite on that commit.
 
 ran.py alone runs its own cases, as the gate and CI's lint do. A commit's lines need gh, signed in."""
 import json
@@ -141,14 +140,14 @@ def self_test():
     check("a matrix row's name", row_of("arch (first, more)"), "arch")
     run = {"id": 7, "head_sha": "a" * 40, "status": "completed", "conclusion": "success"}
     jobs = [{"id": 1, "name": "linux", "conclusion": "success", "status": "completed"},
-            {"id": 2, "name": "macos", "conclusion": "success", "status": "completed"},
+            {"id": 2, "name": "dialog", "conclusion": "success", "status": "completed"},
             {"id": 3, "name": "bar", "conclusion": "skipped", "status": "completed"}]
     lines, status = verdict(run, jobs, {1: (2100, 0, 0, True), 2: (1325, 0, 4, False)})
     check("a green run with a Linux suite", status, 0)
     check("its rows, the skipped one left out", len(lines), 3)
     check("the held row says so", "held at 8, 9, 12, none kept by a provider's start" in lines[1], True)
-    check("the macOS row counts its skips", "skipped: no /proc (4)" in lines[2], True)
-    check("macOS alone is refused", verdict(run, jobs[1:], {2: (1325, 0, 4, False)})[1], 1)
+    check("a row with no /proc counts its skips", "skipped: no /proc (4)" in lines[2], True)
+    check("a run with no Linux row is refused", verdict(run, jobs[1:], {2: (1325, 0, 4, False)})[1], 1)
     check("a Linux row that failed a test is no stamp", verdict(run, jobs, {1: (2099, 1, 0, True)})[1], 1)
     check("a red run", verdict(dict(run, conclusion="failure"), jobs, {1: (2100, 0, 0, True)})[1], 1)
     check("a run still going", verdict(dict(run, status="in_progress", conclusion=None), jobs, {1: (2100, 0, 0, True)})[1], 1)

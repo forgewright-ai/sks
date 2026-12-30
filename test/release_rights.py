@@ -182,7 +182,7 @@ def declared_parts(files):
 CI_ADDITIONS = {
     ".github/workflows/ci.yml": (
         "72c34c7a53f94146715cbb833b1316e8d30cf895",
-        "dc2b2f71c155b1480a6aaf8906c491ab0ca3d1ce51637a6009e7bc545e46e286"),
+        "69390df605c611ec8e4b73e4076e17267cf06b42411db0276907eabf067bf5bb"),
     ".githooks/pre-commit": (
         "2e75b63ce79d0b5251d69f35d3bc2c19038ff323",
         "52f49d199ff5ceca82a5da5e452a59f1680bbd3bf443cac05946125be5c61121"),

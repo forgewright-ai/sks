@@ -234,8 +234,8 @@ def self_test():
     ok = "success"
     pin = ("failure", "the sha256 component/bar/bar.env pins")
     base = dict(plan=ok, lint=ok, dialog_build=ok, wallpaper=ok, winpad=ok, guard=ok, ear=ok, bar=ok, pins=ok)
-    rows = dict(linux=ok, debian=ok, ubuntu=ok, arch=ok, void=ok, fedora=ok, opensuse=ok, desktop=ok, macos=ok, dialog=ok)
-    fast = dict(rows, linux="skipped", ubuntu="skipped", arch="skipped", void="skipped", opensuse="skipped", desktop="skipped", macos="skipped", dialog="skipped")
+    rows = dict(linux=ok, debian=ok, ubuntu=ok, arch=ok, void=ok, fedora=ok, opensuse=ok, desktop=ok, dialog=ok)
+    fast = dict(rows, linux="skipped", ubuntu="skipped", arch="skipped", void="skipped", opensuse="skipped", desktop="skipped", dialog="skipped")
     none = {name: "skipped" for name in rows}
     other = "component/bar/" + "ear.env"   # a part's folder with another's file: no pin file, written in two so no check reads it as a path of the tree
     cases = [
@@ -257,7 +257,7 @@ def self_test():
         ("parent: a job that was asked for is not in the run", parent(run_of(**dict(base, bar=pin, green="failure"), **rows), ["bar"], ["debian", "nonesuch"])[1], False),
         ("parent: no stale pin", parent(run_of(**dict(base, green=ok), **rows), ["bar"])[1], False),
         ("parent: a row failed", parent(run_of(**dict(base, bar=pin, green="failure"), **dict(rows, void="failure")), ["bar"])[1], False),
-        ("parent: a row cancelled", parent(run_of(**dict(base, bar=pin, green="failure"), **dict(rows, macos="cancelled")), ["bar"])[1], False),
+        ("parent: a row cancelled", parent(run_of(**dict(base, bar=pin, green="failure"), **dict(rows, void="cancelled")), ["bar"])[1], False),
         ("parent: a row still running", parent(run_of(**dict(base, bar=pin, green="failure"), **dict(rows, desktop="running")), ["bar"])[1], False),
         ("parent: no row ran (the old stop, or a pin lane)", parent(run_of(**dict(base, bar=pin, green="failure"), **none), ["bar"], ["bar"])[1], False),
         ("parent: lint failed", parent(run_of(**dict(base, lint="failure", bar=pin, green="failure"), **rows), ["bar"])[1], False),
@@ -306,9 +306,9 @@ def self_test():
         ("real: a full run is no pin lane's", landed(real("pin_round_full.json"), ["bar"]), ("ok", True)),
         ("real: a pin lane's run with a row of the desktop failed", landed(real("pin_round_full.json", desktop_more="4=failure"), ["bar"])[1], False),
         ("whole: a full run that passed", whole(real("pin_round_full.json")), ("whole", True)),
-        ("whole: a narrowed lane's green run, the suites skipped", whole(real("pin_round_full.json", linux="skipped", debian="skipped", macos="skipped"))[1], False),
+        ("whole: a narrowed lane's green run, the suites skipped", whole(real("pin_round_full.json", linux="skipped", debian="skipped"))[1], False),
         ("whole: one row of the desktop's other five skipped", whole(real("pin_round_full.json", desktop_more="2=skipped"))[1], False),
-        ("whole: a standard change's run on a branch, green, the other families skipped", whole(real("pin_round_full.json", linux="skipped", ubuntu="skipped", arch="skipped", void="skipped", opensuse="skipped", macos="skipped", desktop_more="skipped"))[1], False),
+        ("whole: a standard change's run on a branch, green, the other families skipped", whole(real("pin_round_full.json", linux="skipped", ubuntu="skipped", arch="skipped", void="skipped", opensuse="skipped", desktop_more="skipped"))[1], False),
         ("whole: the desktop's other five skipped alone", whole(real("pin_round_full.json", desktop_more="skipped"))[1], False),
         ("whole: green failed", whole(real("pin_round_full.json", green="failure"))[1], False),
         ("whole: a narrowed run that lists only its own jobs", whole(run_of(lint=ok, plan=ok, pins=ok, bar=ok, desktop=ok, green=ok))[1], False),

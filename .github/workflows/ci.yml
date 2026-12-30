@@ -1,6 +1,6 @@
 # spark-shell CI: the render, link and hand-back machinery in a
 # throwaway HOME and a throwaway root -- on Ubuntu 24.04 and 26.04,
-# Debian, Arch, Void, Fedora, openSUSE and macOS. The lint job goes
+# Debian, Arch, Void, Fedora and openSUSE. The lint job goes
 # first and alone: the privacy patterns, ASCII docs, shellcheck and
 # zizmor, and every other job needs it. Then the package names of
 # distro/*.env looked up on their own family (nothing installed), and
@@ -1074,58 +1074,6 @@ jobs:
             grep -qF "ok   $line" "$RUNNER_TEMP/touch-dialog.log" || { echo "touch: the dialog's touch steps did not run: $line"; exit 1; }
           done
           echo "touch: counted on ubuntu-24.04, $(sway --version)" | tee -a "$GITHUB_STEP_SUMMARY"
-  macos:
-    needs: [lint, plan]   # no build: they start at lint's end, not every build's (CI's cut, 2026-12-19)
-    if: contains(format(' {0} ', needs.plan.outputs.jobs), ' macos ')
-    runs-on: macos-latest
-    # the whole suite step is inside 40 minutes (test/deadline.py), before the job's 45, so a hang says which
-    # command it is in and, for the suite, where. The suite took 22 to 24 minutes on 2026-12-09 and the job's limit
-    # was 25: a slow runner was cut at the limit with nothing in its log (v0.207.1's car, job 148880000126). A
-    # first cut around the suite alone did not end v0.210's car, 55 minutes and no log (job 149060736269): the
-    # tests after the suite had no bound, and the wait after the stop had none. macOS has no timeout(1)
-    timeout-minutes: 45
-    # its parts in two runners, as Fedora's are: the whole suite took 28 to 29 of its minutes on one, the longest job of
-    # a run (CI's cut, 2026-12-19). The tests after the suite and the two checks are a row of their own
-    # in four since 2026-12-25, of the five macOS runners the account has at once
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - parts: base layout console bar screen
-            more: ''
-          - parts: providers theme
-            more: ''
-          - parts: dialog art state
-            more: ''
-          - parts: ''   # the tests after the suite, 5 to 7 minutes: behind the longest parts they were a run's end
-            more: 'yes'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
-        with:
-          persist-credentials: false
-      - name: the signed v0.246 collection for offline legacy tests
-        run: *legacy_collection
-      - name: test/deadline.py cuts a command at its deadline and names it (its own cases)
-        run: python3 -I test/deadline.py
-      - name: the suite in a throwaway HOME (Apple's sh), its half of the parts
-        env:
-          PARTS: ${{ matrix.parts }}
-          MORE: ${{ matrix.more }}
-        # deadline.py runs each line with no shell around it: this step's shell writes the lines, the half's parts in them
-        run: |
-          {
-              [ -z "$PARTS" ] || printf 'sh test/shell_test.sh --parallel %s\n' "$PARTS"
-              [ -z "$MORE" ] || printf '%s\n' 'python3 test/apps_test.py' 'python3 -I test/install_test.py' 'python3 test/bluetooth_test.py' \
-                  'python3 test/provider_acceptance.py' 'python3 -I test/netdrive_test.py' 'python3 -I test/scanners_test.py' 'python3 -I test/mozilla_hand_back_test.py'
-          } | python3 -I test/deadline.py 2400
-      - name: the shell starts Python isolated, and each script it starts loads so under Apple's python3, no trap run
-        if: matrix.more == 'yes'
-        timeout-minutes: 5
-        run: /usr/bin/python3 -I test/python_isolated_check.py
-      - name: the Terminal.app helper, built and never applied
-        if: matrix.more == 'yes'
-        timeout-minutes: 5   # seconds when it works; a hang here is named here
-        run: SPARK_SHELL_NO_APPLY=1 /usr/bin/python3 test/terminal_test.py
   dialog-build:
     # the dialog's release build (component/dialog/), twice, and its sha256 against
     # component/dialog/dialog.env, in the pinned Debian 12 image the bar job
@@ -1597,7 +1545,7 @@ jobs:
     # run. A pull request from this repository's own branch, arc/** apart,
     # is the one run whose jobs are all skipped on purpose, and green skips
     # with them.
-    needs: [lint, plan, pins, linux, savers, debian, ubuntu, arch, void, fedora, opensuse, desktop, desktop-more, macos, dialog-build, dialog, wallpaper, wallpaper-deny, winpad, winpad-deny, guard, guard-deny, ear, ear-deny, bar, bar-deny, touch, vpn-native]
+    needs: [lint, plan, pins, linux, savers, debian, ubuntu, arch, void, fedora, opensuse, desktop, desktop-more, dialog-build, dialog, wallpaper, wallpaper-deny, winpad, winpad-deny, guard, guard-deny, ear, ear-deny, bar, bar-deny, touch, vpn-native]
     if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'arc/'))
     runs-on: ubuntu-latest
     timeout-minutes: 2

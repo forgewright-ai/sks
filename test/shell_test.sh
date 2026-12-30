@@ -13284,8 +13284,8 @@ case $_lg in lane=fast\ *) ;; *) _lb="$_lb [the other modules: $_lg]" ;; esac
 # a test no fast job runs asks for the jobs that do (#82: scanners_test.py ran nowhere); one a fast job runs asks nothing more
 _lg=$(printf 'test/scanners_test.py\n' | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p'); _lg2=$(printf 'test/shell_test.sh\n' | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p')
 case $_lg in ' debian fedora '*) _lb='' ;; *) _lb=no ;; esac
-for _f in savers macos desktop winpad guard ear bar dialog-build; do case $_lg in *" $_f "*) ;; *) _lb="$_lb $_f" ;; esac; done
-[ -z "$_lb" ] && [ "$_lg2" = ' debian fedora ' ] && ok "test/lane.sh: a changed test that only savers, macos and desktop run asks for them beside the fast rows, and the builds desktop needs; shell_test.sh, a fast row's, asks nothing more" || bad "lane test jobs" "$_lg | $_lg2"
+for _f in savers desktop winpad guard ear bar dialog-build; do case $_lg in *" $_f "*) ;; *) _lb="$_lb $_f" ;; esac; done
+[ -z "$_lb" ] && [ "$_lg2" = ' debian fedora ' ] && ok "test/lane.sh: a changed test that only savers and desktop run asks for them beside the fast rows, and the builds desktop needs; shell_test.sh, a fast row's, asks nothing more" || bad "lane test jobs" "$_lg | $_lg2"
 # a test module no job names asks for the jobs of the tests that import it (#433: vpn_import_native.py runs only inside
 # vpn_native_proof.py, took the fast lane, and vpn-native never ran on its fix)
 _lg=$(printf 'test/vpn_import_native.py\n' | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p')
@@ -13302,24 +13302,23 @@ for _lt in $(grep -oE 'test/[A-Za-z0-9_]+\.(py|sh)' "$REPO/.github/workflows/ci.
     done
 done
 [ -z "$_lb" ] && ok "test/lane.sh: for every test ci.yml names, each job asked for comes with every job of the full list it needs" || bad "lane needs" "$_lb"
-# a standard change on a branch leaves these six to the release branch and main, by name: one more left out, or a build
+# a standard change on a branch leaves these five to the release branch and main, by name: one more left out, or a build
 # or a check among them, fails here. A guarded change and --full leave none
-_lleft='ubuntu arch void opensuse macos desktop-more'; _lbranch=$_lfull
+_lleft='ubuntu arch void opensuse desktop-more'; _lbranch=$_lfull
 for _j in $_lleft; do case $_lbranch in *" $_j "*) ;; *) _lb="$_lb [$_j is no job of the full list]" ;; esac; _lbranch=$(printf '%s\n' "$_lbranch" | sed "s/ $_j / /"); done
 [ "$(printf 'lib/home.py\n' | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p')" = "$_lbranch" ] || _lb="$_lb [a standard change]"
 [ "$(printf 'spark-shell\nlib/home.py\n' | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p')" = "$_lfull" ] || _lb="$_lb [a guarded change]"
 [ "$(sh "$REPO/test/lane.sh" --full | sed -n 's/^jobs=//p')" = "$_lfull" ] || _lb="$_lb [--full]"
 [ -z "$_lb" ] && ok "test/lane.sh: a standard change runs every build, the plain user's suite, the suite and the desktop on Debian and Fedora; the other families, by name, are left to the release branch and main; a guarded one leaves none" || bad "lane branch" "$_lb"
 # and it leaves out no test: each one ci.yml runs is run by lint or by a job a standard change asks for, so a break shows on
-# the branch. test/deadline.py alone is macOS's, which has no timeout of its own
+# the branch
 _lb=''; _ln=0; _lsj=$(printf 'lib/home.py\n' | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p')
 for _lt in $(sed -E 's/(^|[[:space:]])#.*//' "$REPO/.github/workflows/ci.yml" | grep -oE 'test/[A-Za-z0-9_]+\.(py|sh)' | sort -u); do
-    [ "$_lt" != test/deadline.py ] || continue
     _ln=$((_ln + 1)); _lj=$(sed -E 's/(^|[[:space:]])#.*//' "$REPO/.github/workflows/ci.yml" | awk -v p="$_lt" '/^jobs:/ { f = 1; next } f && /^  [a-z][a-z0-9-]*:[[:space:]]*$/ { j = $1; sub(/:$/, "", j); next } f && index($0, p) { print j }' | sort -u)
     _lg=''; for _j in $_lj; do case " lint$_lsj" in *" $_j "*) _lg=1 ;; esac; done
     [ -n "$_lg" ] || _lb="$_lb [$_lt: $(printf '%s' "$_lj" | tr '\n' ' ')alone]"
 done
-[ -z "$_lb" ] && [ "$_ln" -ge 40 ] && ok "test/lane.sh: every test ci.yml runs is run by a job of a standard change, but macOS's own deadline" || bad "lane leaves a test out" "$_ln tests$_lb"
+[ -z "$_lb" ] && [ "$_ln" -ge 40 ] && ok "test/lane.sh: every test ci.yml runs is run by a job of a standard change" || bad "lane leaves a test out" "$_ln tests$_lb"
 # a standard change of one area asks for that area's jobs, not all 35 (CI's cut of 2026-12-19): one proof its own rows; one
 # leaf component, its pin line alone too, the fast rows, its build, its deny and what uses its build. A component beside the shell's
 # catalogs, two components, a shared crate, a proof no job names or a helper every proof takes ask for every job
@@ -13338,10 +13337,10 @@ for _f in lib/vpn.py .github/workflows/ci.yml; do
 done
 [ -z "$_lb" ] && ok "test/lane.sh: the VPN switch, provider, proofs and workflow run the native VPN job" || bad "native VPN lane" "$_lb"
 _lb=''
-_lj=$(_la test/bar_desktop_proof.py); _lhas "$_lj" "desktop touch" && _lnot "$_lj" "linux macos debian dialog bar-deny" || _lb="$_lb [one proof: $_lj]"
-_lj=$(_la component/bar/src/main.rs); _lhas "$_lj" "debian fedora bar bar-deny desktop touch" && _lnot "$_lj" "linux macos ubuntu dialog ear-deny" || _lb="$_lb [bar: $_lj]"
+_lj=$(_la test/bar_desktop_proof.py); _lhas "$_lj" "desktop touch" && _lnot "$_lj" "linux debian dialog bar-deny" || _lb="$_lb [one proof: $_lj]"
+_lj=$(_la component/bar/src/main.rs); _lhas "$_lj" "debian fedora bar bar-deny desktop touch" && _lnot "$_lj" "linux ubuntu dialog ear-deny" || _lb="$_lb [bar: $_lj]"
 [ "$(_la component/bar/bar.env)" = "$_lj" ] || _lb="$_lb [bar's pin line alone: $(_la component/bar/bar.env)]"
-_lj=$(_la component/dialog/src/main.rs); _lhas "$_lj" "debian fedora dialog dialog-build desktop" && _lnot "$_lj" "linux macos" || _lb="$_lb [dialog: $_lj]"
+_lj=$(_la component/dialog/src/main.rs); _lhas "$_lj" "debian fedora dialog dialog-build desktop" && _lnot "$_lj" "linux" || _lb="$_lb [dialog: $_lj]"
 [ -z "$_lb" ] && ok "test/lane.sh: one proof asks for its own rows; one leaf component, or its pin line alone, for the fast rows, whose suite reads its source, its build, its deny and what uses its build" || bad "lane by area" "$_lb"
 _lb=''
 for _lc in "component/dialog/src/main.rs lang/es.po" test/desk.py component/theme/src/lib.rs "component/bar/src/main.rs component/ear/src/main.rs" test/touchscreen.py "test/bar_desktop_proof.py lib/apps.py"; do
@@ -13354,9 +13353,9 @@ done
 _ln() { _ll=$1; shift; printf '%s\n' "$@" | sh "$REPO/test/lane.sh" --paths --lines "$_ll" | sed -n 's/^jobs=//p'; }
 _lb=''
 [ "$(_ln 401 src/bar.sh test/bar_desktop_proof.py)" = "$_lbranch" ] || _lb="$_lb [401 lines beside a proof: $(_ln 401 src/bar.sh test/bar_desktop_proof.py)]"
-_lj=$(_ln 400 src/bar.sh test/bar_desktop_proof.py); _lhas "$_lj" 'debian fedora desktop touch' && _lnot "$_lj" 'linux macos' || _lb="$_lb [400 lines beside a proof: $_lj]"
-_lj=$(_ln 401 test/bar_desktop_proof.py); _lhas "$_lj" 'desktop touch' && _lnot "$_lj" 'linux macos' || _lb="$_lb [a proof alone, 401 lines: $_lj]"
-_lj=$(_la test/saver_test.py test/journeys.py); _lhas "$_lj" 'debian fedora savers desktop' && _lnot "$_lj" 'linux macos' || _lb="$_lb [a test beside a proof: $_lj]"
+_lj=$(_ln 400 src/bar.sh test/bar_desktop_proof.py); _lhas "$_lj" 'debian fedora desktop touch' && _lnot "$_lj" 'linux' || _lb="$_lb [400 lines beside a proof: $_lj]"
+_lj=$(_ln 401 test/bar_desktop_proof.py); _lhas "$_lj" 'desktop touch' && _lnot "$_lj" 'linux' || _lb="$_lb [a proof alone, 401 lines: $_lj]"
+_lj=$(_la test/saver_test.py test/journeys.py); _lhas "$_lj" 'debian fedora savers desktop' && _lnot "$_lj" 'linux' || _lb="$_lb [a test beside a proof: $_lj]"
 for _lc in test/wifi_proof.sh "src/bar.sh test/wifi_proof.sh" test/dhcp_proof.sh test/login_upgrade_proof.sh; do
     # shellcheck disable=SC2086   # the paths, a word each
     [ "$(_la $_lc)" = "$_lbranch" ] || _lb="$_lb [$_lc: $(_la $_lc)]"
@@ -13448,7 +13447,7 @@ grep -qF 'case $REF in refs/heads/main|refs/heads/release-v*) ;; *) base=$(git m
 # each system's rows run every section once: a part left out of ci.yml's list, or a section of no part, was lost with every row green
 _lb=''; _lall=$(for _p in $PARTS_ALL; do sections_of "$_p"; done | tr ' ' '\n' | sort)
 [ "$_lall" = "$(sed -n 's/^if want \([0-9][0-9a-z]*\); then$/\1/p' "$REPO/test/shell_test.sh" | sort)" ] || _lb="$_lb [the parts and the sections of the suite differ]"
-for _j in linux debian ubuntu arch void fedora opensuse macos; do
+for _j in linux debian ubuntu arch void fedora opensuse; do
     _lg=$(for _p in $(awk -v j="  $_j:" '$0 == j { f = 1; next } f && /^  [a-z][a-z0-9-]*:$/ { exit } f && /^          - parts: [a-z]/ { sub(/^          - parts: /, ""); sub(/ *#.*/, ""); print }' "$_lci"); do sections_of "$_p" || echo "no part $_p"; done | tr ' ' '\n' | sort)
     [ "$_lg" = "$_lall" ] || _lb="$_lb [$_j: $(printf '%s\n' "$_lg" "$_lall" | sort | uniq -u | tr '\n' ' ')]"
 done
