@@ -18,7 +18,7 @@ HISTORICAL = {BASE, *INHERITED.values()}
 MIT = "e6b7a3679efbc0203c6797f50a39a1f4e2d52fbeb5a68e7b2961c4a66aed987d"
 AGPL = "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0"
 BY_SA = "23ee78c8bae49cf08ea2f0c84945c66b987ebe4520881fb51b3dad4fb43d07c2"
-NOTICE = "00f4c697efaf0823463effd0deefa91d83dce960a34eacb76a746cac4d65bf47"
+NOTICE = "80d2def11494b6821036f94a1cadbde68046ede0dc26a92ddd769fbb61327bf5"
 FONT = "0e84e5f7dd6f05e74a00f2fb828ca43e489d954f5509ff0fa439ea18c0d35fe9"
 
 # Reviewed project files outside every rule by name: sorted path and digest pairs.
