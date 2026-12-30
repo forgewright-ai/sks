@@ -9,6 +9,8 @@
   after a build of its list was stopped.
 - The window that installs a downloaded package no longer shows a missing
   file error after its answer.
+- On Arch, setting up printing now installs what PDF files need to print.
+  If printing was set up before, Settings > Printing offers to add it.
 
 ## v0.247
 
