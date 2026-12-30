@@ -314,6 +314,7 @@ class System(hc.Pages):
         for why, tool, text in (("the read ended partway", "df", "#!/bin/sh\nkill -KILL $PPID\n"),
                                 ("the cleaning failed", "jq", "exit 5".join(clean)),
                                 ("the cleaning failed after a part", "jq", 'head -n 5 "$in"; exit 5'.join(clean)),
+                                ("the cleaning failed after the last line", "jq", '"$real" "$@" < "$in"; exit 5'.join(clean)),
                                 ("the cleaning ended early", "jq", 'head -n 5 "$in"'.join(clean)),
                                 ("the cleaning left nothing", "jq", ":".join(clean)),
                                 ("the text failed after a part", "awk", "echo part; exit 2".join(write)),

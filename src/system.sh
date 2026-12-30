@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the system provider: the machine as the system place shows it (named tools through v0.152)
 # sets: SYSTEM_CHECK SYSTEM_CHECK_FRESH SYSTEM_CHECK_LONGEST SYSTEM_KEEP SYSTEM_SBOM SYSTEM_SPACE SYSTEM_SPACE_FRESH SYSTEM_SPACE_SHOWN SYSTEM_SPACE_WAIT
-# reads: BAR_PROC BAR_SYS LANG_POINT NL PANEL_SEP PM REPO SBOM_JSON SBOM_SECONDS STATE_DIR TAB TERM_OWN TMP WM_OWN
+# reads: BAR_PROC BAR_SYS LANG_POINT NL PANEL_SEP PM REPO SBOM_JSON SBOM_SECONDS SCRUB_JQ STATE_DIR TAB TERM_OWN TMP WM_OWN
 system_state_names() {   # the section opens (provide, panel): what it kept under tools, its name through v0.152, moves to its name, once; its kept package count goes, a new one is read
     [ ! -d "$STATE_DIR/tools" ] || [ -e "$STATE_DIR/system" ] || mv "$STATE_DIR/tools" "$STATE_DIR/system" 2>/dev/null || :
     [ ! -e "$STATE_DIR/panel/tools.packages" ] || rm -f "$STATE_DIR/panel/tools.packages" 2>/dev/null || :
@@ -342,7 +342,9 @@ system_details_text() {   # -> $TMP/details, the system's facts as text, a group
     # false when a step failed or left some out, never a part said to be the whole; a fact this machine has none of is a line with no value
     _tdt=$TMP/details
     ( system_project_facts && system_details_facts ) > "$_tdt.facts" && tail -n 1 "$_tdt.facts" | grep -q "^desktop${TAB}spark${TAB}" || return 1   # to the last fact
-    scrub_text < "$_tdt.facts" > "$_tdt.clean" && [ "$(wc -l < "$_tdt.clean")" = "$(wc -l < "$_tdt.facts")" ] || return 1   # scrub_text's status hides jq's: a line in, a line out
+    # scrub_text's own jq, asked here for its status, which scrub_text hides; and a line in, a line out
+    if command -v jq >/dev/null 2>&1; then jq -Rr "$SCRUB_JQ"; else scrub_text; fi < "$_tdt.facts" > "$_tdt.clean" \
+        && [ "$(wc -l < "$_tdt.clean")" = "$(wc -l < "$_tdt.facts")" ] || return 1
     awk -F '\t' '$3 != "" { if ($1 != g) { if (g != "") print ""; print $1; g = $1 } printf "  %-16s %s\n", $2, $3 }' "$_tdt.clean" > "$_tdt" || return 1
     [ "$(LC_ALL=C grep -c '^  ' "$_tdt")" = "$(LC_ALL=C grep -c "^[^${TAB}]*${TAB}[^${TAB}]*${TAB}[^${TAB}]" "$_tdt.clean")" ]   # each fact with a value has its line
 }
