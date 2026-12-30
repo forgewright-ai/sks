@@ -9714,11 +9714,23 @@ impl App {
 
     /// The same with what a press on it does now: read again, one row may come to do another thing. Its paint is left out.
     pub fn pick_as_shown(&self, n: usize) -> Option<String> {
-        let picks = self.picks();
-        let it = picks.get(n)?;
+        self.nth_as_shown(&self.items(), n)
+    }
+
+    /// The same of row `n` of the lit setting's page beside the list of settings: its options are set there (option_at).
+    pub fn beside_as_shown(&self, n: usize) -> Option<String> {
+        self.nth_as_shown(&self.next_level(self.picks().get(self.shown_pick()?)?)?, n)
+    }
+
+    /// The same of the row `n` that can be lit in a list, on screen or behind a page.
+    pub(crate) fn nth_as_shown(&self, items: &[Item], n: usize) -> Option<String> {
+        let it = items.iter().filter(|it| self.pickable_item(it)).nth(n)?;
         let does = match it {
             Item::Files(line) if line.action.is_some() => return Some(format!("{:?}", line.action)),
-            Item::Apps(line) => format!("{} {:?}", line.object, self.own_switch(it)),
+            Item::Apps(line) => match &line.action {
+                Some(crate::apps::Action::Launch(id)) => format!("{} {:?}", line.object, self.apps.preference(id)),
+                _ => format!("{} {:?}", line.object, self.own_switch(it)),
+            },
             Item::Model(i) => format!("{:?}", self.models.get(*i)),
             Item::StepOf(k) => format!("{:?}", self.step_call(*k)),
             Item::Setting(i) => {
@@ -9733,7 +9745,7 @@ impl App {
     }
 
     /// A provider's row as a press takes it: what it does, and which of its steps ask first.
-    fn row_as_shown(&self, p: usize, row: &model::Row) -> String {
+    pub(crate) fn row_as_shown(&self, p: usize, row: &model::Row) -> String {
         let calls = row.calls();
         let named = self.providers[p]
             .tools
@@ -9748,7 +9760,14 @@ impl App {
         let wears = |it: &Item| label.is_some() && self.row_ref(it).is_some_and(|r| r.key.as_deref() == label);
         let worn = self.picks().iter().position(wears);
         let rows = [self.shown_pick(), worn].map(|n| n.and_then(|n| self.pick_as_shown(n)));
-        format!("{rows:?} {:?} {:?}", self.staged, (self.in_list, self.chip_focus, self.trial_keys()))
+        let undo = (key == HintKey::Undo || said_undo(self.input.trim())).then(|| self.undo_as_shown());
+        let first = (self.in_list, self.chip_focus, self.trial_keys().then_some(&self.display.trial));
+        format!("{rows:?} {:?} {first:?} {undo:?}", self.staged)
+    }
+
+    /// What Undo takes back now.
+    pub fn undo_as_shown(&self) -> String {
+        format!("{:?}", (&self.undo, &self.files.undo_more, &self.apps.undo))
     }
 
     /// A click lights row `n`: a choice, as a key's is, so the light kept from a preview lets go (#153).

@@ -695,15 +695,19 @@ fn pressed(app: &App, target: &scene::Target) -> Option<String> {
 }
 
 /// The same where the keypad is up and every press waits: the row with what it says and does, and for a key or an action
-/// the row it acts on. Hiding the keypad acts on none.
+/// the row it acts on. Hiding the keypad acts on none, but a change on trial takes Esc first.
 fn pressed_over_keypad(app: &App, target: &scene::Target) -> Option<String> {
     use scene::Target;
     match target {
+        Target::Option(n, _) if app.view == View::Dest(spark_dialog::app::SETTINGS_DEST) => app.beside_as_shown(*n),
         Target::Pick(n) | Target::Check(n) | Target::Step(n, _) | Target::Option(n, _) => app.pick_as_shown(*n),
-        Target::Key(spark_dialog::app::HintKey::Escape) => None,
+        Target::OtherRow(n) | Target::ListRow(n) => app.files_row_as_shown(*n, matches!(target, Target::OtherRow(_))),
+        Target::PaneRow(n) => Some(app.details_row_as_shown(*n)),
+        Target::Undo => Some(app.undo_as_shown()),
+        Target::Trial(_) | Target::Key(spark_dialog::app::HintKey::Escape) => app.trial_keys().then(|| format!("{:?}", app.display.trial)),
         Target::Key(key) | Target::Shown(key) => Some(app.key_as_shown(*key)),
         Target::Act(_) => app.pick_as_shown(app.shown_pick()?),
-        _ => pressed(app, target),
+        _ => None,
     }
 }
 
@@ -2734,6 +2738,236 @@ mod tests {
             let row = app.steps_row.as_mut().unwrap();
             row.tool = row.more.first().cloned();
         }));
+    }
+
+    /// Files over the keypad in two panes, one entry in each, wide enough for an entry's details beside the list.
+    fn two_folders() -> App {
+        let mut app = one_result(&serde_json::json!({"id": "notes:0", "text": "memo 00"}));
+        let rows = |of: &str| {
+            let entry = serde_json::json!({"id": format!("{of}:0"), "text": "memo 00", "tool": {"name": "memo_a"}, "more": [{"name": "memo_b"}]});
+            spark_dialog::model::rows(&serde_json::json!({"title": of, "rows": [entry]}).to_string()).unwrap()
+        };
+        (app.providers[0].label, app.view) = ("files".into(), spark_dialog::app::View::Folder(0, "spark-shell://files/rows/a".into()));
+        app.folder = Some((0, "spark-shell://files/rows/a".into(), rows("a")));
+        app.files.other = Some(spark_dialog::files::Pane {
+            uri: "spark-shell://files/rows/b".into(),
+            rows: Some(rows("b")),
+            ..Default::default()
+        });
+        app.set_draft("");
+        app.focus_prompt();
+        app
+    }
+
+    /// Whether a press on `target` over the keypad is another thing once `change` came.
+    fn is_another(app: &mut App, target: &scene::Target, change: impl Fn(&mut App)) -> bool {
+        let was = pressed_over_keypad(app, target);
+        change(app);
+        pressed_over_keypad(app, target) != was
+    }
+
+    #[test]
+    fn a_file_row_over_the_keypad_is_another_once_a_press_on_it_does_another_thing() {
+        use scene::Target;
+        fn here(app: &mut App) -> &mut spark_dialog::model::Row {
+            &mut app.folder.as_mut().unwrap().2.rows[0]
+        }
+        fn there(app: &mut App) -> &mut spark_dialog::model::Row {
+            &mut app.files.other.as_mut().unwrap().rows.as_mut().unwrap().rows[0]
+        }
+        fn listed(app: &mut App) -> &mut spark_dialog::model::Row {
+            &mut app.providers[0].rows.rows[0]
+        }
+        let lit = |mut app: App| {
+            app.light(0);
+            app
+        };
+        // the list beside an entry's open details, and beside a row's steps
+        let details = || {
+            let mut app = lit(two_folders());
+            app.right_clicked(0);
+            assert!(app.files_page_open());
+            app
+        };
+        let steps = || {
+            let mut app = one_result(&serde_json::json!({"id": "notes:0", "text": "memo 00", "tool": {"name": "memo_a"}, "more": [{"name": "memo_b"}]}));
+            app.view = spark_dialog::app::View::Section(0);
+            app.set_draft("");
+            let items = app.list_items();
+            app.behind = Some(spark_dialog::app::Behind { items, lit: 0, scroll: 0 });
+            app.steps_row = Some(listed(&mut app).clone());
+            (app.view, app.pane_fits) = (spark_dialog::app::View::Steps(0), true);
+            assert!(app.steps_beside());
+            app
+        };
+        type Row = fn(&mut App) -> &mut spark_dialog::model::Row;
+        type Change<'a> = &'a dyn Fn(&mut App);
+        let places: [(&str, &dyn Fn() -> App, Target, Row); 4] = [
+            ("the second pane", &two_folders, Target::OtherRow(0), there),
+            ("the list beside details", &details, Target::ListRow(0), here),
+            ("the list beside steps", &steps, Target::ListRow(0), listed),
+            ("the details beside the list", &|| lit(two_folders()), Target::PaneRow(0), here),
+        ];
+        let mut wrong = vec![];
+        for (place, app, target, row) in places {
+            assert!(pressed_over_keypad(&app(), &target).is_some(), "{place}");
+            let same = |app: &mut App| (row(app).columns, row(app).sign, row(app).preview) = (vec!["2 MB".into()], "dot".into(), Some("a".into()));
+            if is_another(&mut app(), &target, |_| {}) || is_another(&mut app(), &target, same) {
+                wrong.push(format!("{place}: its paint counts"));
+            }
+            let other_tool = |app: &mut App| row(app).tool = row(app).more.first().cloned();
+            let a_folder = |app: &mut App| (row(app).tool, row(app).children) = (None, Some("spark-shell://files/rows/c".into()));
+            let asks = |app: &mut App| app.providers[0].tools[0].destructive = true;
+            let changes: [(&str, Change); 3] = [("another tool", &other_tool), ("a folder", &a_folder), ("asks first", &asks)];
+            for (what, change) in changes {
+                if !is_another(&mut app(), &target, change) {
+                    wrong.push(format!("{place}: {what}"));
+                }
+            }
+        }
+        assert_eq!(wrong, Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_press_on_the_second_pane_over_the_keypad_takes_its_row_only_while_it_does_the_same() {
+        for (change, taken) in [(false, true), (true, false)] {
+            let mut app = two_folders();
+            let sc = frame(&mut app, 1000.0, 670.0);
+            let press = down(&mut app, &sc, center(&sc, |t| *t == scene::Target::OtherRow(0))).expect("the press waits");
+            if change {
+                app.files.other.as_mut().unwrap().rows.as_mut().unwrap().rows[0].tool = None;
+                app.files.other.as_mut().unwrap().rows.as_mut().unwrap().rows[0].children = Some("spark-shell://files/rows/c".into());
+            }
+            let sc = frame(&mut app, 1000.0, 670.0);
+            press.let_go(&mut app, &sc);
+            let on_b = app.view == spark_dialog::app::View::Folder(0, "spark-shell://files/rows/b".into());
+            assert_eq!((on_b, app.keypad_up()), (taken, !taken), "changed: {change}");
+        }
+    }
+
+    #[test]
+    fn an_option_beside_the_settings_list_over_the_keypad_is_another_once_its_own_row_changes() {
+        use spark_dialog::app::{Item, View, SETTINGS, SETTINGS_DEST};
+        let beside = || {
+            let side = |name: &str| serde_json::json!({ "name": name });
+            let switch = serde_json::json!({"on": true, "turn_on": side("memo_a"), "turn_off": side("memo_b")});
+            let mut app = one_result(&serde_json::json!({"id": "notes:0", "text": "memo 00", "switch": switch}));
+            (app.providers[0].label, app.view) = (SETTINGS[0].0.into(), View::Dest(SETTINGS_DEST));
+            app.set_draft("");
+            app.focus_prompt();
+            let n = app.picks().iter().position(|it| matches!(it, Item::Setting(0))).expect("the setting");
+            app.light(n);
+            app
+        };
+        let option = scene::Target::Option(0, 1);
+        assert!(!is_another(&mut beside(), &option, |app| app.providers[0].rows.rows[0].state = Some("on".into())));
+        assert!(is_another(&mut beside(), &option, |app| {
+            let switch = app.providers[0].rows.rows[0].switch.as_mut().unwrap();
+            switch.turn_on = switch.turn_off.clone();
+        }));
+        assert!(is_another(&mut beside(), &option, |app| app.providers[0].rows.rows[0].muted = true));
+    }
+
+    #[test]
+    fn undo_and_a_change_on_trial_over_the_keypad_are_another_once_they_would_end_another() {
+        use scene::Target;
+        use spark_dialog::app::{HintKey, Step, Who};
+        let step = |name: &str| Step {
+            contract: None,
+            prov: 0,
+            call: spark_dialog::model::call(&serde_json::json!({ "name": name })).unwrap(),
+            who: Who::Undo,
+            line: String::new(),
+            typed: false,
+        };
+        let mut wrong = vec![];
+        let mut expect = |what: String, right: bool| {
+            if !right {
+                wrong.push(what);
+            }
+        };
+        for (target, words) in [(Target::Undo, ""), (Target::Key(HintKey::Undo), ""), (Target::Key(HintKey::Enter), "undo")] {
+            let undoable = || {
+                let mut app = results(1);
+                app.set_draft(words);
+                app.undo = Some(step("memo_a"));
+                app
+            };
+            expect(format!("{target:?}: nothing changed"), !is_another(&mut undoable(), &target, |_| {}));
+            expect(
+                format!("{target:?}: a step"),
+                is_another(&mut undoable(), &target, |app| app.undo = Some(step("memo_b"))),
+            );
+            expect(
+                format!("{target:?}: a batch"),
+                is_another(&mut undoable(), &target, |app| app.files.undo_more.push(step("memo_b"))),
+            );
+            expect(
+                format!("{target:?}: an app's"),
+                is_another(&mut undoable(), &target, |app| app.apps.undo = Some(Default::default())),
+            );
+        }
+        // Enter on a row takes nothing back: a step done meanwhile is no change of it
+        let done = |app: &mut App| app.undo = Some(step("memo_b"));
+        expect("Enter: a step done".into(), !is_another(&mut results(1), &Target::Key(HintKey::Enter), done));
+        let trial = |said: &str| {
+            let end = serde_json::json!({"name": format!("memo_{said}")});
+            let sent = serde_json::json!({"trial": {"said": said, "seconds": 15, "keep": end, "back": end}});
+            spark_dialog::display::trial::Trial::read(&sent, 0, Instant::now())
+        };
+        for target in [
+            Target::Trial(true),
+            Target::Trial(false),
+            Target::Key(HintKey::Enter),
+            Target::Key(HintKey::Escape),
+        ] {
+            let tried = || {
+                let mut app = results(1);
+                app.display.trial = trial("a");
+                app
+            };
+            expect(
+                format!("{target:?}: a second less"),
+                !is_another(&mut tried(), &target, |app| app.tick(Instant::now() + Duration::from_secs(3))),
+            );
+            expect(
+                format!("{target:?}: another trial"),
+                is_another(&mut tried(), &target, |app| app.display.trial = trial("b")),
+            );
+            expect(
+                format!("{target:?}: the trial ended"),
+                is_another(&mut tried(), &target, |app| app.display.trial = None),
+            );
+        }
+        assert_eq!(wrong, Vec::<String>::new());
+    }
+
+    #[test]
+    fn an_app_over_the_keypad_is_another_once_it_would_be_launched_another_way() {
+        use spark_dialog::app::{Item, View};
+        let apps = || {
+            let mut app = App::new(Config::default(), &[]);
+            app.view = View::Apps;
+            app.apps.prefs = Default::default();
+            app.apps.pending = Some((1, "catalog".into()));
+            app.apps
+                .receive(1, serde_json::json!({"apps": [{"id": "a.desktop", "name": "a", "categories": []}]}))
+                .unwrap();
+            let launches = |it: &Item| matches!(it, Item::Apps(l) if matches!(l.action, Some(spark_dialog::apps::Action::Launch(_))));
+            let n = app.picks().iter().position(launches).expect("the app");
+            app.light(n);
+            (app, n)
+        };
+        let n = apps().1;
+        let mode = |app: &mut App| app.apps.prefs.apps.entry("a.desktop".into()).or_default().launch = "new".into();
+        for target in [
+            scene::Target::Pick(n),
+            scene::Target::PaneRow(0),
+            scene::Target::Key(spark_dialog::app::HintKey::Enter),
+        ] {
+            assert!(!is_another(&mut apps().0, &target, |_| {}), "{target:?}");
+            assert!(is_another(&mut apps().0, &target, mode), "{target:?}");
+        }
     }
 
     #[test]

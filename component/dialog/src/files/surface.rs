@@ -995,6 +995,24 @@ impl App {
         self.apps_pane_action(n).map(|a| format!("{a:?}"))
     }
 
+    /// The row of `files_row_key`, with what a press on it does now.
+    pub fn files_row_as_shown(&self, n: usize, other: bool) -> Option<String> {
+        if let Some(b) = self.behind.as_ref().filter(|_| !other && self.steps_beside()) {
+            return self.nth_as_shown(&b.items, n);
+        }
+        let (id, p) = (self.files_row_key(n, other)?, self.files()?);
+        let pane = self.files.other.as_ref().filter(|_| other).and_then(|o| o.rows.as_ref());
+        let rows = pane.or(self.folder.as_ref().map(|(_, _, rows)| rows))?;
+        rows.rows.iter().find(|r| r.id == id).map(|r| self.row_as_shown(p, r))
+    }
+
+    /// The row of `details_row_key`, with what a press on it does now and to what.
+    pub fn details_row_as_shown(&self, n: usize) -> String {
+        let lines = self.files_about().map_or(vec![], |a| self.files_about_lines(&a));
+        let does = lines.into_iter().filter_map(|l| l.action).nth(n);
+        format!("{:?} {does:?} {:?}", self.pick_as_shown(self.sel), self.apps_pane_action(n))
+    }
+
     /// The other pane's rows read again: its own read of its own folder.
     pub(crate) fn files_refresh_other(&mut self, p: usize) {
         let Some(uri) = self.files.other.as_ref().map(|o| o.uri.clone()) else {
