@@ -3096,9 +3096,6 @@ msgstr "nenhum gerenciador de pacotes compatível aqui"
 msgid "sway is the desktop: use log out in power"
 msgstr "o sway é a área de trabalho: use encerrar sessão em energia"
 
-msgid "the check printed nothing"
-msgstr "a verificação não imprimiu nada"
-
 msgid "cannot copy: the clipboard did not take it"
 msgstr "não foi possível copiar: a área de transferência não aceitou"
 
@@ -7286,9 +7283,6 @@ msgstr "%s, %s%% de cpu"
 
 msgid "Enter reads every package and its license: apps, tools and parts, each a list, and an export as CycloneDX."
 msgstr "Enter lê cada pacote e sua licença: aplicativos, ferramentas e partes, cada um em uma lista, e uma exportação como CycloneDX."
-
-msgid "Enter tests the shell, the config files, the desktop and the login"
-msgstr "Enter testa o shell, os arquivos de configuração, a área de trabalho e o login"
 
 msgid "by memory"
 msgstr "por memória"
@@ -11891,8 +11885,32 @@ msgstr "categorias"
 msgid "mappings"
 msgstr "mapeamentos"
 
-msgid "checking this computer"
-msgstr "verificando este computador"
+msgid "checking this computer, started at %s"
+msgstr "verificando este computador, início: %s"
+
+msgid "still checking, started at %s"
+msgstr "ainda verificando, início: %s"
+
+msgid "a check is running, started at %s: its result follows"
+msgstr "uma verificação está em andamento, início: %s: o resultado vem a seguir"
+
+msgid "check failed"
+msgstr "a verificação falhou"
+
+msgid "check failed: %s"
+msgstr "a verificação falhou: %s"
+
+msgid "it stopped before its last test"
+msgstr "parou antes do último teste"
+
+msgid "its result could not be saved"
+msgstr "não foi possível salvar o resultado"
+
+msgid "last completed check"
+msgstr "última verificação concluída"
+
+msgid "check again tests the shell, the config files, the desktop and the login"
+msgstr "verificar de novo testa o shell, os arquivos de configuração, a área de trabalho e o login"
 
 msgid "checking"
 msgstr "verificando"

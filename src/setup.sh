@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- setup: on, off, status and check
 # sets: LAYOUT_SEEN LETTERS_AWK SEEN
-# reads: APPS CONFIG CONFIG_DIR DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LANG_FN LAYOUTS_DIR LOGIN_ETC LOGIN_LOCALE MICRO_RENDERED MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PKG_GUARD PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SCREENS_CONF SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VERBOSE WM_NAME YES
+# reads: APPS CONFIG CONFIG_DIR DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LANG_FN LAYOUTS_DIR LOGIN_ETC LOGIN_LOCALE MICRO_RENDERED MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PKG_GUARD PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SCREENS_CONF SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR STATE_DIR SYSTEM_CHECK_LOCK TERM_NAME THEME_ENV TMP VERBOSE WM_NAME YES
 # `on` is the terminal seat, `on desktop` the seat and the desktop; `off
 # desktop` takes the desktop back, `off` everything. The nouns are desktop
 # and login; any other word is refused before a thing is touched.
@@ -674,12 +674,30 @@ cmd_status() {
     status_next
 }
 
-cmd_check() {   # the setup's tests, a line each in the person's language; their record, in English, kept for system's check, and the exit read from it (#514)
-    : > "$TMP/check.out"; rm -f "$TMP/check.rc"
-    { cmd_check_lines; echo $? > "$TMP/check.rc"; } | cat   # a subshell, as before: a check that ends the shell (set -e, exit) ends it alone and the record is still kept. The exit is never the pipe's: it is read below
-    [ ! -s "$TMP/check.out" ] || system_check_keep "$TMP/check.out"
-    if [ -s "$TMP/check.rc" ] && ! grep -q '^FAIL ' "$TMP/check.out"; then return 0; fi
-    return 1
+cmd_check() {   # the setup's tests, a line each in the person's language, one run at a time: another's is waited for and its result printed. The exit is read from the record, in English (#514)
+    mkdir_private "$STATE_DIR" || :
+    rm -f "$TMP/check.out" "$TMP/check.end"; _cmt=0
+    set +e   # here, not `|| :` below, under which a check's own set -e would count for nothing
+    while [ ! -e "$TMP/check.out" ]; do   # made by the tests here, or by the rows of another's run
+        { locked "$SYSTEM_CHECK_LOCK" check "$_cmt" cmd_check_kept 2>/dev/null; } 3>&2
+        if [ -e "$TMP/check.out" ]; then break
+        elif system_check_held; then system_check_join   # it was stopped: this one takes over
+        elif [ "$_cmt" = 0 ]; then _cmt=1   # nobody's by now, one that a power cut left empty, or two are clearing a stopped one's: tried again for a second
+        else cmd_check_tests; fi   # no lock can be made (a full disk): the tests still run, and nothing is kept
+    done
+    set -e
+    [ -e "$TMP/check.end" ] && ! grep -q '^FAIL ' "$TMP/check.out"
+}
+cmd_check_kept() {   # under the lock: the tests, their start marked before and their ending after; stopped, they leave no ending
+    exec 2>&3 3>&-
+    _cks=$(date +%s); system_check_mark "$_cks" ''
+    cmd_check_tests
+    [ -e "$TMP/check.end" ] || return 0
+    if system_check_keep "$TMP/check.out"; then system_check_mark "$_cks" 'done'; else system_check_mark "$_cks" unsaved; fi
+}
+cmd_check_tests() {   # check.end is there once the last test ran: a check that ends the shell (set -e, exit) ends its subshell alone
+    : > "$TMP/check.out"
+    ( set -e; cmd_check_lines; : > "$TMP/check.end" )
 }
 # shellcheck disable=SC2059   # with -t the detail is a catalog message, its format: the catalog check holds its placeholders
 chk() {   # chk [-t] NAME ok|warn|fail DETAIL [REMEDY [ARG...]] -- a check's row; a warn names its remedy and does not fail. The
@@ -700,7 +718,7 @@ chk() {   # chk [-t] NAME ok|warn|fail DETAIL [REMEDY [ARG...]] -- a check's row
     if [ -z "${LANG_FN:-}" ]; then printf '%-6s %-12s %s%s\n' "$_ckk" "$_ckn" "$_ckw" "$_ckx"
     else row_said "$_ckk" "$_ckn"; printf '%s %s %s%s\n' "$_rsk" "$_rsl" "$_ckw" "$_ckx"; fi
 }
-cmd_check_lines() {   # the checks, a row each; false when one fails
+cmd_check_lines() {   # the checks, a row each
     config_load
     fails=0
     check_rc
@@ -728,7 +746,6 @@ cmd_check_lines() {   # the checks, a row each; false when one fails
     memory_check
     [ "$OS" = Darwin ] || announce_check
     if [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ]; then check_graphics; sound_check; media_check; notify_check; portal_check; bt_check; storage_check; wifi_keys_check; firewall_check; power_check; fi
-    [ "$fails" = 0 ]
 }
 check_rc() {   # the rc files are spark-shell's links
     tree=$(rc_tree)

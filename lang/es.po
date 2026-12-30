@@ -3107,9 +3107,6 @@ msgstr "no hay un administrador de paquetes compatible aquí"
 msgid "sway is the desktop: use log out in power"
 msgstr "sway es el escritorio: usa cerrar sesión en energía"
 
-msgid "the check printed nothing"
-msgstr "la comprobación no imprimió nada"
-
 msgid "cannot copy: the clipboard did not take it"
 msgstr "no se puede copiar: el portapapeles no lo tomó"
 
@@ -7300,9 +7297,6 @@ msgstr "%s, %s%% de cpu"
 
 msgid "Enter reads every package and its license: apps, tools and parts, each a list, and an export as CycloneDX."
 msgstr "Intro lee cada paquete y su licencia: apps, herramientas y piezas, cada una en una lista, y una exportación como CycloneDX."
-
-msgid "Enter tests the shell, the config files, the desktop and the login"
-msgstr "Enter prueba la shell, los archivos de configuración, el escritorio y el inicio de sesión"
 
 msgid "by memory"
 msgstr "por memoria"
@@ -11879,8 +11873,32 @@ msgstr "categorías"
 msgid "mappings"
 msgstr "asignaciones"
 
-msgid "checking this computer"
-msgstr "comprobando este equipo"
+msgid "checking this computer, started at %s"
+msgstr "comprobando este equipo, inicio: %s"
+
+msgid "still checking, started at %s"
+msgstr "aún comprobando, inicio: %s"
+
+msgid "a check is running, started at %s: its result follows"
+msgstr "hay una comprobación en curso, inicio: %s: el resultado viene a continuación"
+
+msgid "check failed"
+msgstr "la comprobación falló"
+
+msgid "check failed: %s"
+msgstr "la comprobación falló: %s"
+
+msgid "it stopped before its last test"
+msgstr "se detuvo antes de la última prueba"
+
+msgid "its result could not be saved"
+msgstr "no se pudo guardar el resultado"
+
+msgid "last completed check"
+msgstr "última comprobación completada"
+
+msgid "check again tests the shell, the config files, the desktop and the login"
+msgstr "comprobar de nuevo prueba la shell, los archivos de configuración, el escritorio y el inicio de sesión"
 
 msgid "checking"
 msgstr "comprobando"
