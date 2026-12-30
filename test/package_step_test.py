@@ -4,7 +4,9 @@ installed from its row in files after the question, a typed yes and sudo's passw
 A, D and E and "THE CUT OF THE PACKAGE QUESTION" (2026-12-25). Every package here is made by the test, every package
 tool (dpkg, apt, rpm, dnf, zypper, systemctl) and sudo are stand-ins in a scratch home that keep what they were
 asked: nothing reads or changes a real package database and nothing is installed anywhere."""
+import concurrent.futures
 import csv
+import fcntl
 import io
 import json
 import os
@@ -405,6 +407,7 @@ class Home:
         for d in (self.bins, self.pkg, self.native, self.root / "downloads"):
             d.mkdir()
         self.downloads = self.root / "downloads"
+        self.runs = self.root / "state/spark-shell/system/downloads.record"
         self.tool = self.root / "tool.py"
         self.tool.write_text(TOOL)
         self.tool.chmod(0o755)
@@ -473,11 +476,27 @@ class Home:
         return json.loads(got.stdout)
 
     def saved(self, ended, seconds=30):
-        """until the newest run's ending is in the record, read as a file: "record list" would look for it itself"""
-        record, end = self.root / "state/spark-shell/system/downloads.record", time.time() + seconds
-        while json.loads(record.read_text().splitlines()[-1])["ended"] != ended:
-            self.case.assertLess(time.time(), end, "the window never saved " + ended)
-            time.sleep(0.05)
+        """-> the newest run once its ENDING is in the record, its log still there: read as a file under the record's
+        lock, never through "record list", which would look for the ending itself"""
+        end = time.time() + seconds
+        with self.runs.open() as f:
+            while True:
+                try:
+                    fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                    f.seek(0)
+                    run = json.loads(f.read().splitlines()[-1])
+                    fcntl.flock(f, fcntl.LOCK_UN)
+                    if run["ended"] == ended:
+                        self.holds_log(run)
+                        return run
+                except BlockingIOError:   # a writer has it
+                    pass
+                self.case.assertLess(time.time(), end, "the record never said " + ended)
+                time.sleep(0.05)
+
+    def holds_log(self, run):
+        self.case.assertNotEqual(run["log"], "")
+        self.case.assertTrue(Path(run["log"]).is_file(), "the run's log is there")
 
     def run_logs(self):
         """the logs of the runs, and what the window made beside them"""
@@ -793,7 +812,7 @@ class Run(unittest.TestCase):
                     time.sleep(0.05)
                 self.assertEqual(h.record()[0]["ended"], "installed", "the ending from the root part")
                 if not before:
-                    self.assertTrue(Path(h.record()[0]["log"]).exists(), "its window has not read it to the end")
+                    h.holds_log(h.record()[0])   # its window has not read it to the end
                     os.kill(w.p.pid, signal.SIGCONT if what == "the window goes on" else signal.SIGKILL)
                     if what == "the window goes on":
                         w.until("press Enter to close")
@@ -980,8 +999,7 @@ class Record(unittest.TestCase):
         h = Home(self)
         log = h.root / "install.log"
         log.write_text("@installing hello\n@installed\n")
-        window = subprocess.Popen(["sh", "-c", "read -r _", "/install_window.sh"], stdin=subprocess.PIPE)   # named as the step's window is
-        self.addCleanup(window.communicate)
+        window = self.program()
         rid = self.rec(h, "add", "hello 2.0", "~/downloads", "a" * 64, "sudo apt remove hello", str(window.pid))   # its window open
         self.rec(h, "set", rid, "log", str(log))
         self.assertEqual(h.record()[0]["ended"], "pending", "the root part has not said its last word")
@@ -992,10 +1010,94 @@ class Record(unittest.TestCase):
         window.communicate()
         self.assertEqual(h.record()[0]["ended"], "installed")
         self.assertFalse(log.exists())
-        # a window gone with no word from a root part: stopped, even when another program has its process id by now
-        for pid in ("999999", str(os.getpid())):
-            self.rec(h, "add", "gone 1.0", "~/downloads", "a" * 64, "sudo apt remove gone", pid)
-            self.assertEqual(h.record()[0]["ended"], "stopped")
+        # a window gone with no word from a root part: stopped
+        self.rec(h, "add", "gone 1.0", "~/downloads", "a" * 64, "sudo apt remove gone", "999999")
+        self.assertEqual(h.record()[0]["ended"], "stopped")
+
+    def program(self):
+        """a program named as the step's window is, open until communicate()"""
+        p = subprocess.Popen(["sh", "-c", "read -r _", "/install_window.sh"], stdin=subprocess.PIPE)
+        self.addCleanup(p.communicate)
+        return p
+
+    def ended_run(self, h, window):
+        """-> the log of a run of WINDOW whose root part said its last word, in a folder of its own, with the window's copy"""
+        log = h.root / "logs/install.log"
+        log.parent.mkdir()
+        log.write_text("@ended installed\n")
+        Path(str(log) + ".new").write_text("@ended installed\n")
+        rid = self.rec(h, "add", "hello 2.0", "~/downloads", "a" * 64, "sudo apt remove hello", str(window.pid))
+        self.rec(h, "set", rid, "log", str(log))
+        return log
+
+    def rewrite(self, h, **change):
+        """the only run of the record with CHANGE made to it; a None takes the word out"""
+        run = {**json.loads(h.runs.read_text()), **change}
+        h.runs.write_text(json.dumps({k: v for k, v in run.items() if v is not None}) + "\n")
+
+    @unittest.skipIf(MY_UID == 0, "no folder is closed to root")
+    def test_a_log_that_could_not_be_removed_goes_with_a_later_read(self):
+        h, window = Home(self), self.program()
+        log = self.ended_run(h, window)
+        window.communicate()
+        log.parent.chmod(0o500)
+        self.addCleanup(log.parent.chmod, 0o700)
+        for _ in range(2):
+            run = h.record()[0]
+            self.assertEqual(run["ended"], "installed")
+            h.holds_log(run)
+        log.parent.chmod(0o700)
+        self.assertEqual(h.record()[0]["log"], "")
+        self.assertEqual(list(log.parent.iterdir()), [])
+
+    def test_another_program_with_the_window_s_number_is_not_the_window(self):
+        h, window = Home(self), self.program()
+        log = self.ended_run(h, window)
+        window.communicate()
+        self.rewrite(h, window=self.program().pid)   # even one named as the window is
+        self.assertEqual(h.record()[0]["ended"], "installed")
+        self.assertEqual(list(log.parent.iterdir()), [])
+
+    def test_a_run_recorded_before_the_window_s_birth_was_kept(self):
+        h, window = Home(self), self.program()
+        log = self.ended_run(h, window)
+        self.rewrite(h, born=None)
+        h.holds_log(h.record()[0])   # its number alone says the window is open
+        window.communicate()
+        self.assertEqual(h.record()[0]["ended"], "installed")
+        self.assertEqual(list(log.parent.iterdir()), [])
+        self.rewrite(h, born=None, ended="pending", window=1)
+        self.assertEqual(h.record()[0]["ended"], "stopped", "another account's program is no window of this one")
+
+    def test_a_run_whose_log_is_still_there_outlasts_the_last_fifty(self):
+        h, window = Home(self), self.program()
+        log = self.ended_run(h, window)
+        for i in range(51):
+            self.rec(h, "add", "pkg%d 1.0" % i, "~/downloads", "a" * 64, "sudo apt remove pkg%d" % i, "999999")
+        runs = h.record()
+        self.assertEqual((len(runs), runs[-1]["name"]), (51, "hello 2.0"))
+        h.holds_log(runs[-1])
+        window.communicate()
+        self.assertEqual(len(h.record()), 50)
+        self.assertEqual(list(log.parent.iterdir()), [])
+
+    def test_the_record_is_read_whole_while_a_writer_holds_it(self):
+        h, window = Home(self), self.program()
+        self.ended_run(h, window)
+        self.assertEqual(h.record()[0]["ended"], "installed")
+        whole = h.runs.read_text()
+        with concurrent.futures.ThreadPoolExecutor() as pool, h.runs.open("r+") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            f.truncate(len(whole) // 2)   # a write halfway
+            with self.assertRaisesRegex(AssertionError, "the record never said"):
+                h.saved("installed", seconds=0.3)
+            reader = pool.submit(h.saved, "installed")
+            with self.assertRaises(concurrent.futures.TimeoutError):
+                reader.result(0.3)
+            f.write(whole)
+            f.flush()
+            fcntl.flock(f, fcntl.LOCK_UN)
+            self.assertEqual(reader.result(30)["ended"], "installed")
 
     def test_the_list_and_a_run_s_page_are_the_person_s(self):
         h = Home(self)
