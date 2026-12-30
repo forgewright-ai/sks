@@ -290,12 +290,15 @@ def installer(commit, project, files, fetched, profiles, graphs):
                     source=source_url(commit))
     nodes = {}
     for path, row in files.items():
-        if row["kind"] in {"asset", "installer", "notice", "documentation"} and path != "spark-shell":
+        distributed = row["kind"] in {"asset", "installer", "notice", "documentation"}
+        if path != "spark-shell" and (distributed or "scopeSha256" in row):
             ref = "file/" + path
             nodes[ref] = component(ref, path, "file", checksum=row["sha256"], license=row["license"], role=row["kind"],
                                    **{k: row[k] for k in ("originGroup", "notice", "noticeSha256", "inheritedLicense",
                                                           "inheritedNoticeSha256", "proseLicense", "exampleLicense",
                                                           "exampleNoticeSha256", "scopeSha256") if k in row})
+            if not distributed:
+                nodes[ref]["scope"] = "excluded"
     for name, graph in graphs.items():
         ref = "native/" + name
         native = graph["metadata"]["component"]
