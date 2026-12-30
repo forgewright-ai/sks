@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The app list is no longer built again each time a file changes in the
+  current folder, on a system with no applications folder.
+
 ## v0.249
 
 - Letting go of a button after its question closed no longer answers the

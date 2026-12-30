@@ -97,7 +97,7 @@ panel_forget() { rm -f "$PANEL_CACHE/$1"; }   # panel_forget NAME -- after a cha
 dirs_cached() {   # dirs_cached NAME "DIR..." CMD -> CMD's output, kept until a file under the folders changes or the folders do
     _dcf=$PANEL_CACHE/dirs.$1; _dck=''
     for _dcd in $2; do [ ! -d "$_dcd" ] || _dck="$_dck $_dcd"; done   # the folders there now are the key
-    if [ -f "$_dcf" ] && IFS= read -r _dcl < "$_dcf" && [ "$_dcl" = "#$_dck" ] && [ -z "$(find $_dck -newer "$_dcf" -print 2>/dev/null | sed -n 1p)" ]; then
+    if [ -f "$_dcf" ] && IFS= read -r _dcl < "$_dcf" && [ "$_dcl" = "#$_dck" ] && { [ -z "$_dck" ] || [ -z "$(find $_dck -newer "$_dcf" -print 2>/dev/null | sed -n 1p)" ]; }; then   # find with no folder reads the current one
         sed 1d "$_dcf"; return 0
     fi
     panel_dir

@@ -3054,6 +3054,9 @@ if [ "$(uname -s)" != Darwin ]; then
     printf 'reader\t1.0-1\t?\t?\tText-based Web browser\n' > "$HOME/dpkg.rows"
     apt_sbom() { rm -f "$H/tool.calls"; SPARK_OS_RELEASE=$H/os-debian sh "$SH" sbom --json >/dev/null 2>&1; mv "$H/tool.calls" "$H/tool.count"; sort "$H/tool.count" | uniq -c; }
     apt_sbom >/dev/null; _dt1=$(apt_sbom)   # the first run fills the entries' cache
+    # with no applications folder a file changed in the current folder builds nothing again
+    mkdir -p "$H/here"; _dth=$(cd "$H/here" && export XDG_DATA_HOME="$H/none" XDG_DATA_DIRS="$H/none" && apt_sbom >/dev/null && apt_sbom && sleep 1 && : > file && echo changed && apt_sbom)
+    [ -n "${_dth%%changed*}" ] && [ "$(echo ${_dth%%changed*})" = "$(echo ${_dth#*changed})" ] && ok "sbom: with no applications folder, a file changed in the current folder builds the app list no second time" || bad "sbom no folder" "$(echo $_dth)"
     printf 'lib.foo\t2.1-3\t?\t?\tA library\nbare\t1\t?\t?\tNo license file\nbare2\t1\t?\t?\tBare\nbare3\t1\t?\t?\tBare\n' >> "$HOME/dpkg.rows"
     _dt5=$(apt_sbom)
     [ -n "$_dt1" ] && [ "$_dt1" = "$_dt5" ] && ok "sbom (Debian): five packages start as many processes as one" || bad "sbom apt processes" "one: $(echo $_dt1); five: $(echo $_dt5)"
