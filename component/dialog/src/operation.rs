@@ -47,8 +47,6 @@ pub(crate) enum Act {
     Stage(Box<Step>),
     Fill(usize, String, String),
     Flip(Flip),
-    /// An amount found by words stays lit, by its id.
-    LightAmount(String),
     Values(usize, Box<Row>),
     /// The file of the preview in its app.
     OpenFile(usize, Option<Call>, String),

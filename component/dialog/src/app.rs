@@ -7133,6 +7133,10 @@ impl App {
                 return operation;
             }
         }
+        operation.act = self.act_on(item.clone(), words.clone(), &searched);
+        if matches!(operation.act, Act::Nothing) {
+            return operation; // the key row offers no Enter here: the words stay as they are
+        }
         // a list filtered by the words typed: the words were a search, and go with the pick; commands spark
         // put in the box go too, so Space and the history are the list's again
         // (in help, only what was found elsewhere: a key's row keeps the words that found it, #250, and so does a task or a
@@ -7151,7 +7155,6 @@ impl App {
                 operation.drop_words = true;
             }
         }
-        operation.act = self.act_on(item.clone(), words, &searched);
         operation
     }
 
@@ -7161,15 +7164,12 @@ impl App {
         if let Some((p, uri)) = self.map_opens(&item) {
             return Act::OpenChildren(p, uri);
         }
-        // a switch flips and a value kept is set, found by words or not; an amount found by words stays lit
+        // a switch flips and a value kept is set, found by words or not; an amount found by words takes the arrows alone
         if let Some(flip) = self.flip_of(&item) {
             return Act::Flip(flip);
         }
-        if let Some(row) = self
-            .row_ref(&item)
-            .filter(|r| !words.is_empty() && r.step.as_ref().is_some_and(|st| !st.names()))
-        {
-            return Act::LightAmount(row.id.clone());
+        if !words.is_empty() && self.row_ref(&item).and_then(|r| r.step.as_ref()).is_some_and(|st| !st.names()) {
+            return Act::Nothing;
         }
         // a setting of names (a compose key, a caps lock key): its names as a list, the one in use checked (v0.190)
         if let (Some(row), Some(p)) = (self.row_ref(&item).cloned(), self.prov_of(&item)) {
@@ -7401,11 +7401,6 @@ impl App {
             Act::Fill(p, name, words) => self.fill(p, &name, &words),
             Act::Flip(flip) => {
                 self.flip(flip);
-                self.follow_lit();
-            }
-            Act::LightAmount(id) => {
-                self.list_keys = true;
-                self.keep_lit = Some(id);
                 self.follow_lit();
             }
             Act::Values(p, row) => self.open_values(p, *row),
