@@ -1344,6 +1344,8 @@ pub struct App {
     /// What the keypad came up for (App::pad_key): another question or page, or the request line again after a
     /// question, starts without it. A key, never the question's answers.
     keypad_for: Option<(u8, String, View)>,
+    /// The Esc that put the keypad away has not been let go: its repeats do no more.
+    esc_spent: bool,
     /// The press being handled is a finger's: the window says so before its button.
     pub finger: bool,
     /// The press being let go is a finger's long press on a row (the click rule): it lights the row and opens its
@@ -1423,6 +1425,8 @@ pub struct App {
     asks_this_call: usize,
     asks: VecDeque<Instant>,
     pub chip_focus: Option<usize>,
+    /// The controls the last frame had no room for beside its keypad: no stop of Tab's.
+    left_out: Vec<usize>,
     pub about_idx: Option<usize>,
     /// How far the content area is scrolled by Page Up and Page Down.
     pub scroll: usize,
@@ -1688,6 +1692,7 @@ impl App {
             picker: None,
             keypad: crate::keypad::Keypad::default(),
             keypad_for: None,
+            esc_spent: false,
             finger: false,
             long_press: false,
             dock: Dock::Off,
@@ -1736,6 +1741,7 @@ impl App {
             asks_this_call: 0,
             asks: VecDeque::new(),
             chip_focus: None,
+            left_out: vec![],
             about_idx,
             scroll: 0,
             palette: None,
@@ -5520,14 +5526,16 @@ impl App {
     }
 
     /// Whether a key counts: as its binding says, and Delete held counts once where it removes, so holding it walks
-    /// down no list, and Backspace held ends where it would go back a level: that takes a press of its own.
-    pub fn takes(&self, key: &ratatui::crossterm::event::KeyEvent) -> bool {
-        let held = (key.kind == ratatui::crossterm::event::KeyEventKind::Repeat)
-            .then(|| self.cfg.keys.action(*key))
-            .flatten();
+    /// down no list, and Backspace held ends where it would go back a level: that takes a press of its own. The Esc that
+    /// put the keypad away does no more until it is let go.
+    pub fn takes(&mut self, key: &ratatui::crossterm::event::KeyEvent) -> bool {
+        use ratatui::crossterm::event::KeyEventKind;
+        self.esc_spent &= key.kind != KeyEventKind::Press;
+        let held = (key.kind == KeyEventKind::Repeat).then(|| self.cfg.keys.action(*key)).flatten();
         let ends = match held {
             Some(HintKey::Delete) => self.list_holds_keys(),
             Some(HintKey::Backspace) => self.can_go_back(),
+            Some(HintKey::Escape) => self.esc_spent,
             _ => false,
         };
         self.cfg.keys.takes(key) && !ends
@@ -5876,7 +5884,12 @@ impl App {
         }
     }
 
-    /// The keypad goes away: a press off it and off the line, a request sent, or what it came up for gone.
+    /// Whether Esc only puts the keypad away: under a line of plain words. A secret's Esc cancels at once.
+    fn escape_hides_keypad(&self) -> bool {
+        self.keypad_up() && !self.secret_line()
+    }
+
+    /// The keypad goes away: a tap off it and off the line, a request sent, or what it came up for gone.
     pub fn keypad_away(&mut self) {
         self.keypad.shown = false;
         self.keypad_for = None;
@@ -6297,6 +6310,10 @@ impl App {
     pub fn escape(&mut self) {
         if self.logging_out() {
             return;
+        }
+        if self.escape_hides_keypad() {
+            self.esc_spent = true;
+            return self.keypad_away();
         }
         self.name_lit = None;
         if self.mode == Mode::Normal && self.files_stop_batch() {
@@ -7796,6 +7813,18 @@ impl App {
         v
     }
 
+    /// The controls Tab stops at: those the frame shows.
+    pub(crate) fn tab_stops(&self) -> Vec<usize> {
+        self.chips().into_iter().filter(|c| !self.left_out.contains(c)).collect()
+    }
+
+    /// The controls a frame had no room for. One that held the keys gives them back to the line, for nobody sees it:
+    /// true, and the frame is drawn again.
+    pub(crate) fn leave_out(&mut self, controls: Vec<usize>) -> bool {
+        self.left_out = controls;
+        self.chip_focus.take_if(|c| self.left_out.contains(c)).is_some()
+    }
+
     /// Tab: the next control; after the last, the prompt again. Shift+Tab goes the other way.
     pub fn tab(&mut self, back: bool) {
         if self.apps_pane_tab(back) || self.files_tab(back) {
@@ -7804,7 +7833,7 @@ impl App {
         if self.steps_beside() && self.mode == Mode::Normal {
             return self.steps_leave();
         }
-        let c = self.chips();
+        let c = self.tab_stops();
         if c.is_empty() {
             return;
         }
@@ -9683,6 +9712,64 @@ impl App {
         }
     }
 
+    /// The same with what a press on it does now: read again, one row may come to do another thing. Its paint is left out.
+    pub fn pick_as_shown(&self, n: usize) -> Option<String> {
+        self.nth_as_shown(&self.items(), n)
+    }
+
+    /// The same of row `n` of the lit setting's page beside the list of settings: its options are set there (option_at).
+    pub fn beside_as_shown(&self, n: usize) -> Option<String> {
+        self.nth_as_shown(&self.next_level(self.picks().get(self.shown_pick()?)?)?, n)
+    }
+
+    /// The same of the row `n` that can be lit in a list, on screen or behind a page.
+    pub(crate) fn nth_as_shown(&self, items: &[Item], n: usize) -> Option<String> {
+        let it = items.iter().filter(|it| self.pickable_item(it)).nth(n)?;
+        let does = match it {
+            Item::Files(line) if line.action.is_some() => return Some(format!("{:?}", line.action)),
+            Item::Apps(line) => match &line.action {
+                Some(crate::apps::Action::Launch(id)) => format!("{} {:?}", line.object, self.apps.preference(id)),
+                _ => format!("{} {:?}", line.object, self.own_switch(it)),
+            },
+            Item::Model(i) => format!("{:?}", self.models.get(*i)),
+            Item::StepOf(k) => format!("{:?}", self.step_call(*k)),
+            Item::Setting(i) => {
+                let alone = self.setting_alone(*i).map(|(p, r)| self.row_as_shown(p, &self.providers[p].rows.rows[r]));
+                format!("{alone:?} {:?}", self.setting_view(*i))
+            }
+            Item::Dest(d) => format!("{:?}", self.dest_view(*d)),
+            Item::Planned(_) | Item::PlanUndo => format!("{:?} {:?}", self.staged, self.spark_said),
+            _ => format!("{:?}", self.prov_of(it).zip(self.row_ref(it)).map(|(p, r)| self.row_as_shown(p, r))),
+        };
+        Some(format!("{} {does}", self.key_of(it)))
+    }
+
+    /// A provider's row as a press takes it: what it does, and which of its steps ask first.
+    pub(crate) fn row_as_shown(&self, p: usize, row: &model::Row) -> String {
+        let calls = row.calls();
+        let named = self.providers[p]
+            .tools
+            .iter()
+            .filter(|t| calls.iter().chain(&row.delete).any(|c| c.name == t.name));
+        format!("{:?} {:?}", row.without_paint(), named.map(|t| self.risky(t)).collect::<Vec<_>>())
+    }
+
+    /// What a key of the key row acts on now: the lit row, the row that wears the key, and what takes Enter before them.
+    pub fn key_as_shown(&self, key: HintKey) -> String {
+        let label = Some(self.cfg.keys.label(key)).filter(|l| !l.is_empty());
+        let wears = |it: &Item| label.is_some() && self.row_ref(it).is_some_and(|r| r.key.as_deref() == label);
+        let worn = self.picks().iter().position(wears);
+        let rows = [self.shown_pick(), worn].map(|n| n.and_then(|n| self.pick_as_shown(n)));
+        let undo = (key == HintKey::Undo || said_undo(self.input.trim())).then(|| self.undo_as_shown());
+        let first = (self.in_list, self.chip_focus, self.trial_keys().then_some(&self.display.trial));
+        format!("{rows:?} {:?} {first:?} {undo:?}", self.staged)
+    }
+
+    /// What Undo takes back now.
+    pub fn undo_as_shown(&self) -> String {
+        format!("{:?}", (&self.undo, &self.files.undo_more, &self.apps.undo))
+    }
+
     /// A click lights row `n`: a choice, as a key's is, so the light kept from a preview lets go (#153).
     pub fn light(&mut self, n: usize) {
         self.in_list = true;
@@ -10712,6 +10799,9 @@ impl App {
             && !summary_alone
         {
             self.line_places(&mut places, lit.as_ref());
+        }
+        if self.escape_hides_keypad() {
+            places.esc.word = spark_theme::lang::tr("hide");
         }
         Some(places)
     }
