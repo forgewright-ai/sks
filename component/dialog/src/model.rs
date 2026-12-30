@@ -170,6 +170,29 @@ impl Row {
         self
     }
 
+    /// The row with its paint left out: what a press on it does goes by the rest. A field added later counts, until it
+    /// is named here as paint.
+    pub fn without_paint(&self) -> Row {
+        let mut r = self.clone();
+        (r.columns, r.wide, r.line, r.value, r.state, r.at, r.kind, r.signal, r.chip) = Default::default();
+        (r.swatch, r.against, r.look, r.film, r.preview, r.date, r.until, r.watch) = Default::default();
+        (r.front, r.end, r.choice, r.when_model) = Default::default();
+        // the check on a choice kept in place is no paint: the one in use sets nothing
+        if !r.quiet || r.sign != "check" {
+            r.sign.clear();
+        }
+        // a stopwatch's words end with its time, which runs
+        if let (Some(_), Some((words, _))) = (r.since.take(), self.text.rsplit_once(' ')) {
+            r.text = words.to_string();
+        }
+        if let Some(st) = &mut r.step {
+            (st.at, st.words, st.none) = Default::default();
+            st.values.iter_mut().for_each(|v| (v.specimen, v.columns) = Default::default());
+        }
+        r.tool.iter_mut().chain(&mut r.more).for_each(|c| c.value = None);
+        r
+    }
+
     /// Every call the row offers: its tool, its other steps, each value it can be set to, both ways of a switch.
     pub fn calls(&self) -> Vec<Call> {
         let mut v: Vec<Call> = self.tool.iter().chain(self.more.iter()).cloned().collect();

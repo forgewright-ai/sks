@@ -9712,16 +9712,43 @@ impl App {
         }
     }
 
-    /// The same with what its provider's row says and does now: read again, one row may come to do another thing.
+    /// The same with what a press on it does now: read again, one row may come to do another thing. Its paint is left out.
     pub fn pick_as_shown(&self, n: usize) -> Option<String> {
         let picks = self.picks();
         let it = picks.get(n)?;
-        let does = self.row_ref(it).map(|r| {
-            let values = r.step.as_ref().map(|s| (&s.values, &s.set));
-            let flips = r.switch.as_ref().map(model::Switch::flip);
-            (&r.text, &r.children, &r.tool, &r.more, &r.delete, values, flips)
-        });
-        Some(format!("{} {does:?}", self.key_of(it)))
+        let does = match it {
+            Item::Files(line) if line.action.is_some() => return Some(format!("{:?}", line.action)),
+            Item::Apps(line) => format!("{} {:?}", line.object, self.own_switch(it)),
+            Item::Model(i) => format!("{:?}", self.models.get(*i)),
+            Item::StepOf(k) => format!("{:?}", self.step_call(*k)),
+            Item::Setting(i) => {
+                let alone = self.setting_alone(*i).map(|(p, r)| self.row_as_shown(p, &self.providers[p].rows.rows[r]));
+                format!("{alone:?} {:?}", self.setting_view(*i))
+            }
+            Item::Dest(d) => format!("{:?}", self.dest_view(*d)),
+            Item::Planned(_) | Item::PlanUndo => format!("{:?} {:?}", self.staged, self.spark_said),
+            _ => format!("{:?}", self.prov_of(it).zip(self.row_ref(it)).map(|(p, r)| self.row_as_shown(p, r))),
+        };
+        Some(format!("{} {does}", self.key_of(it)))
+    }
+
+    /// A provider's row as a press takes it: what it does, and which of its steps ask first.
+    fn row_as_shown(&self, p: usize, row: &model::Row) -> String {
+        let calls = row.calls();
+        let named = self.providers[p]
+            .tools
+            .iter()
+            .filter(|t| calls.iter().chain(&row.delete).any(|c| c.name == t.name));
+        format!("{:?} {:?}", row.without_paint(), named.map(|t| self.risky(t)).collect::<Vec<_>>())
+    }
+
+    /// What a key of the key row acts on now: the lit row, the row that wears the key, and what takes Enter before them.
+    pub fn key_as_shown(&self, key: HintKey) -> String {
+        let label = Some(self.cfg.keys.label(key)).filter(|l| !l.is_empty());
+        let wears = |it: &Item| label.is_some() && self.row_ref(it).is_some_and(|r| r.key.as_deref() == label);
+        let worn = self.picks().iter().position(wears);
+        let rows = [self.shown_pick(), worn].map(|n| n.and_then(|n| self.pick_as_shown(n)));
+        format!("{rows:?} {:?} {:?}", self.staged, (self.in_list, self.chip_focus, self.trial_keys()))
     }
 
     /// A click lights row `n`: a choice, as a key's is, so the light kept from a preview lets go (#153).

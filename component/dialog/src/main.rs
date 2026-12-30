@@ -701,7 +701,8 @@ fn pressed_over_keypad(app: &App, target: &scene::Target) -> Option<String> {
     match target {
         Target::Pick(n) | Target::Check(n) | Target::Step(n, _) | Target::Option(n, _) => app.pick_as_shown(*n),
         Target::Key(spark_dialog::app::HintKey::Escape) => None,
-        Target::Key(_) | Target::Shown(_) | Target::Act(_) => app.pick_as_shown(app.shown_pick()?),
+        Target::Key(key) | Target::Shown(key) => Some(app.key_as_shown(*key)),
+        Target::Act(_) => app.pick_as_shown(app.shown_pick()?),
         _ => pressed(app, target),
     }
 }
@@ -2491,6 +2492,248 @@ mod tests {
             press.let_go(&mut app, &sc);
             assert!(app.keypad_up() && app.view == HOME, "{target:?}");
         }
+    }
+
+    /// Home with one result, a row as its provider sends it, over the keypad; its tools have no server behind them.
+    fn one_result(row: &serde_json::Value) -> App {
+        let mut app = results(1);
+        let sent = serde_json::json!({"title": "notes", "rows": [row]});
+        app.providers[0].rows = spark_dialog::model::rows(&sent.to_string()).unwrap();
+        app.providers[0].tools = ["memo_a", "memo_b"].map(inert).to_vec();
+        app
+    }
+
+    fn inert(name: &str) -> spark_dialog::model::Tool {
+        spark_dialog::model::Tool {
+            description: String::new(),
+            output_schema: None,
+            name: name.into(),
+            title: name.into(),
+            schema: serde_json::json!({"type": "object"}),
+            read_only: false,
+            destructive: false,
+            opens: false,
+            decides: false,
+            person: false,
+            approval: false,
+        }
+    }
+
+    /// Whether nothing came of a press: the page, the words, the keypad and the light as they were, and nothing asked.
+    fn untouched(app: &App) -> bool {
+        let quiet = app.jobs.is_empty() && app.queue.is_empty() && app.running.is_none() && app.reply.is_none() && app.picking.is_none();
+        quiet && app.keypad_up() && app.view == HOME && app.input == "memo" && app.mode == spark_dialog::app::Mode::Normal
+    }
+
+    /// A press on `target` let go once `change` came to the app -> whether something came of it.
+    fn acts_after(mut app: App, target: &scene::Target, held: Duration, change: impl Fn(&mut App)) -> bool {
+        if matches!(target, scene::Target::Key(_)) {
+            app.hint_key(spark_dialog::app::HintKey::Down);
+        }
+        let sc = frame(&mut app, 512.0, 670.0);
+        let mut press = down(&mut app, &sc, center(&sc, |t| t == target)).expect("the press waits");
+        press.at -= held;
+        change(&mut app);
+        let sc = frame(&mut app, 512.0, 670.0);
+        press.let_go(&mut app, &sc);
+        !untouched(&app)
+    }
+
+    #[test]
+    fn a_press_over_the_keypad_is_none_once_its_row_would_do_another_thing() {
+        use serde_json::json;
+        let a = json!({"name": "memo_a"});
+        let (one, two) = (json!({"shown": "one", "sent": "1"}), json!({"shown": "two", "sent": "2"}));
+        let step = |kind: &str| json!({"values": [one, two], "at": 0, "set": a, "key": "n", "kind": kind});
+        let tool = json!({"id": "notes:0", "text": "memo 00", "tool": a});
+        let page = json!({"id": "notes:0", "text": "memo 00", "children": "spark-shell://notes/rows/0"});
+        let kinds = [
+            ("tool", json!({"name": "memo_b"})),
+            ("tool", json!({"name": "memo_a", "arguments": {"n": 1}})),
+            ("tool", json!({"name": "memo_a", "ask": ["name"]})),
+            ("tool", json!({"name": "memo_a", "pick": "to"})),
+            ("children", json!("spark-shell://notes/rows/other")),
+            ("more", json!([{"name": "memo_b"}])),
+            ("delete", json!({"name": "memo_b"})),
+            ("pick", json!({"tool": "memo_b", "types": ["png"]})),
+            ("step", step("amount")),
+            ("step", step("pick")),
+            ("switch", json!({"on": false, "turn_on": a, "turn_off": a})),
+            ("place", json!({"up": a, "down": a})),
+            ("skip", json!({"previous": a, "next": a})),
+            ("page", json!("spark-shell://notes/page/0")),
+            ("key", json!("F7")),
+            ("kind", json!("job")),
+            ("quiet", json!(true)),
+            ("back", json!(true)),
+            ("object", json!(true)),
+            ("muted", json!(true)),
+        ];
+        let targets = [scene::Target::Pick(0), scene::Target::Key(spark_dialog::app::HintKey::Enter)];
+        let mut acted = vec![];
+        for (row, (field, value)) in [&tool, &page].into_iter().flat_map(|row| kinds.iter().map(move |k| (row, k))) {
+            let mut other = row.clone();
+            other[*field] = value.clone();
+            let now = one_result(&other).providers.remove(0).rows;
+            if now.rows == one_result(row).providers[0].rows.rows {
+                panic!("{field}: {value} is read");
+            }
+            for (target, held) in [(&targets[0], Duration::ZERO), (&targets[1], Duration::ZERO), (&targets[0], LONG_PRESS)] {
+                if acts_after(one_result(row), target, held, |app| app.providers[0].rows = now.clone()) {
+                    acted.push(format!("{field} {value} on {target:?} after {held:?}"));
+                }
+            }
+        }
+        // the one in use of choices kept in place; what a value sends, and how; a step that now asks first
+        let quiet = json!({"id": "notes:0", "text": "memo 00", "tool": a, "quiet": true});
+        let value = json!({"id": "notes:0", "text": "memo 00", "step": step("amount")});
+        type Change = fn(&mut App);
+        let rest: [(&str, &serde_json::Value, Change); 6] = [
+            ("in use", &quiet, |app| app.providers[0].rows.rows[0].sign = "check".into()),
+            ("a value's own tool", &value, |app| {
+                let row = &mut app.providers[0].rows.rows[0];
+                let st = row.step.as_mut().unwrap();
+                st.values[1].tool = st.set.clone();
+            }),
+            ("the value's name", &value, |app| {
+                app.providers[0].rows.rows[0].step.as_mut().unwrap().key = "m".into()
+            }),
+            ("a list of names", &value, |app| {
+                app.providers[0].rows.rows[0].step.as_mut().unwrap().kind = spark_dialog::model::StepKind::Pick
+            }),
+            ("asks first", &tool, |app| app.providers[0].tools[0].destructive = true),
+            ("needs a grant", &tool, |app| app.providers[0].tools[0].approval = true),
+        ];
+        let option = [scene::Target::Option(0, 1)];
+        for (what, row, change) in rest {
+            for target in if row == &value { &option[..] } else { &targets[..] } {
+                if acts_after(one_result(row), target, Duration::ZERO, change) {
+                    acted.push(format!("{what} on {target:?}"));
+                }
+            }
+        }
+        assert_eq!(acted, Vec::<String>::new(), "let go on a row that does another thing");
+    }
+
+    #[test]
+    fn a_press_over_the_keypad_stands_as_its_rows_paint_changes() {
+        let row = serde_json::json!({"id": "notes:0", "text": "memo 00:01", "children": "spark-shell://notes/rows/0", "since": 1, "columns": ["idle"]});
+        let changes: [fn(&mut spark_dialog::model::Row); 4] = [
+            |_| {},
+            |r| (r.columns, r.sign, r.state) = (vec!["running".into()], "dot".into(), Some("on".into())),
+            |r| r.text = "memo 00:02".into(),
+            |r| (r.preview, r.swatch, r.front, r.value) = (Some("a".into()), Some([1; 3]), true, Some("2".into())),
+        ];
+        for (n, change) in changes.into_iter().enumerate() {
+            let mut app = one_result(&row);
+            let sc = frame(&mut app, 512.0, 670.0);
+            let press = down(&mut app, &sc, center(&sc, |t| *t == scene::Target::Pick(0))).unwrap();
+            change(&mut app.providers[0].rows.rows[0]);
+            let sc = frame(&mut app, 512.0, 670.0);
+            press.let_go(&mut app, &sc);
+            assert_eq!(app.view, spark_dialog::app::View::Folder(0, "spark-shell://notes/rows/0".into()), "{n}");
+            assert_eq!((app.came_from.len(), app.keypad_up()), (1, false), "{n}: opened once");
+        }
+    }
+
+    #[test]
+    fn a_press_on_an_option_over_the_keypad_sets_it_though_the_value_moved_by_itself() {
+        let values: Vec<_> = ["one", "two", "three"].iter().map(|v| serde_json::json!({"shown": v, "sent": v})).collect();
+        let row = serde_json::json!({"id": "notes:0", "text": "memo 00", "step": {"values": values, "at": 0, "set": {"name": "memo_a"}, "key": "n", "kind": "amount"}});
+        let mut app = one_result(&row);
+        let sc = frame(&mut app, 512.0, 670.0);
+        let option = |k: usize| move |t: &scene::Target| *t == scene::Target::Option(0, k);
+        let mut press = down(&mut app, &sc, center(&sc, option(1))).unwrap();
+        app.providers[0].rows.rows[0].step.as_mut().unwrap().at = 1;
+        // it slides along the row's options, as the loop has it
+        let sc = frame(&mut app, 512.0, 670.0);
+        assert!(press.stands(&app, &sc), "the value moved, and what the option sets did not");
+        let to = center(&sc, option(2));
+        press.hit = sc.hit_at(to.0, to.1).cloned();
+        act(&mut app, scene::Target::Option(0, 2));
+        assert_eq!(app.providers[0].rows.rows[0].step.as_ref().unwrap().at, 2);
+        let sc = frame(&mut app, 512.0, 670.0);
+        assert!(press.stands(&app, &sc));
+        press.let_go(&mut app, &sc);
+        assert_eq!((app.providers[0].rows.rows[0].step.as_ref().unwrap().at, app.keypad_up()), (2, false));
+    }
+
+    #[test]
+    fn a_key_over_the_keypad_is_none_once_it_would_act_on_another_thing() {
+        use spark_dialog::app::{HintKey, Staged, Step, Who};
+        let call = |name: &str| spark_dialog::model::call(&serde_json::json!({ "name": name })).unwrap();
+        let shown = |app: &App, key| pressed_over_keypad(app, &scene::Target::Key(key));
+        // spark's steps come to stand in the line: Enter would run them
+        let mut app = results(0);
+        let was = shown(&app, HintKey::Enter);
+        app.staged = Some(Staged {
+            text: "memo".into(),
+            steps: vec![Step {
+                contract: None,
+                prov: 0,
+                call: call("memo_a"),
+                who: Who::Model,
+                line: String::new(),
+                typed: false,
+            }],
+            draft: String::new(),
+            changes: None,
+        });
+        assert_ne!(shown(&app, HintKey::Enter), was);
+        // a key a row wears as its own, not the lit one
+        let mut app = results(2);
+        app.providers[0].rows.rows[1].key = Some(app.cfg.keys.label(HintKey::New).into());
+        let was = shown(&app, HintKey::New);
+        app.providers[0].rows.rows[1].children = None;
+        app.providers[0].rows.rows[1].tool = Some(call("memo_a"));
+        assert_ne!(shown(&app, HintKey::New), was);
+    }
+
+    #[test]
+    fn the_apps_own_items_say_over_the_keypad_what_a_press_on_them_does() {
+        use spark_dialog::app::{Item, View};
+        let changed = |app: &mut App, n: usize, change: fn(&mut App)| {
+            let was = app.pick_as_shown(n).expect("a pick");
+            change(app);
+            app.pick_as_shown(n) != Some(was)
+        };
+        // a model: the one in use goes back, another asks to be used
+        let mut app = App::new(Config::default(), &[]);
+        app.view = View::Models;
+        app.models = vec![("a".into(), "downloaded".into())];
+        let n = app.picks().iter().position(|it| matches!(it, Item::Model(_))).expect("a model");
+        assert!(changed(&mut app, n, |app| app.models[0].1 = "serving".into()));
+        // a setting whose page would be its one row: Enter runs the row's step, or opens the page
+        let label = spark_dialog::app::SETTINGS[0].0;
+        let mut app = one_result(&serde_json::json!({"id": "notes:0", "text": "memo 00", "tool": {"name": "memo_a"}, "row_kind": "does"}));
+        (app.providers[0].label, app.view) = (label.into(), View::Dest(spark_dialog::app::SETTINGS_DEST));
+        app.set_draft("");
+        let n = app.picks().iter().position(|it| matches!(it, Item::Setting(0))).expect("the setting");
+        assert!(app.setting_alone(0).is_some());
+        assert!(changed(&mut app, n, |app| app.providers[0].rows.rows[0].kind = None), "the page opens");
+        // an app's hidden switch, turned meanwhile
+        let mut app = App::new(Config::default(), &[]);
+        app.view = View::Apps;
+        app.apps.prefs = Default::default();
+        app.apps.pending = Some((1, "catalog".into()));
+        app.apps
+            .receive(1, serde_json::json!({"apps": [{"id": "a.desktop", "name": "a", "categories": []}]}))
+            .unwrap();
+        app.apps_activate(spark_dialog::apps::Action::Details("a.desktop".into()));
+        let hides = |it: &Item| matches!(it, Item::Apps(l) if matches!(l.action, Some(spark_dialog::apps::Action::Visibility(_))));
+        let n = app.picks().iter().position(hides).expect("the app's hidden switch");
+        let hide = |app: &mut App| app.apps.prefs.apps.entry("a.desktop".into()).or_default().hidden = true;
+        assert!(changed(&mut app, n, hide), "a press hid it, and then shows it");
+        // a step of a row, by its place: another call stands there
+        let mut app = one_result(&serde_json::json!({"id": "notes:0", "text": "memo 00", "tool": {"name": "memo_a"}, "more": [{"name": "memo_b"}]}));
+        app.steps_row = Some(app.providers[0].rows.rows[0].clone());
+        app.view = View::Steps(0);
+        app.set_draft("");
+        assert!(matches!(app.picks()[0], Item::StepOf(0)));
+        assert!(changed(&mut app, 0, |app| {
+            let row = app.steps_row.as_mut().unwrap();
+            row.tool = row.more.first().cloned();
+        }));
     }
 
     #[test]
