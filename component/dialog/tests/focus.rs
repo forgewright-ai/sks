@@ -837,6 +837,19 @@ fn the_next_enter_on_a_setting_found_opens_a_picks_names_and_sets_nothing() {
         assert_eq!(matches!(a.view, View::Folder(..)), opens, "{name}, muted {muted}");
         if !opens {
             assert_eq!(focus(&mut a), row(name), "{name}, muted {muted}");
+            let n = a.sel;
+            a.clicked(n, std::time::Instant::now());
+            assert_eq!(
+                (focus(&mut a), a.input.as_str()),
+                (row(name), name),
+                "{name}, muted {muted}: a click keeps the words too"
+            );
+            press(&mut a, KeyCode::Up);
+            assert_eq!(
+                (focus(&mut a), a.input.as_str(), a.cursor),
+                (Focus::Search, name, name.len()),
+                "{name}, muted {muted}"
+            );
         }
         assert!(calls.recv_timeout(Duration::from_millis(60)).is_err(), "{name}, muted {muted}: nothing is set");
     }
@@ -903,6 +916,64 @@ fn enter_moves_the_focus_alone_wherever_the_hint_says_list() {
         }
     }
     assert!(said > 200, "{said} times");
+}
+
+/// The same rows with the list holding the keys: where the key row offers no Enter, Enter changes nothing, words typed
+/// or none, and Up goes back to the words.
+#[test]
+fn enter_changes_nothing_on_a_row_whose_hint_offers_none() {
+    let mut said = (0, 0);
+    let mut wrong = vec![];
+    for (label, rows) in page_fixtures() {
+        for muted in [false, true] {
+            let mut page = page_app(&label, &rows, 600.0, 834.0);
+            page.providers[0].rows.rows.iter_mut().for_each(|r| r.muted |= muted);
+            let mut words: Vec<String> = page.providers[0].rows.rows.iter().map(|r| r.text.to_lowercase()).collect();
+            words.push(String::new());
+            for words in words {
+                let mut a = page_app(&label, &rows, 600.0, 834.0);
+                a.providers[0].rows = page.providers[0].rows.clone();
+                type_words(&mut a, &words);
+                a.left();
+                let cursor = a.cursor;
+                press(&mut a, KeyCode::Down);
+                for n in 0..a.picks().len() {
+                    let at = focus(&mut a);
+                    let enter = a.key_places(1).map(|p| p.enter).unwrap_or_default();
+                    if a.list_focus() && (!enter.live || (enter.word.is_empty() && enter.name.is_empty())) {
+                        let state = |a: &App| {
+                            (
+                                a.view.clone(),
+                                a.mode.clone(),
+                                a.input.clone(),
+                                a.cursor,
+                                a.reply.clone(),
+                                a.jobs.len(),
+                                a.under_way(),
+                            )
+                        };
+                        let was = state(&a);
+                        press(&mut a, KeyCode::Enter);
+                        said.0 += 1;
+                        said.1 += usize::from(!words.is_empty());
+                        if state(&a) != was || focus(&mut a) != at {
+                            wrong.push(format!("{label}, {words:?}, muted {muted}, row {n} {at:?}: {:?}", state(&a)));
+                            break;
+                        }
+                    }
+                    press(&mut a, KeyCode::Down);
+                }
+                for _ in 0..a.picks().len() {
+                    press(&mut a, KeyCode::Up);
+                }
+                if a.input != words || a.cursor != cursor {
+                    wrong.push(format!("{label}, {words:?}, muted {muted}: Up finds {:?} at {}", a.input, a.cursor));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{} wrong\n{}", wrong.len(), wrong.join("\n"));
+    assert!(said.0 > 150 && said.1 > 80, "{said:?} times");
 }
 
 #[test]
