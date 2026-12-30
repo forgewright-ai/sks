@@ -3843,7 +3843,15 @@ def pad_order(d):
             settle(lambda: d.pad_says() == (False, 2), 5)
             good, saw = seen(lambda: (crop(box) == hidden and (old or grip()), ("the same" if crop(box) == hidden else "the pad over it", "grip" if grip() else "no grip")), 3)
             time.sleep(0.6)   # and it stays so
-            good = good and crop(box) == hidden
+            shown = crop(box)
+            if shown != hidden:   # the pad over it, or the title drawn again since: the pad hidden once more tells which
+                toggle()
+                again = steady(box)
+                toggle()
+                settle(lambda: d.pad_says() == (False, 2), 5)
+                off = sorted({i // 3 % box[2] for i in range(min(len(shown), len(again))) if shown[i] != again[i]})
+                good = shown == again and (old or grip())
+                saw = ("the pad over it, columns %d to %d of %d" % (off[0], off[-1], box[2]) if off else "the same, the title drawn again", *saw[1:])
             return ok(good, what, saw)
 
         # 1. home's title in the bar's row, its close glyph's cell over the pad's first cell: nothing of the pad over its
