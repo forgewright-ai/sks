@@ -13,6 +13,8 @@
   file error after its answer.
 - On Arch, setting up printing now installs what PDF files need to print.
   If printing was set up before, Settings > Printing offers to add it.
+- Copied details, colors and screenshots stay on the clipboard after
+  the window you copied them from closes.
 
 ## v0.247
 

@@ -9,6 +9,7 @@ from pathlib import Path
 import select
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -18,6 +19,42 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "test"))
 import home_controls_test as hc  # noqa: E402
 from mcp_client import Provider  # noqa: E402
+
+# a wl-copy that leaves a holder behind, as the real one does: the holder has what it read in its memory alone and hands
+# it to each who connects to its socket; copied.json says how it was started. Its 1 and 2 stay as they were given
+HOLDER = '''#!/usr/bin/env python3
+import json, os, socket, sys
+root = os.environ["HOME"]
+fds = {}
+for fd in os.listdir("/proc/self/fd"):
+    try: fds[fd] = os.readlink("/proc/self/fd/" + fd)
+    except OSError: pass   # the listing's own
+held = sys.stdin.buffer.read()
+offer = socket.socket(socket.AF_UNIX)
+offer.bind(root + "/clipboard.sock"); offer.listen()
+pid = os.fork()
+if pid:
+    with open(root + "/copied.json", "w") as f:
+        json.dump({"pid": pid, "args": sys.argv[1:], "fds": fds, "env": sorted(os.environ)}, f)
+    os._exit(0)
+while True:
+    peer, _ = offer.accept()
+    peer.sendall(held); peer.close()
+'''
+# a wl-copy that never ends, deaf to TERM
+HUNG = '#!/bin/sh\ntrap "" TERM\necho $$ > "$HOME/copy.new"; mv "$HOME/copy.new" "$HOME/copy.pid"\nwhile :; do sleep 1; done\n'
+# a tool that says it runs, then takes its time
+SLOW = '#!/bin/sh\necho $$ > "$HOME/copy.new"; mv "$HOME/copy.new" "$HOME/copy.pid"\nexec sleep 60\n'
+# a provider started as its host starts it: at the head of a group of its own, the host's endpoints at 9 (Consent) and 8,
+# its lifetime pipe at 12, their names said; the pipe's other end stays open, as its end is the host's
+HOSTED = '''import os, sys
+end, host = os.pipe()
+os.set_inheritable(host, True)
+for fd, name in ((8, "SPARK_SHELL_AUTH_AGENT_FD"), (12, "SPARK_SHELL_LIFETIME_FD")):
+    os.dup2(end, fd); os.environ[name] = str(fd)
+os.setpgid(0, 0)
+os.execvp(sys.argv[1], sys.argv[1:])
+'''
 
 
 class System(hc.Pages):
@@ -77,6 +114,249 @@ class System(hc.Pages):
         out = (self.root / "copied").read_text()
         for word in ("spark-shell", "version", "hardware", "operating system", "desktop", "spark-dialog", "Fixture Linux"):
             self.assertIn(word, out)
+
+    # --- the clipboard
+    def stand_in(self, name, text):
+        tool = self.root / "bin" / name
+        tool.write_text(text)
+        tool.chmod(0o755)
+
+    def wl_copy(self, text):
+        self.stand_in("wl-copy", text)
+
+    def ask_copy(self, p):
+        """copy details asked of P, its answer not waited for; the pid of what it then waits on."""
+        p.n += 1
+        p.p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": p.n, "method": "tools/call", "params": {"name": "system_copy_details", "arguments": {}}}) + "\n")
+        p.p.stdin.flush()
+        return self.hung_copy()
+
+    def cancel(self, p):
+        p.p.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": p.n}}) + "\n")
+        p.ask("ping")
+
+    def copied_before(self):
+        """The clipboard with "earlier" on it, put there by another program."""
+        self.wl_copy(HOLDER)
+        subprocess.run([str(self.root / "bin/wl-copy")], input=b"earlier", env=self.env, check=True, timeout=30)
+        self.copied()
+
+    def assert_not_copied(self, said):
+        """SAID is a failure, and what was on the clipboard before is still there."""
+        self.assertTrue(said["isError"], said)
+        self.assertNotIn("details copied", json.dumps(said))
+        self.assertEqual(self.paste(), b"earlier")
+
+    def hosted(self, **env):
+        return Provider([sys.executable, "-c", HOSTED, "sh", str(REPO / "spark-shell"), "provide", "system"], {**self.env, **env})
+
+    def end_group(self, pid):
+        """The group of PID ended as a client that closes ends it: TERM, then KILL."""
+        for sign in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.killpg(pid, sign)
+            except ProcessLookupError:
+                return
+            time.sleep(0.5)
+
+    def copied(self):
+        """How the holder was started; it is ended with the case."""
+        said = json.loads((self.root / "copied.json").read_text())
+        self.addCleanup(self.end, said["pid"])
+        return said
+
+    def end(self, pid):
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+    def paste(self):
+        with socket.socket(socket.AF_UNIX) as peer:
+            peer.settimeout(5)
+            try:
+                peer.connect(str(self.root / "clipboard.sock"))
+            except ConnectionRefusedError:
+                self.fail("nothing holds what was copied")
+            with peer.makefile("rb") as offered:
+                return offered.read()
+
+    def hung_copy(self):
+        """The pid of the stand-in that never ends (HUNG, SLOW), once it runs."""
+        kept, until = self.root / "copy.pid", time.monotonic() + 30
+        while not kept.exists() and time.monotonic() < until:
+            time.sleep(0.02)
+        pid = int(kept.read_text())
+        self.addCleanup(self.end, pid)
+        return pid
+
+    def assert_ended(self, pid):
+        until = time.monotonic() + 5
+        while time.monotonic() < until:
+            try:
+                if Path("/proc/%d/stat" % pid).read_text().rsplit(") ", 1)[1][0] == "Z":
+                    return
+            except (FileNotFoundError, ProcessLookupError):
+                return
+            time.sleep(0.02)
+        self.fail("the copy still runs")
+
+    @unittest.skipUnless(Path("/proc/self/fd").exists(), "what a holder holds is read by /proc, Linux's")
+    def test_copied_details_outlive_the_provider_and_hold_nothing_of_its_host_s(self):
+        self.wl_copy(HOLDER)
+        with self.hosted() as p:
+            said = p.call("system_copy_details")
+            holder = self.copied()
+            self.assertEqual(said["structuredContent"]["receipt"], "details copied", said)
+            before = self.paste()
+            self.assertIn(b"Fixture Linux", before)
+            self.end_group(p.p.pid)
+            self.assertEqual(p.p.stdout.read(), "", "the provider's output ends with it")
+            self.assertEqual(self.paste(), before)
+        self.assertEqual(sorted(holder["fds"]), ["0", "1", "2"], holder["fds"])
+        self.assertEqual([n for n in holder["env"] if n.endswith("_FD") and n.startswith("SPARK_SHELL_")], [])
+
+    @unittest.skipUnless(Path("/proc/self/fd").exists(), "what a holder holds is read by /proc, Linux's")
+    def test_a_copied_picture_and_color_outlive_the_shell_that_copied_them(self):
+        self.wl_copy(HOLDER)
+        run = '. "$REPO/src/core.sh"; . "$REPO/src/compositor.sh"; wm_copy "$@"; echo "status $?"; sleep 60'
+        for args, what in ((["--type", "image/png"], b"\x89PNG\r\n\x1a\n" + bytes(range(256)) * 1024), ([], b"#8caaee")):
+            with self.subTest(args=args):
+                (self.root / "clipboard.sock").unlink(missing_ok=True)
+                (self.root / "what").write_bytes(what)
+                with open(self.root / "what", "rb") as given:
+                    shell = subprocess.Popen(["sh", "-c", run, "copy", *args], env={**self.env, "REPO": str(REPO)}, stdin=given,
+                                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
+                self.assertEqual(shell.stdout.readline(), b"status 0\n")
+                holder = self.copied()
+                self.end_group(shell.pid)
+                self.assertEqual(shell.communicate(timeout=5)[0], b"")
+                self.assertEqual(holder["args"], args)
+                self.assertEqual(self.paste(), what)
+
+    def test_a_copy_that_fails_is_said_with_its_status(self):
+        self.copied_before()
+        self.wl_copy("#!/bin/sh\ncat >/dev/null; exit 7\n")
+        with self.hosted() as p:
+            said = p.call("system_copy_details")
+        self.assert_not_copied(said)
+        self.assertIn("cannot copy: the clipboard did not take it", json.dumps(said))
+        run = '. "$REPO/src/core.sh"; . "$REPO/src/compositor.sh"; wm_copy </dev/null'
+        self.assertEqual(subprocess.run(["sh", "-c", run], env={**self.env, "REPO": str(REPO)}, timeout=30).returncode, 7)
+
+    def test_a_copy_with_no_wl_copy_says_so(self):
+        self.copied_before()
+        tools = self.root / "tools"   # this machine's, wl-copy left out
+        tools.mkdir()
+        for folder in self.env["PATH"].split(":"):
+            for tool in Path(folder).iterdir() if Path(folder).is_dir() else ():
+                if tool.name != "wl-copy" and not (tools / tool.name).is_symlink():
+                    (tools / tool.name).symlink_to(tool)
+        with self.hosted(PATH=str(tools)) as p:
+            said = p.call("system_copy_details")
+        self.assert_not_copied(said)
+        self.assertIn("cannot copy: wl-copy is not installed", json.dumps(said))
+
+    @unittest.skipUnless(Path("/proc/self/stat").exists(), "whether the copy still runs is read by /proc, Linux's")
+    def test_a_copy_that_hangs_is_unconfirmed_and_ended(self):
+        self.copied_before()
+        self.wl_copy(HUNG)
+        with self.hosted(SPARK_SHELL_CALL_TIMEOUT="5") as p:
+            said = p.call("system_copy_details")
+            self.assertEqual(said["structuredContent"]["status"], "unconfirmed", said)
+            self.assert_ended(self.hung_copy())
+            self.assert_not_copied(said)
+
+    @unittest.skipUnless(Path("/proc/self/stat").exists(), "whether the copy still runs is read by /proc, Linux's")
+    def test_a_call_stopped_before_the_copy_is_done_ends_the_copy(self):
+        self.copied_before()
+        self.wl_copy(HUNG)
+        for how in ("cancelled", "the provider's group ended"):
+            with self.subTest(how=how), self.hosted() as p:
+                (self.root / "copy.pid").unlink(missing_ok=True)
+                pid = self.ask_copy(p)
+                if how == "cancelled":
+                    self.cancel(p)
+                else:
+                    self.end_group(p.p.pid)
+                self.assert_ended(pid)
+                self.assertEqual(self.paste(), b"earlier")
+
+    @unittest.skipUnless(Path("/proc/self/stat").exists(), "whether the read still runs is read by /proc, Linux's")
+    def test_a_call_cancelled_while_the_details_are_read_leaves_the_clipboard(self):
+        self.copied_before()
+        self.wl_copy('#!/bin/sh\ncat > "$HOME/taken"\n')
+        self.stand_in("df", SLOW)
+        with self.hosted() as p:
+            pid = self.ask_copy(p)
+            self.cancel(p)
+            self.assert_ended(pid)
+            time.sleep(0.5)   # what a copy started by the end of the read would take
+        self.assertFalse((self.root / "taken").exists(), "the part read so far was copied")
+        self.assertEqual(self.paste(), b"earlier")
+
+    def test_a_fact_that_cannot_be_read_does_not_fail_the_copy(self):
+        self.wl_copy('#!/bin/sh\ncat > "$HOME/taken"\n')
+        self.stand_in("df", "#!/bin/sh\nexit 1\n")
+        with self.hosted() as p:
+            said = p.call("system_copy_details")
+        self.assertEqual(said["structuredContent"]["receipt"], "details copied", said)
+        taken = (self.root / "taken").read_text()
+        self.assertIn("Fixture Linux", taken)
+        self.assertNotIn("  disk ", taken)
+
+    def test_details_not_read_cleaned_and_written_whole_are_not_copied(self):
+        self.copied_before()
+        self.wl_copy('#!/bin/sh\ncat > "$HOME/taken"\n')
+        # jq as the facts are cleaned, awk as the text is written: every other call goes through
+        clean = ('#!/bin/sh\nreal=%s; [ "$1" = -Rr ] || exec "$real" "$@"\nin=$HOME/jq.$$; cat > "$in"\n'
+                 'if grep -q "operating system" "$in"; then ' % shutil.which("jq"), '; else "$real" "$@" < "$in"; fi\n')
+        write = '#!/bin/sh\ncase "$*" in *%-16s*) ', ' ;; esac\nexec ' + shutil.which("awk") + ' "$@"\n'
+        for why, tool, text in (("the read ended partway", "df", "#!/bin/sh\nkill -KILL $PPID\n"),
+                                ("the cleaning failed", "jq", "exit 5".join(clean)),
+                                ("the cleaning failed after a part", "jq", 'head -n 5 "$in"; exit 5'.join(clean)),
+                                ("the cleaning failed after the last line", "jq", '"$real" "$@" < "$in"; exit 5'.join(clean)),
+                                ("the cleaning ended early", "jq", 'head -n 5 "$in"'.join(clean)),
+                                ("the cleaning left nothing", "jq", ":".join(clean)),
+                                ("the text failed after a part", "awk", "echo part; exit 2".join(write)),
+                                ("the text ended early", "awk", 'printf "spark-shell\\n  version 1\\n"; exit 0'.join(write)),
+                                ("the text is empty", "awk", "exit 0".join(write))):
+            with self.subTest(why=why):
+                self.stand_in(tool, text)
+                with self.hosted() as p:
+                    said = p.call("system_copy_details")
+                (self.root / "bin" / tool).unlink()
+                taken = (self.root / "taken").exists()
+                (self.root / "taken").unlink(missing_ok=True)
+                self.assertFalse(taken, "a part was copied")
+                self.assert_not_copied(said)
+
+    def test_facts_that_stop_before_the_last_are_not_the_details(self):
+        # a read that says it went well and left some out, or all: no tool does that to the provider, so the facts are given here
+        first, last = r"printf 'spark-shell\tversion\t1\n'", r"printf 'desktop\tscreens\t\ndesktop\tspark\t\n'"
+        run = ('for m in "$REPO"/src/*.sh; do . "$m"; done; wm_copy_here() { :; }; wm_copy() { cat > "$HOME/taken"; }; tl() { echo "$1"; }; '
+               'system_project_facts() { %s; }; system_details_facts() { %s; }; system_act copy-details')
+        for project, machine, whole in ((first, last, True), (first, ":", False), (first, r"printf 'hardware\tmodel\tx\n'", False), (":", ":", False), ("false", last, False)):
+            with self.subTest(project=project, machine=machine):
+                (self.root / "taken").unlink(missing_ok=True)
+                got = subprocess.run(["sh", "-c", run % (project, machine)], env={**self.env, "REPO": str(REPO)}, capture_output=True, text=True, timeout=30)
+                self.assertEqual(got.stdout, "details copied\n" if whole else "cannot copy: the clipboard did not take it\n", got.stderr)
+                self.assertEqual((self.root / "taken").exists(), whole)
+                if whole:
+                    self.assertEqual((self.root / "taken").read_text(), "spark-shell\n  version          1\n")
+
+    @unittest.skipUnless(Path("/proc/self/stat").exists(), "whether the copy still runs is read by /proc, Linux's")
+    def test_the_details_read_are_the_person_s_alone_and_go_with_the_provider(self):
+        scratch = self.root / "scratch"
+        scratch.mkdir()
+        self.wl_copy(HUNG)
+        with self.hosted(TMPDIR=str(scratch)) as p:
+            self.ask_copy(p)
+            kept = list(scratch.glob("**/details"))
+            self.assertEqual(len(kept), 1, kept)
+            self.assertEqual((scratch / kept[0].relative_to(scratch).parts[0]).stat().st_mode & 0o077, 0)
+            self.cancel(p)
+        self.assertEqual(list(scratch.glob("**/details")), [])
 
     # --- system
     def test_system_is_four_rows_and_about_with_no_lines(self):
