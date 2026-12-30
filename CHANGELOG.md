@@ -7,6 +7,8 @@
   as the volume could still land after the action was cancelled.
 - The software page under system no longer waits 9 seconds each time
   after a build of its list was stopped.
+- The window that installs a downloaded package no longer shows a missing
+  file error after its answer.
 
 ## v0.247
 

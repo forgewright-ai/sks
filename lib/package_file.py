@@ -48,7 +48,7 @@ PACKAGE_MAX = 1 << 30          # a package, 1 GiB (H2)
 WIDTH = 72                     # a line of the window, in letters; every row after a line's first is set in by two
 NAME_MAX = 40                  # a name from the package, cut in the middle past this
 LIST_MAX = 3                   # a list shows its first three, then "and %d more"
-RECORD_MAX = 50                # the record keeps the last 50 runs (E)
+RECORD_MAX = 50                # the record keeps the last 50 runs (E), and an older one until its log is gone
 TRIAL_SECONDS = 120
 VERSION_OK = re.compile(r"^[A-Za-z0-9.+~^:_-]{1,128}$")
 NAME_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.+_-]{0,127}$")
@@ -828,7 +828,8 @@ def record_rw(change=None):
         if change:
             change(runs)
             changed = True
-        runs = runs[-RECORD_MAX:]
+        old = len(runs) - RECORD_MAX   # an old run goes once nothing of it is left: its log is found here alone
+        runs = [r for i, r in enumerate(runs) if i >= old or r.get("log") or r.get("ended") == "pending"]
         if changed:
             f.seek(0)
             f.truncate()
@@ -838,7 +839,8 @@ def record_rw(change=None):
 
 def resolve(runs):
     """A run whose window was closed takes its ending from the root part's last word in its log (@ended); one whose
-    window and root part are both gone with no word is stopped."""
+    window and root part are both gone with no word is stopped. The log is the window's to read and remove: here it goes
+    only once the run has its ending and its window is gone."""
     changed = False
     for r in runs:
         if r.get("ended") != "pending":
@@ -854,22 +856,42 @@ def resolve(runs):
         if said in ("installed", "stopped", "declined"):
             r["ended"] = said
             changed = True
-            try:
-                os.unlink(log)
-            except OSError:
-                pass
-        elif not alive(r.get("window", 0)) and (not log or not os.path.exists(log) or time.time() - os.path.getmtime(log) > 3600):
+        elif not window_open(r) and (not log or not os.path.exists(log) or time.time() - os.path.getmtime(log) > 3600):
             r["ended"] = "stopped"
             changed = True
+    for r in runs:
+        log = r.get("log", "")
+        if log and r.get("ended") != "pending" and not window_open(r):
+            if all([removed(log), removed(log + ".new")]):   # .new: the window's cleaned copy of the last lines
+                r["log"] = ""
+                changed = True
     return changed
 
 
-def alive(pid):
+def removed(path):
     try:
-        os.kill(int(pid), 0)
-        return True
-    except (OSError, ValueError, TypeError):
-        return False
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
+    except OSError:
+        return False   # its run keeps the path: the next read tries again
+    return True
+
+
+def born(pid):
+    """the clock tick a process of this account started at: with its number, that process and no later one; "" for none"""
+    try:
+        os.kill(pid, 0)
+        with open("/proc/%d/stat" % pid, encoding="utf-8", errors="replace") as f:
+            return f.read().rsplit(") ", 1)[1].split()[19]
+    except (OSError, IndexError, TypeError):
+        return ""
+
+
+def window_open(run):
+    """a run recorded by v0.247 or before has no birth: there its window's number alone says"""
+    now = born(run.get("window", 0))
+    return now != "" and now == run.get("born", now)
 
 
 def cmd_record(args):
@@ -877,8 +899,9 @@ def cmd_record(args):
     if verb == "add":   # add NAME FOLDER SUM TAKEOUT WINDOW [FILE FILE-SUM]: at the typed yes; prints its id
         name, folder, sum_, out, window = args[1:6]
         rid = secrets.token_hex(6)
+        window = int(window) if window.isdigit() else 0
         entry = {"id": rid, "when": int(time.time()), "name": clean(name, 80), "folder": clean(folder, 200), "sum": sum_,
-                 "takeout": clean(out, 120), "window": int(window) if window.isdigit() else 0, "ended": "pending", "log": ""}
+                 "takeout": clean(out, 120), "window": window, "born": born(window), "ended": "pending", "log": ""}
         if len(args) >= 8:
             entry.update(file=clean(args[6], 80), file_sum=args[7])
         record_rw(lambda runs: runs.append(entry))
