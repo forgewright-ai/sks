@@ -259,13 +259,15 @@ impl App {
         (self.view == View::Conversation && matches!(self.spark_said, Some(Said::Answer(..)))).then(|| spark_theme::lang::tr("from what spark says"))
     }
 
-    /// Enter on a plan waiting: every step runs, in order; the rows it changes stay on spark's page, live (line 120).
-    pub(crate) fn plan_apply(&mut self) -> bool {
+    /// Whether Enter is for a plan waiting: the words are its own, and the light is on it or on nothing.
+    pub(crate) fn plan_applies(&self) -> bool {
         let lit_plan = self.in_list && matches!(self.picks().get(self.sel), Some(Item::Planned(_)));
-        if !self.staged_now() || !(lit_plan || !self.in_list) {
-            return false;
-        }
-        let Some(st) = self.staged.take() else { return false };
+        self.staged_now() && (lit_plan || !self.in_list)
+    }
+
+    /// Enter on a plan waiting: every step runs, in order; the rows it changes stay on spark's page, live (line 120).
+    pub(crate) fn plan_apply(&mut self) {
+        let Some(st) = self.staged.take() else { return };
         if let Some(cs) = st.changes {
             let actions = cs.iter().filter(|c| c.is_none()).count();
             self.spark_said = Some(Said::Done(cs.into_iter().flatten().collect(), actions));
@@ -275,7 +277,6 @@ impl App {
         self.in_list = true;
         self.queue.extend(st.steps.into_iter().map(|s| Step { typed: true, ..s }));
         self.next_step();
-        true
     }
 
     /// Undo after a plan: each row it changed is set to what it was. An action has no way back and is not undone.

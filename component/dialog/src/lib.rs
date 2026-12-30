@@ -41,6 +41,7 @@ pub mod machine;
 pub mod mcp;
 pub mod model;
 pub mod notes;
+mod operation;
 pub mod page;
 pub mod pages;
 #[cfg(target_os = "linux")]

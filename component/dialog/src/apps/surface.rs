@@ -1,6 +1,7 @@
 //! Connect the Apps workflow to home's existing prompt, selection, status row and job queue.
 use super::{Action, Navigation, Outcome, Page};
 use crate::app::{App, Helper, HintKey, Item, Job, Mode, View};
+use crate::operation::{Act, Operation};
 use crate::reply::Mark;
 use serde_json::{json, Value};
 
@@ -314,30 +315,30 @@ impl App {
         }
     }
 
-    pub fn apps_enter(&mut self) {
+    pub(crate) fn apps_enter(&self) -> Operation {
         if self.apps.form() && !self.in_list {
-            return self.apps_activate(Action::Submit);
+            return Act::Apps(Action::Submit).into();
         }
         // the word undo, typed: the last change of Apps taken back, as a provider's step is at the home, after Esc
         // cleared the receipt that carried its Undo
         if !self.in_list && self.input.trim().eq_ignore_ascii_case(&spark_theme::lang::tr("undo")) && self.apps.undo.is_some() {
-            self.set_input(String::new());
-            return self.apps_undo();
+            return Operation {
+                drop_words: true,
+                act: Act::AppsUndo,
+                ..Operation::default()
+            };
         }
         match self.picks().get(self.sel).filter(|_| self.in_list) {
-            Some(Item::Apps(line)) => {
-                if let Some(action) = &line.action {
-                    if let Some(group) = &line.group {
-                        self.apps_heading(&group.to_lowercase());
-                    } else {
-                        self.apps_activate(action.clone());
-                    }
-                }
-            }
+            Some(Item::Apps(line)) => match (&line.action, &line.group) {
+                (Some(_), Some(group)) => Act::AppsHeading(group.to_lowercase()),
+                (Some(action), None) => Act::Apps(action.clone()),
+                (None, _) => Act::Nothing,
+            },
             // Enter is never silent (the dialog design notes)
-            _ if self.input.trim().is_empty() => self.refuse(&spark_theme::lang::tr("nothing is lit: an arrow or a click lights a row")),
-            _ => self.refuse(&spark_theme::lang::tr("no app by these words: Esc clears them")),
+            _ if self.input.trim().is_empty() => Act::Refuse(spark_theme::lang::tr("nothing is lit: an arrow or a click lights a row")),
+            _ => Act::Refuse(spark_theme::lang::tr("no app by these words: Esc clears them")),
         }
+        .into()
     }
 
     /// The key bar is the page's, whatever row is lit or typed: a label stands still under a moving pointer. Enter

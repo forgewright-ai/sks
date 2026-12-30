@@ -58,6 +58,7 @@ use crate::goto;
 use crate::key_row;
 use crate::mcp::{self, Incoming, Kind, Server};
 use crate::model::{self, Call, Rows, Tool};
+use crate::operation::{Act, Flip, Operation};
 use crate::preview::{self, Preview};
 use crate::progress::Work;
 use crate::reply::{Mark, Reply};
@@ -2859,10 +2860,14 @@ impl App {
     /// The words typed over a place, where the row makes a new thing from words it would ask for (v0.169): over the
     /// calendar, "fri 9 call the vet" is the new reminder. None elsewhere, and on a home-wide search.
     pub fn takes_words(&self, row: &model::Row) -> Option<String> {
-        let typed = self.query().trim().to_string();
+        self.takes_typed(row, self.query().trim())
+    }
+
+    /// The same for words that are not a proposal of spark's any more, whatever still waits in the box.
+    fn takes_typed(&self, row: &model::Row, typed: &str) -> Option<String> {
         let own = matches!(self.view, View::Dest(_) | View::Section(_));
         let call = row.tool.as_ref()?;
-        (own && !typed.is_empty() && call.ask.len() == 1 && NEW_STEPS.contains(&call.name.as_str())).then_some(typed)
+        (own && !typed.is_empty() && call.ask.len() == 1 && NEW_STEPS.contains(&call.name.as_str())).then(|| typed.to_string())
     }
 
     pub fn pickable(row: &model::Row) -> bool {
@@ -5663,14 +5668,6 @@ impl App {
 
     /// "timer LENGTH WORDS" typed over the calendar and Enter: the clock section's new timer runs with the words after
     /// "timer" as its length and words (#a5-timer). Anything else typed there is left to the calendar as before.
-    fn calendar_timer(&mut self) -> bool {
-        let Some((p, call, text)) = self.new_timer() else { return false };
-        self.set_input(String::new());
-        self.pick_step(p, call, &text);
-        true
-    }
-
-    /// The step of the timer typed, with its provider and its row's words.
     fn new_timer(&self) -> Option<(usize, Call, String)> {
         if self.mode != Mode::Normal || !self.is_calendar() {
             return None;
@@ -6927,7 +6924,8 @@ impl App {
         let planned = self.staged_now();
         let staged = self.staged.clone();
         self.waited = false;
-        self.enter_now();
+        let operation = self.resolve_enter();
+        self.perform(operation);
         // a step this Enter asked for, refused because the last one has not answered: the words typed for it come back,
         // as a request's do (#450)
         if let Some((view, input)) = was.as_ref().filter(|_| self.waited && !planned) {
@@ -6944,22 +6942,22 @@ impl App {
         }
     }
 
-    /// Enter at the line with words typed, before anything runs -> whether that was all of it. The result they name runs
+    /// Enter at the line with words typed, before anything runs -> what it does, none where that is not all of it. The result they name runs
     /// at once, but only the one the person knows: where a later answer put another in its place, that one takes the
     /// light; where it is gone, Enter says so.
-    fn enter_at_the_line(&mut self) -> bool {
+    fn enter_at_the_line(&self) -> Option<Operation> {
         if self.form_at_the_line() {
-            return false;
+            return None;
         }
         let now = self.hinted_now();
         if now == self.hinted {
-            return false;
+            return None;
         }
-        self.hinted = None;
-        if now.is_none() || !self.enter_list() {
-            self.nothing_lit();
-        }
-        true
+        Some(Operation {
+            forget_hint: true,
+            act: if now.is_none() { Self::nothing_lit() } else { Act::EnterList },
+            ..Operation::default()
+        })
     }
 
     /// A form of the apps or of files takes the line: Enter saves it.
@@ -6982,77 +6980,61 @@ impl App {
         self.lit_row().is_some_and(|(_, r)| r.step.is_some() && r.switch.is_none() && !r.quiet)
     }
 
-    fn nothing_lit(&mut self) {
-        self.refuse(&spark_theme::lang::tr("nothing is lit: an arrow or a click lights a row"));
+    fn nothing_lit() -> Act {
+        Act::Refuse(spark_theme::lang::tr("nothing is lit: an arrow or a click lights a row"))
     }
 
-    fn enter_now(&mut self) {
+    /// What Enter does now, from the state alone: nothing runs and nothing changes here.
+    fn resolve_enter(&self) -> Operation {
         if self.enter_goes_to_list() {
-            if !self.enter_list() {
-                self.nothing_lit();
-            }
-            return;
+            return if self.picks().is_empty() { Self::nothing_lit() } else { Act::EnterList }.into();
         }
         // a muted setting: Enter neither turns it nor opens its list, words typed or none
         if self.mode == Mode::Normal && self.lit_muted() {
-            return;
+            return Act::Nothing.into();
         }
         // "timer 10m" typed over the calendar: the new timer's step takes the length and the words after it (#a5-timer)
-        if self.calendar_timer() {
-            return;
+        if let Some((p, call, text)) = self.new_timer() {
+            return Operation {
+                drop_words: true,
+                act: Act::Run(p, call, text),
+                ..Operation::default()
+            };
         }
         // the preview's Enter, nothing typed: the file opens in its app, as Files opens it
         if self.preview_key() {
-            let Some(pv) = &self.preview else { return };
+            let Some(pv) = &self.preview else { return Act::Nothing.into() };
             let (p, row) = (pv.prov, pv.row().clone());
             if self.preview_enter_stays() {
-                return; // its Enter gave this view: nothing more to open
+                return Act::Nothing.into(); // its Enter gave this view: nothing more to open
             }
             if self.providers[p].label == "theme" {
-                return self.escape();
+                return Act::Escape.into();
             }
-            self.stop_sound();
-            if let Some(call) = row.tool {
-                self.pick_step(p, call, &row.text);
-            }
-            return;
+            return Act::OpenFile(p, row.tool, row.text).into();
         }
         // the question's page (the dialog design notes, v0.127): Enter on the verb's row is the yes; on keep working, or
         // anywhere else, it keeps
-        if matches!(self.mode, Mode::Confirm(_)) {
+        if let Mode::Confirm(step) = &self.mode {
             let other = self.in_list && matches!(self.picks().get(self.sel), Some(Item::QuestionOther));
             let verb = self.in_list && matches!(self.picks().get(self.sel), Some(Item::Question(true)));
             if !verb && !other {
-                return self.escape();
+                return Act::Escape.into();
             }
-            if let Mode::Confirm(mut step) = std::mem::replace(&mut self.mode, Mode::Normal) {
-                // the other answer runs its own step: the same tool, the argument it changes
-                if other {
-                    if let Some((_, c)) = crate::question::other(&step.call) {
-                        step.call = c;
-                    }
+            let mut step = step.clone();
+            // the other answer runs its own step: the same tool, the argument it changes
+            if other {
+                if let Some((_, c)) = crate::question::other(&step.call) {
+                    step.call = c;
                 }
-                if self.is_logout(&step) {
-                    self.mode = Mode::Confirm(step.clone());
-                    self.approved(step);
-                    if !self.logging_out() {
-                        self.leave_confirmation();
-                    }
-                    return;
-                }
-                self.leave_confirmation();
-                self.files_batch_approve(&step.call);
-                self.approved(step);
             }
-            return;
+            return Act::Answer(Box::new(step)).into();
         }
         // a composition is looked at large, as F3 does: a picture is never applied
-        if self.mode == Mode::Normal
-            && self.list_focus()
-            && matches!(&self.view, View::Folder(_, uri) if crate::appearance::compositions(uri))
-            && self.open_theme_preview()
-        {
-            return;
+        if self.mode == Mode::Normal && self.list_focus() && matches!(&self.view, View::Folder(_, uri) if crate::appearance::compositions(uri)) {
+            if let Some(pv) = self.theme_preview() {
+                return Act::Preview(Box::new(pv)).into();
+            }
         }
         // a value left empty: the form stands, as files' does, and says what it takes
         if self.prompt_form()
@@ -7068,10 +7050,488 @@ impl App {
                 Mode::Ask { field, masked: true, .. } => format!("the {}", field.replace('_', " ")),
                 _ => self.asked_words().unwrap_or_else(|| "a value".into()),
             };
-            return self.refuse(&format!("type {}, or Esc cancels", what));
+            return Act::Refuse(format!("type {}, or Esc cancels", what)).into();
         }
+        if self.mode != Mode::Normal {
+            return Act::Submit.into();
+        }
+        if let Some(c) = self.chip_focus {
+            return Act::Chip(c).into();
+        }
+        // spark's plan in the window: Enter applies all of it, wherever the light is (line 119)
+        if self.plan_applies() {
+            return Act::Plan.into();
+        }
+        if !self.staged_now() && !self.list_focus() {
+            if let Some(operation) = self.enter_at_the_line() {
+                return operation;
+            }
+        }
+        // the ask row, named by the words or lit by the arrows: Enter asks, in any list that has it
+        if self.in_list && matches!(self.picks().get(self.sel), Some(Item::Ask)) {
+            return Act::AskFromRow.into();
+        }
+        // in the list of apps, something found elsewhere by meaning, or the step it put in the box, goes as from
+        // Home (#250); an app, a managing row or the words alone are the list's own
+        if self.view == View::Apps && !self.staged_now() && !self.lit_elsewhere() {
+            return self.apps_enter();
+        }
+        // a form of files: Enter saves the name typed
+        if self.files_page_open() && self.files.form() && !self.in_list {
+            return Act::FilesSubmit.into();
+        }
+        // a page of files is a menu: words that name no row of it ask nothing, and the status row says so
+        if self.files_page_open() && !self.in_list && !self.input.trim().is_empty() {
+            return Act::Refuse(spark_theme::lang::tr("no action by these words: Esc clears them")).into();
+        }
+        // the commands spark planned, as they stand in the box: Enter runs them, in order (#53)
+        if self.staged_now() && !self.in_list {
+            return Act::Staged.into();
+        }
+        let mut light = None;
+        if !self.in_list && (self.attaching.is_some() || self.picking.is_some()) {
+            // picking a file or a folder, the words typed find one: Enter picks the best, it never leaves the pick
+            if self.picks().is_empty() {
+                return Act::Refuse(spark_theme::lang::tr("nothing is lit: an arrow or a click lights a row")).into();
+            }
+            light = Some(self.best().unwrap_or(0));
+        }
+        if !self.in_list && light.is_none() {
+            // the prompt: a place's name alone opens it, a command runs, any other words are a request,
+            // never a row that happens to match them (a question that names an app does not open it)
+            return Operation {
+                drop_words: true,
+                act: Act::Request(self.input.trim().to_string()),
+                ..Operation::default()
+            };
+        }
+        let picks = self.picks();
+        let sel = light.unwrap_or(self.sel).min(picks.len().saturating_sub(1));
+        let mut operation = Operation { light, ..Operation::default() };
+        let Some(item) = picks.get(sel) else { return operation };
+        if let Item::Apps(line) = item {
+            operation.act = line.action.clone().map_or(Act::Nothing, Act::Apps);
+            return operation;
+        }
+        if let Item::Files(line) = item {
+            operation.act = line.action.clone().map_or(Act::Nothing, Act::Files);
+            return operation;
+        }
+        let words = self.input.trim().to_string();
+        // a row found by what the words mean and not by name, that does something: its step waits in the box for
+        // Enter, as a step spark proposes does, so a near miss never acts at once ("asdf" once lit a network's
+        // connect); a row that opens a list opens at once (v0.130)
+        // the words searched: the prompt's, or the view's own in the rest of one kind found, whose prompt starts empty
+        let searched = match &self.view {
+            View::Found(_, w) => w.clone(),
+            _ => words.clone(),
+        };
+        if self.by_meaning(item, &searched) && !self.row_ref(item).is_some_and(|r| self.takes_words(r).is_some()) {
+            if let Some(step) = self.meaning_step(item) {
+                operation.drop_words = true; // the words go with the pick, as a row's found by name do
+                operation.act = Act::Stage(Box::new(step));
+                return operation;
+            }
+        }
+        // a list filtered by the words typed: the words were a search, and go with the pick; commands spark
+        // put in the box go too, so Space and the history are the list's again
+        // (in help, only what was found elsewhere: a key's row keeps the words that found it, #250, and so does a task or a
+        // check, so Esc brings help back at that row, #a4-help)
+        if matches!(
+            self.view,
+            View::Home | View::Section(_) | View::Dest(_) | View::Folder(..) | View::Found(..) | View::Apps
+        ) || (matches!(self.view, View::Help | View::HelpPart(_)) && !matches!(item, Item::Key(..) | Item::HelpGo(..) | Item::HelpPart(_)))
+        {
+            operation.drop_staged = true;
+            // a row that makes a new thing from the words keeps them for its step, which takes them (v0.169)
+            let takes = self.row_ref(item).is_some_and(|r| self.takes_typed(r, &words).is_some());
+            // a switch turns in place and keeps the words that found it (the owner, 2026-12-24)
+            let takes = takes || self.own_switch(item).is_some() || self.row_ref(item).is_some_and(|r| r.switch.is_some());
+            if !words.is_empty() && !takes && !matches!(item, Item::Dest(_) | Item::Setting(_) | Item::Below(_) | Item::OpenModels | Item::More(..)) {
+                operation.drop_words = true;
+            }
+        }
+        operation.act = self.act_on(item.clone(), words, &searched);
+        operation
+    }
+
+    /// What Enter does on an item of the list, the words that found it given up or kept.
+    fn act_on(&self, item: Item, words: String, searched: &str) -> Act {
+        // the map of the screens: the page of the one chosen
+        if let Some((p, uri)) = self.map_opens(&item) {
+            return Act::OpenChildren(p, uri);
+        }
+        // a switch flips and a value kept is set, found by words or not; an amount found by words stays lit
+        if let Some(flip) = self.flip_of(&item) {
+            return Act::Flip(flip);
+        }
+        if let Some(row) = self
+            .row_ref(&item)
+            .filter(|r| !words.is_empty() && r.step.as_ref().is_some_and(|st| !st.names()))
+        {
+            return Act::LightAmount(row.id.clone());
+        }
+        // a setting of names (a compose key, a caps lock key): its names as a list, the one in use checked (v0.190)
+        if let (Some(row), Some(p)) = (self.row_ref(&item).cloned(), self.prov_of(&item)) {
+            if row.step.as_ref().is_some_and(model::Step::names) {
+                return Act::Values(p, Box::new(row));
+            }
+        }
+        match item {
+            Item::Calc(crate::calc::Calc::Answer(answer)) => Act::CalcCopy(answer),
+            Item::StepOf(k) => {
+                // one of the lit row's steps: back to its list, then the step as a pick of its own
+                let (Some(row), View::Steps(p)) = (self.steps_row.clone(), self.view.clone()) else {
+                    return Act::Nothing;
+                };
+                let Some(call) = self.step_call(k) else { return Act::Nothing };
+                if let Some(uri) = call.children.clone() {
+                    return Act::OpenChildren(p, uri); // a choice: its list, and the pick comes back here
+                }
+                if call.name.ends_with("_preview") {
+                    return Act::StepPreview(row.id);
+                }
+                if self.running.is_some() {
+                    return Act::Wait;
+                }
+                Act::StepOfRow(p, call, row.id, row.text)
+            }
+            Item::Here => {
+                // the folder shown is the one picked: the step waiting for it runs with it, and the list stays here.
+                // Several files copied or moved are a batch, which waits its turn in its own queue; one file is a step
+                let batch = self
+                    .files
+                    .pending
+                    .as_ref()
+                    .is_some_and(|(_, ts)| ts.iter().filter(|t| t.step.is_some()).count() > 1 || ts.iter().any(|t| t.refused.is_some()));
+                if !batch && self.picking.as_ref().is_some_and(|pk| pk.step.is_some()) && self.running.is_some() {
+                    return Act::Wait;
+                }
+                let Some(pk) = &self.picking else { return Act::Nothing };
+                let Some(mut step) = pk.step.clone() else { return Act::Nothing };
+                let Some(here) = self.folder.as_ref().and_then(|(_, _, r)| r.here.clone()) else {
+                    return Act::Nothing;
+                };
+                step.call.arguments.insert(pk.field.clone(), Value::String(here.clone()));
+                step.call.pick = None;
+                Act::Land(Box::new(step), here, pk.depth)
+            }
+            Item::HelpGo(i, ..) => Act::HelpOpen(i),
+            Item::HelpPart(k) => Act::Go(View::HelpPart(k)),
+            Item::Key(_, _, Some(go)) => Act::HelpGo(go),
+            Item::Dest(d) => Act::Go(self.dest_view(d)),
+            Item::Setting(i) => {
+                // a page of one row is not opened: its step runs from the list's row, a fact does nothing
+                if let Some((p, r)) = self.setting_alone(i) {
+                    let row = &self.providers[p].rows.rows[r];
+                    return row.tool.clone().map_or(Act::Nothing, |call| Act::Run(p, call, row.text.clone()));
+                }
+                self.setting_view(i).map_or(Act::Nothing, Act::Go)
+            }
+            Item::Below(p) => Act::Go(View::Section(p)),
+            Item::OpenModels => Act::Go(View::Models),
+            Item::Sub(s) => Act::OpenSub(s),
+            Item::Model(i) => {
+                let (name, state) = self.models[i].clone();
+                if state == "serving" {
+                    // the one in use: Enter keeps it and goes back, as on every pick's list
+                    return Act::Back;
+                }
+                Act::Model(name)
+            }
+            Item::More(k, _) => Act::Go(View::Found(k, words)),
+            Item::PlanUndo => Act::PlanUndo,
+            Item::Step(p, name) => Act::Fill(p, name, searched.to_string()),
+            Item::Hit(i) => {
+                let Some((p, row)) = self.hits.get(i).cloned() else { return Act::Nothing };
+                if let Some(c) = row.children {
+                    Act::OpenChildren(p, c)
+                } else if let Some(call) = row.tool {
+                    Act::Run(p, call, row.text)
+                } else if !row.more.is_empty() {
+                    Act::Steps(p, Box::new(row))
+                } else {
+                    Act::Nothing
+                }
+            }
+            Item::Row(p, r) => {
+                let row = self.providers[p].rows.rows[r].clone();
+                if let Some(pk) = row.pick {
+                    Act::StartPick(p, pk)
+                } else if let Some(c) = row.children {
+                    Act::OpenChildren(p, c)
+                } else if let Some(call) = row.tool {
+                    if call.name == "about_open" {
+                        return Act::Go(View::About);
+                    }
+                    Act::Run(p, call, row.text)
+                } else if !row.more.is_empty() {
+                    // a row that is only its steps (a saved network not around, #169): Enter opens them, as F9 does
+                    Act::Steps(p, Box::new(row))
+                } else if row.page.is_some() {
+                    // a row that is only its page (the license, the credits): Enter reads it, as P does; the words that
+                    // found it are gone by now, so the bar goes to it in the list as it stands
+                    Act::Read(row.id)
+                } else {
+                    Act::Nothing
+                }
+            }
+            Item::Folder(i) => {
+                let Some((p, uri, rows)) = self.folder.clone() else { return Act::Nothing };
+                let Some(row) = rows.rows.get(i).cloned() else { return Act::Nothing };
+                if row.back {
+                    // a name set in place waits its turn in set_value; one whose tool needs a grant is a step
+                    let step = match (uri.strip_prefix(VALUES), &row.tool) {
+                        (Some(_), Some(call)) => self.providers[p].tools.iter().any(|t| t.name == call.name && t.approval),
+                        (None, Some(_)) => true,
+                        _ => false,
+                    };
+                    if step && self.running.is_some() {
+                        return Act::Wait;
+                    }
+                    // a name of a setting's list: set in place on its row, as a tap on the row sets it (v0.190)
+                    return match (uri.strip_prefix(VALUES), row.tool) {
+                        (Some(id), Some(call)) => Act::BackSet(p, id.to_string(), Held::At(i), call),
+                        (None, Some(call)) => Act::BackRun(p, call, row.text),
+                        (_, None) => Act::Back,
+                    };
+                }
+                // a row of a list's own page that picks a file (Your themes, Screens and art): a pick, as on a place's
+                // list, never the files to browse (v0.166.5)
+                if let Some(pk) = &row.pick {
+                    if self.picking.is_none() {
+                        return Act::StartPick(p, pk.clone());
+                    }
+                }
+                if let Some(c) = row.children {
+                    return Act::OpenChildren(p, c);
+                }
+                // the folder's own row: its actions (the dialog design notes), Enter never silent
+                if self.providers[p].label == "files" && crate::files::is_summary(&row) && self.files_acts() {
+                    return Act::FilesActions(Box::new(row));
+                }
+                if let Some(pk) = self.picking.clone() {
+                    // the file picked goes to the tool the pick names, at its own provider; the shell checks the path
+                    let Some(path) = row.tool.as_ref().and_then(|t| t.arguments.get("path")).and_then(Value::as_str) else {
+                        return Act::Nothing;
+                    };
+                    if self.running.is_some() {
+                        return Act::Wait;
+                    }
+                    let mut arguments = pk.arguments.clone();
+                    arguments.insert("path".into(), Value::String(path.to_string()));
+                    let call = Call {
+                        name: pk.tool.clone(),
+                        arguments,
+                        ask: vec![],
+                        said: None,
+                        pick: None,
+                        value: None,
+                        children: None,
+                        key: None,
+                    };
+                    return Act::Picked(Box::new(pk), call, row.text);
+                }
+                let call = if self.attaching.is_some() {
+                    row.more.iter().find(|m| m.name.ends_with("_attach")).cloned()
+                } else {
+                    row.tool.clone()
+                };
+                if let Some(call) = call {
+                    Act::Run(p, call, row.text)
+                } else if row.page.is_some() {
+                    // a row with a view and no step of its own (a package, a program with no window, v0.129): Enter
+                    // views it, as F3 does; its actions stay on F9. The words that found it are gone by now, so the
+                    // bar goes to it in the list as it stands
+                    Act::Read(row.id)
+                } else if !row.more.is_empty() {
+                    // a row that is only its actions (this folder, #127): Enter opens them, as F9 does
+                    if self.files_acts() {
+                        Act::FilesActions(Box::new(row))
+                    } else {
+                        Act::Steps(p, Box::new(row))
+                    }
+                } else {
+                    Act::Nothing
+                }
+            }
+            _ => Act::Nothing,
+        }
+    }
+
+    /// An operation as it was decided: what it is for is not looked up again.
+    fn perform(&mut self, operation: Operation) {
+        if operation.forget_hint {
+            self.hinted = None;
+        }
+        if let Some(n) = operation.light {
+            self.in_list = true;
+            self.sel = n;
+        }
+        if operation.drop_staged {
+            self.staged = None;
+        }
+        if operation.drop_words {
+            self.set_input(String::new());
+        }
+        match operation.act {
+            Act::Nothing => {}
+            Act::Refuse(why) => self.refuse(&why),
+            Act::Wait => self.pick_waits(),
+            Act::Escape => self.escape(),
+            Act::Answer(step) => self.answer_yes(*step),
+            Act::Submit => self.submit(),
+            Act::Chip(c) => self.chip(c),
+            Act::Plan => self.plan_apply(),
+            Act::Staged => {
+                if let Some(st) = self.staged.take() {
+                    self.set_input(st.draft); // what was typed while spark planned comes back
+                    self.sel = 0;
+                    self.queue.extend(st.steps.into_iter().map(|s| Step { typed: true, ..s }));
+                    self.next_step();
+                }
+            }
+            Act::EnterList => {
+                self.enter_list();
+            }
+            Act::AskFromRow => self.ask_from_row(),
+            Act::Request(typed) => self.request(&typed),
+            Act::Run(p, call, text) => self.pick_step(p, call, &text),
+            Act::Stage(step) => self.stage(vec![*step]),
+            Act::Fill(p, name, words) => self.fill(p, &name, &words),
+            Act::Flip(flip) => {
+                self.flip(flip);
+                self.follow_lit();
+            }
+            Act::LightAmount(id) => {
+                self.list_keys = true;
+                self.keep_lit = Some(id);
+                self.follow_lit();
+            }
+            Act::Values(p, row) => self.open_values(p, *row),
+            Act::OpenFile(p, call, text) => {
+                self.stop_sound();
+                if let Some(call) = call {
+                    self.pick_step(p, call, &text);
+                }
+            }
+            Act::Preview(pv) => self.show_preview(*pv),
+            Act::StepPreview(id) => {
+                self.view = self.came_from.pop().unwrap_or(View::Home);
+                self.in_list = true;
+                self.keep_lit = Some(id);
+                self.follow_lit();
+                self.open_preview();
+            }
+            Act::Read(id) => {
+                self.light_row(&id);
+                self.open_preview();
+            }
+            Act::StepOfRow(p, call, id, text) => {
+                self.steps_row = None;
+                self.behind = None; // a step run from the list: the light is not kept on a row it may take away
+                self.step_back();
+                // the bar on the row the step is for, once: a question let go comes back to it (v0.129)
+                self.light_row(&id);
+                self.pick_step(p, call, &text);
+            }
+            Act::Steps(p, row) => self.steps_of(p, *row),
+            Act::StartPick(p, pk) => self.start_pick(p, &pk),
+            Act::Land(step, here, depth) => {
+                self.picking = None;
+                self.came_from.truncate(depth);
+                // landed in the folder the pick began in: the copy pushed so Esc could cancel goes (the review's B)
+                if self.came_from.last() == Some(&self.view) {
+                    self.came_from.pop();
+                }
+                self.sel = 0;
+                // a files copy or move: the names already here are asked about first, and several files go as one
+                if self.files_picked((*step).clone(), &here) {
+                    return;
+                }
+                self.run(*step);
+            }
+            Act::Picked(pk, call, text) => {
+                self.picking = None;
+                self.came_from.truncate(pk.depth);
+                self.view = pk.back;
+                self.prompt_arrive();
+                self.folder = None;
+                self.sel = 0;
+                if let View::Folder(fp, uri) = self.view.clone() {
+                    self.folder_again(fp, &uri); // a pick begun on a list's page comes back to that page's rows
+                }
+                self.pick_step(pk.prov, call, &text);
+            }
+            Act::Go(v) => self.go(v),
+            Act::OpenChildren(p, uri) => self.open_children(p, &uri),
+            Act::OpenSub(s) => self.open_sub(s),
+            Act::HelpOpen(i) => self.help_open(i),
+            Act::HelpGo(go) => self.help_go(go),
+            Act::Back => self.step_back(),
+            // a pick among choices: back where the list was opened, and the change is said there
+            Act::BackRun(p, call, text) => {
+                self.step_back();
+                self.pick_step(p, call, &text);
+            }
+            Act::BackSet(p, id, held, call) => {
+                self.step_back();
+                self.keep_lit = Some(id.clone());
+                self.set_value(p, &id, held, call);
+            }
+            Act::Model(name) => {
+                // browsing changed nothing; this is the review: what changes, and for whom (group six's words)
+                let said = match &self.server {
+                    Some(s) => spark_theme::lang::fill(
+                        &spark_theme::lang::tr("use %s instead of %s? the model restarts for everyone on %s"),
+                        &[&name, &self.model_name.clone().unwrap_or_default(), s],
+                    ),
+                    None => spark_theme::lang::trf("use %s? the model restarts for everyone on this computer's spark", &name),
+                };
+                self.reply(Mark::Note, &said);
+                self.stash_draft();
+                self.mode = Mode::Apply(name);
+            }
+            Act::PlanUndo => self.plan_undo(),
+            Act::CalcCopy(answer) => self.calc_copy(&answer),
+            Act::Apps(action) => self.apps_activate(action),
+            Act::AppsHeading(group) => self.apps_heading(&group),
+            Act::AppsUndo => self.apps_undo(),
+            Act::Files(action) => self.files_activate(action),
+            Act::FilesSubmit => self.files_submit(),
+            Act::FilesActions(row) => {
+                self.files_actions(Some(*row));
+            }
+        }
+    }
+
+    /// The view behind this one, where there is one.
+    fn step_back(&mut self) {
+        if let Some(v) = self.came_from.pop() {
+            self.go_back(v);
+        }
+    }
+
+    /// The yes to a question: its step runs.
+    fn answer_yes(&mut self, step: Step) {
+        self.mode = Mode::Normal;
+        if self.is_logout(&step) {
+            self.mode = Mode::Confirm(step.clone());
+            self.approved(step);
+            if !self.logging_out() {
+                self.leave_confirmation();
+            }
+            return;
+        }
+        self.leave_confirmation();
+        self.files_batch_approve(&step.call);
+        self.approved(step);
+    }
+
+    /// What the line holds goes to the prompt that asked for it.
+    fn submit(&mut self) {
         match std::mem::replace(&mut self.mode, Mode::Normal) {
-            Mode::Confirm(_) => return,
+            Mode::Confirm(_) | Mode::Normal => {}
             Mode::Ask { mut step, field, .. } => {
                 let mut typed = std::mem::take(&mut self.input);
                 if !self.contract_current(&step) {
@@ -7123,7 +7583,6 @@ impl App {
                     return self.stage(steps);
                 }
                 self.run(step);
-                return;
             }
             Mode::Pair { prov, id, message, kind } => {
                 if kind == "display" {
@@ -7157,7 +7616,6 @@ impl App {
                     });
                     self.mode = Mode::Pair { prov, id, message, kind };
                 }
-                return;
             }
             Mode::Elicit {
                 prov,
@@ -7186,376 +7644,14 @@ impl App {
                         s.answer(&id, json!({"action": "accept", "content": answers}));
                     }
                 }
-                return;
             }
             Mode::Apply(name) => {
                 self.input.clear();
                 self.unstash();
                 self.wait = Some(Work::Swell); // spark's server restarts and loads the model: no estimate of how long
                 self.jobs.push(Job::Run(Helper::ModelSet, vec![self.cfg.spark.clone(), "model".into(), name]));
-                return;
             }
-            Mode::Listening => {
-                self.mode = Mode::Listening;
-                return;
-            }
-            Mode::Normal => {}
-        }
-        if let Some(c) = self.chip_focus {
-            self.chip(c);
-            return;
-        }
-        // spark's plan in the window: Enter applies all of it, wherever the light is (line 119)
-        if self.plan_apply() {
-            return;
-        }
-        if !self.staged_now() && !self.list_focus() && self.enter_at_the_line() {
-            return;
-        }
-        // the ask row, named by the words or lit by the arrows: Enter asks, in any list that has it
-        if self.in_list && matches!(self.picks().get(self.sel), Some(Item::Ask)) {
-            return self.ask_from_row();
-        }
-        // in the list of apps, something found elsewhere by meaning, or the step it put in the box, goes as from
-        // Home (#250); an app, a managing row or the words alone are the list's own
-        if self.view == View::Apps && !self.staged_now() && !self.lit_elsewhere() {
-            return self.apps_enter();
-        }
-        // a form of files: Enter saves the name typed
-        if self.files_page_open() && self.files.form() && !self.in_list {
-            return self.files_submit();
-        }
-        // a page of files is a menu: words that name no row of it ask nothing, and the status row says so
-        if self.files_page_open() && !self.in_list && !self.input.trim().is_empty() {
-            return self.refuse(&spark_theme::lang::tr("no action by these words: Esc clears them"));
-        }
-        // the commands spark planned, as they stand in the box: Enter runs them, in order (#53)
-        if self.staged_now() && !self.in_list {
-            if let Some(st) = self.staged.take() {
-                self.set_input(st.draft); // what was typed while spark planned comes back
-                self.sel = 0;
-                self.queue.extend(st.steps.into_iter().map(|s| Step { typed: true, ..s }));
-                return self.next_step();
-            }
-        }
-        if !self.in_list && (self.attaching.is_some() || self.picking.is_some()) {
-            // picking a file or a folder, the words typed find one: Enter picks the best, it never leaves the pick
-            if self.picks().is_empty() {
-                return self.refuse(&spark_theme::lang::tr("nothing is lit: an arrow or a click lights a row"));
-            }
-            self.in_list = true;
-            self.sel = self.best().unwrap_or(0);
-        }
-        if !self.in_list {
-            // the prompt: a place's name alone opens it, a command runs, any other words are a request,
-            // never a row that happens to match them (a question that names an app does not open it)
-            let typed = self.input.trim().to_string();
-            self.set_input(String::new());
-            return self.request(&typed);
-        }
-        let picks = self.picks();
-        let sel = self.sel.min(picks.len().saturating_sub(1));
-        let Some(item) = picks.get(sel).cloned() else { return };
-        if let Item::Apps(line) = &item {
-            if let Some(action) = &line.action {
-                self.apps_activate(action.clone());
-            }
-            return;
-        }
-        if let Item::Files(line) = &item {
-            if let Some(action) = &line.action {
-                self.files_activate(action.clone());
-            }
-            return;
-        }
-        let words = self.input.trim().to_string();
-        // a row found by what the words mean and not by name, that does something: its step waits in the box for
-        // Enter, as a step spark proposes does, so a near miss never acts at once ("asdf" once lit a network's
-        // connect); a row that opens a list opens at once (v0.130)
-        // the words searched: the prompt's, or the view's own in the rest of one kind found, whose prompt starts empty
-        let searched = match &self.view {
-            View::Found(_, w) => w.clone(),
-            _ => words.clone(),
-        };
-        if self.by_meaning(&item, &searched) && !self.row_ref(&item).is_some_and(|r| self.takes_words(r).is_some()) {
-            if let Some(step) = self.meaning_step(&item) {
-                self.set_input(String::new()); // the words go with the pick, as a row's found by name do
-                return self.stage(vec![step]);
-            }
-        }
-        // a list filtered by the words typed: the words were a search, and go with the pick; commands spark
-        // put in the box go too, so Space and the history are the list's again
-        // (in help, only what was found elsewhere: a key's row keeps the words that found it, #250, and so does a task or a
-        // check, so Esc brings help back at that row, #a4-help)
-        if matches!(
-            self.view,
-            View::Home | View::Section(_) | View::Dest(_) | View::Folder(..) | View::Found(..) | View::Apps
-        ) || (matches!(self.view, View::Help | View::HelpPart(_)) && !matches!(item, Item::Key(..) | Item::HelpGo(..) | Item::HelpPart(_)))
-        {
-            self.staged = None;
-            // a row that makes a new thing from the words keeps them for its step, which takes them (v0.169)
-            let takes = self.row_ref(&item).is_some_and(|r| self.takes_words(r).is_some());
-            // a switch turns in place and keeps the words that found it (the owner, 2026-12-24)
-            let takes = takes || self.own_switch(&item).is_some() || self.row_ref(&item).is_some_and(|r| r.switch.is_some());
-            if !words.is_empty() && !takes && !matches!(item, Item::Dest(_) | Item::Setting(_) | Item::Below(_) | Item::OpenModels | Item::More(..)) {
-                self.set_input(String::new());
-            }
-        }
-        // the map of the screens: the page of the one chosen
-        if let Some((p, uri)) = self.map_opens(&item) {
-            return self.open_children(p, &uri);
-        }
-        // a switch flips and a value kept is set, found by words or not; an amount found by words stays lit
-        if self.flip_or_keep(&item) {
-            return self.follow_lit();
-        }
-        if !words.is_empty() && self.row_ref(&item).is_some_and(|r| r.step.as_ref().is_some_and(|st| !st.names())) {
-            self.list_keys = true;
-            self.keep_lit = self.row_ref(&item).map(|r| r.id.clone());
-            return self.follow_lit();
-        }
-        // a setting of names (a compose key, a caps lock key): its names as a list, the one in use checked (v0.190)
-        if let (Some(row), Some(p)) = (self.row_ref(&item).cloned(), self.prov_of(&item)) {
-            if row.step.as_ref().is_some_and(model::Step::names) {
-                return self.open_values(p, row);
-            }
-        }
-        match item {
-            Item::Calc(crate::calc::Calc::Answer(answer)) => self.calc_copy(&answer),
-            Item::StepOf(k) => {
-                // one of the lit row's steps: back to its list, then the step as a pick of its own
-                let (Some(row), View::Steps(p)) = (self.steps_row.clone(), self.view.clone()) else {
-                    return;
-                };
-                let Some(call) = self.step_call(k) else { return };
-                if let Some(uri) = call.children.clone() {
-                    return self.open_children(p, &uri); // a choice: its list, and the pick comes back here
-                }
-                if call.name.ends_with("_preview") {
-                    self.view = self.came_from.pop().unwrap_or(View::Home);
-                    self.in_list = true;
-                    self.keep_lit = Some(row.id.clone());
-                    self.follow_lit();
-                    self.open_preview();
-                    return;
-                }
-                if self.pick_waits() {
-                    return;
-                }
-                self.steps_row = None;
-                self.behind = None; // a step run from the list: the light is not kept on a row it may take away
-                if let Some(v) = self.came_from.pop() {
-                    self.go_back(v);
-                }
-                // the bar on the row the step is for, once: a question let go comes back to it (v0.129)
-                self.light_row(&row.id);
-                self.pick_step(p, call, &row.text);
-            }
-            Item::Here => {
-                // the folder shown is the one picked: the step waiting for it runs with it, and the list stays here.
-                // Several files copied or moved are a batch, which waits its turn in its own queue; one file is a step
-                let batch = self
-                    .files
-                    .pending
-                    .as_ref()
-                    .is_some_and(|(_, ts)| ts.iter().filter(|t| t.step.is_some()).count() > 1 || ts.iter().any(|t| t.refused.is_some()));
-                if !batch && self.picking.as_ref().is_some_and(|pk| pk.step.is_some()) && self.pick_waits() {
-                    return;
-                }
-                let Some(pk) = self.picking.take() else { return };
-                let Some(mut step) = pk.step else { return };
-                let Some(here) = self.folder.as_ref().and_then(|(_, _, r)| r.here.clone()) else {
-                    return;
-                };
-                step.call.arguments.insert(pk.field.clone(), Value::String(here.clone()));
-                step.call.pick = None;
-                self.came_from.truncate(pk.depth);
-                // landed in the folder the pick began in: the copy pushed so Esc could cancel goes (the review's B)
-                if self.came_from.last() == Some(&self.view) {
-                    self.came_from.pop();
-                }
-                self.sel = 0;
-                // a files copy or move: the names already here are asked about first, and several files go as one
-                if self.files_picked(step.clone(), &here) {
-                    return;
-                }
-                self.run(step);
-            }
-            Item::HelpGo(i, ..) => self.help_open(i),
-            Item::HelpPart(k) => self.go(View::HelpPart(k)),
-            Item::Key(_, _, Some(go)) => self.help_go(go),
-            Item::Dest(d) => {
-                let v = self.dest_view(d);
-                self.go(v);
-            }
-            Item::Setting(i) => {
-                // a page of one row is not opened: its step runs from the list's row, a fact does nothing
-                if let Some((p, r)) = self.setting_alone(i) {
-                    let row = &self.providers[p].rows.rows[r];
-                    if let Some(call) = row.tool.clone() {
-                        let text = row.text.clone();
-                        self.pick_step(p, call, &text);
-                    }
-                    return;
-                }
-                if let Some(v) = self.setting_view(i) {
-                    self.go(v);
-                }
-            }
-            Item::Below(p) => self.go(View::Section(p)),
-            Item::OpenModels => self.go(View::Models),
-            Item::Sub(s) => self.open_sub(s),
-            Item::Model(i) => {
-                let (name, state) = self.models[i].clone();
-                if state == "serving" {
-                    // the one in use: Enter keeps it and goes back, as on every pick's list
-                    if let Some(v) = self.came_from.pop() {
-                        self.go_back(v);
-                    }
-                    return;
-                }
-                // browsing changed nothing; this is the review: what changes, and for whom (group six's words)
-                let said = match &self.server {
-                    Some(s) => spark_theme::lang::fill(
-                        &spark_theme::lang::tr("use %s instead of %s? the model restarts for everyone on %s"),
-                        &[&name, &self.model_name.clone().unwrap_or_default(), s],
-                    ),
-                    None => spark_theme::lang::trf("use %s? the model restarts for everyone on this computer's spark", &name),
-                };
-                self.reply(Mark::Note, &said);
-                self.stash_draft();
-                self.mode = Mode::Apply(name);
-            }
-            Item::More(k, _) => self.go(View::Found(k, words)),
-            Item::PlanUndo => self.plan_undo(),
-            Item::Step(p, name) => self.fill(p, &name, &searched),
-            Item::Hit(i) => {
-                let Some((p, row)) = self.hits.get(i).cloned() else { return };
-                if let Some(c) = row.children {
-                    self.open_children(p, &c);
-                } else if let Some(call) = row.tool {
-                    self.pick_step(p, call, &row.text);
-                } else if !row.more.is_empty() {
-                    self.steps_of(p, row);
-                }
-            }
-            Item::Row(p, r) => {
-                let row = self.providers[p].rows.rows[r].clone();
-                if let Some(pk) = &row.pick {
-                    self.start_pick(p, pk);
-                } else if let Some(c) = row.children {
-                    self.open_children(p, &c);
-                } else if let Some(call) = row.tool {
-                    if call.name == "about_open" {
-                        return self.go(View::About);
-                    }
-                    self.pick_step(p, call, &row.text);
-                } else if !row.more.is_empty() {
-                    // a row that is only its steps (a saved network not around, #169): Enter opens them, as F9 does
-                    self.steps_of(p, row);
-                } else if row.page.is_some() {
-                    // a row that is only its page (the license, the credits): Enter reads it, as P does; the words that
-                    // found it are gone by now, so the bar goes to it in the list as it stands
-                    self.light_row(&row.id);
-                    self.open_preview();
-                }
-            }
-            Item::Folder(i) => {
-                let Some((p, uri, rows)) = self.folder.clone() else { return };
-                let Some(row) = rows.rows.get(i).cloned() else { return };
-                if row.back {
-                    // a name set in place waits its turn in set_value; one whose tool needs a grant is a step
-                    let step = match (uri.strip_prefix(VALUES), &row.tool) {
-                        (Some(_), Some(call)) => self.providers[p].tools.iter().any(|t| t.name == call.name && t.approval),
-                        (None, Some(_)) => true,
-                        _ => false,
-                    };
-                    if step && self.pick_waits() {
-                        return;
-                    }
-                    // a pick among choices: back where the list was opened, and the change is said there
-                    if let Some(v) = self.came_from.pop() {
-                        self.go_back(v);
-                    }
-                    // a name of a setting's list: set in place on its row, as a tap on the row sets it (v0.190)
-                    if let (Some(id), Some(call)) = (uri.strip_prefix(VALUES), row.tool.clone()) {
-                        self.keep_lit = Some(id.to_string());
-                        self.set_value(p, id, Held::At(i), call);
-                        return;
-                    }
-                    if let Some(call) = row.tool {
-                        self.pick_step(p, call, &row.text);
-                    }
-                    return;
-                }
-                // a row of a list's own page that picks a file (Your themes, Screens and art): a pick, as on a place's
-                // list, never the files to browse (v0.166.5)
-                if let Some(pk) = &row.pick {
-                    if self.picking.is_none() {
-                        return self.start_pick(p, pk);
-                    }
-                }
-                if let Some(c) = row.children {
-                    self.open_children(p, &c);
-                    return;
-                }
-                // the folder's own row: its actions (the dialog design notes), Enter never silent
-                if self.providers[p].label == "files" && crate::files::is_summary(&row) && self.files_actions(Some(row.clone())) {
-                    return;
-                }
-                if let Some(pk) = self.picking.clone() {
-                    // the file picked goes to the tool the pick names, at its own provider; the shell checks the path
-                    let Some(path) = row.tool.as_ref().and_then(|t| t.arguments.get("path")).and_then(Value::as_str) else {
-                        return;
-                    };
-                    if self.pick_waits() {
-                        return;
-                    }
-                    let mut arguments = pk.arguments.clone();
-                    arguments.insert("path".into(), Value::String(path.to_string()));
-                    self.picking = None;
-                    self.came_from.truncate(pk.depth);
-                    self.view = pk.back;
-                    self.prompt_arrive();
-                    self.folder = None;
-                    self.sel = 0;
-                    if let View::Folder(fp, uri) = self.view.clone() {
-                        self.folder_again(fp, &uri); // a pick begun on a list's page comes back to that page's rows
-                    }
-                    let call = Call {
-                        name: pk.tool,
-                        arguments,
-                        ask: vec![],
-                        said: None,
-                        pick: None,
-                        value: None,
-                        children: None,
-                        key: None,
-                    };
-                    self.pick_step(pk.prov, call, &row.text);
-                    return;
-                }
-                let call = if self.attaching.is_some() {
-                    row.more.iter().find(|m| m.name.ends_with("_attach")).cloned()
-                } else {
-                    row.tool.clone()
-                };
-                if let Some(call) = call {
-                    self.pick_step(p, call, &row.text);
-                } else if row.page.is_some() {
-                    // a row with a view and no step of its own (a package, a program with no window, v0.129): Enter
-                    // views it, as F3 does; its actions stay on F9. The words that found it are gone by now, so the
-                    // bar goes to it in the list as it stands
-                    self.light_row(&row.id);
-                    self.open_preview();
-                } else if !row.more.is_empty() {
-                    // a row that is only its actions (this folder, #127): Enter opens them, as F9 does
-                    if !self.files_actions(Some(row.clone())) {
-                        self.steps_of(p, row);
-                    }
-                }
-            }
-            _ => {}
+            Mode::Listening => self.mode = Mode::Listening,
         }
     }
 
@@ -9043,13 +9139,9 @@ impl App {
     /// A pick that leaves its list before its step runs, made while the last step has not answered: refused where it
     /// stands, as run() would refuse it once the list had closed. The list, the light and the words stay, so Enter
     /// picks it again when the answer is in; nothing is held to run later.
-    fn pick_waits(&mut self) -> bool {
-        if self.running.is_none() {
-            return false;
-        }
+    fn pick_waits(&mut self) {
         self.waited = true;
         self.reply(Mark::Note, &spark_theme::lang::tr("wait for the current action's result"));
-        true
     }
 
     /// A step: an argument asked when it lacks one; a typed yes when it is risky, then the call. Nothing is
@@ -9901,7 +9993,7 @@ impl App {
     }
 
     /// Whether Enter on this row goes to a page: a place, a list, a page to read, the row's steps, the files to pick
-    /// from. It says what `enter_now` does, branch by branch; a row that acts where it stands goes nowhere.
+    /// from. It says what `resolve_enter` does, branch by branch; a row that acts where it stands goes nowhere.
     pub fn enter_opens(&self, it: &Item) -> bool {
         if !self.pickable_item(it) {
             return false;
@@ -11468,41 +11560,58 @@ impl App {
     /// A switch flips, a setting changed in place is kept (a palette): the light stays on its row, and
     /// nothing is said unless it is refused (#183). False for any other row.
     fn flip_or_keep(&mut self, item: &Item) -> bool {
+        let Some(flip) = self.flip_of(item) else { return false };
+        self.flip(flip);
+        true
+    }
+
+    /// What flip_of found, done.
+    fn flip(&mut self, flip: Flip) {
+        match flip {
+            Flip::Own(item, on) => self.own_set(&item, on),
+            Flip::Muted => {}
+            Flip::Run(p, id, call, text) => {
+                self.keep_lit = Some(id);
+                self.pick_step(p, call, &text);
+            }
+            Flip::Set(p, id, held, call) => {
+                self.keep_lit = Some(id.clone());
+                self.set_value(p, &id, held, call);
+            }
+            Flip::Kept(id) => self.keep_lit = Some(id),
+        }
+    }
+
+    /// What sets an item in place: a switch turned, a value kept. None for a row that is neither.
+    fn flip_of(&self, item: &Item) -> Option<Flip> {
         if let Some((_, on)) = self.own_switch(item) {
-            self.own_set(item, !on);
-            return true;
+            return Some(Flip::Own(item.clone(), !on));
         }
-        let Some(row) = self.row_ref(item).cloned() else { return false };
+        let row = self.row_ref(item)?;
         // a muted switch turns by no way in: Enter, a click, the arrows, words typed (rule B 5)
-        if muted_setting(&row) {
-            return true;
+        if muted_setting(row) {
+            return Some(Flip::Muted);
         }
-        let Some(p) = self.prov_of(item) else { return false };
+        let p = self.prov_of(item)?;
         // set in place only by a tool that asks nothing: one that asks (the firewall's) goes the way of every step,
         // with its question
-        let asks = |app: &Self, call: &Call| app.providers[p].tools.iter().find(|t| t.name == call.name).is_some_and(|t| app.risky(t));
-        if row.quiet && row.tool.as_ref().is_some_and(|c| asks(self, c)) {
-            return false;
+        let asks = |call: &Call| self.providers[p].tools.iter().find(|t| t.name == call.name).is_some_and(|t| self.risky(t));
+        if row.quiet && row.tool.as_ref().is_some_and(asks) {
+            return None;
         }
-        if let Some(flip) = row.switch.as_ref().map(|sw| sw.flip()).filter(|c| asks(self, c)) {
-            self.keep_lit = Some(row.id.clone());
-            self.pick_step(p, flip, &row.text);
-            return true;
+        if let Some(flip) = row.switch.as_ref().map(|sw| sw.flip()).filter(asks) {
+            return Some(Flip::Run(p, row.id.clone(), flip, row.text.clone()));
         }
         if let Some(sw) = &row.switch {
-            self.keep_lit = Some(row.id.clone());
-            self.set_value(p, &row.id, Held::On(!sw.on), sw.flip());
-            return true;
+            return Some(Flip::Set(p, row.id.clone(), Held::On(!sw.on), sw.flip()));
         }
         if let (true, Some(call)) = (row.quiet, row.tool.clone()) {
-            self.keep_lit = Some(row.id.clone());
             if row.sign == "check" {
-                return true; // the one in use already: nothing to set, nothing said (#191)
+                return Some(Flip::Kept(row.id.clone())); // the one in use already: nothing to set, nothing said (#191)
             }
-            self.set_value(p, &row.id, Held::Checked, call);
-            return true;
+            return Some(Flip::Set(p, row.id.clone(), Held::Checked, call));
         }
-        false
+        None
     }
 
     /// A section's rows as its page lists them, nothing typed: what a wide window shows beside settings (v0.161).
@@ -12111,19 +12220,33 @@ impl App {
     // The current wallpaper has a preview even when the search line has the keys.
     // Do not light its row before go() records the original focus and scroll.
     fn open_theme_preview(&mut self) -> bool {
-        let Some((p, row)) = crate::appearance::candidate(self) else { return false };
-        self.preview_row(p, row.clone())
+        let Some(pv) = self.theme_preview() else { return false };
+        self.show_preview(pv);
+        true
+    }
+
+    /// The preview of the theme lit, where the list has one.
+    fn theme_preview(&self) -> Option<Preview> {
+        let (p, row) = crate::appearance::candidate(self)?;
+        self.preview_of(p, row)
     }
 
     fn preview_row(&mut self, p: usize, row: model::Row) -> bool {
+        let Some(pv) = self.preview_of(p, &row) else { return false };
+        self.show_preview(pv);
+        true
+    }
+
+    /// The preview of a row of the list shown, with the files beside it.
+    fn preview_of(&self, p: usize, row: &model::Row) -> Option<Preview> {
         if self.picking.is_some() || self.attaching.is_some() {
-            return false;
+            return None;
         }
-        let Some(it) = self.picks().get(self.sel).cloned() else { return false };
+        let it = self.picks().get(self.sel).cloned()?;
         let (place, rows): (String, Vec<model::Row>) = match it {
             Item::Folder(_) => match &self.folder {
                 Some((_, _, rows)) => (rows.title.clone(), rows.rows.clone()),
-                None => return false,
+                None => return None,
             },
             Item::Hit(_) => (
                 section_name(&self.providers[p].label).to_lowercase(),
@@ -12131,9 +12254,7 @@ impl App {
             ),
             _ => (section_name(&self.providers[p].label).to_lowercase(), self.providers[p].rows.rows.clone()),
         };
-        let Some(mut pv) = Preview::new(p, &place, &rows, &row.id) else {
-            return false;
-        };
+        let mut pv = Preview::new(p, &place, &rows, &row.id)?;
         if self.providers[p].label == "theme" {
             if crate::appearance::device(&self.view) || crate::appearance::gallery(&self.view) || matches!(self.view, View::Section(_)) {
                 pv.origin = Some((self.picks(), self.sel, self.scroll, format!("page\u{1f}{:?}\u{1f}{}", self.view, self.input)));
@@ -12156,6 +12277,10 @@ impl App {
                 }
             }
         }
+        Some(pv)
+    }
+
+    fn show_preview(&mut self, pv: Preview) {
         // The preview has its own empty prompt. Leave the theme filter in
         // place until go() saves it in the folder's normal prompt history.
         if pv.origin.is_none() {
@@ -12165,7 +12290,6 @@ impl App {
         self.preview_pages = 1;
         self.go(View::Preview);
         self.read_page();
-        true
     }
 
     /// The device preview is rendered to the shape of the focused output.

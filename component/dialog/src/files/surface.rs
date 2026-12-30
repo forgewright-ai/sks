@@ -200,8 +200,7 @@ impl App {
     /// selection stands, else of the row (the folder's alone on `..`, the summary row, and with nothing lit). False
     /// outside a files folder; a page with nothing to offer says so.
     pub(crate) fn files_actions(&mut self, row: Option<Row>) -> bool {
-        if self.files_pane_view().is_none() || self.mode != Mode::Normal || self.picking.is_some() || self.attaching.is_some() || self.files.page != Page::List
-        {
+        if !self.files_acts() {
             return false;
         }
         let Some(actions) = self.files_actions_of(row) else {
@@ -219,6 +218,11 @@ impl App {
         self.files_open(Page::Actions(Box::new(actions)));
         self.panel_shows = self.cfg.previews;
         true
+    }
+
+    /// Whether the list shown is a files folder's own, whose rows have actions.
+    pub(crate) fn files_acts(&self) -> bool {
+        self.files_pane_view().is_some() && self.mode == Mode::Normal && self.picking.is_none() && self.attaching.is_none() && self.files.page == Page::List
     }
 
     /// What an actions page of this row would be of: the selected set while a selection stands, else the row, the
