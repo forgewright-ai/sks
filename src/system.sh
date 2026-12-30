@@ -675,7 +675,8 @@ system_act() {   # system_act ACTION [ARG] -> one line; exit 1 when it was not d
             echo "$(tl '%s forced to end' "$2"): $(tln "$_tfn" '%s process' '%s processes')$(system_end_also "$2" "$_tes")" ;;
         update-system) system_terminal "$(pkg_upgrade_said)" ;;
         copy-details) wm_copy_here || { echo "$(wm_missing copy)"; return 1; }
-            system_details_text | wm_copy 2>/dev/null || { echo "$(tl 'cannot copy: the clipboard did not take it')"; return 1; }
+            # read whole first: a call cancelled while they are read would hand wl-copy the part read so far
+            { system_details_text > "$TMP/details" && wm_copy < "$TMP/details"; } 2>/dev/null || { echo "$(tl 'cannot copy: the clipboard did not take it')"; return 1; }
             echo "$(tl 'details copied')" ;;
         export) _tex=$("$REPO/spark-shell" sbom --json 2>&1) || { printf '%s
 ' "$_tex" | tail -1; return 1; }

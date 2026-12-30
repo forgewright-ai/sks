@@ -6,6 +6,7 @@ each page calls are stand-ins that keep what they were told in the scratch home.
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
 import socket
 import subprocess
@@ -41,6 +42,8 @@ while True:
 '''
 # a wl-copy that never ends, deaf to TERM
 HUNG = '#!/bin/sh\ntrap "" TERM\necho $$ > "$HOME/copy.new"; mv "$HOME/copy.new" "$HOME/copy.pid"\nwhile :; do sleep 1; done\n'
+# a tool that says it runs, then takes its time
+SLOW = '#!/bin/sh\necho $$ > "$HOME/copy.new"; mv "$HOME/copy.new" "$HOME/copy.pid"\nexec sleep 60\n'
 # a provider started as its host starts it: at the head of a group of its own, the host's endpoints at 9 (Consent) and 8,
 # its lifetime pipe at 12, their names said; the pipe's other end stays open, as its end is the host's
 HOSTED = '''import os, sys
@@ -112,10 +115,24 @@ class System(hc.Pages):
             self.assertIn(word, out)
 
     # --- the clipboard
+    def stand_in(self, name, text):
+        tool = self.root / "bin" / name
+        tool.write_text(text)
+        tool.chmod(0o755)
+
     def wl_copy(self, text):
-        copy = self.root / "bin/wl-copy"
-        copy.write_text(text)
-        copy.chmod(0o755)
+        self.stand_in("wl-copy", text)
+
+    def ask_copy(self, p):
+        """copy details asked of P, its answer not waited for; the pid of what it then waits on."""
+        p.n += 1
+        p.p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": p.n, "method": "tools/call", "params": {"name": "system_copy_details", "arguments": {}}}) + "\n")
+        p.p.stdin.flush()
+        return self.hung_copy()
+
+    def cancel(self, p):
+        p.p.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": p.n}}) + "\n")
+        p.ask("ping")
 
     def copied_before(self):
         """The clipboard with "earlier" on it, put there by another program."""
@@ -164,7 +181,7 @@ class System(hc.Pages):
                 return offered.read()
 
     def hung_copy(self):
-        """The pid of the wl-copy that never ends, once it runs."""
+        """The pid of the stand-in that never ends (HUNG, SLOW), once it runs."""
         kept, until = self.root / "copy.pid", time.monotonic() + 30
         while not kept.exists() and time.monotonic() < until:
             time.sleep(0.02)
@@ -256,17 +273,55 @@ class System(hc.Pages):
         for how in ("cancelled", "the provider's group ended"):
             with self.subTest(how=how), self.hosted() as p:
                 (self.root / "copy.pid").unlink(missing_ok=True)
-                p.n += 1
-                p.p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": p.n, "method": "tools/call", "params": {"name": "system_copy_details", "arguments": {}}}) + "\n")
-                p.p.stdin.flush()
-                pid = self.hung_copy()
+                pid = self.ask_copy(p)
                 if how == "cancelled":
-                    p.p.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": p.n}}) + "\n")
-                    p.ask("ping")
+                    self.cancel(p)
                 else:
                     self.end_group(p.p.pid)
                 self.assert_ended(pid)
                 self.assertEqual(self.paste(), b"earlier")
+
+    @unittest.skipUnless(Path("/proc/self/stat").exists(), "whether the read still runs is read by /proc, Linux's")
+    def test_a_call_cancelled_while_the_details_are_read_leaves_the_clipboard(self):
+        self.copied_before()
+        self.wl_copy('#!/bin/sh\ncat > "$HOME/taken"\n')
+        self.stand_in("df", SLOW)
+        with self.hosted() as p:
+            pid = self.ask_copy(p)
+            self.cancel(p)
+            self.assert_ended(pid)
+            time.sleep(0.5)   # what a copy started by the end of the read would take
+        self.assertFalse((self.root / "taken").exists(), "the part read so far was copied")
+        self.assertEqual(self.paste(), b"earlier")
+
+    def test_a_fact_that_cannot_be_read_does_not_fail_the_copy_and_details_not_kept_whole_do(self):
+        self.copied_before()
+        self.wl_copy('#!/bin/sh\ncat > "$HOME/taken"\n')
+        self.stand_in("df", "#!/bin/sh\nexit 1\n")
+        with self.hosted() as p:
+            said = p.call("system_copy_details")
+        self.assertEqual(said["structuredContent"]["receipt"], "details copied", said)
+        self.assertIn("Fixture Linux", (self.root / "taken").read_text())
+        (self.root / "taken").unlink()
+        # the disk full as the text is written: its writer says so with its status
+        self.stand_in("awk", '#!/bin/sh\ncase "$*" in *%%-16s*) echo part; exit 2 ;; esac\nexec %s "$@"\n' % shutil.which("awk"))
+        with self.hosted() as p:
+            said = p.call("system_copy_details")
+        self.assertFalse((self.root / "taken").exists(), "a part was copied")
+        self.assert_not_copied(said)
+
+    @unittest.skipUnless(Path("/proc/self/stat").exists(), "whether the copy still runs is read by /proc, Linux's")
+    def test_the_details_read_are_the_person_s_alone_and_go_with_the_provider(self):
+        scratch = self.root / "scratch"
+        scratch.mkdir()
+        self.wl_copy(HUNG)
+        with self.hosted(TMPDIR=str(scratch)) as p:
+            self.ask_copy(p)
+            kept = list(scratch.glob("**/details"))
+            self.assertEqual(len(kept), 1, kept)
+            self.assertEqual((scratch / kept[0].relative_to(scratch).parts[0]).stat().st_mode & 0o077, 0)
+            self.cancel(p)
+        self.assertEqual(list(scratch.glob("**/details")), [])
 
     # --- system
     def test_system_is_four_rows_and_about_with_no_lines(self):
