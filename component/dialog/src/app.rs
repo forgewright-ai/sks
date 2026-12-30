@@ -7283,6 +7283,12 @@ impl App {
                 return self.stage(vec![step]);
             }
         }
+        // a fact, an amount found by words, which takes the arrows alone, or the ask row under a light past the list's
+        // end: the key row offers no Enter, and the words stay as they are
+        let amount = self.lit_value() && self.row_ref(&item).and_then(|r| r.step.as_ref()).is_some_and(|st| !st.names());
+        if !self.pickable_item(&item) || matches!(item, Item::Ask) || (amount && !words.is_empty()) {
+            return;
+        }
         // a list filtered by the words typed: the words were a search, and go with the pick; commands spark
         // put in the box go too, so Space and the history are the list's again
         // (in help, only what was found elsewhere: a key's row keeps the words that found it, #250, and so does a task or a
@@ -7305,13 +7311,8 @@ impl App {
         if let Some((p, uri)) = self.map_opens(&item) {
             return self.open_children(p, &uri);
         }
-        // a switch flips and a value kept is set, found by words or not; an amount found by words stays lit
+        // a switch flips and a value kept is set, found by words or not
         if self.flip_or_keep(&item) {
-            return self.follow_lit();
-        }
-        if !words.is_empty() && self.row_ref(&item).is_some_and(|r| r.step.as_ref().is_some_and(|st| !st.names())) {
-            self.list_keys = true;
-            self.keep_lit = self.row_ref(&item).map(|r| r.id.clone());
             return self.follow_lit();
         }
         // a setting of names (a compose key, a caps lock key): its names as a list, the one in use checked (v0.190)
