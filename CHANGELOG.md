@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.248
 
 - Stopping an action now also stops the programs it started on Linux
   systems that do not list a process's children. Before, a change such
