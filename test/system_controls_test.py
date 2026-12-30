@@ -294,21 +294,54 @@ class System(hc.Pages):
         self.assertFalse((self.root / "taken").exists(), "the part read so far was copied")
         self.assertEqual(self.paste(), b"earlier")
 
-    def test_a_fact_that_cannot_be_read_does_not_fail_the_copy_and_details_not_kept_whole_do(self):
-        self.copied_before()
+    def test_a_fact_that_cannot_be_read_does_not_fail_the_copy(self):
         self.wl_copy('#!/bin/sh\ncat > "$HOME/taken"\n')
         self.stand_in("df", "#!/bin/sh\nexit 1\n")
         with self.hosted() as p:
             said = p.call("system_copy_details")
         self.assertEqual(said["structuredContent"]["receipt"], "details copied", said)
-        self.assertIn("Fixture Linux", (self.root / "taken").read_text())
-        (self.root / "taken").unlink()
-        # the disk full as the text is written: its writer says so with its status
-        self.stand_in("awk", '#!/bin/sh\ncase "$*" in *%%-16s*) echo part; exit 2 ;; esac\nexec %s "$@"\n' % shutil.which("awk"))
-        with self.hosted() as p:
-            said = p.call("system_copy_details")
-        self.assertFalse((self.root / "taken").exists(), "a part was copied")
-        self.assert_not_copied(said)
+        taken = (self.root / "taken").read_text()
+        self.assertIn("Fixture Linux", taken)
+        self.assertNotIn("  disk ", taken)
+
+    def test_details_not_read_cleaned_and_written_whole_are_not_copied(self):
+        self.copied_before()
+        self.wl_copy('#!/bin/sh\ncat > "$HOME/taken"\n')
+        # jq as the facts are cleaned, awk as the text is written: every other call goes through
+        clean = ('#!/bin/sh\nreal=%s; [ "$1" = -Rr ] || exec "$real" "$@"\nin=$HOME/jq.$$; cat > "$in"\n'
+                 'if grep -q "operating system" "$in"; then ' % shutil.which("jq"), '; else "$real" "$@" < "$in"; fi\n')
+        write = '#!/bin/sh\ncase "$*" in *%-16s*) ', ' ;; esac\nexec ' + shutil.which("awk") + ' "$@"\n'
+        for why, tool, text in (("the read ended partway", "df", "#!/bin/sh\nkill -KILL $PPID\n"),
+                                ("the cleaning failed", "jq", "exit 5".join(clean)),
+                                ("the cleaning failed after a part", "jq", 'head -n 5 "$in"; exit 5'.join(clean)),
+                                ("the cleaning ended early", "jq", 'head -n 5 "$in"'.join(clean)),
+                                ("the cleaning left nothing", "jq", ":".join(clean)),
+                                ("the text failed after a part", "awk", "echo part; exit 2".join(write)),
+                                ("the text ended early", "awk", 'printf "spark-shell\\n  version 1\\n"; exit 0'.join(write)),
+                                ("the text is empty", "awk", "exit 0".join(write))):
+            with self.subTest(why=why):
+                self.stand_in(tool, text)
+                with self.hosted() as p:
+                    said = p.call("system_copy_details")
+                (self.root / "bin" / tool).unlink()
+                taken = (self.root / "taken").exists()
+                (self.root / "taken").unlink(missing_ok=True)
+                self.assertFalse(taken, "a part was copied")
+                self.assert_not_copied(said)
+
+    def test_facts_that_stop_before_the_last_are_not_the_details(self):
+        # a read that says it went well and left some out, or all: no tool does that to the provider, so the facts are given here
+        first, last = r"printf 'spark-shell\tversion\t1\n'", r"printf 'desktop\tscreens\t\ndesktop\tspark\t\n'"
+        run = ('for m in "$REPO"/src/*.sh; do . "$m"; done; wm_copy_here() { :; }; wm_copy() { cat > "$HOME/taken"; }; tl() { echo "$1"; }; '
+               'system_project_facts() { %s; }; system_details_facts() { %s; }; system_act copy-details')
+        for project, machine, whole in ((first, last, True), (first, ":", False), (first, r"printf 'hardware\tmodel\tx\n'", False), (":", ":", False), ("false", last, False)):
+            with self.subTest(project=project, machine=machine):
+                (self.root / "taken").unlink(missing_ok=True)
+                got = subprocess.run(["sh", "-c", run % (project, machine)], env={**self.env, "REPO": str(REPO)}, capture_output=True, text=True, timeout=30)
+                self.assertEqual(got.stdout, "details copied\n" if whole else "cannot copy: the clipboard did not take it\n", got.stderr)
+                self.assertEqual((self.root / "taken").exists(), whole)
+                if whole:
+                    self.assertEqual((self.root / "taken").read_text(), "spark-shell\n  version          1\n")
 
     @unittest.skipUnless(Path("/proc/self/stat").exists(), "whether the copy still runs is read by /proc, Linux's")
     def test_the_details_read_are_the_person_s_alone_and_go_with_the_provider(self):

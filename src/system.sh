@@ -304,9 +304,9 @@ system_details_facts() {   # -> GROUP<tab>LABEL<tab>VALUE: the machine, the oper
     done
     _tsdk=''; storage_df > "$TMP/df.about"; read -r _tsdt _ 2>/dev/null < "$TMP/df.about" && _tsdk=$(storage_gb "$_tsdt")   # the filesystem's size, as storage's system disk says it
     printf 'hardware\tmodel\t%s\nhardware\tprocessor\t%s\nhardware\tmemory\t%s\nhardware\tdisk\t%s\nhardware\tgraphics\t%s\nhardware\tbattery\t%s\n' \
-        "$_tsp" "$_tsc" "$_tsm" "$_tsdk" "$_tsg" "$_tsb"
+        "$_tsp" "$_tsc" "$_tsm" "$_tsdk" "$_tsg" "$_tsb" || return 1
     printf 'operating system\tname\t%s\noperating system\tkernel\t%s\noperating system\tinit\t%s\noperating system\tpackage manager\t%s\noperating system\tuptime\t%s\n' \
-        "$(system_os PRETTY_NAME)" "$(uname -r)" "$(init_shape)" "$PM" "$(power_span)"
+        "$(system_os PRETTY_NAME)" "$(uname -r)" "$(init_shape)" "$PM" "$(power_span)" || return 1
     _tss=''; _tso=''
     if wm_up; then
         _tss=$(wm_version | jq -r '.human_readable // empty' | awk '{ print $1 }')
@@ -338,8 +338,13 @@ system_details_page() {   # -> about's page, one page that scrolls: spark-shell 
              {id: "system:copy-details", sign: "blank", text: "copy details", tool: {name: "system_copy_details", arguments: {}}, more: [], columns: [], children: null, group: null}]
         | {title: "about", state: "", rows: ., short: []}'
 }
-system_details_text() {   # -> the system's facts as text, a group under its heading, for a bug report: spark-shell's, then the machine's, every one
-    { system_project_facts; system_details_facts; } | scrub_text | awk -F '\t' '$3 != "" { if ($1 != g) { if (g != "") print ""; print $1; g = $1 } printf "  %-16s %s\n", $2, $3 }'
+system_details_text() {   # -> $TMP/details, the system's facts as text, a group under its heading, for a bug report: spark-shell's, then the machine's, every one
+    # false when a step failed or left some out, never a part said to be the whole; a fact this machine has none of is a line with no value
+    _tdt=$TMP/details
+    ( system_project_facts && system_details_facts ) > "$_tdt.facts" && tail -n 1 "$_tdt.facts" | grep -q "^desktop${TAB}spark${TAB}" || return 1   # to the last fact
+    scrub_text < "$_tdt.facts" > "$_tdt.clean" && [ "$(wc -l < "$_tdt.clean")" = "$(wc -l < "$_tdt.facts")" ] || return 1   # scrub_text's status hides jq's: a line in, a line out
+    awk -F '\t' '$3 != "" { if ($1 != g) { if (g != "") print ""; print $1; g = $1 } printf "  %-16s %s\n", $2, $3 }' "$_tdt.clean" > "$_tdt" || return 1
+    [ "$(LC_ALL=C grep -c '^  ' "$_tdt")" = "$(LC_ALL=C grep -c "^[^${TAB}]*${TAB}[^${TAB}]*${TAB}[^${TAB}]" "$_tdt.clean")" ]   # each fact with a value has its line
 }
 system_updates_page() {   # -> the updates page: the releases in use as facts, then update spark-shell and update system (v0.182)
     _tuv=$(panel_version); _tud=''
@@ -675,8 +680,8 @@ system_act() {   # system_act ACTION [ARG] -> one line; exit 1 when it was not d
             echo "$(tl '%s forced to end' "$2"): $(tln "$_tfn" '%s process' '%s processes')$(system_end_also "$2" "$_tes")" ;;
         update-system) system_terminal "$(pkg_upgrade_said)" ;;
         copy-details) wm_copy_here || { echo "$(wm_missing copy)"; return 1; }
-            # read whole first: a call cancelled while they are read would hand wl-copy the part read so far
-            { system_details_text > "$TMP/details" && wm_copy < "$TMP/details"; } 2>/dev/null || { echo "$(tl 'cannot copy: the clipboard did not take it')"; return 1; }
+            # whole first: wl-copy takes what a read that failed or was cancelled left as all there is
+            { system_details_text && wm_copy < "$TMP/details"; } 2>/dev/null || { echo "$(tl 'cannot copy: the clipboard did not take it')"; return 1; }
             echo "$(tl 'details copied')" ;;
         export) _tex=$("$REPO/spark-shell" sbom --json 2>&1) || { printf '%s
 ' "$_tex" | tail -1; return 1; }
