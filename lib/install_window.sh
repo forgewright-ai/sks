@@ -11,7 +11,7 @@ set -u
 echo "$$" > "$pidfile"
 [ -z "$founddir" ] || echo "$$" > "$founddir/window"   # the package found inside a program file: its folder is this window's
 SPARK_SHELL_TRIAL=$facts.trial; export SPARK_SHELL_TRIAL   # the person's trial run, made once for this window
-trap 'rm -f "$words" "$facts" "$facts.trial" "$pidfile"; [ -z "$founddir" ] || rm -rf -- "$founddir"' EXIT
+trap '{ rm -f "$words" "$facts" "$facts.trial" "$pidfile"; [ -z "$founddir" ] || rm -rf -- "$founddir"; } 2>/dev/null' EXIT   # rm alone: what it cannot remove changes no ending
 flush() { python3 -I -c 'import sys, termios
 try:
     termios.tcflush(0, termios.TCIFLUSH)
@@ -108,11 +108,10 @@ while :; do
     [ -z "$e" ] || break
     sleep 0.5
 done
-rm -f "$log.new"
 if [ "$how" = installed ]; then
     [ -z "$outer" ] || printf '%s\n' "$aftersteps"
     printf '%s\n' "$(fmt "$takeout" "$takeout_cmd")"
 fi
 [ -n "$how" ] || ended stopped
-rm -f "$log"
+rm -f "$log" "$log.new" 2>/dev/null   # what stays goes with a later read of the record
 end 0

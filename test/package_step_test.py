@@ -822,6 +822,35 @@ class Run(unittest.TestCase):
                     self.assertEqual(h.record()[0]["ended"], "installed")
                 self.assertEqual(h.run_logs(), [])
 
+    @unittest.skipIf(MY_UID == 0, "no folder is closed to root")
+    def test_a_log_the_window_could_not_remove_is_not_said_and_goes_with_a_later_read(self):
+        h = Home(self)
+        (h.root / "hold").touch()   # the window is still open while its folder is closed
+        h.open(h.package())
+        w = h.window()
+        w.until("type yes to install hello: ")
+        w.send("yes\n")
+        w.until("hello 2.0 is installed")
+        log = Path(h.saved("installed")["log"])
+        copy = Path(str(log) + ".new")
+        self.assertTrue(copy.is_file())
+        h.runs.parent.chmod(0o500)
+        self.addCleanup(h.runs.parent.chmod, 0o700)
+        (h.root / "hold").unlink()
+        w.until("press Enter to close")
+        w.send("\n")
+        code, out = w.end()
+        self.assertEqual(code, 0)
+        self.assertEqual([l for l in plain(out.split("hello 2.0 is installed")[-1]) if l.strip()],
+                         ["to take it out: sudo apt remove hello", "press Enter to close"])
+        run = h.record()[0]
+        self.assertEqual((run["ended"], run["log"]), ("installed", str(log)))
+        self.assertTrue(log.is_file() and copy.is_file())
+        h.runs.parent.chmod(0o700)
+        run = h.record()[0]
+        self.assertEqual((run["ended"], run["log"]), ("installed", ""))
+        self.assertEqual(h.run_logs(), [])
+
     def test_a_failed_install_names_what_it_added_and_the_system_s_repair(self):
         h = Home(self)
         h.set("fail", "")
