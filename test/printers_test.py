@@ -560,6 +560,7 @@ class Provider(unittest.TestCase):
         (bins / "uname").write_text("#!/bin/sh\necho Linux\n")
         stub = "#!%s\nimport sys\nsys.path.insert(0, %r)\nfrom printers_test import FakeCups\nsys.exit(FakeCups.cli())\n" % (sys.executable, str(REPO / "test"))
         (bins / "curl").write_text("#!/bin/sh\nexit 28\n")   # no real transport in the private desktop
+        (bins / "scanimage").write_text("#!/bin/sh\nexit 0\n")   # a scanner tool that finds none, never the machine's own: it asks the real network
         for name in ("lpstat", "lpoptions", "lpinfo", "lpadmin", "lp", "cupsenable", "cupsdisable", "cancel"):
             (bins / name).write_text(stub)
         for path in bins.iterdir():
@@ -719,9 +720,8 @@ class Provider(unittest.TestCase):
                              [("Front desk", {"name": "printers_default", "arguments": {"name": "Desk"}}), ("Office", {"name": "printers_default", "arguments": {"name": "Office"}})])
             office = next(r for r in main["rows"] if r["id"] == "printers:printer:Office")
             self.assertEqual((office["text"], office.get("more") or []), ("Office", []))
-            # add a device last on printing: here, with no scanner tool on PATH; else the scanners' rows end with it
-            link = [] if shutil.which("scanimage", path=self.env["PATH"]) else ["add a device"]
-            self.assertEqual([r["text"] for r in main["rows"][3:]], ["cancel job 42 on Office", *link])
+            # add a device ends the scanners' rows here; with no scanner tool on PATH it ends printing's (steps_test.py)
+            self.assertEqual([r["text"] for r in main["rows"][3:]], ["cancel job 42 on Office"])
             page = p.rows(desk["children"])
             self.assertEqual(page["title"], "Front desk")
             self.assertNotIn("default", page["state"], "the default is the pick, never a word of a printer's state (decision 3a)")
