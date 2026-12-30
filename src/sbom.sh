@@ -68,14 +68,13 @@ sbom_collect() {   # -> $TMP/sbom: NAME VERSION LICENSE REASON DESCRIPTION COMMA
         dnf|zypper)   # one rpm database under both; dnf keeps who asked for a package, zypper does not. dnf is asked
             # from its cache alone (-C, dnf 4 and 5): who asked for a package is the machine's own record, and without -C
             # dnf may refresh its repositories over the network first. A dnf that cannot answer says no reason, as zypper
-            _sbd=''
-            if [ "$PM" = dnf ] && dnf -C -q repoquery --userinstalled --qf '%{name}\n' > "$TMP/manual.raw" 2>/dev/null; then
-                _sbd=1; sort "$TMP/manual.raw" > "$TMP/manual"; else : > "$TMP/manual"; fi
-            rpm -qa --qf '%{NAME}\t%{VERSION}-%{RELEASE}\t%{LICENSE}\t?\t%{SUMMARY}\n' 2>/dev/null | while IFS='	' read -r n v l _ d; do
-                if grep -qx "$n" "$TMP/manual"; then r=chosen; elif [ -n "$_sbd" ]; then r=dependency; else r='?'; fi
-                printf '%s\t%s\t%s\t%s\t%s\n' "$n" "$v" "${l:-?}" "$r" "$d"
-                rpm -ql "$n" 2>/dev/null | grep -E '^/usr/bin/[^/]+$|/applications/[^/]+\.desktop$' | sed "s/^/$n\t/" >> "$TMP/files"
-            done > "$TMP/pkgs" ;;
+            _sbr='?'
+            if [ "$PM" = dnf ] && dnf -C -q repoquery --userinstalled --qf '%{name}\n' > "$TMP/manual" 2>/dev/null; then _sbr=dependency; else : > "$TMP/manual"; fi
+            rpm -qa --qf '%{NAME}\t%{VERSION}-%{RELEASE}\t%{LICENSE}\t?\t%{SUMMARY}\n' 2>/dev/null | awk -F'\t' -v man="$TMP/manual" -v other="$_sbr" '
+                BEGIN { while ((getline m < man) > 0) M[m] = 1 }
+                { printf "%s\t%s\t%s\t%s\t%s\n", $1, $2, ($3 == "" ? "?" : $3), (($1 in M) ? "chosen" : other), $5 }' > "$TMP/pkgs"
+            # every file list in one query: one a package took 10 s for 1,910, past the page's wait
+            rpm -qa --qf '[%{=NAME}\t%{FILENAMES}\n]' 2>/dev/null | awk -F'\t' '$2 ~ /^\/usr\/bin\/[^\/]+$/ || $2 ~ /\/applications\/[^\/]+\.desktop$/' > "$TMP/files" ;;
         brew)   # Homebrew may fetch its index over the network first: past the time limit, $TMP/late names it and the list is empty
             if in_time "$SBOM_SECONDS" env HOMEBREW_NO_AUTO_UPDATE=1 brew info --json=v2 --installed > "$TMP/brew.json" 2>/dev/null; then :
             else [ $? -ne 124 ] || echo Homebrew > "$TMP/late"; : > "$TMP/brew.json"; fi

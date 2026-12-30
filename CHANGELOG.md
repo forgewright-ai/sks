@@ -3,7 +3,8 @@
 ## Unreleased
 
 - The software page under system no longer waits 9 seconds each time
-  after a build of its list was stopped.
+  after a build of its list was stopped. On Fedora and openSUSE the list
+  is ready much sooner, so a full desktop shows it.
 
 ## v0.247
 
