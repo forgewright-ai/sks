@@ -737,8 +737,8 @@ msgstr "mañana"
 msgid "not set up"
 msgstr "sin configurar"
 
-msgid "set up the firewall"
-msgstr "configurar el cortafuegos"
+msgid "open system check"
+msgstr "abrir la comprobación del sistema"
 
 msgid "the native print service refused the request; check its service and permissions"
 msgstr "el servicio de impresión rechazó la solicitud; revisa servicio y permisos"
@@ -3438,14 +3438,20 @@ msgstr "copiar detalles"
 msgid "license and credits"
 msgstr "licencia y créditos"
 
-msgid "fix"
-msgstr "arreglar"
+msgid "fix and check again"
+msgstr "arreglar y comprobar de nuevo"
 
 msgid "in a terminal: %s"
 msgstr "en una terminal: %s"
 
 msgid "the checks with no problem"
 msgstr "las comprobaciones sin problemas"
+
+msgid "check this computer"
+msgstr "comprobar este equipo"
+
+msgid "runs every test"
+msgstr "ejecuta todas las pruebas"
 
 msgid "check again"
 msgstr "comprobar de nuevo"
@@ -11882,6 +11888,9 @@ msgstr "aún comprobando, inicio: %s"
 msgid "a check is running, started at %s: its result follows"
 msgstr "hay una comprobación en curso, inicio: %s: el resultado viene a continuación"
 
+msgid "an earlier check is running, started at %s: a new one follows"
+msgstr "hay una comprobación anterior en curso, inicio: %s: después empieza una nueva"
+
 msgid "check failed"
 msgstr "la comprobación falló"
 
@@ -11897,8 +11906,8 @@ msgstr "no se pudo guardar el resultado"
 msgid "last completed check"
 msgstr "última comprobación completada"
 
-msgid "check again tests the shell, the config files, the desktop and the login"
-msgstr "comprobar de nuevo prueba la shell, los archivos de configuración, el escritorio y el inicio de sesión"
+msgid "check this computer tests the shell, the config files, the desktop and the login"
+msgstr "comprobar este equipo prueba la shell, los archivos de configuración, el escritorio y el inicio de sesión"
 
 msgid "checking"
 msgstr "comprobando"

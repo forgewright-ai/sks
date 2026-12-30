@@ -22,6 +22,18 @@ import home_controls_test as hc  # noqa: E402
 from mcp_client import Provider  # noqa: E402
 
 
+# a sway that answers, keeps each window it is asked for in windows, and says each is open
+SWAY_WINDOW = """#!/bin/sh
+case "$*" in
+    "-t get_version") echo '{"human_readable":"stand-in"}' ;;
+    *subscribe*) n=$(cat "$HOME/windows" 2>/dev/null | wc -l); echo '{"first":true,"payload":""}'
+        while [ "$(cat "$HOME/windows" 2>/dev/null | wc -l)" -le "$n" ]; do sleep 0.05; done
+        echo '{"change":"new","container":{"id":1000}}' ;;
+    "-- exec "*) echo "$*" >> "$HOME/windows"; echo '[{"success":true}]' ;;
+esac
+"""
+
+
 class System(hc.Pages):
     def setUp(self):
         super().setUp()
@@ -427,7 +439,7 @@ cmd_check_lines() {
     while [ -e "$HOME/hold" ]; do sleep 0.05; done
     chk rc ok sourced
     [ ! -e "$HOME/stop" ] || exit 1
-    chk look fail 'out of date: sgr.sh' 'spark-shell on'
+    chk -t look fail 'out of date:%s' 'spark-shell on' ' sgr.sh'
     chk font ok 'na (not set)'
     rm -f "$HOME/checking"
 }
@@ -469,12 +481,20 @@ cmd_check_lines() {
         self.addCleanup(lambda: (p.stdout.close(), p.stderr.close()))
         return p
 
+    def check_read(self, provider):
+        return json.loads(provider.ask("resources/read", {"uri": "spark-shell://system/rows/check"})["result"]["contents"][0]["text"])
+
     def check_page(self, provider):
-        page = json.loads(provider.ask("resources/read", {"uri": "spark-shell://system/rows/check"})["result"]["contents"][0]["text"])
-        again = page["rows"][0]   # in every state: first, the same row, ready to press
+        page = self.check_read(provider)
+        again = page["rows"][0]   # in every state: first, the same row, ready to press; its name says whether a check was completed
         self.assertEqual((again["id"], again["text"], again["tool"], again.get("muted")),
-                         ("system:check-again", "check again", {"name": "system_check", "arguments": {}}, None), page["rows"])
+                         ("system:check-again", "check again" if self.record.exists() else "check this computer",
+                          {"name": "system_check", "arguments": {}}, None), page["rows"])
         return page["state"], [[r["text"], *r["columns"]] for r in page["rows"] if r["text"]]
+
+    def record_rows(self):
+        """The kept check's rows, without what it keeps beside them for other languages."""
+        return [line for line in self.record.read_text().splitlines()[1:] if not line.startswith("said\t")]
 
     def send_check(self, provider):
         provider.n += 1
@@ -498,7 +518,7 @@ cmd_check_lines() {
         return self.at(int(self.ran.read_text().split()[0]))
 
     def old_rows(self):
-        return [["last completed check", self.at(self.old_at) + ", 1 problem"], ["programs", "missing: fzf"], ["fix", "spark-shell on"], ["1 passed"]]
+        return [["last completed check", self.at(self.old_at) + ", 1 problem"], ["programs", "missing: fzf"], ["fix and check again", "spark-shell on"], ["1 passed"]]
 
     def test_reading_the_check_page_starts_no_check(self):
         self.check_here()
@@ -513,7 +533,7 @@ cmd_check_lines() {
                             if old:
                                 self.assertEqual((state, rows), ("1 problem", [["check again", "checked at " + self.at(self.old_at)]] + self.old_rows()[1:]))
                             else:
-                                self.assertEqual((state, rows), ("not checked yet", [["check again"], ["not checked yet"]]))
+                                self.assertEqual((state, rows), ("not checked yet", [["check this computer"], ["not checked yet"]]))
                             p.ask("resources/read", {"uri": glance})
                             self.assertEqual(self.by_id(p.rows("system"))["system:check"]["columns"], [state])
                         time.sleep(1)   # one started apart has said so by then
@@ -529,16 +549,16 @@ cmd_check_lines() {
                     self.send_check(p)
                     self.assertEqual(self.check_said(p), ("failed", "check failed: it stopped before its last test"))
                     self.assertEqual(self.record.read_text().splitlines()[1:], list(self.OLD), "a check cut short was kept")
-                    self.assertEqual(self.check_page(p), ("check failed", [["check again"], ["check failed: it stopped before its last test"]] + self.old_rows()))
+                    self.assertEqual(self.check_page(p), ("", [["check again"], ["check failed: it stopped before its last test"]] + self.old_rows()))
                     self.stop.unlink()
                     before = int(time.time())
                     self.send_check(p)
                     self.assertEqual(self.check_said(p), ("succeeded", "checked: 1 problem"))
-                    at, *lines = self.record.read_text().splitlines()
+                    at = self.record.read_text().splitlines()[0]
                     self.assertGreaterEqual(int(at), before)
-                    self.assertEqual(lines, list(self.NEW))
+                    self.assertEqual(self.record_rows(), list(self.NEW))
                     self.assertEqual(self.check_page(p), ("1 problem", [["check again", "checked at " + self.at(int(at))], ["config files", "out of date: sgr.sh"],
-                                                                      ["fix", "spark-shell on"], ["1 passed"], ["1 not applicable"]]))
+                                                                      ["fix and check again", "spark-shell on"], ["1 passed"], ["1 not applicable"]]))
                 self.assertEqual(self.checks(), 2)
                 self.assertFalse(self.lock.exists())
 
@@ -594,7 +614,7 @@ cmd_check_lines() {
                         self.assertEqual(self.check_page(p)[0], "checking")
                         os.killpg(owner.pid, how)
                         owner.wait(timeout=60)
-                        self.assertEqual(self.check_page(p), ("check failed", [["check again"], ["check failed: it stopped before its last test"]] + self.old_rows()))
+                        self.assertEqual(self.check_page(p), ("", [["check again"], ["check failed: it stopped before its last test"]] + self.old_rows()))
                         # one that waits for a check that is stopped runs its own
                         owner = self.check_command(shell)
                         self.until(lambda: self.checks() == 2, "the command's second check")
@@ -610,6 +630,28 @@ cmd_check_lines() {
                         # a page's check may start as the joined command's ends, never beside it
                         self.assertIn(self.checks(), (3, 4))
                         self.assertFalse((self.root / "overlaps").exists(), "two checks at once")
+
+    def test_a_check_that_follows_the_page_s_own_at_once_is_no_failure(self):
+        # another that waited for the lock takes it as the page's own check ends, before the page has looked
+        self.check_here()
+        for shell in self.SHELLS:
+            with self.subTest(shell=shell):
+                self.clean_check()
+                next_one = subprocess.Popen(["sleep", "60"])
+                self.addCleanup(lambda p=next_one: (p.kill(), p.wait()))
+                with self.system_copy(shell) as p, self.check_held():
+                    self.send_check(p)
+                    self.until(self.checks, "the page's check")
+                    self.hold.unlink()
+                    end = time.monotonic() + 30
+                    while self.lock.exists() and time.monotonic() < end:
+                        pass
+                    self.lock.write_text("%d\n" % next_one.pid)
+                    self.ran.write_text("%d %d\n\n" % (time.time(), next_one.pid))
+                    time.sleep(1.5)
+                    self.ran.write_text("%d %d\ndone\n" % (time.time(), next_one.pid))
+                    self.lock.unlink()
+                    self.assertEqual(self.check_said(p), ("succeeded", "checked: 1 problem"))
 
     def test_an_empty_check_lock_a_power_cut_left_is_cleared(self):
         self.check_here()
@@ -631,13 +673,103 @@ cmd_check_lines() {
                 with self.system_copy(shell) as p, self.check_held():
                     p.ask("resources/subscribe", {"uri": "spark-shell://system/rows"})
                     owner = self.check_command(shell)
-                    for state in ("checking", "check failed"):
-                        self.assertTrue(select.select([p.p.stdout], [], [], 30)[0], "nothing said of: " + state)
+                    for state in ("checking", ""):   # a failed one is said by its row
+                        self.assertTrue(select.select([p.p.stdout], [], [], 30)[0], "nothing said of: " + (state or "check failed"))
                         self.assertEqual(json.loads(p.p.stdout.readline())["method"], "notifications/resources/updated")
                         self.assertEqual(self.check_page(p)[0], state)
                         if state == "checking":
                             os.killpg(owner.pid, signal.SIGKILL)
                             owner.wait(timeout=60)
+                    self.assertEqual(self.by_id(p.rows("system"))["system:check"]["columns"], ["check failed"], "the menu's row stands alone")
+
+    def test_the_first_check_is_named_for_what_it_does_until_one_completed(self):
+        self.check_here()
+        for shell in self.SHELLS:
+            with self.subTest(shell=shell):
+                self.clean_check(old=False)
+                self.stop.touch()
+                with self.system_copy(shell) as p:
+                    first = self.check_read(p)["rows"][0]
+                    self.assertEqual((first["text"], first["line"]), ("check this computer", "check this computer \u00b7 runs every test"))
+                    self.send_check(p)
+                    self.assertEqual(self.check_said(p)[0], "failed")
+                    self.assertEqual(self.check_page(p)[1], [["check this computer"], ["check failed: it stopped before its last test"]])
+                    self.stop.unlink()
+                    self.send_check(p)
+                    self.assertEqual(self.check_said(p)[0], "succeeded")
+                    again = self.check_read(p)["rows"][0]
+                    self.assertEqual((again["id"], again["text"]), (first["id"], "check again"))
+
+    def test_a_fix_is_confirmed_only_by_a_check_that_began_after_it(self):
+        self.check_here()
+        sway = self.root / "bin/swaymsg"
+        sway.write_text(SWAY_WINDOW)
+        sway.chmod(0o755)
+        self.env["SWAYSOCK"] = str(self.root / "run/sway-ipc.sock")
+        for shell in self.SHELLS:
+            for stopped in (False, True):
+                with self.subTest(shell=shell, stopped=stopped):
+                    self.clean_check()
+                    self.record.write_text("%d\nwarn   tools        missing: fzf -- spark-shell help\n" % (time.time() - 60))
+                    fixes, waits = [], []
+                    with self.system_copy(shell) as p, self.check_held():
+                        owner = self.check_command(shell)
+                        self.until(self.checks, "the check from before the fix")
+                        for n in range(2):   # two fixes at once: the check that follows is one for both
+                            self.assertFalse(p.call("system_fix", command="spark-shell help")["isError"])
+                            script = (self.root / "windows").read_text().splitlines()[-1].split()[-1]
+                            fixes.append(subprocess.Popen([shell, script], env=self.env, text=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                                          stderr=subprocess.PIPE, start_new_session=True))
+                            waits.append(fixes[-1].stderr.readline())
+                        self.assertEqual(self.checks(), 1, "a check beside the older one")
+                        if stopped:
+                            os.killpg(owner.pid, signal.SIGKILL)
+                            owner.wait(timeout=60)
+                            self.until(lambda: self.checks() == 2, "the check after the fix")
+                            time.sleep(1.5)   # the other window has joined it by then
+                    for fix in fixes:
+                        out, _ = fix.communicate(timeout=60)
+                        self.assertEqual([line for line in out.splitlines() if line in self.NEW], list(self.NEW[:2]))
+                    owner.wait(timeout=60)
+                    self.assertGreaterEqual(self.checks(), 2, "the older check stood for the fix")
+                    for wait in waits:
+                        self.assertRegex(wait, r"^an earlier check is running, started at \d\d:\d\d: a new one follows\n$")
+                    if stopped:
+                        self.assertEqual(self.checks(), 2, "the second fix did not join the first one's check")
+                    self.assertFalse((self.root / "overlaps").exists(), "two checks at once")
+
+    def test_a_joined_check_is_read_in_the_language_of_who_joined(self):
+        self.check_here()
+        for shell in self.SHELLS:
+            for lang, late in (("en", "out of date: sgr.sh"), ("pt_BR", "desatualizado: sgr.sh"), ("es", "desactualizado: sgr.sh")):
+                with self.subTest(shell=shell, lang=lang):
+                    self.clean_check()
+                    self.env["SPARK_LANG"] = lang
+                    with self.check_held():
+                        owner = self.check_command(shell, "-v")
+                        self.until(self.checks, "the check to join")
+                        joined = self.check_command(shell, "-v")
+                        joined.stderr.readline()
+                    ran, read = owner.communicate(timeout=60)[0], joined.communicate(timeout=60)[0]
+                    self.assertEqual(read, ran, "another's result does not read as its own")
+                    self.assertIn(late + " -- spark-shell on\n", read)
+                    self.assertEqual(self.checks(), 1)
+                    self.assertEqual(self.record_rows(), list(self.NEW))
+                    # one an older release runs keeps the rows alone: they are read as before
+                    self.clean_check()
+                    held = subprocess.Popen(["sleep", "60"])
+                    self.addCleanup(held.kill)
+                    self.lock.write_text("%d\n" % held.pid)
+                    self.ran.write_text("%d %d\n\n" % (time.time(), held.pid))
+                    joined = self.check_command(shell, "-v")
+                    joined.stderr.readline()
+                    self.record.write_text("\n".join(("%d" % time.time(), *self.NEW)) + "\n")
+                    self.ran.write_text("%d %d\ndone\n" % (time.time(), held.pid))
+                    self.lock.unlink()
+                    held.kill()
+                    held.wait()
+                    self.assertIn("out of date: sgr.sh -- spark-shell on\n", joined.communicate(timeout=60)[0])
+                    self.assertEqual(self.checks(), 0)
 
     @unittest.skipIf(os.getuid() == 0, "root writes to a closed folder")
     def test_a_check_whose_result_cannot_be_saved_is_no_success(self):

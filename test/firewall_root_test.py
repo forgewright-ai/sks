@@ -327,7 +327,7 @@ root_try() { root_do mkdir -p "$(dirname "$2")" && cp "$1" "$2" && chmod "${3:-0
         self.assertEqual([(row['id'], row.get('children')) for row in page['rows']],
             [('firewall:setup', 'spark-shell://system/rows/check'), ('firewall:unavailable', None)])
         self.assertEqual([row['text'] for row in page['rows']],
-            ['set up the firewall', 'the firewall helper is missing or old'])
+            ['open system check', 'the firewall helper is missing or old'])
         # a helper that answered: what it waits for is the page, never the set-up row
         # a read polkit allowed with no prompt is loading; one the person's Enter asked for waits for authorization
         asked = self.fixture.base / 'firewall.asked'

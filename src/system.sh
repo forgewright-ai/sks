@@ -58,7 +58,8 @@ system_check_ask() {   # a check asked for: the one that runs, else one started 
     _tcb=$(cat "$SYSTEM_CHECK_RUN" 2>/dev/null || :); _tcp=''
     provide_seconds; _tce=$((PROVIDE_SECONDS + SYSTEM_CHECK_WAIT))
     until system_check_new "$_tcb"; do
-        if [ -n "$_tcp" ]; then ! proc_ended "$_tcp" || { system_check_new "$_tcb"; return; }
+        if [ -n "$_tcp" ]; then   # its end is a failure when nothing completed and no other's check runs
+            ! proc_ended "$_tcp" || system_check_new "$_tcb" || system_check_held || return 1
         elif ! system_check_held; then
             # apart, in a session of its own: it goes on when the page, its provider or their group ends
             apart "$REPO/spark-shell" check </dev/null >/dev/null 2>&1 & _tcp=$!
@@ -67,12 +68,24 @@ system_check_ask() {   # a check asked for: the one that runs, else one started 
         sleep 0.2
     done
 }
+system_check_past() {   # a check that runs now is waited out: what it read may be from before the fix
+    system_check_held || return 0
+    _tcb=$(cat "$SYSTEM_CHECK_LOCK" 2>/dev/null || :)
+    tl 'an earlier check is running, started at %s: a new one follows' "$(system_check_when "$SYSTEM_CHECK_RUN")" >&2; echo >&2
+    while system_check_held && [ "$(cat "$SYSTEM_CHECK_LOCK" 2>/dev/null)" = "$_tcb" ]; do sleep 0.2; done
+}
 system_check_join() {   # the check another started, waited for, its rows printed as this one's -> 1 when it did not complete
     tl 'a check is running, started at %s: its result follows' "$(system_check_when "$SYSTEM_CHECK_RUN")" >&2; echo >&2
     while system_check_held; do sleep 0.2; done
     system_check_new '' || return 1
-    fails=0; system_check_rows > "$TMP/check.rows"
-    while IFS="$TAB" read -r _tst _tnm _ _tdt _tfx; do chk "$_tnm" "$_tst" "$_tdt" "$_tfx"; done < "$TMP/check.rows"
+    system_check_rows > "$TMP/check.rows"; sed 1d "$SYSTEM_CHECK" > "$TMP/check.out"
+    while IFS="$TAB" read -r _tst _tnm _ _tdt _tfx; do
+        [ "$_tst" = ok ] || _tfx=" -- $_tfx"
+        _tsd=$(sed -n "s/^said$TAB$_tnm$TAB//p" "$TMP/check.out")   # chk -t's message and its values; none in an older release's record, whose words stay English
+        # shellcheck disable=SC2086   # a word each
+        IFS=$TAB; set -f; set -- $_tsd; set +f; IFS=" $TAB$NL"
+        chk_shown "$_tst" "$_tnm" "$_tdt" "$([ $# -eq 0 ] && printf %s "$_tdt" || tl "$@")" "$_tfx"
+    done < "$TMP/check.rows"
     : > "$TMP/check.end"
 }
 system_check_sum() { { cat "$SYSTEM_CHECK" "$SYSTEM_CHECK_RUN" || :; system_check_now; } 2>/dev/null | cksum; }   # what the watcher compares: the record, the run and whether it goes on
@@ -204,7 +217,7 @@ system_glance() {   # system_glance check|updates|space|running|software|about -
 system_glance_check() {   # -> the last check's blocks: when, its problems each with what it says, its fix, what passed
     _tgn=$(system_check_now); _tga=$(tl 'checked')
     [ "$_tgn" = 'done' ] || { printf 'text\t%s\n' "$(system_check_said "$_tgn")"; _tga=$(tl 'last completed check'); }
-    [ -s "$SYSTEM_CHECK" ] || { printf 'text\t%s\n' "$(tl 'check again tests the shell, the config files, the desktop and the login')"; return 0; }
+    [ -s "$SYSTEM_CHECK" ] || { printf 'text\t%s\n' "$(tl 'check this computer tests the shell, the config files, the desktop and the login')"; return 0; }
     system_check_rows > "$TMP/glance.check"
     printf 'fact\t%s\t%s\n' "$_tga" "$(system_check_when "$SYSTEM_CHECK")"
     printf 'fact\tproblems\t%s\n' "$(grep -cv '^ok	' "$TMP/glance.check" || :)"
@@ -278,7 +291,7 @@ provide_system_page() {   # provide_system_page PATH -> a row's page, a rows res
         *) return 1 ;;
     esac
 }
-system_check_page() {   # -> the check's page: check again first, in every state, then the run that is not done, problems, fixes, passed
+system_check_page() {   # -> the check's page: the check itself first, in every state, then the run that is not done, problems, fixes, passed
     _tcn=$(system_check_now); _tcs=''; _tcl=''
     _tcw=$(system_check_when "$SYSTEM_CHECK")
     [ "$_tcn" = 'done' ] || { _tcs=$(system_check_said "$_tcn"); _tcl=${_tcw:+$_tcw, $(system_check_count)}; _tcw=''; }
@@ -290,7 +303,7 @@ system_check_page() {   # -> the check's page: check again first, in every state
     done < "$TMP/check.rows" > "$TMP/check.problems"
     _tcp=$(awk -F '\t' '$1 == "ok" && $4 !~ /^na( |$)/' "$TMP/check.rows" | grep -c . || :)
     _tcna=$(awk -F '\t' '$1 == "ok" && $4 ~ /^na( |$)/' "$TMP/check.rows" | grep -c . || :)
-    jq -Rn --arg sep "$PANEL_SEP" --arg passed "$_tcp" --arg na "$_tcna" --arg when "$_tcw" --arg now "$_tcn" --arg said "$_tcs" --arg last "$_tcl" --arg state "$(system_check_state)" --slurpfile T "$(lang_json)" \
+    jq -Rn --arg sep "$PANEL_SEP" --arg passed "$_tcp" --arg na "$_tcna" --arg when "$_tcw" --arg now "$_tcn" --arg said "$_tcs" --arg last "$_tcl" --arg state "$(case $_tcn in stopped|unsaved) ;; *) system_check_state ;; esac)" --slurpfile T "$(lang_json)" \
         --arg passedw "$(tln "$_tcp" '%d passed' '%d passed')" --arg naw "$(tln "$_tcna" '%d not applicable' '%d not applicable')" '
         def tr: ($T[0][.] // .);
         def row($id; $text): {id: $id, sign: "blank", text: $text, tool: null, more: [], columns: [], children: null, group: null};
@@ -300,10 +313,11 @@ system_check_page() {   # -> the check's page: check again first, in every state
             | .columns = [$x.detail + (if $x.command == "" and $x.fix != "" then ": " + $x.fix else "" end)]] as $problems
         | ($p | map(select(.command != "") | .command) | reduce .[] as $c ([]; if index([$c]) then . else . + [$c] end)) as $order
         | [$order[] as $c
-            | row("system:fix:" + $c; "fix") | .columns = [$c] | .tool = {name: "system_fix", arguments: {command: $c}}
-            | .line = (("fix" | tr) + " " + $sep + " " + ("in a terminal: %s" | tr | sub("%s"; $c)))] as $fixes
-        | ([(row("system:check-again"; "check again") | .columns = (if $when == "" then [] else [("checked at %s" | tr | sub("%s"; $when))] end)
-                | .tool = {name: "system_check", arguments: {}} | .line = (("check again" | tr) + " " + $sep + " " + ("runs every test again" | tr)))]
+            | row("system:fix:" + $c; "fix and check again") | .columns = [$c] | .tool = {name: "system_fix", arguments: {command: $c}}
+            | .line = (("fix and check again" | tr) + " " + $sep + " " + ("in a terminal: %s" | tr | sub("%s"; $c)))] as $fixes
+        | (if $when + $last == "" then ["check this computer", "runs every test"] else ["check again", "runs every test again"] end) as $ask
+        | ([(row("system:check-again"; $ask[0]) | .columns = (if $when == "" then [] else [("checked at %s" | tr | sub("%s"; $when))] end)
+                | .tool = {name: "system_check", arguments: {}} | .line = (($ask[0] | tr) + " " + $sep + " " + ($ask[1] | tr)))]
            + (if $said == "" then [] else [row("system:row:" + $now; $said) | .muted = true] end)
            + (if $when + $last == "" then [] else [gap("3")] end)
            + (if $last == "" then [] else [row("system:last-check"; "last completed check" | tr) | .columns = [$last] | .muted = true] end)
@@ -717,7 +731,7 @@ system_act() {   # system_act ACTION [ARG] -> one line; exit 1 when it was not d
                 *) _tcn=$(system_check_now); case $_tcn in stopped|unsaved) ;; *) _tcn=unsaved ;; esac   # an earlier run's ending: this one could not write any
                     system_check_said "$_tcn"; return 1 ;;
             esac ;;
-        fix) system_terminal "$2" 'spark-shell check' ;;   # the check runs again when the fix ends: the menu's count is the fix's result
+        fix) system_terminal "$2" 'spark-shell check --new' ;;   # one that begins when the fix ends: the menu's count is the fix's result
         update) system_terminal 'spark-shell update' ;;
         measure) system_space_measure; echo "measured: $(system_space_state)" ;;
         memory-guard) memory_switch "$2" ;;

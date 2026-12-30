@@ -674,9 +674,10 @@ cmd_status() {
     status_next
 }
 
-cmd_check() {   # the setup's tests, a line each in the person's language, one run at a time: another's is waited for and its result printed. The exit is read from the record, in English (#514)
+cmd_check() {   # [--new] the setup's tests, a line each in the person's language, one run at a time: another's is waited for and its result printed, with --new only one that begins from now on. The exit is read from the record, in English (#514)
     mkdir_private "$STATE_DIR" || :
     rm -f "$TMP/check.out" "$TMP/check.end"; _cmt=0
+    [ "${1:-}" != --new ] || system_check_past
     set +e   # here, not `|| :` below, under which a check's own set -e would count for nothing
     while [ ! -e "$TMP/check.out" ]; do   # made by the tests here, or by the rows of another's run
         { locked "$SYSTEM_CHECK_LOCK" check "$_cmt" cmd_check_kept 2>/dev/null; } 3>&2
@@ -702,21 +703,26 @@ cmd_check_tests() {   # check.end is there once the last test ran: a check that 
 # shellcheck disable=SC2059   # with -t the detail is a catalog message, its format: the catalog check holds its placeholders
 chk() {   # chk [-t] NAME ok|warn|fail DETAIL [REMEDY [ARG...]] -- a check's row; a warn names its remedy and does not fail. The
     # record ($TMP/check.out, which system's check reads: the status word, the name, "na (", " -- " and the remedy) stays
-    # English; the screen says the status word and the name in the person's language, and with -t the detail too, a
-    # format the ARGs fill. The remedy, a command, is never translated (#514)
+    # English, and keeps -t's message and values after "said" for a check that joins this one; the screen says the
+    # status word and the name in the person's language, and with -t the detail too, a format the ARGs fill. The
+    # remedy, a command, is never translated (#514)
     _ckt=''; [ "$1" != -t ] || { _ckt=1; shift; }
     _ckn=$1; _cks=$2; _ckd=$3; _ckr=${4:-}; shift 3; [ $# -eq 0 ] || shift
     case $_cks in ok) _ckk=ok ;; warn) _ckk=warn ;; *) _ckk=FAIL; fails=$((fails + 1)) ;; esac
     _ckw=$_ckd
     if [ -n "$_ckt" ]; then
+        { printf 'said\t%s\t%s' "$_ckn" "$_ckd"; [ $# -eq 0 ] || printf '\t%s' "$@"; echo; } >> "$TMP/check.out"
         [ $# -eq 0 ] || _ckd=$(printf "$_ckd" "$@")
         _ckw=$(tl "$_ckw" "$@")
     fi
     case $_ckk in ok) _ckx='' ;; *) _ckx=" -- $_ckr" ;; esac
     printf '%-6s %-12s %s%s\n' "$_ckk" "$_ckn" "$_ckd" "$_ckx" >> "$TMP/check.out"
-    case $_ckk:$_ckd in ok:'na ('*) [ "$VERBOSE" = 1 ] || return 0 ;; esac   # a check that does not apply: in the record, on the screen with -v alone (#514)
-    if [ -z "${LANG_FN:-}" ]; then printf '%-6s %-12s %s%s\n' "$_ckk" "$_ckn" "$_ckw" "$_ckx"
-    else row_said "$_ckk" "$_ckn"; printf '%s %s %s%s\n' "$_rsk" "$_rsl" "$_ckw" "$_ckx"; fi
+    chk_shown "$_ckk" "$_ckn" "$_ckd" "$_ckw" "$_ckx"
+}
+chk_shown() {   # chk_shown ok|warn|FAIL NAME DETAIL WORDS REMEDY -- a check's row on the screen, DETAIL as the record has it, WORDS as the person reads it
+    case $1:$3 in ok:'na ('*) [ "$VERBOSE" = 1 ] || return 0 ;; esac   # a check that does not apply: in the record, on the screen with -v alone (#514)
+    if [ -z "${LANG_FN:-}" ]; then printf '%-6s %-12s %s%s\n' "$1" "$2" "$4" "$5"
+    else row_said "$1" "$2"; printf '%s %s %s%s\n' "$_rsk" "$_rsl" "$4" "$5"; fi
 }
 cmd_check_lines() {   # the checks, a row each
     config_load
