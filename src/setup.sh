@@ -691,10 +691,10 @@ cmd_check() {   # [--new] the setup's tests, a line each in the person's languag
 }
 cmd_check_kept() {   # under the lock: the tests, their start marked before and their ending after; stopped, they leave no ending
     exec 2>&3 3>&-
-    _cks=$(date +%s); system_check_mark "$_cks" ''
+    _cks="$(date +%s) $$ $(system_check_owner)"; system_check_mark "$_cks" ''
     cmd_check_tests
     [ -e "$TMP/check.end" ] || return 0
-    if system_check_keep "$TMP/check.out"; then system_check_mark "$_cks" 'done'; else system_check_mark "$_cks" unsaved; fi
+    if system_check_keep "$TMP/check.out" "$_cks"; then system_check_mark "$_cks" 'done'; else system_check_mark "$_cks" unsaved; fi
 }
 cmd_check_tests() {   # check.end is there once the last test ran: a check that ends the shell (set -e, exit) ends its subshell alone
     : > "$TMP/check.out"

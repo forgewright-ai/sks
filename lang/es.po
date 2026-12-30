@@ -11888,6 +11888,9 @@ msgstr "aún comprobando, inicio: %s"
 msgid "a check is running, started at %s: its result follows"
 msgstr "hay una comprobación en curso, inicio: %s: el resultado viene a continuación"
 
+msgid "a newer check answered, started at %s"
+msgstr "respondió una comprobación más reciente, inicio: %s"
+
 msgid "an earlier check is running, started at %s: a new one follows"
 msgstr "hay una comprobación anterior en curso, inicio: %s: después empieza una nueva"
 
