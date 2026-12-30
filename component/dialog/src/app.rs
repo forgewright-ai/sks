@@ -4894,9 +4894,20 @@ impl App {
     fn names_two(&self) -> bool {
         let picks = self.picks();
         let Some(it) = picks.get(self.sel) else { return false };
-        let does = |it: &Item| (self.key_of(it), self.row_ref(it).map(|r| (r.children.clone(), r.tool.clone())));
+        // two rows that open one page leave nothing to choose: Home's power and the power of settings
+        let leads = |it: &Item| self.page_opened(it).map_or_else(|| self.key_of(it), |v| format!("{v:?}"));
+        let does = |it: &Item| (leads(it), self.row_ref(it).map(|r| (r.children.clone(), r.tool.clone())));
         let (name, own) = (self.said_name(it), does(it));
         name.is_some() && picks.iter().any(|other| self.said_name(other) == name && does(other) != own)
+    }
+
+    /// The page Enter opens from a place or a setting; none for a setting of one row, whose step runs instead.
+    fn page_opened(&self, it: &Item) -> Option<View> {
+        match it {
+            Item::Dest(d) => Some(self.dest_view(*d)),
+            Item::Setting(i) if self.setting_alone(*i).is_none() => self.setting_view(*i),
+            _ => None,
+        }
     }
 
     /// A frame is about to say what the words name, or which row has the keys (main.rs calls it before each): that is

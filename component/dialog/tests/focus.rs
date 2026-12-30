@@ -1,7 +1,7 @@
 // One focus at any moment: the search or one row. What a frame paints, what the keys do and what the key row says agree.
 mod common;
 use common::*;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use ratatui::crossterm::event::{KeyCode, KeyEventKind};
 use serde_json::json;
 use spark_dialog::app::{App, Config, Helper, HintKey, Item, Mode, Provider, Talk, View, DESTS};
 use spark_dialog::draw::Step;
@@ -402,24 +402,6 @@ fn the_key_row_says_what_has_the_focus() {
     focus_is_said_in_the_language();
 }
 
-/// A key of the keyboard as main.rs takes it: pressed, held (its repeats) or let go.
-fn key(a: &mut App, code: KeyCode, kind: KeyEventKind) {
-    let k = KeyEvent::new_with_kind(code, KeyModifiers::NONE, kind);
-    if !a.takes(&k) {
-        return;
-    }
-    match (a.cfg.keys.action(k), code) {
-        (Some(action), _) => a.hint_key(action),
-        (None, KeyCode::Char(c)) => a.text_key(c),
-        _ => {}
-    }
-}
-
-fn press(a: &mut App, code: KeyCode) {
-    key(a, code, KeyEventKind::Press);
-    key(a, code, KeyEventKind::Release);
-}
-
 fn hold(a: &mut App, code: KeyCode, repeats: usize) {
     key(a, code, KeyEventKind::Press);
     for _ in 0..repeats {
@@ -734,6 +716,11 @@ fn enter_goes_to_one_of_two_rows_of_a_name_and_opens_neither() {
     focus(&mut a);
     press(&mut a, KeyCode::Enter);
     assert_eq!(a.view, View::Folder(0, "spark-shell://notes/rows/a".into()));
+}
+
+#[test]
+fn power_opens_from_home_with_one_enter() {
+    power_opens_with_one_enter();
 }
 
 #[test]

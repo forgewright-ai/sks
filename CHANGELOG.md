@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- When two results of one name open the same page, as power does in
+  Home, one Enter opens it.
 - The app list is no longer built again each time a file changes in the
   current folder, on a system with no applications folder.
 - Messages, About and the README show the current addresses:

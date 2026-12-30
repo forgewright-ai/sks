@@ -2,8 +2,9 @@
 // server on in-process pipes, and a pump that feeds its messages to the app.
 #![allow(dead_code)]
 
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use serde_json::{json, Value};
-use spark_dialog::app::{App, Config};
+use spark_dialog::app::{App, Config, Item, Provider, View, DESTS, SETTINGS};
 use spark_dialog::draw::{Size, Step};
 use spark_dialog::grid::{Buffer, CellDiffOption};
 use spark_dialog::grid::{Color, Modifier};
@@ -1665,5 +1666,53 @@ pub fn results_stand_over_the_keypad() {
             assert!(rows.is_empty() && opts.is_empty(), "{at}: never reached: {rows:?} {opts:?}");
             // the next size starts where this one's list ended, as a window turned does
         }
+    }
+}
+
+/// A key of the keyboard as main.rs takes it: pressed, held (its repeats) or let go.
+pub fn key(a: &mut App, code: KeyCode, kind: KeyEventKind) {
+    let k = KeyEvent::new_with_kind(code, KeyModifiers::NONE, kind);
+    if !a.takes(&k) {
+        return;
+    }
+    match (a.cfg.keys.action(k), code) {
+        (Some(action), _) => a.hint_key(action),
+        (None, KeyCode::Char(c)) => a.text_key(c),
+        _ => {}
+    }
+}
+
+pub fn press(a: &mut App, code: KeyCode) {
+    key(a, code, KeyEventKind::Press);
+    key(a, code, KeyEventKind::Release);
+}
+
+/// Home's power and the power of settings are one page: its name in the language of the process, or the start of it,
+/// and one Enter open it, and the hint names it first.
+pub fn power_opens_with_one_enter() {
+    let name = spark_theme::lang::tr("power");
+    for letters in 3..=name.chars().count() {
+        let mut a = App::new(Config::default(), &[]);
+        for (label, rows) in page_fixtures() {
+            let mut p = Provider::new(&label);
+            p.ready = true;
+            p.rows = spark_dialog::model::rows(&rows).unwrap();
+            a.providers.push(p);
+        }
+        let power = a.providers.iter().position(|p| p.label == "power").unwrap();
+        let typed: String = name.chars().take(letters).collect();
+        typed.chars().for_each(|c| press(&mut a, KeyCode::Char(c)));
+        assert_eq!((a.view.clone(), a.input.as_str()), (View::Home, typed.as_str()));
+        let doors = a.picks().into_iter().filter(|it| match it {
+            Item::Dest(d) => DESTS[*d].name == "power",
+            Item::Setting(i) => SETTINGS[*i].0 == "power",
+            _ => false,
+        });
+        assert_eq!(doors.count(), 2, "{typed}: the place and the setting are both found");
+        a.say_hint();
+        let hint = a.key_places(1).unwrap().enter.name;
+        press(&mut a, KeyCode::Enter);
+        assert_eq!(a.view, View::Section(power), "{typed}: one Enter opens the page");
+        assert_eq!(hint, name, "{typed}: the hint named what Enter opens");
     }
 }

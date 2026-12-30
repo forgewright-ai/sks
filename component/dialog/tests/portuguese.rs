@@ -596,6 +596,12 @@ fn the_focus_is_said_in_portuguese() {
     common::focus_is_said_in_the_language();
 }
 
+#[test]
+fn power_opens_from_home_with_one_enter_in_portuguese() {
+    portuguese();
+    common::power_opens_with_one_enter();
+}
+
 /// Home's results over its own keypad, the longer names on two lines, and the word that hides it.
 #[test]
 fn every_result_stands_over_the_keypad_in_portuguese() {
