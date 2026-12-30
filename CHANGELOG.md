@@ -6,7 +6,9 @@
   systems that do not list a process's children. Before, a change such
   as the volume could still land after the action was cancelled.
 - The software page under system no longer waits 9 seconds each time
-  after a build of its list was stopped.
+  after a build of its list was stopped. The list is ready
+  much sooner on Debian, Ubuntu, Fedora and openSUSE, so a full desktop
+  shows it.
 - The window that installs a downloaded package no longer shows a missing
   file error after its answer.
 - On Arch, setting up printing now installs what PDF files need to print.

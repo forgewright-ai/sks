@@ -3041,14 +3041,40 @@ else
 fi
 
 
-# the same table through rpm, the one database under Fedora's dnf and openSUSE's zypper: rpm -qa the rows, rpm -ql the files, dnf alone remembers who asked for a package
+# the same table through dpkg and apt-mark. Every tool the build may start leaves a line: as many for five packages as for one
+if [ "$(uname -s)" != Darwin ]; then
+    fresh; desktop_stubs
+    printf '#!/bin/sh\ncat "$HOME/dpkg.rows"\n' > "$H/.local/bin/dpkg-query"; printf '#!/bin/sh\necho reader\necho lib-foo\n' > "$H/.local/bin/apt-mark"
+    for _dt in awk cat cut grep head sed sort tr xargs; do printf '#!/bin/sh\necho %s >> "$HOME/tool.calls"\nexec %s "$@"\n' "$_dt" "$(command -v "$_dt")" > "$H/.local/bin/$_dt"; done
+    chmod +x "$H/.local/bin"/*
+    mkdir -p "$H/root/var/lib/dpkg/info" "$H/root/usr/share/doc/reader" "$H/root/usr/share/doc/lib.foo"
+    printf 'Files: *\nLicense: GPL-2+ or MIT\nLicense: BSD\n' > "$H/root/usr/share/doc/reader/copyright"; ln -s ../reader/copyright "$H/root/usr/share/doc/lib.foo/copyright"
+    printf '/.\n/usr/bin\n/usr/bin/reader\n/usr/bin/sub/none\n' > "$H/root/var/lib/dpkg/info/reader.list"; printf '/usr/lib/libfoo.so\n' > "$H/root/var/lib/dpkg/info/lib.foo.list"
+    printf 'ID=debian\n' > "$H/os-debian"
+    printf 'reader\t1.0-1\t?\t?\tText-based Web browser\n' > "$HOME/dpkg.rows"
+    apt_sbom() { rm -f "$H/tool.calls"; SPARK_OS_RELEASE=$H/os-debian sh "$SH" sbom --json >/dev/null 2>&1; mv "$H/tool.calls" "$H/tool.count"; sort "$H/tool.count" | uniq -c; }
+    apt_sbom >/dev/null; _dt1=$(apt_sbom)   # the first run fills the entries' cache
+    printf 'lib.foo\t2.1-3\t?\t?\tA library\nbare\t1\t?\t?\tNo license file\nbare2\t1\t?\t?\tBare\nbare3\t1\t?\t?\tBare\n' >> "$HOME/dpkg.rows"
+    _dt5=$(apt_sbom)
+    [ -n "$_dt1" ] && [ "$_dt1" = "$_dt5" ] && ok "sbom (Debian): five packages start as many processes as one" || bad "sbom apt processes" "one: $(echo $_dt1); five: $(echo $_dt5)"
+    _dtr=$(jq -r '.components[] | [.name, .version, (.licenses[0].license.name // "?"), (.properties[1:][] | .value)] | join(" ")' "$HOME/.local/state/spark-shell/sbom.cdx.json" 2>&1 | paste -sd '|' -)
+    [ "$_dtr" = 'bare 1 ? dependency|bare2 1 ? dependency|bare3 1 ? dependency|lib.foo 2.1-3 GPL-2+ or MIT dependency|reader 1.0-1 GPL-2+ or MIT chosen reader' ] \
+        && ok "sbom (Debian): the first license line, through a link too, ? with no file; who asked by the whole name; the commands" || bad "sbom apt rows" "$_dtr"
+fi
+
+
+# the same table through rpm, the one database under Fedora's dnf and openSUSE's zypper: rpm -qa the rows, then every file list, dnf alone remembers who asked for a package
 if [ "$(uname -s)" != Darwin ]; then
     fresh; desktop_stubs
     cat > "$H/.local/bin/rpm" <<'EOF'
 #!/bin/sh
-case ${1:-} in
-    -qa) printf 'reader\t1.0-1\tMIT\t?\tText-based Web browser\nlibfoo\t2.1-3\tLGPL-2.1\t?\tA library other packages need\n' ;;
-    -ql) case $2 in reader) echo /usr/bin/reader ;; libfoo) echo /usr/lib64/libfoo.so ;; esac ;;
+printf '%s\n' "$*" >> "$HOME/rpm.calls"   # not echo: dash's ends a line at the format's \n
+case "$*" in
+    -qa*FILENAMES*)   # a package with no files is not named here
+        printf 'reader\t/usr/bin/reader\nlibfoo\t/usr/lib64/libfoo.so\nnotes\t/usr/lib/notes/1\nnotes\t/usr/lib/notes/2\n' ;;
+    -qa*) printf 'nofiles\t1-1\tpubkey\t?\tA key\nreader\t1.0-1\tMIT\t?\tText-based Web browser\nlibfoo\t2.1-3\tLGPL-2.1\t?\tA library other packages need\nnotes\t1-1\tMIT\t?\tNotes\nnotes\t2-1\tMIT\t?\tNotes\n' ;;
+    '-ql reader') echo /usr/bin/reader ;;
+    '-ql libfoo') echo /usr/lib64/libfoo.so ;;
 esac
 EOF
     printf '#!/bin/sh\necho "$*" >> "$HOME/dnf.args"\ncase "$*" in *--userinstalled*) echo reader ;; esac\n' > "$H/.local/bin/dnf"
@@ -3056,7 +3082,10 @@ EOF
     printf 'ID=fedora\n' > "$H/os-fedora"; printf 'ID=opensuse-tumbleweed\nID_LIKE="suse opensuse"\n' > "$H/os-opensuse"
     st=0; out=$(SPARK_OS_RELEASE=$H/os-fedora sh "$SH" sbom 2>&1) || st=$?
     [ "$st" -eq 0 ] && printf '%s\n' "$out" | grep -q '^tool  reader  *1.0-1  *MIT  *Text-based Web browser$' && printf '%s\n' "$out" | grep -q '^part  libfoo  *2.1-3  *LGPL-2.1 ' \
-        && ok "sbom (Fedora): the rows through rpm -qa and rpm -ql, a command a tool, a library a part" || bad "sbom rpm" "st=$st $out"
+        && ok "sbom (Fedora): the rows and the files through rpm, a command a tool, a library a part" || bad "sbom rpm" "st=$st $out"
+    [ "$(printf '%s\n' "$out" | grep -Ec '^part  (nofiles  *1-1|notes  *1-1|notes  *2-1) ')" -eq 3 ] \
+        && ok "sbom (Fedora): a package with no files is a part, and one there in two versions has two rows" || bad "sbom rpm versions" "$out"
+    [ "$(wc -l < "$HOME/rpm.calls")" -eq 2 ] && ok "sbom (Fedora): rpm is asked twice for five packages, not once a package" || bad "sbom rpm calls" "$(cat "$HOME/rpm.calls" 2>&1)"
     out=$(SPARK_OS_RELEASE=$H/os-fedora sh "$SH" sbom reader 2>&1 || :); printf '%s\n' "$out" | grep -q '^  reason    chosen$' && ok "sbom (Fedora): dnf remembers that reader was asked for" || bad "sbom dnf reason" "$out"
     out=$(SPARK_OS_RELEASE=$H/os-fedora sh "$SH" sbom libfoo 2>&1 || :); printf '%s\n' "$out" | grep -q '^  reason    dependency$' && ok "sbom (Fedora): the rest came as dependencies" || bad "sbom dnf dep" "$out"
     # dnf is asked from its cache alone: no refresh over the network, so no wait to bound (a bound of 20 s once lost
