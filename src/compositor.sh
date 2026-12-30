@@ -290,7 +290,13 @@ wm_capture() { grim -c "$@" 2>/dev/null; }       # wm_capture [-o OUTPUT|-g GEOM
 wm_pick_here() { command -v slurp >/dev/null 2>&1; }
 wm_pick() { slurp 2>/dev/null; }                   # -> a geometry drawn by the person
 wm_copy_here() { command -v wl-copy >/dev/null 2>&1; }
-wm_copy() { wl-copy "$@"; }
+wm_copy() (   # wm_copy [ARGS] <WHAT -- WHAT on the clipboard; wl-copy's status. What wl-copy leaves to hold it runs apart, so it outlives who asked;
+    # a stop leaves what runs apart alone, so one that comes before the copy is done ends it from here
+    exec 3<&0; _wcp=''
+    trap '[ -z "$_wcp" ] || kill -s KILL -- "-$_wcp" 2>/dev/null || kill -s KILL "$_wcp" 2>/dev/null; exit 143' HUP INT TERM
+    apart wl-copy "$@" <&3 >/dev/null 2>&1 & _wcp=$!   # through 3: a background job's stdin is /dev/null in dash
+    wait "$_wcp"
+)
 wm_paste_here() { command -v wl-paste >/dev/null 2>&1; }
 wm_paste_watch() {   # wm_paste_watch KEEPER CMD... -- each text copied handed to CMD on stdin, under KEEPER (sh -c's text, the watch its arguments), in a session of its own with no descriptor of its starter's past 2; its pid in $!
     _wpk=$1; shift

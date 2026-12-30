@@ -3041,14 +3041,40 @@ else
 fi
 
 
-# the same table through rpm, the one database under Fedora's dnf and openSUSE's zypper: rpm -qa the rows, rpm -ql the files, dnf alone remembers who asked for a package
+# the same table through dpkg and apt-mark. Every tool the build may start leaves a line: as many for five packages as for one
+if [ "$(uname -s)" != Darwin ]; then
+    fresh; desktop_stubs
+    printf '#!/bin/sh\ncat "$HOME/dpkg.rows"\n' > "$H/.local/bin/dpkg-query"; printf '#!/bin/sh\necho reader\necho lib-foo\n' > "$H/.local/bin/apt-mark"
+    for _dt in awk cat cut grep head sed sort tr xargs; do printf '#!/bin/sh\necho %s >> "$HOME/tool.calls"\nexec %s "$@"\n' "$_dt" "$(command -v "$_dt")" > "$H/.local/bin/$_dt"; done
+    chmod +x "$H/.local/bin"/*
+    mkdir -p "$H/root/var/lib/dpkg/info" "$H/root/usr/share/doc/reader" "$H/root/usr/share/doc/lib.foo"
+    printf 'Files: *\nLicense: GPL-2+ or MIT\nLicense: BSD\n' > "$H/root/usr/share/doc/reader/copyright"; ln -s ../reader/copyright "$H/root/usr/share/doc/lib.foo/copyright"
+    printf '/.\n/usr/bin\n/usr/bin/reader\n/usr/bin/sub/none\n' > "$H/root/var/lib/dpkg/info/reader.list"; printf '/usr/lib/libfoo.so\n' > "$H/root/var/lib/dpkg/info/lib.foo.list"
+    printf 'ID=debian\n' > "$H/os-debian"
+    printf 'reader\t1.0-1\t?\t?\tText-based Web browser\n' > "$HOME/dpkg.rows"
+    apt_sbom() { rm -f "$H/tool.calls"; SPARK_OS_RELEASE=$H/os-debian sh "$SH" sbom --json >/dev/null 2>&1; mv "$H/tool.calls" "$H/tool.count"; sort "$H/tool.count" | uniq -c; }
+    apt_sbom >/dev/null; _dt1=$(apt_sbom)   # the first run fills the entries' cache
+    printf 'lib.foo\t2.1-3\t?\t?\tA library\nbare\t1\t?\t?\tNo license file\nbare2\t1\t?\t?\tBare\nbare3\t1\t?\t?\tBare\n' >> "$HOME/dpkg.rows"
+    _dt5=$(apt_sbom)
+    [ -n "$_dt1" ] && [ "$_dt1" = "$_dt5" ] && ok "sbom (Debian): five packages start as many processes as one" || bad "sbom apt processes" "one: $(echo $_dt1); five: $(echo $_dt5)"
+    _dtr=$(jq -r '.components[] | [.name, .version, (.licenses[0].license.name // "?"), (.properties[1:][] | .value)] | join(" ")' "$HOME/.local/state/spark-shell/sbom.cdx.json" 2>&1 | paste -sd '|' -)
+    [ "$_dtr" = 'bare 1 ? dependency|bare2 1 ? dependency|bare3 1 ? dependency|lib.foo 2.1-3 GPL-2+ or MIT dependency|reader 1.0-1 GPL-2+ or MIT chosen reader' ] \
+        && ok "sbom (Debian): the first license line, through a link too, ? with no file; who asked by the whole name; the commands" || bad "sbom apt rows" "$_dtr"
+fi
+
+
+# the same table through rpm, the one database under Fedora's dnf and openSUSE's zypper: rpm -qa the rows, then every file list, dnf alone remembers who asked for a package
 if [ "$(uname -s)" != Darwin ]; then
     fresh; desktop_stubs
     cat > "$H/.local/bin/rpm" <<'EOF'
 #!/bin/sh
-case ${1:-} in
-    -qa) printf 'reader\t1.0-1\tMIT\t?\tText-based Web browser\nlibfoo\t2.1-3\tLGPL-2.1\t?\tA library other packages need\n' ;;
-    -ql) case $2 in reader) echo /usr/bin/reader ;; libfoo) echo /usr/lib64/libfoo.so ;; esac ;;
+printf '%s\n' "$*" >> "$HOME/rpm.calls"   # not echo: dash's ends a line at the format's \n
+case "$*" in
+    -qa*FILENAMES*)   # a package with no files is not named here
+        printf 'reader\t/usr/bin/reader\nlibfoo\t/usr/lib64/libfoo.so\nnotes\t/usr/lib/notes/1\nnotes\t/usr/lib/notes/2\n' ;;
+    -qa*) printf 'nofiles\t1-1\tpubkey\t?\tA key\nreader\t1.0-1\tMIT\t?\tText-based Web browser\nlibfoo\t2.1-3\tLGPL-2.1\t?\tA library other packages need\nnotes\t1-1\tMIT\t?\tNotes\nnotes\t2-1\tMIT\t?\tNotes\n' ;;
+    '-ql reader') echo /usr/bin/reader ;;
+    '-ql libfoo') echo /usr/lib64/libfoo.so ;;
 esac
 EOF
     printf '#!/bin/sh\necho "$*" >> "$HOME/dnf.args"\ncase "$*" in *--userinstalled*) echo reader ;; esac\n' > "$H/.local/bin/dnf"
@@ -3056,7 +3082,10 @@ EOF
     printf 'ID=fedora\n' > "$H/os-fedora"; printf 'ID=opensuse-tumbleweed\nID_LIKE="suse opensuse"\n' > "$H/os-opensuse"
     st=0; out=$(SPARK_OS_RELEASE=$H/os-fedora sh "$SH" sbom 2>&1) || st=$?
     [ "$st" -eq 0 ] && printf '%s\n' "$out" | grep -q '^tool  reader  *1.0-1  *MIT  *Text-based Web browser$' && printf '%s\n' "$out" | grep -q '^part  libfoo  *2.1-3  *LGPL-2.1 ' \
-        && ok "sbom (Fedora): the rows through rpm -qa and rpm -ql, a command a tool, a library a part" || bad "sbom rpm" "st=$st $out"
+        && ok "sbom (Fedora): the rows and the files through rpm, a command a tool, a library a part" || bad "sbom rpm" "st=$st $out"
+    [ "$(printf '%s\n' "$out" | grep -Ec '^part  (nofiles  *1-1|notes  *1-1|notes  *2-1) ')" -eq 3 ] \
+        && ok "sbom (Fedora): a package with no files is a part, and one there in two versions has two rows" || bad "sbom rpm versions" "$out"
+    [ "$(wc -l < "$HOME/rpm.calls")" -eq 2 ] && ok "sbom (Fedora): rpm is asked twice for five packages, not once a package" || bad "sbom rpm calls" "$(cat "$HOME/rpm.calls" 2>&1)"
     out=$(SPARK_OS_RELEASE=$H/os-fedora sh "$SH" sbom reader 2>&1 || :); printf '%s\n' "$out" | grep -q '^  reason    chosen$' && ok "sbom (Fedora): dnf remembers that reader was asked for" || bad "sbom dnf reason" "$out"
     out=$(SPARK_OS_RELEASE=$H/os-fedora sh "$SH" sbom libfoo 2>&1 || :); printf '%s\n' "$out" | grep -q '^  reason    dependency$' && ok "sbom (Fedora): the rest came as dependencies" || bad "sbom dnf dep" "$out"
     # dnf is asked from its cache alone: no refresh over the network, so no wait to bound (a bound of 20 s once lost
@@ -10907,8 +10936,8 @@ _fjm=$(ans 1 | jq -r '[.result.tools[].name | select(startswith("files_job"))] |
 mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
 [ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop"]' ] \
     && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
-[ "$(grep -c '' "$H/tools.all")" = 316 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 316 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 317 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 317 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # the bar page's tools by their new names alone (bar words, test 6): an old name is not listed, and a call by it is
 # refused like any unknown tool, the config as it was
 _on=$(jq -rs '[.[].name] as $n | (["bar_show", "pad_show", "home_show", "pad_header"] - $n) + ($n - ($n - ["bar_view", "pad_view", "home_view", "pad_band", "bar_labels", "home_icons"])) | join(" ")' "$H/tools.all")
@@ -11328,10 +11357,10 @@ jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.dest
     && [ "$(jq -r 'select(.annotations.destructiveHint) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_disable accounts_group_remove accounts_member_remove accounts_remove bluetooth_forget files_empty files_purge firewall_defaults firewall_disable firewall_enable firewall_remove_rule firewall_rule firewall_undo keyboard_remove passwords_remove power_logout power_restart power_shutdown printers_cancel printers_remove scanners_remove storage_forget storage_restore system_end system_force theme_delete time_auto time_date time_time time_zone vpn_remove wifi_address wifi_auto wifi_dns wifi_forget wifi_hidden wifi_method wifi_restore window_close window_end window_force wired_address wired_auto wired_dns wired_method wired_restore' ] \
     && [ "$(jq -r 'select(.annotations.readOnlyHint) | .name' "$H/tools.all" | paste -sd ' ' -)" = 'printers_find notes_find bar_settings calc system_check system_measure about_open files_show files_attach files_find files_say' ] \
     && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer or a scanner removed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone and the time set by hand or automatically; the printer settings carry undo instead; read only: printers find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
-[ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_install files_open files_reveal notes_open power_lock printers_discovery_off printers_discovery_on printers_setup storage_open system_clean_packages system_fix system_front system_update system_update_system theme_publish wifi_setup window_focus' ] \
+[ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_install files_open files_reveal notes_open power_lock printers_discovery_off printers_discovery_on printers_setup printers_setup_pdf storage_open system_clean_packages system_fix system_front system_update system_update_system theme_publish wifi_setup window_focus' ] \
     && jq -se 'all(.[]; (._meta // {}) | to_entries | all(.[]; (.key == "spark-shell/opens" or .key == "spark-shell/decides" or .key == "spark-shell/person" or .key == "spark-shell/approval") and .value == true))' "$H/tools.all" >/dev/null \
     && [ "$(jq -r 'select(._meta["spark-shell/decides"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'files_app files_install files_open notes_open' ] \
-    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_downloads accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bluetooth_pair display_back display_keep files_install firewall_adopt firewall_confirm firewall_read firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock printers_add printers_discovery_off printers_discovery_on printers_look printers_setup stopwatch_clear stopwatch_lap stopwatch_run storage_unlock system_clean_packages system_fix system_memory_guard system_update system_update_system theme_install theme_publish timer_again timer_restore vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
+    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_downloads accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bluetooth_pair display_back display_keep files_install firewall_adopt firewall_confirm firewall_read firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock printers_add printers_discovery_off printers_discovery_on printers_look printers_setup printers_setup_pdf stopwatch_clear stopwatch_lap stopwatch_run storage_unlock system_clean_packages system_fix system_memory_guard system_update system_update_system theme_install theme_publish timer_again timer_restore vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
     && ok "provide: window opening, human-only steps and exact local approval have explicit metadata; every flag is true and unknown flags are refused" || bad "tool opens" "$(jq -c 'select(._meta) | [.name, ._meta]' "$H/tools.all")"
 # the package step's own copy (lib/package_file.py copy), as root runs it: the file opened with the caller's rights and
 # groups alone, so a file the caller cannot read is never copied; the copy is root's. Root only: CI's containers

@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the system provider: the machine as the system place shows it (named tools through v0.152)
 # sets: SYSTEM_CHECK SYSTEM_CHECK_FRESH SYSTEM_CHECK_LONGEST SYSTEM_KEEP SYSTEM_SBOM SYSTEM_SPACE SYSTEM_SPACE_FRESH SYSTEM_SPACE_SHOWN SYSTEM_SPACE_WAIT
-# reads: BAR_PROC BAR_SYS LANG_POINT NL PANEL_SEP PM REPO SBOM_JSON SBOM_SECONDS STATE_DIR TAB TERM_OWN TMP WM_OWN
+# reads: BAR_PROC BAR_SYS LANG_POINT NL PANEL_SEP PM REPO SBOM_JSON SBOM_SECONDS SCRUB_JQ STATE_DIR TAB TERM_OWN TMP WM_OWN
 system_state_names() {   # the section opens (provide, panel): what it kept under tools, its name through v0.152, moves to its name, once; its kept package count goes, a new one is read
     [ ! -d "$STATE_DIR/tools" ] || [ -e "$STATE_DIR/system" ] || mv "$STATE_DIR/tools" "$STATE_DIR/system" 2>/dev/null || :
     [ ! -e "$STATE_DIR/panel/tools.packages" ] || rm -f "$STATE_DIR/panel/tools.packages" 2>/dev/null || :
@@ -304,9 +304,9 @@ system_details_facts() {   # -> GROUP<tab>LABEL<tab>VALUE: the machine, the oper
     done
     _tsdk=''; storage_df > "$TMP/df.about"; read -r _tsdt _ 2>/dev/null < "$TMP/df.about" && _tsdk=$(storage_gb "$_tsdt")   # the filesystem's size, as storage's system disk says it
     printf 'hardware\tmodel\t%s\nhardware\tprocessor\t%s\nhardware\tmemory\t%s\nhardware\tdisk\t%s\nhardware\tgraphics\t%s\nhardware\tbattery\t%s\n' \
-        "$_tsp" "$_tsc" "$_tsm" "$_tsdk" "$_tsg" "$_tsb"
+        "$_tsp" "$_tsc" "$_tsm" "$_tsdk" "$_tsg" "$_tsb" || return 1
     printf 'operating system\tname\t%s\noperating system\tkernel\t%s\noperating system\tinit\t%s\noperating system\tpackage manager\t%s\noperating system\tuptime\t%s\n' \
-        "$(system_os PRETTY_NAME)" "$(uname -r)" "$(init_shape)" "$PM" "$(power_span)"
+        "$(system_os PRETTY_NAME)" "$(uname -r)" "$(init_shape)" "$PM" "$(power_span)" || return 1
     _tss=''; _tso=''
     if wm_up; then
         _tss=$(wm_version | jq -r '.human_readable // empty' | awk '{ print $1 }')
@@ -338,8 +338,15 @@ system_details_page() {   # -> about's page, one page that scrolls: spark-shell 
              {id: "system:copy-details", sign: "blank", text: "copy details", tool: {name: "system_copy_details", arguments: {}}, more: [], columns: [], children: null, group: null}]
         | {title: "about", state: "", rows: ., short: []}'
 }
-system_details_text() {   # -> the system's facts as text, a group under its heading, for a bug report: spark-shell's, then the machine's, every one
-    { system_project_facts; system_details_facts; } | scrub_text | awk -F '\t' '$3 != "" { if ($1 != g) { if (g != "") print ""; print $1; g = $1 } printf "  %-16s %s\n", $2, $3 }'
+system_details_text() {   # -> $TMP/details, the system's facts as text, a group under its heading, for a bug report: spark-shell's, then the machine's, every one
+    # false when a step failed or left some out, never a part said to be the whole; a fact this machine has none of is a line with no value
+    _tdt=$TMP/details
+    ( system_project_facts && system_details_facts ) > "$_tdt.facts" && tail -n 1 "$_tdt.facts" | grep -q "^desktop${TAB}spark${TAB}" || return 1   # to the last fact
+    # scrub_text's own jq, asked here for its status, which scrub_text hides; and a line in, a line out
+    if command -v jq >/dev/null 2>&1; then jq -Rr "$SCRUB_JQ"; else scrub_text; fi < "$_tdt.facts" > "$_tdt.clean" \
+        && [ "$(wc -l < "$_tdt.clean")" = "$(wc -l < "$_tdt.facts")" ] || return 1
+    awk -F '\t' '$3 != "" { if ($1 != g) { if (g != "") print ""; print $1; g = $1 } printf "  %-16s %s\n", $2, $3 }' "$_tdt.clean" > "$_tdt" || return 1
+    [ "$(LC_ALL=C grep -c '^  ' "$_tdt")" = "$(LC_ALL=C grep -c "^[^${TAB}]*${TAB}[^${TAB}]*${TAB}[^${TAB}]" "$_tdt.clean")" ]   # each fact with a value has its line
 }
 system_updates_page() {   # -> the updates page: the releases in use as facts, then update spark-shell and update system (v0.182)
     _tuv=$(panel_version); _tud=''
@@ -357,24 +364,52 @@ system_updates_page() {   # -> the updates page: the releases in use as facts, t
              | .line = (("update system" | tr) + " " + $sep + " " + ("in a terminal: %s" | tr | sub("%s"; $up)))) end)]
         | {title: "updates", state: "", rows: ., short: []}'
 }
-SYSTEM_SBOM=$STATE_DIR/system/sbom   # the installed list, kept for an hour: reading every license takes seconds
-system_sbom_fresh() { _tsbt=$(stat -c %Y "$SYSTEM_SBOM" 2>/dev/null || echo 0); [ -s "$SYSTEM_SBOM" ] && [ $(( $(date +%s) - _tsbt )) -lt 3600 ]; }
-system_sbom_warm() {   # the list built ahead in the background when the kept one is old; its own TMP
-    system_sbom_fresh && return 0
-    mkdir_private "$STATE_DIR/system"; lock_take "$SYSTEM_SBOM.lock" || return 0
-    ( TMP=$(mktemp -d) && { sbom_collect >/dev/null 2>&1 || :; [ ! -s "$TMP/sbom" ] || mv "$TMP/sbom" "$SYSTEM_SBOM"; rm -rf "$TMP"; }; lock_drop "$SYSTEM_SBOM.lock" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- &
-}
-system_sbom() {   # -> $TMP/sbom, the kept list; one being built ahead is waited for, 9 seconds at most, else built now; 1 when
-    # there is none, $TMP/late naming a manager that did not answer in time
-    _tsbw=0; while [ -e "$SYSTEM_SBOM.lock" ] && [ "$_tsbw" -lt 45 ]; do sleep 0.2; _tsbw=$((_tsbw + 1)); done
-    if system_sbom_fresh; then cp "$SYSTEM_SBOM" "$TMP/sbom"; return 0; fi
+# the installed list, kept for an hour: reading every license takes seconds. Not system/sbom, v0.247's name: that lock says no
+# owner, so a live build of that release and a stopped one look the same, and its list may be read half written
+SYSTEM_SBOM=$STATE_DIR/system/software
+system_sbom_fresh() { [ -s "$SYSTEM_SBOM" ] && [ -n "$(find "$SYSTEM_SBOM" -mmin -60 2>/dev/null)" ]; }
+system_sbom_build() {   # -> $TMP/sbom collected and kept; its caller holds the lock. Nothing when another build kept one meanwhile
+    ! system_sbom_fresh || return 0
     sbom_collect 2>/dev/null || :
-    [ -s "$TMP/sbom" ] || return 1
-    mkdir_private "$STATE_DIR/system"; cp "$TMP/sbom" "$SYSTEM_SBOM"
+    [ ! -s "$TMP/sbom" ] || write_whole "$SYSTEM_SBOM" cat "$TMP/sbom" || :
+}
+system_sbom_alone() {   # -> 0 once this process built the list, 1 while another builds it; a stopped build's lock is cleared
+    mkdir_private "$STATE_DIR/system" || return 1
+    # a lock is there with its owner or not at all: an empty one is what a power cut left, never a live build's
+    [ "$(lock_state "$SYSTEM_SBOM.lock")" != blank ] || lock_clear "$SYSTEM_SBOM.lock" blank "$$" || :
+    locked "$SYSTEM_SBOM.lock" 'software list' 0 system_sbom_build 2>/dev/null
+}
+system_sbom_warm() { system_sbom_fresh || system_sbom_ahead; }   # the list built ahead when the kept one is old
+system_sbom_ahead() {   # -> $!, a build in the background; its own TMP
+    ( TMP=$(mktemp -d) || exit 0; trap 'rm -rf "$TMP"' EXIT; trap 'exit 143' INT TERM HUP   # sk ends a provider's whole group with TERM
+      system_sbom_alone ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- &
+}
+system_sbom_wait() {   # -> 0 once another build kept the list; 1 when there is none after 9 seconds, all this page has. A build that was
+    # stopped is begun again, once, in the background: what is left of the time may be too short for it, and it goes on after this answer
+    provide_seconds; _tsbe=$((PROVIDE_SECONDS + 9)); _tsbn=''
+    until system_sbom_fresh; do
+        provide_seconds; [ "$PROVIDE_SECONDS" -lt "$_tsbe" ] || return 1
+        if [ "$(lock_state "$SYSTEM_SBOM.lock")" != held ]; then
+            if [ -z "$_tsbn" ]; then system_sbom_ahead; _tsbn=$!
+            elif proc_ended "$_tsbn"; then system_sbom_fresh; return; fi
+        fi
+        sleep 0.2
+    done
+}
+system_sbom() {   # -> $TMP/sbom, the kept list; one being built is waited for, else built now; 1 when there is none, $TMP/late naming
+    # a manager that did not answer in _tsbs seconds
+    _tsbs=$SBOM_SECONDS; : > "$TMP/sbom"
+    # tried twice, as a lock may go between the two looks. None there and none made: none can be (a full disk), and the list is this page's alone
+    if ! { system_sbom_fresh || system_sbom_alone || dir_there "$SYSTEM_SBOM.lock" || system_sbom_alone || dir_there "$SYSTEM_SBOM.lock"; }; then
+        sbom_collect 2>/dev/null || :
+    elif [ ! -s "$TMP/sbom" ] && dir_there "$SYSTEM_SBOM.lock"; then
+        system_sbom_wait || { _tsbs=9; printf '%s\n' "$PM" > "$TMP/late"; return 1; }
+    fi
+    if system_sbom_fresh; then cp "$SYSTEM_SBOM" "$TMP/sbom"; else [ -s "$TMP/sbom" ]; fi
 }
 system_software_page() {   # -> apps, tools and parts, each its count and its list; export
     system_sbom || {
-        if [ -s "$TMP/late" ]; then _tsw=$(tl '%s did not answer in %s seconds; open the page again to try once more' "$(cat "$TMP/late")" "$SBOM_SECONDS")
+        if [ -s "$TMP/late" ]; then _tsw=$(tl '%s did not answer in %s seconds; open the page again to try once more' "$(cat "$TMP/late")" "$_tsbs")
         else _tsw=$(tl 'no supported package manager here'); fi
         jq -n --arg w "$_tsw" '{title: "software", state: "", rows: [{id: "system:fact:none", sign: "blank", text: $w, tool: null, more: [], columns: [], children: null, group: null, muted: true}], short: []}'; return 0; }
     jq -n --arg sep "$PANEL_SEP" --argjson dl "$(install_record_count)" --arg a "$(grep -c '^app	' "$TMP/sbom" || :)" --arg t "$(grep -c '^tool	' "$TMP/sbom" || :)" --arg p "$(grep -c '^part	' "$TMP/sbom" || :)" --slurpfile T "$(lang_json)" '
@@ -675,7 +710,8 @@ system_act() {   # system_act ACTION [ARG] -> one line; exit 1 when it was not d
             echo "$(tl '%s forced to end' "$2"): $(tln "$_tfn" '%s process' '%s processes')$(system_end_also "$2" "$_tes")" ;;
         update-system) system_terminal "$(pkg_upgrade_said)" ;;
         copy-details) wm_copy_here || { echo "$(wm_missing copy)"; return 1; }
-            system_details_text | wm_copy 2>/dev/null || { echo "$(tl 'cannot copy: the clipboard did not take it')"; return 1; }
+            # whole first: wl-copy takes what a read that failed or was cancelled left as all there is
+            { system_details_text && wm_copy < "$TMP/details"; } 2>/dev/null || { echo "$(tl 'cannot copy: the clipboard did not take it')"; return 1; }
             echo "$(tl 'details copied')" ;;
         export) _tex=$("$REPO/spark-shell" sbom --json 2>&1) || { printf '%s
 ' "$_tex" | tail -1; return 1; }
@@ -708,7 +744,7 @@ system_step() {   # system_step STEP PLAN -> one line; PLAN: say<tab>LINE, the w
     # step's name; arg<tab>WORD, the root half's arguments; ask<tab>LINE, the line said when no yes is typed: the window
     # then asks a typed yes after the words, before the password (wi-fi's, the security reviewer's terms); forget<tab>PATH,
     # a file of this account's the window removes when the step ends well (printing's kept no from CUPS)
-    case $1 in wifi|printing|discovery) ;; *) echo "$(tl '%s is not a step' "$1")"; return 1 ;; esac
+    case $1 in wifi|printing|printing-pdf|discovery) ;; *) echo "$(tl '%s is not a step' "$1")"; return 1 ;; esac
     wm_up || { echo "$(tl 'a terminal window needs the desktop')"; return 1; }
     _tsn=''; _tsa=''; _tsw=''; _tsy=''; _tsf=''
     while IFS="$TAB" read -r _tsk _tsv; do
@@ -793,6 +829,8 @@ step_said() {   # step_said STEP -> KEY<tab>WORDS per key lib/step_root.sh says,
         cups-network "$(tl 'CUPS is set to listen on the network: it is not started')" \
         checking-cups "$(tl 'checking that CUPS answers')" \
         cups-silent "$(tl 'CUPS does not answer')" \
+        no-renderer "$(tl 'gs was not found after the install: PDF printing is not set up')" \
+        installed "$(tl '%s is installed' @@)" \
         lpadmin-joined "$(tl 'you are in the lpadmin group: you can add and remove printers without a password')" \
         lpadmin-failed "$(tl 'you could not be added to the lpadmin group: CUPS stays set up')" \
         printing-admin-only "$(tl 'CUPS is set up, but only an administrator can add printers on this computer')"

@@ -31,7 +31,6 @@ pub fn settings(swap: &[(&str, serde_json::Value)]) -> App {
     a.came_from = vec![View::Home];
     a.pixels = true;
     a.window_focused = true;
-    a.rest_light();
     a.framed = true;
     a.pane_fits = scene::splits(&M, W);
     a.size = scene::size(&a, &M, W, H);
@@ -47,7 +46,7 @@ pub fn open(a: &mut App, name: &str) {
         .unwrap();
     (a.in_list, a.sel, a.list_keys) = (true, at, true);
     a.hint_key(HintKey::Enter);
-    a.rest_light();
+    a.down(); // to the row the page opens on
 }
 
 /// The row an item is, on a page or in an opened folder.
@@ -104,7 +103,7 @@ pub fn ip_address(a: &mut App) {
     if let View::Folder(p, uri) = a.view.clone() {
         a.folder = Some((p, uri, spark_dialog::model::rows(&sub_fixture("wired-ip")).unwrap()));
     }
-    a.rest_light();
+    a.down(); // to the row the page opens on
 }
 
 /// Every settings page typed on home by its name in the language, whole and by its first five letters: the page

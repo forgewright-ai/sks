@@ -1,8 +1,8 @@
 //! Where a list's rows go (#a6-home-redesign): the rows come in made (scene::rows_of says what is on the screen),
 //! and this module places and draws them in their box. It never sees the app.
 use super::{
-    cells, choice, cut_middle, frame, screens, Area, End, Icon, ListBox, Mark, Pen, PictureAt, Row, Scrolled, Shape, Size, Step, Target, DRAWN, DRAWN_AIR, K,
-    ROW, ROW_MAX,
+    cells, choice, cut_middle, frame, screens, Area, End, Icon, Light, ListBox, Mark, Pen, PictureAt, Row, Scrolled, Shape, Size, Step, Target, DRAWN,
+    DRAWN_AIR, K, ROW, ROW_MAX,
 };
 
 /// The grid's lengths, in the sheets' pixels (R9): what 1b's grid makes one place of.
@@ -128,7 +128,7 @@ struct Placed {
     column: f64,
     pick: Option<usize>,
     on: bool,
-    /// The lit row's name is bold, but in a quiet list.
+    /// The lit row's name is bold where it holds the keys.
     bold: bool,
     /// Every key keeps the chevron's room.
     beside: bool,
@@ -161,29 +161,41 @@ pub(super) fn list_at(pen: &mut Pen, rows: &[Row], spec: ListSpec, anchor: Optio
     let m = *pen.m;
     let files = rows.iter().any(|r| matches!(r.k, K::File { .. }));
     let total: f64 = rows.iter().map(|r| r.h).sum();
-    let foot = foot_of(&m, rows, area, shape);
+    let keypad = pen.keypad;
+    let (high, foot) = (area.bottom - area.top, foot_of(&m, rows, area, shape));
+    // over the keypad the line gives its room to a result that is whole only with it
+    let whole_with_it = |r: &Whole| r.pick.is_some() && r.h > high - foot && r.h <= high;
+    let foot = if keypad && whole_rows(rows).iter().any(whole_with_it) { 0.0 } else { foot };
     let area = Area {
         bottom: area.bottom - foot,
         ..area
     };
     let view = area.bottom - area.top;
     let width = area.right - area.left;
-    let off = scrolled(&m, rows, anchor, width, view, lines, pen.was.iter().find(|w| w.key == key));
+    let light = if std::mem::take(&mut pen.quiet) { Light::Behind } else { pen.light };
+    let focused = light == Light::Focus;
+    let most = (total - view).max(0.0);
+    let off = scrolled(&m, rows, (anchor, focused), (width, view, keypad), lines, pen.was.iter().find(|w| w.key == key));
     pen.lists.push(ListBox {
         x: area.from,
         y: area.top,
         w: area.to - area.from,
         h: view,
-        most: (total - view).max(0.0),
+        most,
+        turn: if keypad { turn(rows, off, view) } else { (f64::NEG_INFINITY, f64::INFINITY) },
         at: Scrolled {
             key,
             off,
             lines,
             lit: anchor,
+            focused,
             width,
             view,
+            keypad,
         },
     });
+    // the wheel goes on from where it left the list, the rows stand where one shows
+    let off = if keypad { settled(rows, off, most, view) } else { off };
     pen.steps.push(Step::Clip {
         x: area.from,
         y: area.top,
@@ -191,7 +203,6 @@ pub(super) fn list_at(pen: &mut Pen, rows: &[Row], spec: ListSpec, anchor: Optio
         h: view,
     });
     let said = pen.column.take();
-    let quiet = std::mem::take(&mut pen.quiet);
     // where a row has both a key and the chevron, every key keeps the chevron's room, so the keys stand in one line
     let beside = rows.iter().any(|r| matches!(&r.k, K::One { tail: true, key, .. } if !key.is_empty()));
     let mut column = said.unwrap_or_else(|| page_column(pen, shape));
@@ -207,8 +218,8 @@ pub(super) fn list_at(pen: &mut Pen, rows: &[Row], spec: ListSpec, anchor: Optio
         if !shown[at] {
             continue;
         }
-        let on = row.pick.is_some() && row.pick == lit;
-        lit_bar(pen, area, top, h, row.pick, on, quiet);
+        let on = light != Light::Remembered && row.pick.is_some() && row.pick == lit;
+        lit_bar(pen, area, top, h, row.pick, on, focused);
         let c = Placed {
             area,
             shape,
@@ -229,7 +240,7 @@ pub(super) fn list_at(pen: &mut Pen, rows: &[Row], spec: ListSpec, anchor: Optio
             column,
             pick: row.pick,
             on,
-            bold: on && !quiet,
+            bold: on && focused,
             beside,
         };
         draw_row(pen, &row.k, &c);
@@ -270,6 +281,60 @@ fn foot_of(m: &super::Metrics, rows: &[Row], area: Area, shape: Shape) -> f64 {
     } else {
         0.0
     }
+}
+
+/// A row with the lines its name goes on over (K::Then): where it starts in the list, how tall it is, and what it is.
+struct Whole<'a> {
+    top: f64,
+    h: f64,
+    pick: Option<usize>,
+    k: &'a K,
+}
+
+/// The rows that say something, each with all its lines: no air, no rule, and no heading but one that is a row too.
+fn whole_rows(rows: &[Row]) -> Vec<Whole<'_>> {
+    let mut out: Vec<Whole> = vec![];
+    let mut y = 0.0;
+    for r in rows {
+        match (&r.k, out.last_mut()) {
+            (K::Then(_), Some(first)) => first.h += r.h,
+            (K::Gap(_) | K::Rule | K::Head(..), _) if r.pick.is_none() => {}
+            (k, _) => out.push(Whole {
+                top: y,
+                h: r.h,
+                pick: r.pick,
+                k,
+            }),
+        }
+        y += r.h;
+    }
+    out
+}
+
+/// The furthest places up and down that pass no row by: where the next row above and the next below stand whole.
+fn turn(rows: &[Row], off: f64, view: f64) -> (f64, f64) {
+    let all = whole_rows(rows);
+    let up = all.iter().rev().find(|r| r.top < off - 0.5).map(|r| r.top + r.h - view);
+    let down = all.iter().find(|r| r.top + r.h > off + view + 0.5).map(|r| r.top);
+    (
+        up.filter(|to| *to < off - 0.5).unwrap_or(f64::NEG_INFINITY),
+        down.filter(|to| *to > off + 0.5).unwrap_or(f64::INFINITY),
+    )
+}
+
+/// A list low enough to stop between two rows, neither whole and so neither drawn, stops at the nearest that can be lit.
+fn settled(rows: &[Row], off: f64, most: f64, view: f64) -> f64 {
+    let all = whole_rows(rows);
+    let shows = |r: &Whole| {
+        let (top, end) = (r.top - off, r.top + r.h - off);
+        let whole = top >= -0.5 && end <= view + 0.5;
+        whole || ((r.h > view + 0.5 || cuts_itself(r.k)) && top < view && end > 0.0)
+    };
+    if all.iter().any(shows) {
+        return off;
+    }
+    let tops = all.iter().filter(|r| r.pick.is_some()).map(|r| r.top.min(most));
+    tops.min_by(|a, b| (a - off).abs().total_cmp(&(b - off).abs())).unwrap_or(off)
 }
 
 /// Which rows a list draws in `area`, scrolled by `off`, as list() does: what takes a row's click asks here, so a row
@@ -400,6 +465,7 @@ fn file_columns(pen: &Pen, rows: &[Row], area: Area) -> (f64, f64) {
 /// Set the height before scrolling and hit testing. The whole name is one row and
 /// the lines below the first use the space under the size and day too.
 pub(super) fn wrap_file(pen: &Pen, rows: &mut [Row], area: Area, lit: Option<usize>) {
+    let lit = lit.filter(|_| pen.light != Light::Remembered);
     let Some(at) = lit.and_then(|n| rows.iter().position(|r| r.pick == Some(n))) else {
         return;
     };
@@ -427,14 +493,14 @@ pub(super) fn wrap_file(pen: &Pen, rows: &mut [Row], area: Area, lit: Option<usi
     }
 }
 
-/// The lit row's bar fills the line end to end, and the whole of a row that can be lit takes the click. A quiet list's
-/// lit row keeps the ground alone.
-fn lit_bar(pen: &mut Pen, area: Area, top: f64, h: f64, pick: Option<usize>, on: bool, quiet: bool) {
+/// The lit row's bar fills the line end to end, and the whole of a row that can be lit takes the click. A row
+/// without the keys keeps the ground alone.
+fn lit_bar(pen: &mut Pen, area: Area, top: f64, h: f64, pick: Option<usize>, on: bool, focused: bool) {
     if on {
         let (lit, accent) = (pen.t.lit, pen.t.accent);
         pen.fill(area.from, top, area.to - area.from, h, lit);
         // the lit row's bar in the accent at the list's edge (line 068); its name wears no line (line 061)
-        if !quiet {
+        if focused {
             pen.fill(area.from, top, pen.m.px(LIT_BAR), h, accent);
         }
     }
@@ -1121,16 +1187,24 @@ fn shown_boxed(pen: &mut Pen, c: &Placed, picture: Option<&(String, Option<u32>)
 }
 
 /// How far a list is scrolled. It keeps the place it had in the frame before (a drag moves it there), moved by
-/// what the app's own count of lines changed. When the lit row changes or its box resizes, the lit row is brought
+/// what the app's own count of lines changed. When the lit row changes or takes the keys, or its box resizes, it is brought
 /// into view: with the heading over it where both fit, and with a part of the next row under it, which says
-/// the list goes on. A list drawn for the first time starts from the app's count of lines.
-pub(super) fn scrolled(m: &super::Metrics, rows: &[Row], lit: Option<usize>, width: f64, view: f64, lines: usize, was: Option<&Scrolled>) -> f64 {
+/// the list goes on. A list drawn for the first time starts from the app's count of lines. Where the keypad lowers the
+/// box or gives its room back, the place stays, unless the row with the keys would be out of view.
+pub(super) fn scrolled(
+    m: &super::Metrics,
+    rows: &[Row],
+    (lit, focused): (Option<usize>, bool),
+    (width, view, keypad): (f64, f64, bool),
+    lines: usize,
+    was: Option<&Scrolled>,
+) -> f64 {
     let total: f64 = rows.iter().map(|r| r.h).sum();
     let most = (total - view).max(0.0);
     let (mut off, seek) = match was {
         Some(w) => (
             w.off + (lines as f64 - w.lines as f64) * m.ch,
-            w.lit != lit || w.width != width || w.view != view,
+            w.lit != lit || (focused && !w.focused) || w.width != width || w.view != view,
         ),
         None => (lines as f64 * m.ch, true),
     };
@@ -1139,7 +1213,14 @@ pub(super) fn scrolled(m: &super::Metrics, rows: &[Row], lit: Option<usize>, wid
         return off;
     };
     let top: f64 = rows[..at].iter().map(|r| r.h).sum();
-    let bottom = top + rows[at].h;
+    // over the keypad a name is brought into view with all its lines
+    let more = rows[at + 1..].iter().take_while(|r| keypad && matches!(r.k, K::Then(_))).count();
+    let bottom = top + rows[at..=at + more].iter().map(|r| r.h).sum::<f64>();
+    let hidden = focused && (top < off - 0.5 || bottom > off + view + 0.5);
+    let only_lower = |w: &Scrolled| w.lit == lit && w.width == width && (w.focused || !focused);
+    if !hidden && was.is_some_and(|w| (keypad || w.keypad) && only_lower(w)) {
+        return off;
+    }
     // a part of the row before and of the row after stays in view: the list is seen to go on
     let peek = m.px(24.0);
     // what frames the row from above comes into view with it
@@ -1148,7 +1229,7 @@ pub(super) fn scrolled(m: &super::Metrics, rows: &[Row], lit: Option<usize>, wid
     let above = if framed < at && bottom - head <= view { head } else { (top - peek).max(0.0) };
     let kept = off;
     off = off.min(above);
-    let under = if at + 1 < rows.len() { peek } else { 0.0 };
+    let under = if at + more + 1 < rows.len() { peek } else { 0.0 };
     if bottom + under > off + view {
         off = (bottom + under - view).min(top);
     }

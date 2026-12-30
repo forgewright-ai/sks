@@ -11,7 +11,7 @@ set -u
 echo "$$" > "$pidfile"
 [ -z "$founddir" ] || echo "$$" > "$founddir/window"   # the package found inside a program file: its folder is this window's
 SPARK_SHELL_TRIAL=$facts.trial; export SPARK_SHELL_TRIAL   # the person's trial run, made once for this window
-trap 'rm -f "$words" "$facts" "$facts.trial" "$pidfile"; [ -z "$founddir" ] || rm -rf -- "$founddir"' EXIT
+trap '{ rm -f "$words" "$facts" "$facts.trial" "$pidfile"; [ -z "$founddir" ] || rm -rf -- "$founddir"; } 2>/dev/null' EXIT   # rm alone: what it cannot remove changes no ending
 flush() { python3 -I -c 'import sys, termios
 try:
     termios.tcflush(0, termios.TCIFLUSH)
@@ -62,7 +62,7 @@ log=$(mktemp "$logs") || { ended stopped; exit 1; }
 python3 -I "$lib/package_file.py" record set "$rid" log "$log" >/dev/null 2>&1 || :
 head() { printf '\033[H\033[2J\033[1m%s\033[0m\n\n' "$title"; }   # a clean window under the step's name
 if [ -n "$later" ]; then head; printf '%s\n' "$checking"; else printf '\033[H\033[2J'; acc "$name"; fi
-( $s sh "$root" package "$pm" "$$" "$pkg" "$sum" "$plan" "$full_name" </dev/null >>"$log" 2>&1; echo "$?" > "$log.rc" ) &
+( $s sh "$root" package "$pm" "$$" "$pkg" "$sum" "$plan" "$full_name" </dev/null >>"$log" 2>&1; : ) &   # ":" keeps a shell of the person's around sudo: kill -0 below cannot reach root's own process
 exec 3<&0   # this window's own terminal, for throwing away keys while its log is read
 w=$!; n=0; how=''; last=''; also=''
 refused() {   # a refusal: where the system told only after the password, on a clean window, then that nothing came of it
@@ -108,11 +108,10 @@ while :; do
     [ -z "$e" ] || break
     sleep 0.5
 done
-rm -f "$log.new"
 if [ "$how" = installed ]; then
     [ -z "$outer" ] || printf '%s\n' "$aftersteps"
     printf '%s\n' "$(fmt "$takeout" "$takeout_cmd")"
 fi
 [ -n "$how" ] || ended stopped
-rm -f "$log" "$log.rc"
+rm -f "$log" "$log.new" 2>/dev/null   # what stays goes with a later read of the record
 end 0

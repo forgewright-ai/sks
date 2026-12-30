@@ -42,7 +42,6 @@ fn home() -> App {
     a.pixels = true;
     a.pane_fits = true;
     a.window_focused = true;
-    a.rest_light();
     a
 }
 
@@ -212,7 +211,7 @@ fn fills(s: &Scene, color: [u8; 3]) -> Vec<(f64, f64, f64, f64)> {
 }
 
 #[test]
-fn home_is_nine_rows_of_44_pixels_with_the_first_lit_at_the_empty_line() {
+fn home_is_nine_rows_of_44_pixels_with_the_search_alone_focused() {
     let mut a = home();
     assert_eq!(kind(&a), Kind::Home);
     let s = scene(&mut a, 600.0, 800.0);
@@ -221,8 +220,8 @@ fn home_is_nine_rows_of_44_pixels_with_the_first_lit_at_the_empty_line() {
     // beside it in the smaller text on the same baseline
     assert_eq!(
         word(&s, "apps"),
-        (48.0, 72.0 + 28.0 - M.up, Size::Main, true),
-        "the lit row's name is bold, at 49 (line 064)"
+        (48.0, 72.0 + 28.0 - M.up, Size::Main, false),
+        "the row Down goes to is drawn as any other"
     );
     assert_eq!(word(&s, "files"), (48.0, 116.0 + 28.0 - M.up, Size::Main, false));
     assert_eq!(
@@ -230,9 +229,8 @@ fn home_is_nine_rows_of_44_pixels_with_the_first_lit_at_the_empty_line() {
         (248.0, 116.0 + 28.0 - M.sup, Size::Small, false),
         "the value stop at the root too (line 067)"
     );
-    // each place's drawing in the margin under the menu sign, 16 wide in the row's middle (line 063); the lit row's
-    // in the accent, the rest muted
-    assert_eq!(drawn(&s, "apps"), [(24.0, 86.0, 16.0, ACCENT)]);
+    // each place's drawing in the margin under the menu sign, 16 wide in the row's middle (line 063), muted
+    assert_eq!(drawn(&s, "apps"), [(24.0, 86.0, 16.0, [0xae, 0xb5, 0xc2])]);
     assert_eq!(drawn(&s, "folder"), [(24.0, 130.0, 16.0, [0xae, 0xb5, 0xc2])]);
     assert_eq!(drawn(&s, "power").len(), 1);
     // and the line's mark is home's menu, in the accent: spark's sign is gone from the screen
@@ -244,14 +242,10 @@ fn home_is_nine_rows_of_44_pixels_with_the_first_lit_at_the_empty_line() {
     assert_eq!(word(&s, "system").1, 72.0 + 6.0 * 44.0 + 16.0 + 28.0 - M.up);
     assert_eq!(word(&s, "help").1, 72.0 + 7.0 * 44.0 + 32.0 + 28.0 - M.up);
     assert_eq!(word(&s, "power").1, 72.0 + 8.0 * 44.0 + 32.0 + 28.0 - M.up);
-    // the lit row's bar fills the line from the window's edge to its other edge; the line holds the keys, so its
-    // rule is the accent's and no line stands under the row's name
-    assert!(fills(&s, LIT).contains(&(0.0, 72.0, 600.0, 44.0)), "the bar: {:?}", fills(&s, LIT));
-    assert!(fills(&s, ACCENT).contains(&(24.0, 55.0, 552.0, 2.0)), "the line's rule in the accent");
-    // and the lit row's bar in the accent at the window's edge (line 068)
-    assert!(fills(&s, ACCENT).contains(&(0.0, 72.0, 3.0, 44.0)), "{:?}", fills(&s, ACCENT));
-    assert_eq!(fills(&s, ACCENT).len(), 2, "nothing else in the accent is a box: {:?}", fills(&s, ACCENT));
-    // the keys: close, open, and the list's
+    // the line holds the keys: its rule is the one box in the accent, and no row has a ground
+    assert_eq!(fills(&s, ACCENT), [(24.0, 55.0, 552.0, 2.0)]);
+    assert!(!fills(&s, LIT).iter().any(|f| f.3 == 44.0), "{:?}", fills(&s, LIT));
+    // the keys: close, and the list's
     let keys: Vec<&HintKey> = s
         .hits
         .iter()
@@ -260,7 +254,7 @@ fn home_is_nine_rows_of_44_pixels_with_the_first_lit_at_the_empty_line() {
             _ => None,
         })
         .collect();
-    assert_eq!(keys, [&HintKey::Escape, &HintKey::Enter, &HintKey::Down, &HintKey::Right]);
+    assert_eq!(keys, [&HintKey::Escape, &HintKey::Enter, &HintKey::Down]);
     assert_eq!(word(&s, "close").2, Size::Small);
     assert!(fills(&s, LIT).contains(&(24.0, 752.0, 552.0, 1.0)), "the keys' rule");
     // a click: the line, a row by the pixel, a key
@@ -275,9 +269,11 @@ fn home_is_nine_rows_of_44_pixels_with_the_first_lit_at_the_empty_line() {
 #[test]
 fn down_hands_the_list_the_keys_and_up_at_the_empty_line_is_the_lines() {
     let mut a = home();
-    assert!(a.in_list && !a.list_keys && a.sel == 0, "a row lit, the line holding the keys");
+    assert!(!a.list_focus() && a.sel == 0, "the line holding the keys, the first row remembered");
     a.down();
-    assert!(a.in_list && a.list_keys && a.sel == 1, "Down: the list's keys, the next row");
+    assert!(a.list_focus() && a.sel == 0, "Down: the list's keys, on that row");
+    a.down();
+    assert!(a.list_focus() && a.sel == 1, "Down: the next row");
     let s = scene(&mut a, 600.0, 800.0);
     // the lit row wears the accent's bar at the window's edge, never a line under its name (lines 061, 068)
     let (x, y, ..) = word(&s, "files");
@@ -290,11 +286,7 @@ fn down_hands_the_list_the_keys_and_up_at_the_empty_line_is_the_lines() {
     assert!(!fills(&s, ACCENT).contains(&(24.0, 55.0, 552.0, 2.0)));
     a.up();
     a.up();
-    a.rest_light();
-    assert!(
-        a.in_list && !a.list_keys && a.sel == 0,
-        "above the first row is the line, a row lit at rest again"
-    );
+    assert!(!a.list_focus() && a.sel == 0, "above the first row is the line");
     // a letter typed at rest is a letter, and the row follows the words
     a.text_key('z');
     assert_eq!(a.input, "z");
@@ -303,7 +295,7 @@ fn down_hands_the_list_the_keys_and_up_at_the_empty_line_is_the_lines() {
 #[test]
 fn space_at_the_empty_line_of_home_is_a_space() {
     let mut a = home();
-    assert!(a.in_list && !a.list_keys, "a row lit, the line holding the keys");
+    assert!(!a.list_focus(), "the line holding the keys");
     a.hint_key(HintKey::Select); // Space, the select key of a fresh config
     assert_eq!(a.input, " ", "{:?}", a.reply.as_ref().map(|r| r.text.clone()));
     // the list holding the keys has nothing to select, and says so
@@ -629,13 +621,15 @@ fn apps_are_rows_of_one_line_under_their_categories_named_small() {
     // a click on a heading shows the category alone; on a row, the row
     assert_eq!(s.hit(60.0, 115.0), Some(&Target::Head("system".into())));
     assert_eq!(s.hit(300.0, 150.0), Some(&Target::Pick(1)));
-    // the keys of a list with nothing lit: close and the move of a category, each chip its own key (v0.169); actions is
+    // the keys of a list with nothing lit: close, the list and the move of a category, each chip its own key (v0.169); actions is
     // dimmed and takes no click until an app is lit
     let keys: Vec<&Target> = s.hits.iter().map(|h| &h.target).filter(|t| matches!(t, Target::Key(_))).collect();
     assert_eq!(
         keys,
         [
             &Target::Key(HintKey::Escape),
+            &Target::Key(HintKey::Enter),
+            &Target::Key(HintKey::Down),
             &Target::Key(HintKey::Place(spark_dialog::display::screens::Side::Above)),
             &Target::Key(HintKey::Place(spark_dialog::display::screens::Side::Below))
         ]
@@ -694,10 +688,14 @@ fn a_list_keeps_its_place_a_drag_moves_it_and_the_lit_row_comes_into_view_when_i
 
 #[test]
 fn right_goes_in_a_level_and_left_goes_back_one() {
-    // home's row lit at the empty line: Right opens the place, Left comes back
+    // home's row lit: Right opens the place, Left comes back; at the empty line Right is the words'
     let mut a = home();
     a.right();
+    assert_eq!(a.view, View::Home);
+    a.down();
+    a.right();
     assert_eq!(a.view, View::Apps, "Right on a place opens it");
+    a.down();
     a.left();
     assert_eq!(a.view, View::Home, "Left goes back a level");
     // an app lit in the list: Right shows its details, never opens the app; Left is the list again
@@ -731,7 +729,9 @@ fn right_goes_in_a_level_and_left_goes_back_one() {
     lit(&mut a, |x| matches!(x, spark_dialog::apps::Action::Technical(_)));
     a.right();
     assert_eq!(a.apps.page, Page::Technical("foot.desktop".into()), "technical details has an arrow: a level");
+    a.down();
     a.left();
+    a.down();
     a.left();
     assert!(a.apps.page == Page::List && !a.apps.pane, "two levels back: the list");
     // words typed: the arrows are the line's
@@ -1601,10 +1601,9 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
         [&Target::Key(HintKey::Escape), &Target::Key(HintKey::Enter), &Target::Key(HintKey::Tab)],
         "back, open, list"
     );
-    // a list come back to with its row lit and no key lit it rests, as a place opens (v0.190): the line holds the
-    // keys, so the row wears no line; Down hands them to the list, and then it does
+    // the line holds the keys, so the row wears no line; Down hands them to the list, and then it does
     let mut back = apps();
-    (back.in_list, back.sel, back.list_keys) = (true, 1, false);
+    back.sel = 1;
     let s2 = scene(&mut back, 600.0, 800.0);
     let (fx, fy, ..) = word(&s2, "foot");
     assert!(
@@ -1612,7 +1611,7 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
         "under foot: {:?}",
         fills(&s2, ACCENT)
     );
-    back.list_keys = true;
+    back.down();
     let s3 = scene(&mut back, 600.0, 800.0);
     // the lit row's bar at the window's edge, never a line under its name (lines 061, 068)
     assert!(fills(&s3, ACCENT).iter().any(|f| f.0 == 0.0 && f.2 == 3.0), "the bar: {:?}", fills(&s3, ACCENT));
@@ -1904,6 +1903,7 @@ fn a_larger_text_grows_every_length() {
         sup: 19.0,
         big: Metrics::big_of(15.0, 24.0),
     };
+    a.down();
     a.size = size(&a, &big, 900.0, 1200.0);
     let s = build(&a, &nord(), &big, 900.0, 1200.0, &[]);
     assert_eq!(word(&s, "apps"), (72.0, 108.0 + 42.0 - 24.0, Size::Main, true));
@@ -1972,9 +1972,9 @@ fn files_are_rows_of_one_line_their_size_in_a_column_their_day_at_the_end() {
     assert_eq!(at(0), Some(&Target::Crumb(folder_uri("/data/me"))), "files: your home");
     assert_eq!(at(1), Some(&Target::Crumb(folder_uri("/data/me/documents"))));
     assert_eq!(at(2), Some(&Target::Up), "research is where you are: the line's own");
-    // K1: the path line's way back (#a5-touch-home), then the key row's four places (line 103): back and actions,
-    // open and select once a row is lit
-    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Actions]);
+    // K1: the path line's way back (#a5-touch-home), then the key row's four places (line 103): back, the list
+    // by Enter or Down, and actions; open and select once a row is lit
+    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Enter, HintKey::Down, HintKey::Actions]);
     assert_eq!(s.hit(300.0, 141.0 + 10.0), Some(&Target::Pick(1)));
     a.down();
     a.down();
@@ -2358,10 +2358,11 @@ fn several_files_selected_get_the_panel_with_their_count_as_its_title() {
 
 #[test]
 fn the_wheel_moves_the_lit_row_a_row_a_notch_and_the_list_follows() {
-    // a list of files: a notch down lights the first row, the next ones move the bar, a notch up moves it back
+    // a list of files with the keys: a notch down moves the bar, a notch up moves it back
     let mut a = files();
     a.wheel(1);
-    assert!(a.in_list && a.sel == 0, "a notch down lights the first row");
+    assert!(!a.in_list, "at the line a notch lights nothing");
+    a.down();
     a.wheel(1);
     a.wheel(1);
     assert_eq!(a.sel, 2);
@@ -2371,6 +2372,7 @@ fn the_wheel_moves_the_lit_row_a_row_a_notch_and_the_list_follows() {
     assert!(fills(&s, LIT).contains(&(0.0, 141.0, 600.0, 44.0)), "the bar is on the row the wheel chose");
     // a list longer than the window: the wheel walks to its last app, and the list has followed the bar there
     let mut long = apps();
+    long.down();
     for _ in 0..40 {
         long.wheel(1);
     }
@@ -2831,7 +2833,14 @@ fn a_place_in_full_screen_is_home_its_list_and_the_lit_rows_page_and_actions() {
     let flights = words(&s).into_iter().find(|w| w.0 == "Flights on 12 March.").expect("the note's text");
     assert!(flights.1 > 1480.0 && flights.3 == Size::Main);
     assert!(heading(&s, "To see").0 > 1480.0);
-    // its actions: its tool on Enter, its page on F3, its steps
+    // its actions: its tool on Enter, its page on F3, its steps; a key stands there once the row is lit
+    assert!(!words(&s).iter().any(|w| w.1 > 1480.0 && ["Enter", "F3", "F2"].contains(&w.0.as_str())));
+    let lisbon = words(&s).into_iter().find(|w| w.0 == "Trip to Lisbon").unwrap();
+    let Some(&Target::Pick(n)) = s.hit(lisbon.1, lisbon.2) else {
+        panic!("the row")
+    };
+    a.light(n);
+    let s = scene(&mut a, 1920.0, 1080.0);
     for (act, key) in [("open", "Enter"), ("view", "F3"), ("rename", "F2")] {
         let w = words(&s).into_iter().find(|w| w.0 == act && w.1 > 1480.0).unwrap_or_else(|| panic!("{act}"));
         assert!(
@@ -2844,7 +2853,7 @@ fn a_place_in_full_screen_is_home_its_list_and_the_lit_rows_page_and_actions() {
     let trash = words(&s).into_iter().find(|w| w.0 == "trash" && w.1 > 1480.0).expect("trash");
     assert_eq!(s.hit(trash.1 + 4.0, trash.2 + 8.0), Some(&Target::Act(2)), "the step after the tool and rename");
     let view = words(&s).into_iter().find(|w| w.0 == "view" && w.1 > 1480.0).unwrap();
-    assert_eq!(s.hit(view.1 + 4.0, view.2 + 8.0), Some(&Target::Key(HintKey::View)));
+    assert_eq!(s.hit(view.1 + 4.0, view.2 + 8.0), Some(&Target::Shown(HintKey::View)));
     // the window made narrow: the list alone, as it was
     let narrow = scene(&mut a, 600.0, 800.0);
     assert!(fills(&narrow, PANEL).is_empty() && !words(&narrow).iter().any(|w| w.3 == Size::Title));
@@ -3224,6 +3233,7 @@ fn a_finger_on_the_request_line_brings_the_keypad_and_a_click_does_not() {
         a.reply
     );
     a.set_draft("apps");
+    a.say_hint(); // the frame that says what the words name now
     a.pad_press(Press::Enter);
     assert_ne!(a.view, view, "the row the words find opens its page");
     assert!(!a.keypad_up(), "a request taken takes it away, so the page it opens is read");
@@ -3361,31 +3371,17 @@ fn each_question_starts_without_the_keypad_a_secret_on_a_click_too() {
 }
 
 #[test]
-fn over_the_key_bar_in_a_short_window_a_press_is_the_keypads() {
+fn in_a_short_window_the_key_bar_stands_clear_of_the_keypad() {
     let mut a = apps();
     a.finger = true;
     a.focus_prompt();
     let s = scene(&mut a, 600.0, 400.0);
-    let panel = s.hits.iter().find(|h| h.target == Target::PadAir).expect("the keypad is up").clone();
-    let under: Vec<_> = s
-        .hits
-        .iter()
-        .filter(|h| !matches!(h.target, Target::Pad(_) | Target::PadAir))
-        .filter(|h| h.x < panel.x + panel.w && h.x + h.w > panel.x && h.y < panel.y + panel.h && h.y + h.h > panel.y)
-        .filter(|h| matches!(h.target, Target::Key(_)))
-        .cloned()
-        .collect();
-    assert!(!under.is_empty(), "in 400 px the key bar stands under the keypad's panel");
-    for h in under {
-        let (x0, x1) = (h.x.max(panel.x), (h.x + h.w).min(panel.x + panel.w));
-        let (y0, y1) = (h.y.max(panel.y), (h.y + h.h).min(panel.y + panel.h));
-        let at = s.hit((x0 + x1) / 2.0, (y0 + y1) / 2.0);
-        assert!(
-            matches!(at, Some(Target::Pad(_) | Target::PadAir)),
-            "{:?} under the keypad takes no press: {:?}",
-            h.target,
-            at
-        );
+    let panel = s.hits.iter().find(|h| h.target == Target::PadAir).expect("the keypad is up");
+    let bar: Vec<_> = s.hits.iter().filter(|h| matches!(h.target, Target::Key(_))).collect();
+    assert!(!bar.is_empty());
+    for h in bar {
+        assert!(h.y >= panel.y + panel.h, "{h:?} under {panel:?}");
+        assert_eq!(s.hit(h.x + h.w / 2.0, h.y + h.h / 2.0), Some(&h.target));
     }
 }
 
@@ -3750,7 +3746,9 @@ fn the_key_row_says_what_enter_does_to_the_found_row() {
         let said = hint.iter().position(|(t, key)| *key && t == "Enter").map(|i| hint[i - 1].0.trim().to_string());
         assert_eq!(said.as_deref(), word, "the key row");
         let s = build(&a, &nord(), &m, 1920.0, 1080.0, &[]);
-        let twice = words(&s).iter().filter(|w| Some(w.0.trim()) == word).count();
+        // the key row names the row after the word
+        let says = |w: &str| word.is_some_and(|word| w == word || w == format!("{word} quokka"));
+        let twice = words(&s).iter().filter(|w| says(w.0.trim())).count();
         assert_eq!(twice, if word.is_some() { 2 } else { 0 }, "{word:?} in the panel and in the key row");
     }
 }
@@ -4189,7 +4187,6 @@ fn help_keys_is_a_level_under_help_with_no_pane_and_no_foot_line() {
     (a.wide, a.wide3, a.pane_fits) = (true, true, true);
     // lit in the list, as a person's arrow leaves it: the pane once said "open the selected row . Enter" again
     a.in_list = true;
-    a.rest_light();
     let s = scene(&mut a, 1920.0, 1080.0);
     let said: Vec<String> = words(&s).into_iter().map(|w| w.0).collect();
     let lit = said.iter().find(|w| w.as_str() == "open the selected row").cloned().expect("the lit task");
@@ -4225,7 +4222,6 @@ fn a_facts_long_name_wraps_never_cut() {
     )
     .unwrap();
     a.providers = vec![p];
-    a.rest_light();
     let s = scene(&mut a, 600.0, 800.0);
     let ws = words(&s);
     assert!(!ws.iter().any(|w| w.0.contains('\u{2026}')), "{ws:?}");
@@ -4251,7 +4247,6 @@ fn a_typed_value_stands_at_the_stop() {
     )
     .unwrap();
     a.providers = vec![p];
-    a.rest_light();
     let s = scene(&mut a, 600.0, 800.0);
     let on = word(&s, "on");
     let types = word(&s, "txt md");

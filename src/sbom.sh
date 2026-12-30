@@ -45,15 +45,17 @@ sbom_collect() {   # -> $TMP/sbom: NAME VERSION LICENSE REASON DESCRIPTION COMMA
                 /^Install Reason/ {r=($2 ~ /Explicitly/) ? "chosen" : "dependency"}
                 /^$/ && n != "" {printf "%s\t%s\t%s\t%s\t%s\n", n, v, l, r, d; n=""}' > "$TMP/pkgs"
             pacman -Ql 2>/dev/null | awk '$2 ~ /^\/usr\/bin\/[^\/]+$/ || $2 ~ /\/applications\/[^\/]+\.desktop$/ {print $1 "\t" $2}' > "$TMP/files" ;;
-        apt)
-            dpkg-query -W -f='${Package}\t${Version}\t?\t?\t${binary:Summary}\n' 2>/dev/null > "$TMP/pkgs.raw"
-            apt-mark showmanual 2>/dev/null | sort > "$TMP/manual"
-            while IFS='	' read -r n v _ _ d; do
-                lic=$(sed -n 's/^License: //p' "/usr/share/doc/$n/copyright" 2>/dev/null | head -1)
-                if grep -qx "$n" "$TMP/manual"; then r=chosen; else r=dependency; fi
-                printf '%s\t%s\t%s\t%s\t%s\n' "$n" "$v" "${lic:-?}" "$r" "$d"
-                grep -E '^/usr/bin/[^/]+$|/applications/[^/]+\.desktop$' "/var/lib/dpkg/info/$n.list" 2>/dev/null | sed "s/^/$n\t/" >> "$TMP/files"
-            done < "$TMP/pkgs.raw" > "$TMP/pkgs" ;;
+        apt)   # one awk reads the license and the file list of every package: five processes a package took 5 s for 1,616.
+            # LC_ALL=C: a license file may hold bytes that are no UTF-8
+            apt-mark showmanual 2>/dev/null > "$TMP/manual"
+            dpkg-query -W -f='${Package}\t${Version}\t?\t?\t${binary:Summary}\n' 2>/dev/null | LC_ALL=C awk -F'\t' -v root="$ROOT" -v man="$TMP/manual" -v files="$TMP/files" '
+                BEGIN { while ((getline m < man) > 0) M[m] = 1 }
+                { f = root "/usr/share/doc/" $1 "/copyright"; lic = ""
+                  while ((getline l < f) > 0) if (l ~ /^License: /) { lic = substr(l, 10); break }
+                  close(f); f = root "/var/lib/dpkg/info/" $1 ".list"
+                  while ((getline l < f) > 0) if (l ~ /^\/usr\/bin\/[^\/]+$/ || l ~ /\/applications\/[^\/]+\.desktop$/) print $1 "\t" l > files
+                  close(f)
+                  printf "%s\t%s\t%s\t%s\t%s\n", $1, $2, (lic == "" ? "?" : lic), (($1 in M) ? "chosen" : "dependency"), $5 }' > "$TMP/pkgs" ;;
         xbps)   # every license in one query and every file list in one grep: a query and a grep a package took 22 s for 733, past the dialog's read
             xbps-query -m 2>/dev/null | sort > "$TMP/manual"
             xbps-query -p license -s '' 2>/dev/null > "$TMP/licenses"   # PKGVER: LICENSE, the first line of each
@@ -68,14 +70,13 @@ sbom_collect() {   # -> $TMP/sbom: NAME VERSION LICENSE REASON DESCRIPTION COMMA
         dnf|zypper)   # one rpm database under both; dnf keeps who asked for a package, zypper does not. dnf is asked
             # from its cache alone (-C, dnf 4 and 5): who asked for a package is the machine's own record, and without -C
             # dnf may refresh its repositories over the network first. A dnf that cannot answer says no reason, as zypper
-            _sbd=''
-            if [ "$PM" = dnf ] && dnf -C -q repoquery --userinstalled --qf '%{name}\n' > "$TMP/manual.raw" 2>/dev/null; then
-                _sbd=1; sort "$TMP/manual.raw" > "$TMP/manual"; else : > "$TMP/manual"; fi
-            rpm -qa --qf '%{NAME}\t%{VERSION}-%{RELEASE}\t%{LICENSE}\t?\t%{SUMMARY}\n' 2>/dev/null | while IFS='	' read -r n v l _ d; do
-                if grep -qx "$n" "$TMP/manual"; then r=chosen; elif [ -n "$_sbd" ]; then r=dependency; else r='?'; fi
-                printf '%s\t%s\t%s\t%s\t%s\n' "$n" "$v" "${l:-?}" "$r" "$d"
-                rpm -ql "$n" 2>/dev/null | grep -E '^/usr/bin/[^/]+$|/applications/[^/]+\.desktop$' | sed "s/^/$n\t/" >> "$TMP/files"
-            done > "$TMP/pkgs" ;;
+            _sbr='?'
+            if [ "$PM" = dnf ] && dnf -C -q repoquery --userinstalled --qf '%{name}\n' > "$TMP/manual" 2>/dev/null; then _sbr=dependency; else : > "$TMP/manual"; fi
+            rpm -qa --qf '%{NAME}\t%{VERSION}-%{RELEASE}\t%{LICENSE}\t?\t%{SUMMARY}\n' 2>/dev/null | awk -F'\t' -v man="$TMP/manual" -v other="$_sbr" '
+                BEGIN { while ((getline m < man) > 0) M[m] = 1 }
+                { printf "%s\t%s\t%s\t%s\t%s\n", $1, $2, ($3 == "" ? "?" : $3), (($1 in M) ? "chosen" : other), $5 }' > "$TMP/pkgs"
+            # every file list in one query: one a package took 10 s for 1,910, past the page's wait
+            rpm -qa --qf '[%{=NAME}\t%{FILENAMES}\n]' 2>/dev/null | awk -F'\t' '$2 ~ /^\/usr\/bin\/[^\/]+$/ || $2 ~ /\/applications\/[^\/]+\.desktop$/' > "$TMP/files" ;;
         brew)   # Homebrew may fetch its index over the network first: past the time limit, $TMP/late names it and the list is empty
             if in_time "$SBOM_SECONDS" env HOMEBREW_NO_AUTO_UPDATE=1 brew info --json=v2 --installed > "$TMP/brew.json" 2>/dev/null; then :
             else [ $? -ne 124 ] || echo Homebrew > "$TMP/late"; : > "$TMP/brew.json"; fi

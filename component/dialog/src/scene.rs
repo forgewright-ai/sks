@@ -108,6 +108,8 @@ impl Metrics {
 /// What a click does where it lands.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Target {
+    /// A key of the row whose page is shown, on that page: the row takes the light, then the key acts.
+    Shown(HintKey),
     /// A row of the list, by its place among the rows that can be lit.
     Pick(usize),
     /// A file row's check area, from its edge through its icon: the click selects the row or lets it go.
@@ -162,6 +164,8 @@ pub enum Target {
     Act(usize),
     /// A key of the secure keypad under the line (A2).
     Pad(crate::keypad::Press),
+    /// The way to put the keypad away, on the line.
+    HidePad,
     /// The keypad's panel between its keys: a press there is the keypad's, never a row's hidden under it.
     PadAir,
     /// The actions panel off its actions: a press there is the panel's, never a row's hidden under it.
@@ -220,8 +224,21 @@ pub struct Scrolled {
     pub off: f64,
     pub lines: usize,
     pub lit: Option<usize>,
+    /// Whether that row had the keys: taking them brings it into view again.
+    pub focused: bool,
     pub width: f64,
     pub view: f64,
+    /// Whether the keypad stood under it.
+    pub keypad: bool,
+}
+
+/// A list of the last frame moved to `off`, as a drag and the wheel move it -> whether that is another place.
+pub fn scroll_to(lists: &mut [Scrolled], key: &str, off: f64) -> bool {
+    let Some(at) = lists.iter_mut().find(|l| l.key == key).filter(|l| l.off != off) else {
+        return false;
+    };
+    at.off = off;
+    true
 }
 
 /// A list where it is drawn: its box, how far it is scrolled and how far it can be.
@@ -233,6 +250,8 @@ pub struct ListBox {
     pub h: f64,
     /// The most it scrolls: nothing where every row is in view.
     pub most: f64,
+    /// Over the keypad, where the next row above and the next below stand whole: a turn of the wheel passes neither by.
+    pub turn: (f64, f64),
     pub at: Scrolled,
 }
 
@@ -263,11 +282,19 @@ pub struct Scene {
 impl Scene {
     /// What a click at a point does: the last thing drawn there.
     pub fn hit(&self, x: f64, y: f64) -> Option<&Target> {
-        self.hits
-            .iter()
-            .rev()
-            .find(|h| x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h)
-            .map(|h| &h.target)
+        self.hit_at(x, y).map(|h| &h.target)
+    }
+
+    /// The same, with its box.
+    pub fn hit_at(&self, x: f64, y: f64) -> Option<&Hit> {
+        self.hits.iter().rev().find(|h| x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h)
+    }
+
+    /// Where the wheel takes the list under the pointer, else the page's own, the first: its name and its new place.
+    pub fn wheeled(&self, at: (f64, f64), by: f64) -> Option<(String, f64)> {
+        let l = self.lists.iter().find(|l| l.holds(at.0, at.1)).or(self.lists.first())?;
+        let to = (l.at.off + by).clamp(l.turn.0, l.turn.1);
+        Some((l.at.key.clone(), to.clamp(0.0, l.most)))
     }
 }
 
@@ -504,13 +531,26 @@ fn app_row(m: &Metrics, s: Spacing) -> f64 {
         })
 }
 
+const PAD_ROWS: f64 = crate::keypad::ROWS as f64;
+
+/// The height of one row of the keypad, its air with it, where the results and the keypad share `room`: by the window
+/// alone, so it never changes as the results do. The results keep a name of three lines first, then the keys are as
+/// tall as fits, never under what a finger hits; a window too low for both keeps one row whole.
+fn pad_row(m: &Metrics, room: f64) -> f64 {
+    let left = |kept: f64| (room - kept) / PAD_ROWS;
+    let most = crate::keypad::HIGH + crate::keypad::GAP;
+    left(m.row() + m.px(48.0)).clamp(TAP, most).min(left(m.row())).floor().max(0.0)
+}
+
 /// Where the frame's parts stand.
 struct Geo {
     w: f64,
     inset: f64,
     top: f64,
     bottom: f64,
+    /// Where the body and the message end: the keypad's top while it is up, else the key row's.
     foot: f64,
+    keys: f64,
     path: bool,
     status: bool,
 }
@@ -518,7 +558,7 @@ struct Geo {
 impl Geo {
     fn new(app: &App, m: &Metrics, w: f64, h: f64, k: Kind) -> Geo {
         let inset = m.px(INSET);
-        let foot = h - m.px(FOOT);
+        let keys = h - m.px(FOOT);
         let path = app.view != View::Home;
         // the grid's rows always keep the message's line, as the grid kept its status row: a list of files says
         // the lit file there. The rows in pixels give it room only while there is something to say
@@ -531,9 +571,11 @@ impl Geo {
         // a list cut at its bottom keeps air over the message (v0.176.3: its words stood 8 px under the cut row)
         let room = match (trial, status) {
             (true, _) => card::height(m),
-            (false, true) => m.px(STATUS) + if k == Kind::Grid { 0.0 } else { m.px(STATUS_AIR) },
+            (false, true) => m.px(STATUS) + if k == Kind::Grid || app.keypad_up() { 0.0 } else { m.px(STATUS_AIR) },
             (false, false) => 0.0,
         };
+        let pad = if app.keypad_up() { pad_row(m, keys - room - top) * PAD_ROWS } else { 0.0 };
+        let foot = keys - pad;
         let bottom = (foot - room).max(top);
         Geo {
             w,
@@ -541,6 +583,7 @@ impl Geo {
             top,
             bottom,
             foot,
+            keys,
             path,
             status,
         }
@@ -605,12 +648,26 @@ struct Pen<'a> {
     pictures: Vec<PictureAt>,
     /// Where the next list's second words stand, from its left edge, where its page says: the column its options have.
     column: Option<f64>,
-    /// The next list holds no keys (full screen's parent column): its lit row keeps the ground, no accent edge and no
-    /// bold name, so one row wears the light.
+    /// The keypad is up, and the lists are low: see layout::list_at.
+    keypad: bool,
+    /// How the row of the app's own lists is drawn.
+    light: Light,
+    /// The next list holds no keys (full screen's parent column): its row is drawn as one left behind.
     quiet: bool,
     /// What a list draws over all of its rows: a screen that is dragged.
     over: Vec<Step>,
     map: Option<crate::display::screens::Fit>,
+}
+
+/// How a list's row is drawn: by who holds the keys, so one thing alone wears the focus.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Light {
+    /// The row with the keys: its ground, the bar in the accent and its name in bold.
+    Focus,
+    /// Left for what holds the keys now, a panel or a value asked: its ground alone.
+    Behind,
+    /// The line holds the keys, and Down goes to it: in view, drawn as any other.
+    Remembered,
 }
 
 impl Pen<'_> {
@@ -894,6 +951,18 @@ fn file_icon(r: &crate::model::Row) -> &'static str {
     }
 }
 
+/// The next frame, the app told its size. A control the keypad leaves no room for has not the keys in it.
+pub fn frame(app: &mut App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrolled]) -> Scene {
+    app.size = size(app, m, w, h);
+    let scene = build(app, pal, m, w, h, was);
+    let drawn = |id: &usize| scene.hits.iter().any(|h| h.target == Target::Chip(*id));
+    let left_out = app.chips().into_iter().filter(|id| app.keypad_up() && !drawn(id)).collect();
+    if app.leave_out(left_out) {
+        return build(app, pal, m, w, h, was);
+    }
+    scene
+}
+
 /// The frame and the body of the place shown, for a window of `w` by `h` pixels. `was` is how the lists of the
 /// frame before were scrolled (Scene::lists, each one's `at`): nothing for a first frame.
 pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrolled]) -> Scene {
@@ -928,6 +997,8 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
         lists: vec![],
         pictures: vec![],
         column: None,
+        keypad: app.keypad_up(),
+        light: light(app),
         quiet: false,
         over: vec![],
         map: None,
@@ -951,6 +1022,7 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
             let room = f.list.right - f.list.left - m.px(36.0);
             let rows = rows_of(app, &pen, items, Shape::PAGE, room);
             pen.column = Some(m.px(Shape::PAGE.pad) + layout::value_stop(m));
+            pen.quiet = true;
             list(
                 &mut pen,
                 &rows,
@@ -1002,8 +1074,7 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
         panel::draw(app, &mut pen, &g);
     }
     contextual_keys(app, &mut pen, &g);
-    // the keypad stands over all the frame paints, the pictures and a place's grid rows too, its steps apart; and
-    // over the key bar and the message in a short window, its keys the ones a press finds
+    // the keypad has its own room (Geo), and its steps stand apart, painted after the pictures and a place's grid rows
     let pad_from = pen.steps.len();
     if app.keypad_up() {
         keypad(app, &mut pen, &g);
@@ -1018,62 +1089,44 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
     scene
 }
 
-/// The secure keypad over the body, under the line, in the panel's ground (A2): each key a target of its own, and
-/// the panel one under them.
+/// The secure keypad between the body and the key row, in the panel's ground (A2): each key a target of its own, and
+/// the panel one under them, from edge to edge.
 fn keypad(app: &App, pen: &mut Pen, g: &Geo) {
-    use crate::keypad;
-    let (kw, kh) = keypad::size();
-    let pad = 2.0 * pen.m.cw;
-    // a narrow window: every key inside it, smaller, as the lock's keypad on a small screen
-    let s = ((g.w - 2.0 * g.inset - 2.0 * pad) / kw).clamp(0.3, 1.0);
-    let (kw, kh) = (kw * s, kh * s);
-    let x = ((g.w - kw) / 2.0).max(g.inset).round();
-    let y = (g.top + pen.m.ch).round();
-    pen.steps.push(Step::Fill {
-        x: x - pad,
-        y: y - pad,
-        w: kw + 2.0 * pad,
-        h: kh + 2.0 * pad,
-        color: pen.t.panel,
-    });
-    pen.hits.push(Hit {
-        x: x - pad,
-        y: y - pad,
-        w: kw + 2.0 * pad,
-        h: kh + 2.0 * pad,
-        target: Target::PadAir,
-    });
-    for (bx, by, bw, bh, k) in keypad::boxes_at(app.keypad.layer, "enter", x, y, s) {
-        pen.steps.push(Step::Fill {
-            x: bx,
-            y: by,
-            w: bw,
-            h: bh,
-            color: pen.t.lit,
-        });
-        let tw = k.label.chars().count() as f64 * pen.m.cw;
-        let action = k.press == keypad::Press::Enter;
+    use crate::keypad::{self, Press, COLS, GAP, HIGH, UNIT};
+    let high = (g.keys - g.foot) / PAD_ROWS;
+    let wide = (g.w / COLS).floor().min(UNIT + GAP);
+    let left = ((g.w - COLS * wide) / 2.0).round();
+    pen.fill(0.0, g.foot, g.w, g.keys - g.foot, pen.t.panel);
+    pen.hit(0.0, g.foot, g.w, g.keys - g.foot, Target::PadAir);
+    // where a key would be smaller than a finger's, its target takes the air around it
+    let air = |pitch: f64| (pitch - ROW).clamp(0.0, GAP) / 2.0;
+    let (ax, ay) = (air(wide), air(high));
+    // the keys as the keypad lays them, stretched each way to the room they have
+    let (sx, sy) = (wide / (UNIT + GAP), high / (HIGH + GAP));
+    for (bx, by, bw, bh, k) in keypad::boxes_at(app.keypad.layer, "enter", 0.0, 0.0, 1.0) {
+        let (x, w) = (left + bx * sx, (bw + GAP) * sx);
+        let (y, h) = (g.foot + by * sy, (bh + GAP) * sy);
+        let (fx, fy) = ((x + GAP / 2.0).round(), (y + GAP / 2.0).round());
+        let (fw, fh) = ((x + w - GAP / 2.0).round() - fx, (y + h - GAP / 2.0).round() - fy);
+        pen.fill(fx, fy, fw, fh, pen.t.lit);
+        let action = k.press == Press::Enter;
+        let count = k.label.chars().count();
+        let color = if action {
+            pen.t.accent
+        } else if count > 1 {
+            pen.t.muted
+        } else {
+            pen.t.ink
+        };
         pen.steps.push(Step::Text {
-            x: (bx + (bw - tw) / 2.0).round(),
-            y: (by + (bh - pen.m.ch) / 2.0).round(),
+            x: (fx + (fw - count as f64 * pen.m.cw) / 2.0).round(),
+            y: (fy + (fh - pen.m.ch) / 2.0).round(),
             text: k.label.into(),
-            size: crate::draw::Size::Main,
-            color: if action {
-                pen.t.accent
-            } else if k.label.chars().count() > 1 {
-                pen.t.muted
-            } else {
-                pen.t.ink
-            },
+            size: Size::Main,
+            color,
             bold: action,
         });
-        pen.hits.push(Hit {
-            x: bx,
-            y: by,
-            w: bw,
-            h: bh,
-            target: Target::Pad(k.press),
-        });
+        pen.hit(x + ax, y + ay, w - 2.0 * ax, h - 2.0 * ay, Target::Pad(k.press));
     }
 }
 
@@ -1136,9 +1189,26 @@ fn line(app: &App, pen: &mut Pen, g: &Geo) {
     // the controls, from the line's end backward: talk, remove, attach or the attached file's name
     let chips = app.chips();
     let mut x = right;
+    if app.keypad_up() {
+        // first, so it is always there: what else does not fit beside a few letters of the draft waits for it
+        let words = spark_theme::lang::tr("hide");
+        let w = pen.width(&words, Size::Small);
+        pen.text_end(x, base, &words, Size::Small, t.accent, false);
+        let tw = (w + m.px(20.0)).max(ROW);
+        pen.hit((x + m.px(10.0)).min(g.w) - tw, (top + (m.ch - ROW) / 2.0).max(0.0), tw, ROW, Target::HidePad);
+        x -= tw;
+    }
+    let least = if app.keypad_up() {
+        crate::ui::DRAFT_MIN as f64 * m.cw
+    } else {
+        f64::NEG_INFINITY
+    };
     let control = |pen: &mut Pen, x: &mut f64, words: &str, id: usize, on: bool, quiet: bool, live: bool| {
         let w = pen.width(words, Size::Small);
         let (pad, x0) = (m.px(6.0), *x - w);
+        if x0 - m.px(20.0) - tx < least {
+            return;
+        }
         let focus = app.chip_focus == Some(id);
         if focus {
             pen.fill(x0 - pad, top, w + 2.0 * pad, m.ch, t.lit);
@@ -1167,7 +1237,9 @@ fn line(app: &App, pen: &mut Pen, g: &Geo) {
         control(pen, &mut x, "remove", 4, false, false, true);
     }
     if chips.contains(&0) {
-        let name = app.attachment.as_deref().map(|a| cut_middle(a.rsplit('/').next().unwrap_or(""), 16));
+        // as long as the room beside the draft, and four cells at least: under that a name says nothing
+        let n = ((x - m.px(20.0) - tx - least) / m.sw).floor().clamp(4.0, 16.0) as usize;
+        let name = app.attachment.as_deref().map(|a| cut_middle(a.rsplit('/').next().unwrap_or(""), n));
         control(
             pen,
             &mut x,
@@ -1213,7 +1285,7 @@ fn line(app: &App, pen: &mut Pen, g: &Geo) {
         };
         pen.text(tx + room as f64 * m.cw, base, mark, Size::Main, t.muted, false);
     }
-    let typing = !list_focus(app) && app.chip_focus.is_none();
+    let typing = app.line_focus();
     if typing {
         let cx = tx + cc as f64 * m.cw;
         let cw = m.cw * symbol_at(&row, cc).map_or(1, |s| cells(&s)) as f64;
@@ -1552,9 +1624,9 @@ fn contextual_keys(app: &App, pen: &mut Pen, g: &Geo) {
     let m = *pen.m;
     let t = pen.t;
     let room = g.w - 2.0 * g.inset;
-    pen.fill(g.inset, g.foot, room, 1.0, t.lit);
-    let base = g.foot + m.px(29.0);
-    let (top, band) = (g.foot + 1.0, m.px(FOOT) - 1.0);
+    pen.fill(g.inset, g.keys, room, 1.0, t.lit);
+    let base = g.keys + m.px(29.0);
+    let (top, band) = (g.keys + 1.0, m.px(FOOT) - 1.0);
     let status = !g.path && places.status.is_some();
     let budget = if status { room / 2.0 } else { room };
     if let Some(said) = places.status.as_deref().filter(|_| status) {
@@ -2821,17 +2893,20 @@ struct Area {
     to: f64,
 }
 
-/// The row lit now: by the app's count, while a row is lit.
+/// The row the app's own list keeps in view, drawn by its light: on the first row with nothing named, the list stands at
+/// its top.
 fn lit(app: &App) -> Option<usize> {
-    app.in_list.then_some(app.sel)
+    (app.in_list || app.sel > 0).then_some(app.sel)
 }
 
-/// Whether the list holds the keys: a lit row then wears the line under its name, and the line shows no cursor.
-/// A row lit by a key; never the row a view keeps lit at its empty line (v0.190: every place, as home), nor the one
-/// the words typed light, where the line still holds them.
-/// Nor while a step asks for a value: the prompt holds the keys then, and the row that asked stays lit under it.
-fn list_focus(app: &App) -> bool {
-    app.in_list && app.chip_focus.is_none() && !app.prompt_form() && (app.list_keys || (app.input.is_empty() && !app.at_rest()))
+fn light(app: &App) -> Light {
+    if app.list_focus() && app.panel().is_none() {
+        Light::Focus
+    } else if app.row_lit().is_some() || (app.in_list && app.panel().is_some()) {
+        Light::Behind
+    } else {
+        Light::Remembered
+    }
 }
 
 // ---------------------------------------------------------------- the bodies
@@ -2977,7 +3052,7 @@ fn apps_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
 /// The lit app's actions, as its F9 panel lists them, still, under its name: F9 moves into them.
 fn apps_lit_acts(app: &App, pen: &mut Pen, area: Area, key: String) {
     let m = *pen.m;
-    let lit_id = app.picks().get(app.sel).filter(|_| app.in_list).and_then(|it| match it {
+    let lit_id = app.picks().get(app.sel).and_then(|it| match it {
         Item::Apps(l) => match &l.action {
             Some(Action::Launch(id)) => Some(id.clone()),
             _ => None,
@@ -2992,7 +3067,8 @@ fn apps_lit_acts(app: &App, pen: &mut Pen, area: Area, key: String) {
         pick: None,
         k: K::Head(app.apps.label(entry).to_lowercase(), None),
     }];
-    // what you do with it, as the drawing has them (group six): open, its details, hide, move; each with its key
+    // what you do with it, as the drawing has them (group six): open, its details, hide, move; each with its key, while
+    // the row is lit or named: the line has the keys until then
     let keys = |k: &[HintKey]| {
         k.iter()
             .map(|k| app.cfg.keys.label(*k).to_string())
@@ -3009,11 +3085,12 @@ fn apps_lit_acts(app: &App, pen: &mut Pen, area: Area, key: String) {
         (Some((a, _)), Some((b, d))) if a == b => format!("{up} {d}"),
         _ => format!("{up} {down}").trim().to_string(),
     };
+    let key_of = |key: String| if app.in_list { key } else { String::new() };
     for (words, key, tail) in [
-        ("open", keys(&[HintKey::Enter]), false),
+        ("open", key_of(keys(&[HintKey::Enter])), false),
         ("details", String::new(), true),
         ("hide", String::new(), false),
-        ("move", move_keys, false),
+        ("move", key_of(move_keys), false),
     ] {
         rows.push(Row {
             h: m.row(),
@@ -3109,9 +3186,9 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                         key: own,
                     },
                 );
-                // nothing lit: the first app's page, as a place shows its first row's (v0.176.3: two empty panes)
+                // nothing lit: the page of the app remembered, the first, as a place shows its first row's (v0.176.3: two empty panes)
                 let first = || {
-                    app.picks().iter().find_map(|it| match it {
+                    app.picks().iter().skip(app.sel).find_map(|it| match it {
                         Item::Apps(l) => match &l.action {
                             Some(Action::Launch(id)) => Some(id.clone()),
                             _ => None,
@@ -3174,6 +3251,7 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                         r.pick = Some(usize::MAX);
                     }
                 }
+                pen.quiet = true;
                 list(
                     pen,
                     &rows,
@@ -3959,6 +4037,7 @@ fn steps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         pen.column = wide_column(app, &m, &behind.items, left.right - left.left);
         let mark = pen.hits.len();
         let name = key.clone() + "\u{1f}list";
+        pen.quiet = true;
         list(
             pen,
             &rows,
@@ -5344,6 +5423,8 @@ mod tests {
             lists: vec![],
             pictures: vec![],
             column: None,
+            keypad: false,
+            light: Light::Focus,
             quiet: false,
             over: vec![],
             map: None,
@@ -5574,12 +5655,14 @@ mod tests {
             off: 60.0,
             lines: 0,
             lit: Some(1),
+            focused: true,
             width: 600.0,
             view: 150.0,
+            keypad: false,
         };
-        assert_eq!(scrolled(&m, &rows, Some(2), 600.0, 150.0, 0, Some(&was)), 60.0);
+        assert_eq!(scrolled(&m, &rows, (Some(2), true), (600.0, 150.0, false), 0, Some(&was)), 60.0);
         // a lit row out of view still brings the list to it
-        let off = scrolled(&m, &rows, Some(4), 600.0, 150.0, 0, Some(&was));
+        let off = scrolled(&m, &rows, (Some(4), true), (600.0, 150.0, false), 0, Some(&was));
         assert!(off > 60.0 && 256.0 <= off + 150.0, "the last row in view: {off}");
     }
 

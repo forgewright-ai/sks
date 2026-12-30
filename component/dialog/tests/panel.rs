@@ -10,7 +10,7 @@ const H: f64 = 834.0;
 
 fn printers() -> App {
     let rows = page_fixtures().into_iter().find(|(l, _)| l == "printers").unwrap().1;
-    page_app("printers", &rows, W, H)
+    page_focused("printers", &rows, W, H)
 }
 
 fn drawn(a: &App) -> Scene {
@@ -72,7 +72,7 @@ fn f9_opens_the_rows_actions_on_the_right_and_the_list_keeps_its_words() {
 fn in_full_screen_f9s_panel_is_the_third_column() {
     let (w, h) = (1920.0, 1080.0);
     let rows = page_fixtures().into_iter().find(|(l, _)| l == "printers").unwrap().1;
-    let mut a = page_app("printers", &rows, w, h);
+    let mut a = page_focused("printers", &rows, w, h);
     let before = scene::build(&a, &nord(), &M, w, h, &[]);
     a.hint_key(HintKey::Actions);
     assert!(a.panel().is_some());
@@ -202,7 +202,7 @@ fn a_step_that_is_the_rows_own_action_is_listed_once() {
     let done = serde_json::json!({"name": "reminders_done", "arguments": {"name": "r1"}, "said": "done"});
     let rows = serde_json::json!({"title": "reminders", "rows": [{"id": "reminders:r1", "sign": "blank", "text": "call the bank",
         "columns": [], "tool": done, "more": [done, {"name": "reminders_delete", "arguments": {"name": "r1"}, "said": "remove"}]}]});
-    let mut a = page_app("reminders", &rows.to_string(), W, H);
+    let mut a = page_focused("reminders", &rows.to_string(), W, H);
     a.hint_key(HintKey::Actions);
     let steps: Vec<usize> = a.panel().map(|p| p.actions().iter().map(|(k, _)| *k).collect()).unwrap_or_default();
     assert_eq!(steps, [0, 2], "done once, then remove (line 114)");
@@ -272,7 +272,7 @@ fn bar(more: serde_json::Value) -> App {
     let rows = page["rows"].as_array_mut().unwrap();
     rows.push(module);
     rows.extend(more.as_array().cloned().unwrap_or_default());
-    let mut a = page_app("bar", &page.to_string(), W, H);
+    let mut a = page_focused("bar", &page.to_string(), W, H);
     a.sel = row_pick(&a, "place");
     a
 }

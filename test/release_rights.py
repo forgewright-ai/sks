@@ -21,6 +21,8 @@ BY_SA = "23ee78c8bae49cf08ea2f0c84945c66b987ebe4520881fb51b3dad4fb43d07c2"
 NOTICE = "00f4c697efaf0823463effd0deefa91d83dce960a34eacb76a746cac4d65bf47"
 FONT = "0e84e5f7dd6f05e74a00f2fb828ca43e489d954f5509ff0fa439ea18c0d35fe9"
 
+# Reviewed project files outside every rule by name: sorted path and digest pairs.
+PROJECT_FILES = "fadb555300f337d3d7d8928ec348046b7cbed51014e40eebc90ff78f11291d48"
 
 SHERPA = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
 ORT = "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c"
@@ -148,9 +150,13 @@ def declared_parts(files):
                    evidence="NOTICE: new original prose and code examples only, external material excluded")
 
     # Bind the project grants to reviewed path/byte pairs, never to an extension alone.
-    media, config = {}, {}
+    media, config, project = {}, {}, {}
     for path, row in files.items():
-        if row["kind"] != "asset" or row["license"] != UNKNOWN:
+        if row["license"] != UNKNOWN:
+            continue
+        if row["kind"] in {"source", "installer", "development"}:
+            project[path] = row["sha256"]
+        if row["kind"] != "asset":
             continue
         group = row["originGroup"]
         if group in {"transition", "chime"} or (group == "boot" and path.endswith(".png")):
@@ -165,6 +171,11 @@ def declared_parts(files):
         for path in group:
             files[path].update(license=license, noticeSha256=notice, evidence="project contributions in NOTICE",
                                scopeSha256=expected, inheritedNoticeSha256=MIT)
+    # The pins, distro names and test data with no terms yet. Any other set stays unresolved.
+    if sha(json.dumps(project, separators=(",", ":"), sort_keys=True).encode()) == PROJECT_FILES:
+        for path in project:
+            files[path].update(license="AGPL-3.0-only", noticeSha256=AGPL, evidence="project contributions in NOTICE",
+                               scopeSha256=PROJECT_FILES, inheritedNoticeSha256=MIT)
 
 
 # Historical MIT blob and reviewed version of each changed qualification tool.

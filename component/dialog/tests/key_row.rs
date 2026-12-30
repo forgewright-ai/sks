@@ -138,6 +138,7 @@ fn enter_opens_a_pick_as_a_list_and_a_look_stays() {
         ]
     );
     // drawn as bar-opened-en.png: the path ends on the pick's name, the one in use lit, checked and bold
+    a.down();
     let s = frame(&mut a, 600.0, 834.0);
     let ws = words(&s);
     let path: Vec<&str> = ws.iter().filter(|w| w.2 > 60.0 && w.2 < 96.0).map(|w| w.0.as_str()).collect();
@@ -278,7 +279,6 @@ fn tree(w: f64, h: f64) -> spark_dialog::app::App {
     }
     a.pixels = true;
     a.window_focused = true;
-    a.rest_light();
     a.framed = true;
     a.pane_fits = scene::splits(&M, w);
     a.wide = scene::wide(&M, w);
@@ -1007,6 +1007,7 @@ fn a_muted_switch_found_by_words_is_not_turned() {
             h.typed(c);
         }
         light_id(&mut h, "bar:row:pad-band");
+        h.list_keys = true; // the keyboard has a header too: the words name both, and Down goes to this one
         let view = h.view.clone();
         h.enter();
         let acted = h.view != view || h.reply.is_some();

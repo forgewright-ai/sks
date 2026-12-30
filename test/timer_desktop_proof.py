@@ -148,7 +148,7 @@ def main():
         step(on_row("stopwatch", "F7", lambda: laps() == 1) and on_row("stopwatch", "F7", lambda: laps() == 2), "F7 takes a new lap, twice")
         closed()   # home again from closed: the calendar with no words typed over it
         calendar()
-        for _ in range(9):   # down to the list's end: the timers, the stopwatch and its laps in sight
+        for _ in range(10):   # from the search to the list's end: the timers, the stopwatch and its laps in sight
             d.key("-k", "Down")
         time.sleep(1)
         d.sh("grim", str(out / "01-calendar-two-timers-one-paused-and-the-stopwatch.png"))

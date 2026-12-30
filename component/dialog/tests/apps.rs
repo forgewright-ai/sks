@@ -1328,12 +1328,14 @@ fn right_goes_in_to_an_apps_details_as_f9_does_and_left_goes_back() {
     assert_eq!(a.apps.page, Page::Details(ID.into()), "Right goes in to the details");
     assert!(a.apps.pending.as_ref().is_some_and(|(_, op)| op == "details"), "and opens no app");
     a.apps.pending = None;
+    a.down();
     a.left();
     assert_eq!(a.apps.page, Page::List, "Left goes back");
     pick(&mut a, Action::Launch(ID.into()));
     a.hint_key(HintKey::Actions);
     assert_eq!(a.apps.page, Page::Details(ID.into()), "F9 is the details too");
     a.apps.pending = None;
+    a.down();
     a.left();
     assert_eq!(a.apps.page, Page::List, "Left stays back outside files");
     pick(&mut a, Action::Categories);

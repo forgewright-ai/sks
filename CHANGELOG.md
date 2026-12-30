@@ -6,6 +6,38 @@
   github.com/forgewright-ai/sks for this project and
   github.com/forgewright-ai/sk for spark, the local AI.
 
+## v0.249
+
+- Letting go of a button after its question closed no longer answers the
+  next question.
+
+## v0.248
+
+- Stopping an action now also stops the programs it started on Linux
+  systems that do not list a process's children. Before, a change such
+  as the volume could still land after the action was cancelled.
+- The software page under system no longer waits 9 seconds each time
+  after a build of its list was stopped. The list is ready
+  much sooner on Debian, Ubuntu, Fedora and openSUSE, so a full desktop
+  shows it.
+- The window that installs a downloaded package no longer shows a missing
+  file error after its answer.
+- On Arch, setting up printing now installs what PDF files need to print.
+  If printing was set up before, Settings > Printing offers to add it.
+- Copied details, colors and screenshots stay on the clipboard after
+  the window you copied them from closes.
+- In Home and every menu, either the search or one row has the focus, and
+  the hint says which. Down or Enter goes from the empty search to the
+  first row, and Up from the first row goes back with your words as they
+  were. The wheel scrolls the list under the search.
+- A list that is read again keeps the focus on the same row, wherever it
+  moves. If the row is gone, you see the next one before Enter opens it.
+  A held Enter acts once, and Left in the empty search stays there: Esc
+  goes back. A held Backspace clears your words and stops there.
+- Home's touch keyboard no longer covers the results: scroll to any of
+  them and tap it above the keys. Hide, or a first Esc, puts the keyboard
+  away and keeps your words and your place.
+
 ## v0.247
 
 - Changing the workspace count waits for the bar to restart. If the bar

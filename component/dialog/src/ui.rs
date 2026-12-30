@@ -1633,14 +1633,16 @@ fn content_start(items: &[Item], selected: Option<usize>, scroll: usize, room: u
 /// The current body's first line, including selection-driven scrolling. Pages
 /// with long metadata use this same layout when handing focus to text scrolling.
 pub fn body_scroll(app: &App) -> usize {
+    scroll_showing(app, app.row_lit())
+}
+
+/// The body's first line with this pick in view, where one is named.
+pub(crate) fn scroll_showing(app: &App, pick: Option<usize>) -> usize {
     let items = app.items();
     let all = app.list_room() as usize;
     let total = item_rows(&items).last().map(|r| r + 1).unwrap_or(0);
     let room = if total > all { all.saturating_sub(1) } else { all };
-    let selected = app
-        .in_list
-        .then(|| items.iter().enumerate().filter(|(_, it)| app.pickable_item(it)).nth(app.sel).map(|(i, _)| i))
-        .flatten();
+    let selected = pick.and_then(|n| items.iter().enumerate().filter(|(_, it)| app.pickable_item(it)).nth(n).map(|(i, _)| i));
     content_start(&items, selected, app.scroll, room)
 }
 
@@ -1716,7 +1718,7 @@ fn content(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn) -
     let form = app.files_form_nav();
     let lit_pick = match form {
         Some(nav) => nav.in_list.then_some(nav.selected),
-        None => app.in_list.then_some(app.sel),
+        None => app.row_lit(),
     };
     let (widths, right) = widths(app, &items, pen.w);
     // a row's words start at the row column, 4; in a list where rows carry a sign that means something (a check, a

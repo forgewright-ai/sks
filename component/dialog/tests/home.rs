@@ -63,7 +63,7 @@ fn network_holds_the_firewall_wired_and_vpn_on_one_page_without_a_model() {
         assert_eq!(app.view, View::Dest(SETTINGS_DEST));
         app.escape();
         for typed in ["network", "vpn", "firewall", "wired"] {
-            app.view = View::Home;
+            (app.view, app.in_list) = (View::Home, false);
             app.set_draft(typed);
             app.enter();
             assert_eq!(app.view, View::Section(2), "typing {typed} opens network");
@@ -578,7 +578,6 @@ fn back_on_home_the_wheel_up_moves_from_the_row_left() {
         &[],
     );
     (app.pixels, app.pane_fits, app.window_focused) = (true, true, true);
-    app.rest_light();
     let notes = DESTS.iter().position(|d| d.name == "notes").unwrap();
     app.clicked(notes, std::time::Instant::now());
     app.clicked(notes, std::time::Instant::now());
@@ -587,7 +586,7 @@ fn back_on_home_the_wheel_up_moves_from_the_row_left() {
     assert_eq!((app.view.clone(), app.sel, app.in_list), (View::Home, notes, true));
     app.wheel(-1);
     assert_eq!((app.sel, app.in_list), (notes - 1, true), "the wheel up moves the list");
-    // at rest on the first open too: the wheel up from a lit row moves the list
+    // with the keys back at the search the wheel moves no row
     let mut fresh = App::new(
         Config {
             band: false,
@@ -596,13 +595,12 @@ fn back_on_home_the_wheel_up_moves_from_the_row_left() {
         &[],
     );
     (fresh.pixels, fresh.pane_fits, fresh.window_focused) = (true, true, true);
-    fresh.rest_light();
+    fresh.down();
     fresh.wheel(1);
-    fresh.wheel(1);
-    let at = fresh.sel;
-    fresh.list_keys = false; // the keys back at the prompt, the row still lit
+    assert!(fresh.list_focus() && fresh.sel == 1);
+    fresh.focus_prompt();
     fresh.wheel(-1);
-    assert_eq!(fresh.sel, at - 1);
+    assert!(!fresh.list_focus() && fresh.sel == 1);
 }
 
 /// v0.174.3: the home's read bar moves while a place's first rows come. It showed on its first cell and stood there:

@@ -467,12 +467,19 @@ pub fn page_app(label: &str, rows: &str, w: f64, h: f64) -> App {
     a.came_from = vec![spark_dialog::app::View::Home];
     a.pixels = true;
     a.window_focused = true;
-    a.rest_light();
     a.framed = true;
     a.pane_fits = scene::splits(&M, w);
     a.wide = scene::wide(&M, w);
     a.wide3 = scene::wide3(&M, w);
     a.size = scene::size(&a, &M, w, h);
+    a
+}
+
+/// The same page once Down has gone from the search to the row it opens on.
+pub fn page_focused(label: &str, rows: &str, w: f64, h: f64) -> App {
+    let mut a = page_app(label, rows, w, h);
+    a.down();
+    assert!(a.list_focus(), "{label}: Down goes to a row");
     a
 }
 
@@ -502,7 +509,6 @@ pub fn tree_page(label: &str, w: f64, h: f64) -> App {
     a.came_from = vec![spark_dialog::app::View::Home];
     a.pixels = true;
     a.window_focused = true;
-    a.rest_light();
     a.framed = true;
     a.pane_fits = scene::splits(&M, w);
     a.wide = scene::wide(&M, w);
@@ -528,7 +534,6 @@ pub fn page_scene_at(label: &str, rows: &str, w: f64, h: f64, m: &Metrics) -> Sc
     a.came_from = vec![spark_dialog::app::View::Home];
     a.pixels = true;
     a.window_focused = true;
-    a.rest_light();
     a.framed = true;
     a.pane_fits = scene::splits(m, w);
     a.size = scene::size(&a, m, w, h);
@@ -699,6 +704,7 @@ pub fn names_stay_and_our_words_are_said(off: &str, hidden: &str) {
 pub fn choose_beside(a: &mut App, next: bool) {
     use spark_dialog::app::HintKey;
     a.hint_key(HintKey::Enter);
+    a.hint_key(HintKey::Down); // from the search to the one in use
     a.hint_key(if next { HintKey::Down } else { HintKey::Up });
     a.hint_key(HintKey::Enter);
 }
@@ -1303,7 +1309,6 @@ pub fn help_is_whole_in_the_language(want: &[&str]) {
         a.pane_fits = spark_dialog::scene::splits(&M, w);
         a.wide = spark_dialog::scene::wide(&M, w);
         a.tall2 = spark_dialog::scene::two_columns(&M, w);
-        a.rest_light();
         a.size = spark_dialog::scene::size(&a, &M, w, h);
         let s = spark_dialog::scene::build(&a, &nord(), &M, w, h, &[]);
         let said: Vec<String> = words(&s).into_iter().map(|w| w.0).collect();
@@ -1346,4 +1351,319 @@ pub fn empty_notes_keys(back: &str, new: &str, actions: &str) {
         (line.split_whitespace().collect::<Vec<_>>().join(" "), labels),
         (expected.join(" "), expected.map(str::to_owned).to_vec())
     );
+}
+
+/// The key row at each width says what has the focus, in the language of the process: at the empty search Enter and Down
+/// go to the list; at words, Enter names the row they found; in the list, Enter's word is the row's.
+pub fn focus_is_said_in_the_language() {
+    use spark_dialog::app::HintKey;
+    use spark_theme::lang::{tr, trc};
+    for (w, h) in [(360.0, 780.0), (600.0, 834.0), (1200.0, 1920.0)] {
+        let mut a = App::new(
+            Config {
+                band: false,
+                ..Config::default()
+            },
+            &[],
+        );
+        (a.pixels, a.window_focused, a.framed) = (true, true, true);
+        let said = |a: &mut App| {
+            a.say_hint();
+            a.pane_fits = scene::splits(&M, w);
+            let s = frame(a, w, h);
+            let foot = s
+                .hits
+                .iter()
+                .filter(|x| matches!(x.target, scene::Target::Key(_)))
+                .map(|x| x.y)
+                .fold(0.0, f64::max);
+            words(&s).into_iter().filter(|t| t.2 >= foot).map(|t| t.0).collect::<Vec<_>>()
+        };
+        let (list, open) = (trc("hint", "list"), trc("hint", "open"));
+        let at_search = said(&mut a);
+        assert!(at_search.contains(&list) && !at_search.contains(&open), "{w}: {at_search:?}");
+        assert!(at_search.iter().any(|t| t == "Enter \u{2193}"), "{w}: {at_search:?}");
+        a.hint_key(HintKey::Down);
+        let in_list = said(&mut a);
+        assert!(in_list.contains(&open) && !in_list.contains(&list), "{w}: {in_list:?}");
+        a.hint_key(HintKey::Up);
+        let name = tr("calendar");
+        a.paste(&name);
+        let named = said(&mut a);
+        assert!(named.contains(&list), "{w}: {named:?}");
+        // at the least width as much of the name as fits, and at least six letters of it
+        let start: String = name.chars().take(6).collect();
+        let names = |t: &String| t.ends_with(&name) || (w == 360.0 && t.starts_with(&start) && t.ends_with('\u{2026}'));
+        assert!(named.iter().any(names), "{w}: Enter names what it opens: {named:?}");
+    }
+}
+
+/// Home with these rows found by the words typed, and its own keypad up.
+pub fn keypad_home(names: &[String]) -> App {
+    let mut a = App::new(
+        Config {
+            band: false,
+            ..Config::default()
+        },
+        &[],
+    );
+    let opens = |(n, name): (usize, &String)| json!({"id": format!("notes:{n}"), "text": name, "children": format!("spark-shell://notes/rows/{n}")});
+    let mut p = spark_dialog::app::Provider::new("notes");
+    p.ready = true;
+    p.rows = spark_dialog::model::rows(&json!({"title": "notes", "rows": names.iter().enumerate().map(opens).collect::<Vec<_>>()}).to_string()).unwrap();
+    a.providers.push(p);
+    (a.pixels, a.window_focused, a.framed) = (true, true, true);
+    a.set_draft("memo");
+    keypad_over(&mut a);
+    a
+}
+
+/// Home with its own settings and pages found by these words, and its own keypad up.
+pub fn keypad_search(words: &str) -> App {
+    let mut a = tree_page("power", 600.0, 834.0);
+    (a.view, a.came_from) = (spark_dialog::app::View::Home, vec![]);
+    a.set_draft(words);
+    keypad_over(&mut a);
+    a
+}
+
+fn keypad_over(a: &mut App) {
+    a.finger = true;
+    a.focus_prompt();
+    assert!(a.keypad_up());
+}
+
+/// The control of the line with the keys is seen in this frame: its words in the light behind them, clear of the
+/// draft's room, the word that hides the keypad and the other controls, and a tap on it is its own.
+fn control_seen(a: &App, s: &Scene, at: &str) {
+    use spark_dialog::scene::Target;
+    let Some(id) = a.chip_focus else {
+        assert!(a.line_focus() && !fills(s, LIT).iter().any(|f| f.1 == 24.0), "{at}: the line has the keys");
+        return;
+    };
+    let light = fills(s, LIT)
+        .into_iter()
+        .find(|f| f.1 == 24.0)
+        .unwrap_or_else(|| panic!("{at}: no light on {id}"));
+    let (left, right) = (light.0, light.0 + light.2);
+    let hide = s.hits.iter().find(|x| x.target == Target::HidePad).expect("the way to hide it");
+    let least = 48.0 + f64::from(spark_dialog::ui::DRAFT_MIN) * M.cw;
+    assert!(left >= least && right <= hide.x, "{at}: {id} at {light:?}, {hide:?}");
+    let line = s.hits.iter().find(|x| x.target == Target::Prompt).expect("the line");
+    assert!(line.x + line.w >= least && line.x + line.w <= left, "{at}: {line:?} beside {light:?}");
+    let end = |t: &(String, f64, f64, Size, [u8; 3])| t.1 + cells(&t.0) as f64 * M.sw;
+    let small: Vec<_> = words(s).into_iter().filter(|t| t.2 < 48.0 && t.3 == Size::Small).collect();
+    let in_light: Vec<_> = small.iter().filter(|t| t.1 < right && end(t) > left).collect();
+    assert!(in_light.len() == 1 && in_light[0].1 >= left && end(in_light[0]) <= right, "{at}: {in_light:?}");
+    let name = a.attachment.as_deref().and_then(|p| p.rsplit('/').next());
+    match (id, name) {
+        (0, Some(name)) => {
+            let said = &in_light[0].0;
+            let (head, tail) = said.split_once('\u{2026}').unwrap_or((said, ""));
+            assert!(
+                cells(said) >= cells(name).min(3) && name.starts_with(head) && name.ends_with(tail),
+                "{at}: {said}"
+            );
+        }
+        _ => {
+            let word = [(0, "attach"), (3, "talk"), (4, "remove")].iter().find(|(n, _)| *n == id).unwrap().1;
+            assert!(in_light[0].0 == word || in_light[0].0 == spark_theme::lang::tr(word), "{at}: {in_light:?}");
+        }
+    }
+    for x in s.hits.iter().filter(|x| matches!(x.target, Target::Chip(_))) {
+        assert_eq!(s.hit(x.x + x.w / 2.0, x.y + x.h / 2.0), Some(&x.target), "{at}");
+        assert!(x.target == Target::Chip(id) || x.x >= right || x.x + x.w <= left, "{at}: {x:?} over {light:?}");
+    }
+    assert_eq!(s.hit(left + light.2 / 2.0, 34.0), Some(&Target::Chip(id)), "{at}: a tap on it");
+}
+
+/// Every control of the line that takes the keys is seen with them, over home's own keypad: as Tab goes through them
+/// both ways, as the window is turned from each size to each other, and as the keypad comes up under one that has them.
+/// `crowded`: beside talk the language's words leave a file's name no room at 360 px, so it is no stop there.
+pub fn the_focus_on_the_line_is_seen(crowded: bool) {
+    use spark_dialog::app::{Dock, Helper, Provider, Talk};
+    let frame = |a: &mut App, (w, h): (f64, f64)| {
+        a.say_hint();
+        scene::frame(a, &nord(), &M, w, h, &[])
+    };
+    let names = [
+        "a.md",
+        "quarterly-report-for-the-board-final.pdf",
+        "\u{8b70}\u{4e8b}\u{9332}\u{8b70}\u{4e8b}\u{9332}\u{8b70}\u{4e8b}\u{9332}.md",
+        "Relat\u{f3}rio de a\u{e7}\u{f5}es do m\u{ea}s.odt",
+    ];
+    for (name, talk) in names.map(Some).into_iter().chain([None]).flat_map(|n| [(n, false), (n, true)]) {
+        let home = || {
+            let mut a = keypad_home(&["memo".into()]);
+            let mut files = Provider::new("files");
+            files.ready = true;
+            a.providers.push(files);
+            a.cfg.plus = true;
+            (a.cfg.talk, a.voice_on, a.talk) = (talk, true, Talk::Click);
+            a.attachment = name.map(|n| format!("/data/{n}"));
+            a
+        };
+        let stops = |w: f64| -> Vec<usize> {
+            let all = [(0, !(crowded && talk && name.is_some() && w == 360.0)), (4, name.is_some()), (3, talk)];
+            all.into_iter().filter(|(_, here)| *here).map(|(id, _)| id).collect()
+        };
+        let mut a = home();
+        for size in KEYPAD_SIZES {
+            for back in [false, true] {
+                let at = format!("{name:?}, talk {talk}, {size:?}, back {back}");
+                frame(&mut a, size);
+                let mut reached = vec![];
+                loop {
+                    a.tab(back);
+                    let s = frame(&mut a, size);
+                    control_seen(&a, &s, &at);
+                    let Some(id) = a.chip_focus else { break };
+                    reached.push(id);
+                }
+                if back {
+                    reached.reverse();
+                }
+                assert_eq!(reached, stops(size.0), "{at}");
+            }
+        }
+        for from in KEYPAD_SIZES {
+            for id in stops(from.0) {
+                let focus = |a: &mut App| {
+                    frame(a, from);
+                    while a.chip_focus != Some(id) {
+                        a.tab(false);
+                    }
+                };
+                for to in KEYPAD_SIZES {
+                    let at = format!("{name:?}, talk {talk}, control {id}, {from:?} to {to:?}");
+                    let keeps = stops(to.0).contains(&id).then_some(id);
+                    let mut a = home();
+                    focus(&mut a);
+                    let s = frame(&mut a, to);
+                    assert_eq!(a.chip_focus, keeps, "{at}");
+                    control_seen(&a, &s, &at);
+                    // the desktop's keyboard asked for and refused while Tab went on: home's own comes up
+                    let mut a = home();
+                    a.keypad_away();
+                    focus(&mut a);
+                    a.dock = Dock::Asked;
+                    a.helper(Helper::Dock, Err("too little room".into()));
+                    assert!(a.keypad_up() && a.chip_focus == Some(id), "{at}");
+                    let s = frame(&mut a, to);
+                    assert_eq!(a.chip_focus, keeps, "{at}: the keypad came up");
+                    control_seen(&a, &s, &at);
+                }
+            }
+        }
+    }
+}
+
+/// The sizes the keypad is checked at.
+pub const KEYPAD_SIZES: [(f64, f64); 5] = [(512.0, 670.0), (360.0, 640.0), (360.0, 400.0), (670.0, 400.0), (800.0, 512.0)];
+
+/// Home over its keypad in the language set, at each size, turned from one to the next: every target inside the window
+/// and none over another, every row a frame shows tapped at its middle, one whole at least at every place of the wheel,
+/// and each row and each option of a row reached by it.
+pub fn results_stand_over_the_keypad() {
+    use spark_dialog::scene::Target;
+    let many: Vec<String> = (0..12).map(|n| format!("memo {n:02}")).collect();
+    let mut found: Vec<(String, App)> = vec![
+        ("many".into(), keypad_home(&many)),
+        ("one".into(), keypad_home(&many[..1])),
+        ("none".into(), keypad_home(&[])),
+        ("empty".into(), {
+            let mut a = keypad_home(&many);
+            a.set_draft("");
+            a
+        }),
+    ];
+    for words in ["on", "size", "icon", "volume", "art", "a"] {
+        let words = spark_theme::lang::tr(words);
+        let a = keypad_search(&words);
+        found.push((words, a));
+    }
+    for (what, a) in &mut found {
+        // what there is to reach, in a window with no end
+        a.say_hint();
+        let mut was = vec![];
+        for (w, h) in KEYPAD_SIZES {
+            let at = format!("{what} at {w}x{h}");
+            let tall = scene::build(a, &nord(), &M, w, 4000.0, &[]);
+            // an option is reached where a finger finds it: 36 px of it, or all it has
+            let options = |s: &Scene| -> Vec<Target> {
+                let high = |s: &Scene, t: &Target| s.hits.iter().find(|h| h.target == *t).map_or(0.0, |h| h.h);
+                let of = s.hits.iter().map(|h| h.target.clone()).filter(|t| matches!(t, Target::Option(..)));
+                of.filter(|t| high(s, t) >= high(&tall, t).min(36.0) - 0.5).collect()
+            };
+            let (mut rows, mut opts) = ((0..a.picks().len()).collect::<Vec<_>>(), options(&tall));
+            a.size = scene::size(a, &M, w, h);
+            for step in 0.. {
+                assert!(step < 400, "{at}: the wheel stands still, {rows:?} and {opts:?} never seen");
+                let s = scene::build(a, &nord(), &M, w, h, &was);
+                let pad = s.hits.iter().find(|x| x.target == Target::PadAir).expect("the keypad");
+                let bar = s.hits.iter().filter(|x| matches!(x.target, Target::Key(_))).map(|x| x.y).fold(h, f64::min);
+                assert!(pad.y + pad.h <= bar && s.lists.iter().all(|l| l.y + l.h <= pad.y), "{at}: {pad:?}");
+                for x in &s.hits {
+                    // a switch's long words may end past a narrow window, keypad or not: its middle is in it
+                    let right = if matches!(x.target, Target::Option(..)) { x.x + x.w / 2.0 } else { x.x + x.w };
+                    let inside = x.x >= -0.5 && x.y >= -0.5 && right <= w + 0.5 && x.y + x.h <= h + 0.5;
+                    assert!(inside, "{at}: {x:?} in the window");
+                }
+                let hide = s.hits.iter().find(|x| x.target == Target::HidePad).expect("the way to hide it");
+                let said = spark_theme::lang::tr("hide");
+                assert!(
+                    hide.w >= 44.0 && hide.h >= 44.0 && words(&s).iter().any(|x| x.0 == said && x.2 < 72.0),
+                    "{at}: {hide:?}"
+                );
+                let line = s.hits.iter().find(|x| x.target == Target::Prompt).expect("the line");
+                assert!(line.w >= 80.0 && line.x + line.w <= hide.x + 0.5, "{at}: {line:?} {hide:?}");
+                for x in &s.hits {
+                    // on whole and on half pixels, as a screen at twice the scale says them
+                    for d in [0.0, 0.5] {
+                        let (cx, cy) = (x.x + x.w / 2.0 + d, x.y + x.h / 2.0 + d);
+                        match &x.target {
+                            Target::Pick(n) => assert!(
+                                matches!(s.hit(cx, cy), Some(Target::Pick(m) | Target::Option(m, _) | Target::Step(m, _)) if m == n),
+                                "{at}: {x:?}"
+                            ),
+                            // past the target itself: a gauge's stop, or what the list's edge cut, is a pixel or less
+                            _ if d >= x.w.min(x.h) / 2.0 => {}
+                            t @ (Target::Pad(_) | Target::Option(..) | Target::HidePad) => assert_eq!(s.hit(cx, cy), Some(t), "{at}"),
+                            _ => {}
+                        }
+                    }
+                }
+                let Some(l) = s.lists.first() else { break };
+                let seen: Vec<_> = s.hits.iter().filter(|x| matches!(x.target, Target::Pick(_))).collect();
+                assert!(a.picks().is_empty() || !seen.is_empty(), "{at}: a row at {}", l.at.off);
+                // whole: as tall as in the window with no end, or cut because it is taller than the list
+                let height = |s: &Scene, n: usize| {
+                    let of = s.hits.iter().filter(|x| x.target == Target::Pick(n));
+                    of.fold((f64::INFINITY, 0.0), |(t, b), x| (x.y.min(t), (x.y + x.h).max(b)))
+                };
+                let mut whole = false;
+                for x in &seen {
+                    let Target::Pick(n) = x.target else { continue };
+                    let ((t0, b0), (t1, b1)) = (height(&tall, n), height(&s, n));
+                    let all = b1 - t1 >= b0 - t0 - 0.5;
+                    whole |= all || b0 - t0 > l.h;
+                    if all || (b0 - t0 > l.h && b1 >= l.y + 1.0) {
+                        rows.retain(|r| *r != n);
+                    }
+                }
+                assert!(whole || seen.is_empty(), "{at}: one whole row at {}: {seen:?}", l.at.off);
+                let here = options(&s);
+                opts.retain(|o| !here.contains(o));
+                was = vec![l.at.clone()];
+                let (key, off) = s.wheeled((l.x + 5.0, l.y + 5.0), 60.0).unwrap();
+                // the first frame stands where the last size left it, then the wheel goes from the top
+                if step > 0 && l.at.off >= l.most {
+                    break;
+                }
+                scene::scroll_to(&mut was, &key, if step == 0 { 0.0 } else { off });
+            }
+            assert!(rows.is_empty() && opts.is_empty(), "{at}: never reached: {rows:?} {opts:?}");
+            // the next size starts where this one's list ended, as a window turned does
+        }
+    }
 }

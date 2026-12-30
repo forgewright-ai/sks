@@ -248,6 +248,18 @@ def semantic_server(path):
     return server
 
 
+def pick_drawn(seen, mark):
+    """Only a new result counts. A redraw can leave cells unsent, and the footer names the step too."""
+    screen = Screen()
+    def rows():
+        return {"".join(row).strip() for row in screen.cells[:-2]}
+    screen.feed(bytes(seen[:mark]))
+    if "notes pick" in rows():
+        return False
+    screen.feed(bytes(seen[mark:]))
+    return not screen.framed and {"\u276f use this", "notes pick"} <= rows()
+
+
 def tasks(binary, base_env, home):
     """Real terminal keys cross the whole chain (v0.130): words typed at home, a step found by meaning (a stand-in
     embedding server on a Unix socket), spark (a fixture) reading its values with that one tool offered, the
@@ -318,9 +330,10 @@ print(json.dumps({"answer": "", "steps": [{"name": "notes_pick", "arguments": {"
         # answers, and home names no model
         assert wait_for(lambda: b"or ask" in seen), "the fixture model did not become available"   # only the cells that change are sent: the words after search
         assert b"fixture-model" not in seen, "home named its model"
+        mark = len(seen)
         os.write(fd, b"use this")
         # the words rest, the stand-in server ranks the step that picks closest, and the list shows it
-        assert wait_for(lambda: b"notes pick" in seen), "the step found by meaning did not draw"
+        assert wait_for(lambda: pick_drawn(seen, mark)), "the step found by meaning did not draw"
         ok(not records(requests), "typing asks spark nothing by itself")
         os.write(fd, b"\r")
         assert wait_for(lambda: b"notes pick Fixture" in seen and b"discard" in seen), "the proposal did not draw"   # the line wraps across a cursor move
@@ -391,7 +404,7 @@ def apps_meaning(binary, base_env, home):
         mark = len(seen)
         os.write(fd, b"use this")
         # no app by these words: they rest, the stand-in server ranks the step that picks closest, and it draws there
-        ok(wait_for(lambda: b"notes pick" in seen[mark:]), "in the list of apps, words that name no app find the step they mean",
+        ok(wait_for(lambda: pick_drawn(seen, mark)), "in the list of apps, words that name no app find the step they mean",
            repr(re.sub(rb"\x1b\[[0-9;?]*[A-Za-z]", b"", bytes(seen[-1500:]))))
         os.write(fd, b"\r")
         ok(wait_for(lambda: b"notes pick Fixture" in seen[mark:] and b"discard" in seen[mark:]),
@@ -596,7 +609,7 @@ def files(binary, env, home):
         os.write(fd, b"\x7f")
         assert wait_for(lambda: "\u276fsearch" in shown() and "hello.txt" in shown()), "Backspace did not clear the v: " + screen.text()[-900:]
         ok(True, "v on a lit row types a letter and opens nothing")
-        os.write(fd, b"\x1b[B")       # typing took the keys to the prompt: Down two times lights the file again
+        os.write(fd, b"\x1b[B")       # typing took the keys to the search: Down goes to the first row, and again to the file
         time.sleep(0.3)
         os.write(fd, b"\x1b[B")
         assert wait_for(lambda: "hello.txt" in re.sub(r"\s+", "", "".join(screen.cells[35]))), "the file was not lit again: " + screen.text()[-900:]

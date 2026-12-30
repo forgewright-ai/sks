@@ -14,11 +14,22 @@ proc_ended() {   # proc_ended PID -> 0 when no process has it, or the one that h
 }
 proc_children() {   # PID -> its direct children, including children of native worker threads
     if [ -d "/proc/$1/task" ]; then
+        _pcl=''
         for _pct in /proc/"$1"/task/*/children; do
+            [ ! -r "$_pct" ] || _pcl=1
             _pck=''; { IFS= read -r _pck < "$_pct"; } 2>/dev/null || :
             [ -z "$_pck" ] || printf '%s\n' "$_pck"
         done
+        [ -n "$_pcl" ] || proc_children_by_parent "$1"
     else pgrep -P "$1" 2>/dev/null || :; fi
+}
+proc_children_by_parent() {   # PID -> the same, where the kernel keeps no lists of children: a thread's child names the whole process as its parent
+    for _pct in /proc/[0-9]*/stat; do
+        { IFS= read -r _pcs < "$_pct"; } 2>/dev/null || continue
+        _pcs=${_pcs##*) }; _pcs=${_pcs#* }   # past the name and the state: the parent comes first
+        [ "${_pcs%% *}" = "$1" ] || continue
+        _pct=${_pct%/stat}; printf '%s\n' "${_pct##*/}"
+    done
 }
 proc_group() {   # PID -> its process group; Linux needs neither ps nor procps installed
     if { IFS= read -r _pgs < "/proc/$1/stat"; } 2>/dev/null; then

@@ -270,7 +270,7 @@ spark_bin() {   # -> spark's path, or nothing: PATH, then ~/.local/bin (a non-lo
 TMP=$(mktemp -d)
 PULSE=''
 core_stop_call() {   # command-owned workers and observers never outlive the CLI
-    [ -z "${CALL_WORKER:-}" ] || { provide_stop_worker "$CALL_WORKER"; wait "$CALL_WORKER" 2>/dev/null || :; }
+    [ -z "${CALL_WORKER:-}" ] || { provide_stop_worker "$CALL_WORKER"; provide_reap_worker "$CALL_WORKER"; }
     ! command -v wifi_session_stop >/dev/null 2>&1 || wifi_session_stop
     ! command -v vpn_session_stop >/dev/null 2>&1 || vpn_session_stop
 }

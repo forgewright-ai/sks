@@ -520,7 +520,6 @@ fn the_map_names_its_workspaces_in_portuguese() {
     a.pane_fits = spark_dialog::scene::splits(&common::M, w);
     a.wide = spark_dialog::scene::wide(&common::M, w);
     a.wide3 = spark_dialog::scene::wide3(&common::M, w);
-    a.rest_light();
     let said: Vec<(String, f64)> = common::words(&common::frame(&mut a, w, h)).into_iter().map(|(t, x, ..)| (t, x)).collect();
     let pane: Vec<&str> = said.iter().filter(|(_, x)| *x > 1480.0).map(|(t, _)| t.as_str()).collect();
     assert!(pane.contains(&"espa\u{e7}o de trabalho 1"), "{pane:?}");
@@ -589,4 +588,24 @@ fn mixed_file_counts_fit_beside_undo_in_portuguese() {
 fn empty_notes_keeps_all_three_keys_in_portuguese_at_minimum_width() {
     portuguese();
     common::empty_notes_keys("voltar", "nova nota", "a\u{e7}\u{f5}es");
+}
+
+#[test]
+fn the_focus_is_said_in_portuguese() {
+    portuguese();
+    common::focus_is_said_in_the_language();
+}
+
+/// Home's results over its own keypad, the longer names on two lines, and the word that hides it.
+#[test]
+fn every_result_stands_over_the_keypad_in_portuguese() {
+    portuguese();
+    common::results_stand_over_the_keypad();
+}
+
+/// The line's controls over home's own keypad, each seen while it has the keys.
+#[test]
+fn the_focus_on_the_line_is_seen_over_the_keypad_in_portuguese() {
+    portuguese();
+    common::the_focus_on_the_line_is_seen(true);
 }

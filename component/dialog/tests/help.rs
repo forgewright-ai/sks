@@ -393,7 +393,6 @@ fn the_readme_is_read_by_help_only_on_enter_and_shown_as_text() {
     assert_eq!(app.view, View::Help);
     // no README beside the spark-shell the dialog was started with: its row says so
     std::fs::remove_file(dir.join("README.md")).unwrap();
-    app.rest_light();
     assert!(app
         .items()
         .iter()

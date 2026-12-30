@@ -498,7 +498,7 @@ fn about(app: &App, pen: &Pen, it: &Item, area: Area, k: Kind, items: &[Item]) -
                 key: app.cfg.keys.label(crate::app::HintKey::Enter).to_string(),
                 value: String::new(),
                 on: false,
-                target: Some(super::Target::Key(crate::app::HintKey::Enter)),
+                target: Some(super::Target::Shown(crate::app::HintKey::Enter)),
             }]
         };
         return (rows, acts);

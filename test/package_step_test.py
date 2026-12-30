@@ -4,7 +4,9 @@ installed from its row in files after the question, a typed yes and sudo's passw
 A, D and E and "THE CUT OF THE PACKAGE QUESTION" (2026-12-25). Every package here is made by the test, every package
 tool (dpkg, apt, rpm, dnf, zypper, systemctl) and sudo are stand-ins in a scratch home that keep what they were
 asked: nothing reads or changes a real package database and nothing is installed anywhere."""
+import concurrent.futures
 import csv
+import fcntl
 import io
 import json
 import os
@@ -164,6 +166,7 @@ def install(name, path):
             held = False
         (pkg / "tool-lock").write_text("held" if held else "clear")
     if has("tool-slow"): time.sleep(float(read("tool-slow")))
+    while has("tool-hold"): time.sleep(0.05)
     print(read("tool-says", "Setting up %s" % name))
     with (pkg / "installed-files").open("a") as f: f.write(path + "\n")
     for l in lines("adds"):
@@ -266,13 +269,16 @@ sys.exit(2)
 '''
 TOOLS = ("dpkg-deb", "dpkg", "dpkg-query", "apt-get", "apt-cache", "debsig-verify", "systemctl", "rpm", "rpm2cpio", "rpmkeys",
          "dnf", "zypper")
-# sudo: -v asks, refused when the case says so; -n runs what it is given, as sudo says who ran it
+# sudo: -v asks, refused when the case says so; -n runs what it is given, as sudo says who ran it, and stays on after
+# it for as long as the case holds it
 SUDO = '''#!/bin/sh
 if [ "$1" = -v ]; then echo '[sudo] password:'; [ ! -e "$HOME/refuse" ] || exit 1; exit 0; fi
 [ "$1" = -n ] && shift
 SUDO_USER=${SUDO_USER-%s}; SUDO_UID=${SUDO_UID-%d}; export SUDO_USER SUDO_UID
 echo "$*" >> "$HOME/sudo.log"
-exec "$@"
+rc=0; "$@" || rc=$?
+while [ -e "$HOME/hold" ]; do sleep 0.05; done
+exit "$rc"
 ''' % (ME, MY_UID)
 # the provider's half alone (src/install.sh): the window it would open is a file the case runs itself
 HALF = '''REPO=$1; shift
@@ -401,6 +407,7 @@ class Home:
         for d in (self.bins, self.pkg, self.native, self.root / "downloads"):
             d.mkdir()
         self.downloads = self.root / "downloads"
+        self.runs = self.root / "state/spark-shell/system/downloads.record"
         self.tool = self.root / "tool.py"
         self.tool.write_text(TOOL)
         self.tool.chmod(0o755)
@@ -467,6 +474,33 @@ class Home:
         got = subprocess.run([sys.executable, "-I", str(REPO / "lib/package_file.py"), "record", "list"], env=self.env,
                              capture_output=True, text=True, timeout=30)
         return json.loads(got.stdout)
+
+    def saved(self, ended, seconds=30):
+        """-> the newest run once its ENDING is in the record, its log still there: read as a file under the record's
+        lock, never through "record list", which would look for the ending itself"""
+        end = time.time() + seconds
+        with self.runs.open() as f:
+            while True:
+                try:
+                    fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                    f.seek(0)
+                    run = json.loads(f.read().splitlines()[-1])
+                    fcntl.flock(f, fcntl.LOCK_UN)
+                    if run["ended"] == ended:
+                        self.holds_log(run)
+                        return run
+                except BlockingIOError:   # a writer has it
+                    pass
+                self.case.assertLess(time.time(), end, "the record never said " + ended)
+                time.sleep(0.05)
+
+    def holds_log(self, run):
+        self.case.assertNotEqual(run["log"], "")
+        self.case.assertTrue(Path(run["log"]).is_file(), "the run's log is there")
+
+    def run_logs(self):
+        """the logs of the runs, and what the window made beside them"""
+        return sorted(p.name for p in (self.root / "state/spark-shell/system").glob("install.*"))
 
     def root_half(self, *args, env=None):
         """step_root.sh package ARGS as sudo runs it: its keys, its status"""
@@ -754,6 +788,68 @@ class Run(unittest.TestCase):
         self.assertTrue((h.pkg / "tool-ended").exists(), "the package tool ran to its end")
         time.sleep(1)
         self.assertEqual([r["ended"] for r in h.record()], ["installed"], "the ending from the root part")
+        self.assertEqual(h.run_logs(), [])
+
+    def test_the_log_stays_until_its_window_is_gone(self):
+        for what in ("the window goes on", "killed after the ending", "killed before the ending"):
+            with self.subTest(what):
+                h = Home(self)
+                h.set("tool-hold", "")
+                h.open(h.package())
+                w = h.window()
+                self.addCleanup(w.p.kill)
+                w.until("type yes to install hello: ")
+                w.send("yes\n")
+                w.until("installing hello")
+                before = what == "killed before the ending"
+                os.kill(w.p.pid, signal.SIGKILL if before else signal.SIGSTOP)   # stopped: it reads nothing for now
+                if before:
+                    w.end()
+                self.assertEqual(h.record()[0]["ended"], "pending")
+                (h.pkg / "tool-hold").unlink()
+                deadline = time.time() + 30
+                while h.record()[0]["ended"] == "pending" and time.time() < deadline:
+                    time.sleep(0.05)
+                self.assertEqual(h.record()[0]["ended"], "installed", "the ending from the root part")
+                if not before:
+                    h.holds_log(h.record()[0])   # its window has not read it to the end
+                    os.kill(w.p.pid, signal.SIGCONT if what == "the window goes on" else signal.SIGKILL)
+                    if what == "the window goes on":
+                        w.until("press Enter to close")
+                        w.send("\n")
+                    code, out = w.end()
+                    self.assertNotIn("install.", out, "no word about the log's file")
+                    self.assertEqual(h.record()[0]["ended"], "installed")
+                self.assertEqual(h.run_logs(), [])
+
+    @unittest.skipIf(MY_UID == 0, "no folder is closed to root")
+    def test_a_log_the_window_could_not_remove_is_not_said_and_goes_with_a_later_read(self):
+        h = Home(self)
+        (h.root / "hold").touch()   # the window is still open while its folder is closed
+        h.open(h.package())
+        w = h.window()
+        w.until("type yes to install hello: ")
+        w.send("yes\n")
+        w.until("hello 2.0 is installed")
+        log = Path(h.saved("installed")["log"])
+        copy = Path(str(log) + ".new")
+        self.assertTrue(copy.is_file())
+        h.runs.parent.chmod(0o500)
+        self.addCleanup(h.runs.parent.chmod, 0o700)
+        (h.root / "hold").unlink()
+        w.until("press Enter to close")
+        w.send("\n")
+        code, out = w.end()
+        self.assertEqual(code, 0)
+        self.assertEqual([l for l in plain(out.split("hello 2.0 is installed")[-1]) if l.strip()],
+                         ["to take it out: sudo apt remove hello", "press Enter to close"])
+        run = h.record()[0]
+        self.assertEqual((run["ended"], run["log"]), ("installed", str(log)))
+        self.assertTrue(log.is_file() and copy.is_file())
+        h.runs.parent.chmod(0o700)
+        run = h.record()[0]
+        self.assertEqual((run["ended"], run["log"]), ("installed", ""))
+        self.assertEqual(h.run_logs(), [])
 
     def test_a_failed_install_names_what_it_added_and_the_system_s_repair(self):
         h = Home(self)
@@ -932,16 +1028,105 @@ class Record(unittest.TestCase):
         h = Home(self)
         log = h.root / "install.log"
         log.write_text("@installing hello\n@installed\n")
-        rid = self.rec(h, "add", "hello 2.0", "~/downloads", "a" * 64, "sudo apt remove hello", str(os.getpid()))   # its window open
+        window = self.program()
+        rid = self.rec(h, "add", "hello 2.0", "~/downloads", "a" * 64, "sudo apt remove hello", str(window.pid))   # its window open
         self.rec(h, "set", rid, "log", str(log))
         self.assertEqual(h.record()[0]["ended"], "pending", "the root part has not said its last word")
         with log.open("a") as f:
             f.write("@ended installed\n")
         self.assertEqual(h.record()[0]["ended"], "installed")
+        self.assertTrue(log.exists(), "its window is still open")
+        window.communicate()
+        self.assertEqual(h.record()[0]["ended"], "installed")
         self.assertFalse(log.exists())
         # a window gone with no word from a root part: stopped
         self.rec(h, "add", "gone 1.0", "~/downloads", "a" * 64, "sudo apt remove gone", "999999")
         self.assertEqual(h.record()[0]["ended"], "stopped")
+
+    def program(self):
+        """a program named as the step's window is, open until communicate()"""
+        p = subprocess.Popen(["sh", "-c", "read -r _", "/install_window.sh"], stdin=subprocess.PIPE)
+        self.addCleanup(p.communicate)
+        return p
+
+    def ended_run(self, h, window):
+        """-> the log of a run of WINDOW whose root part said its last word, in a folder of its own, with the window's copy"""
+        log = h.root / "logs/install.log"
+        log.parent.mkdir()
+        log.write_text("@ended installed\n")
+        Path(str(log) + ".new").write_text("@ended installed\n")
+        rid = self.rec(h, "add", "hello 2.0", "~/downloads", "a" * 64, "sudo apt remove hello", str(window.pid))
+        self.rec(h, "set", rid, "log", str(log))
+        return log
+
+    def rewrite(self, h, **change):
+        """the only run of the record with CHANGE made to it; a None takes the word out"""
+        run = {**json.loads(h.runs.read_text()), **change}
+        h.runs.write_text(json.dumps({k: v for k, v in run.items() if v is not None}) + "\n")
+
+    @unittest.skipIf(MY_UID == 0, "no folder is closed to root")
+    def test_a_log_that_could_not_be_removed_goes_with_a_later_read(self):
+        h, window = Home(self), self.program()
+        log = self.ended_run(h, window)
+        window.communicate()
+        log.parent.chmod(0o500)
+        self.addCleanup(log.parent.chmod, 0o700)
+        for _ in range(2):
+            run = h.record()[0]
+            self.assertEqual(run["ended"], "installed")
+            h.holds_log(run)
+        log.parent.chmod(0o700)
+        self.assertEqual(h.record()[0]["log"], "")
+        self.assertEqual(list(log.parent.iterdir()), [])
+
+    def test_another_program_with_the_window_s_number_is_not_the_window(self):
+        h, window = Home(self), self.program()
+        log = self.ended_run(h, window)
+        window.communicate()
+        self.rewrite(h, window=self.program().pid)   # even one named as the window is
+        self.assertEqual(h.record()[0]["ended"], "installed")
+        self.assertEqual(list(log.parent.iterdir()), [])
+
+    def test_a_run_recorded_before_the_window_s_birth_was_kept(self):
+        h, window = Home(self), self.program()
+        log = self.ended_run(h, window)
+        self.rewrite(h, born=None)
+        h.holds_log(h.record()[0])   # its number alone says the window is open
+        window.communicate()
+        self.assertEqual(h.record()[0]["ended"], "installed")
+        self.assertEqual(list(log.parent.iterdir()), [])
+        self.rewrite(h, born=None, ended="pending", window=1)
+        self.assertEqual(h.record()[0]["ended"], "stopped", "another account's program is no window of this one")
+
+    def test_a_run_whose_log_is_still_there_outlasts_the_last_fifty(self):
+        h, window = Home(self), self.program()
+        log = self.ended_run(h, window)
+        for i in range(51):
+            self.rec(h, "add", "pkg%d 1.0" % i, "~/downloads", "a" * 64, "sudo apt remove pkg%d" % i, "999999")
+        runs = h.record()
+        self.assertEqual((len(runs), runs[-1]["name"]), (51, "hello 2.0"))
+        h.holds_log(runs[-1])
+        window.communicate()
+        self.assertEqual(len(h.record()), 50)
+        self.assertEqual(list(log.parent.iterdir()), [])
+
+    def test_the_record_is_read_whole_while_a_writer_holds_it(self):
+        h, window = Home(self), self.program()
+        self.ended_run(h, window)
+        self.assertEqual(h.record()[0]["ended"], "installed")
+        whole = h.runs.read_text()
+        with concurrent.futures.ThreadPoolExecutor() as pool, h.runs.open("r+") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            f.truncate(len(whole) // 2)   # a write halfway
+            with self.assertRaisesRegex(AssertionError, "the record never said"):
+                h.saved("installed", seconds=0.3)
+            reader = pool.submit(h.saved, "installed")
+            with self.assertRaises(concurrent.futures.TimeoutError):
+                reader.result(0.3)
+            f.write(whole)
+            f.flush()
+            fcntl.flock(f, fcntl.LOCK_UN)
+            self.assertEqual(reader.result(30)["ended"], "installed")
 
     def test_the_list_and_a_run_s_page_are_the_person_s(self):
         h = Home(self)
@@ -1260,6 +1445,7 @@ class Later(unittest.TestCase):
                     w.end()
                 self.assertEqual(h.installs(), [])
                 self.assertEqual([r["ended"] for r in h.record()], ["declined"])
+                self.assertEqual(h.run_logs(), [])
                 self.assertEqual([p for p in (h.native / "var/lib/spark-shell").iterdir() if p.is_dir()], [], "the copy is gone")
 
     def test_forty_names_every_one_shown_in_rows_of_72(self):
@@ -1317,10 +1503,14 @@ class Later(unittest.TestCase):
                     h.set("root-deps", deps)
                     if deps != "libnowhere":
                         h.set("available", deps + "\n")
+                (h.root / "hold").touch()   # the root part is still there when the window saves the ending: it reads its log again
                 h.open(h.package())
                 w = h.window()
                 w.until("type yes to install hello: ")
                 w.send("yes\n")
+                w.until("nothing was installed")
+                h.saved("declined")
+                (h.root / "hold").unlink()
                 w.until("press Enter to close")
                 w.send("\n")
                 code, out = w.end()
