@@ -828,13 +828,13 @@ STUB
 log=${XDG_STATE_HOME:-$HOME/.local/state}/bt.log; mkdir -p "$(dirname "$log")"
 case "$*" in
     show) _pw=yes; [ ! -e "$HOME/bt-poff" ] || _pw=no; printf 'Controller 00:11:22:33:44:55 (public)\n\tPowered: %s\n' "$_pw" ;;
-    "devices Connected") [ -e "$HOME/bt-none" ] || printf 'Device 00:25:D1:4A:C2:AA %s\n' "$(cat "$HOME/bt-name" 2>/dev/null || echo 'MAJOR V')" ;;
-    "devices Paired") [ -e "$HOME/bt-gone" ] || printf 'Device 00:25:D1:4A:C2:AA %s\n' "$(cat "$HOME/bt-name" 2>/dev/null || echo 'MAJOR V')" ;;
-    devices) printf 'Device 00:25:D1:4A:C2:AA %s\nDevice 11:22:33:44:55:66 Buds\n' "$(cat "$HOME/bt-name" 2>/dev/null || echo 'MAJOR V')"; [ ! -e "$HOME/bt-twin" ] || printf 'Device 77:88:99:AA:BB:CC %s\n' "$(cat "$HOME/bt-name" 2>/dev/null || echo 'MAJOR V')" ;;
+    "devices Connected") [ -e "$HOME/bt-none" ] || printf 'Device 00:00:5E:00:53:AA %s\n' "$(cat "$HOME/bt-name" 2>/dev/null || echo 'MANGO Q')" ;;
+    "devices Paired") [ -e "$HOME/bt-gone" ] || printf 'Device 00:00:5E:00:53:AA %s\n' "$(cat "$HOME/bt-name" 2>/dev/null || echo 'MANGO Q')" ;;
+    devices) printf 'Device 00:00:5E:00:53:AA %s\nDevice 11:22:33:44:55:66 Buds\n' "$(cat "$HOME/bt-name" 2>/dev/null || echo 'MANGO Q')"; [ ! -e "$HOME/bt-twin" ] || printf 'Device 77:88:99:AA:BB:CC %s\n' "$(cat "$HOME/bt-name" 2>/dev/null || echo 'MANGO Q')" ;;
     "info "*) [ ! -e "$HOME/bt-audio" ] || printf 'Device %s\n\tIcon: audio-headphones\n' "$2" ;;
-    # a step changes the state (bt-none: none connected; bt-gone: MAJOR V paired no more, and still listed among all, as a
+    # a step changes the state (bt-none: none connected; bt-gone: MANGO Q paired no more, and still listed among all, as a
     # device calling to be paired is; bt-poff: the adapter off) unless bt-stuck is there, and says what bluez 5.88 says:
-    # older ones said "Successful disconnected", and spark-shell reads neither sentence. bt-name: MAJOR V's name
+    # older ones said "Successful disconnected", and spark-shell reads neither sentence. bt-name: MANGO Q's name
     "power off") echo "$*" >> "$log"; [ -e "$HOME/bt-stuck" ] || touch "$HOME/bt-poff" ;;
     "power on") echo "$*" >> "$log"; [ -e "$HOME/bt-stuck" ] || rm -f "$HOME/bt-poff" ;;
     "connect "*) echo "$*" >> "$log"; [ -e "$HOME/bt-stuck" ] || rm -f "$HOME/bt-none"; echo 'Connection successful' ;;
@@ -918,8 +918,8 @@ log=${XDG_STATE_HOME:-$HOME/.local/state}/amixer.log; mkdir -p "$(dirname "$log"
 case "$*" in *scontrols) [ ! -e "$HOME/amixer-refuse" ] || exit 1 ;; esac   # amixer-refuse: ALSA cannot read its configuration
 case "$*" in
     "-D default info") exit 1 ;;
-    "-D bluealsa sget MAJOR V - A2DP") m=on; [ ! -e "$HOME/bmuted" ] || m=off; level=$(cat "$HOME/blevel" 2>/dev/null || echo 60); printf "Simple mixer control 'MAJOR V - A2DP',0\n  Limits: Playback 0 - 127\n  Front Left: Playback 76 [%s%%] [0.00dB] [%s]\n" "$level" "$m" ;;
-    "-D bluealsa sget MAJOR V - SCO") m=on; [ ! -e "$HOME/bcmuted" ] || m=off; printf "Simple mixer control 'MAJOR V - SCO',0\n  Mono: Playback 10 [67%%] [-5.82dB] [on] Capture 9 [60%%] [0.00dB] [%s]\n" "$m" ;;
+    "-D bluealsa sget MANGO Q - A2DP") m=on; [ ! -e "$HOME/bmuted" ] || m=off; level=$(cat "$HOME/blevel" 2>/dev/null || echo 60); printf "Simple mixer control 'MANGO Q - A2DP',0\n  Limits: Playback 0 - 127\n  Front Left: Playback 76 [%s%%] [0.00dB] [%s]\n" "$level" "$m" ;;
+    "-D bluealsa sget MANGO Q - SCO") m=on; [ ! -e "$HOME/bcmuted" ] || m=off; printf "Simple mixer control 'MANGO Q - SCO',0\n  Mono: Playback 10 [67%%] [-5.82dB] [on] Capture 9 [60%%] [0.00dB] [%s]\n" "$m" ;;
     "-D bluealsa sset "*) echo "$*" >> "$log"
         case "$*" in *"A2DP mute") touch "$HOME/bmuted" ;; *"A2DP unmute") rm -f "$HOME/bmuted" ;; *"SCO nocap") touch "$HOME/bcmuted" ;; *"SCO cap") rm -f "$HOME/bcmuted" ;; *"A2DP "*%) level=${5%%%}; echo "$level" > "$HOME/blevel" ;; esac ;;
     "-c 0 scontrols") printf "Simple mixer control 'Master',0\nSimple mixer control 'PCM',0\nSimple mixer control 'Capture',0\n" ;;
@@ -942,9 +942,9 @@ STUB
 #!/bin/sh
 # bluez-alsa's list, as 3.1 prints it: a headset that plays on A2DP and plays and listens on SCO (only while bt-audio is there)
 [ "$1" = -L ] && [ -e "$HOME/bt-audio" ] || exit 0
-printf 'bluealsa:SRV=org.bluealsa,DEV=00:25:D1:4A:C2:AA,PROFILE=sco\n    MAJOR V, trusted audio-headset, playback\n    SCO (CVSD): S16_LE 1 channel 8000 Hz\n'
-printf 'bluealsa:SRV=org.bluealsa,DEV=00:25:D1:4A:C2:AA,PROFILE=sco\n    MAJOR V, trusted audio-headset, capture\n    SCO (CVSD): S16_LE 1 channel 8000 Hz\n'
-printf 'bluealsa:SRV=org.bluealsa,DEV=00:25:D1:4A:C2:AA,PROFILE=a2dp\n    MAJOR V, trusted audio-headset, playback\n    A2DP (AAC): S16_LE 2 channels 48000 Hz\n'
+printf 'bluealsa:SRV=org.bluealsa,DEV=00:00:5E:00:53:AA,PROFILE=sco\n    MANGO Q, trusted audio-headset, playback\n    SCO (CVSD): S16_LE 1 channel 8000 Hz\n'
+printf 'bluealsa:SRV=org.bluealsa,DEV=00:00:5E:00:53:AA,PROFILE=sco\n    MANGO Q, trusted audio-headset, capture\n    SCO (CVSD): S16_LE 1 channel 8000 Hz\n'
+printf 'bluealsa:SRV=org.bluealsa,DEV=00:00:5E:00:53:AA,PROFILE=a2dp\n    MANGO Q, trusted audio-headset, playback\n    A2DP (AAC): S16_LE 2 channels 48000 Hz\n'
 printf 'bluealsa:SRV=org.bluealsa,DEV=bad;dev,PROFILE=a2dp\n    Crafted, trusted audio-headset, playback\n'
 STUB
     chmod +x "$H/.local/bin/bluealsa-aplay"
@@ -9137,7 +9137,7 @@ else
     printf 'BAR_GLYPHS=words\n' >> "$cfg"; touch "$H/muted"; echo 'state: RUNNING' > "$P/asound/card0/pcm0c/sub0/status"; echo 0 > "$S/class/net/eth0/carrier"; l3=$(sb); l4=$(sh "$SH" bar status --once)
     sed -i.bak '/^BAR_GLYPHS=/d' "$cfg"; rm -f "$cfg.bak" "$H/muted"; echo closed > "$P/asound/card0/pcm0c/sub0/status"; echo 1 > "$S/class/net/eth0/carrier"
     [ -n "$l1" ] && [ -n "$l4" ] && [ -z "$(over "$l1")$(over "$l4")" ] && [ "$(printf '%s' "$l1" | jq -r '[.[] | select(.name == "wifi" or .name == "battery" or .name == "menu" or .name == "wired") | .cells] | join(" ")')" = '3 1 5 9 1' ] \
-        && [ "$(printf '%s' "$l1" | jq -r '[.[] | select(.name == "wifi" or .name == "battery" or .name == "wired" or .name == "bluetooth") | .label] | unique | join("; ")')" = 'battery 80%; bluetooth MAJOR V connected; lan connected; wifi 70%' ] \
+        && [ "$(printf '%s' "$l1" | jq -r '[.[] | select(.name == "wifi" or .name == "battery" or .name == "wired" or .name == "bluetooth") | .label] | unique | join("; ")')" = 'battery 80%; bluetooth MANGO Q connected; lan connected; wifi 70%' ] \
         && ok "sway's bar: every block keeps its cells and has a label, a control and a state, and none a level; no text is wider than its cells, in signs and in words (v0.147)" || bad "bar cells" "$(over "$l1") | $(over "$l4") | $l1"
     # the facts' shape, the contract with spark-bar; fbad names what is not it. A module is the fourteen fields in their
     # order, the level left out where it has none; each field of its type; the icon none or a drawing the bar has
@@ -9192,7 +9192,7 @@ else
     # the modules at rest: a sign each, the word of none, and an icon each (v0.149); wifi's signal a level the bar
     # cannot set; the battery its number as text and no sign, its icon full from 75
     line=$l2
-    [ "$(frow wired)" = "wired|network|$g_lan||0|false|ok|-|false|false|lan connected" ] && [ "$(frow bluetooth)" = "bluetooth|network|$g_bt||0|false|ok|-|false|false|bluetooth MAJOR V connected" ] \
+    [ "$(frow wired)" = "wired|network|$g_lan||0|false|ok|-|false|false|lan connected" ] && [ "$(frow bluetooth)" = "bluetooth|network|$g_bt||0|false|ok|-|false|false|bluetooth MANGO Q connected" ] \
         && [ "$(frow wifi)" = "wifi|network|$g_wifi||0|false|ok|70|false|false|wifi 70%" ] && [ "$(frow battery)" = "battery|time||80%|4|false|ok|-|false|false|battery 80%" ] \
         && [ "$(fics)" = 'wired=lan bluetooth=bt wifi=wifi microphone=mic volume=out battery=battery-full time=' ] \
         && ok "facts at rest: lan and bt their signs, ok; wifi its sign and its signal, a level of 70 the bar reads and cannot set, not pinned; the battery no sign, 80% as its text in four cells; each its icon, the clock none (v0.149)" || bad "facts at rest" "$line | $(fics)"
@@ -9207,7 +9207,7 @@ else
         && ok "facts, the clock: the time alone in five cells, bold, the one bold module, no sign and no date; sway's bar keeps the date in its block" || bad "facts clock" "$(frow time) | $line"
     # the words set: the sign is the word, the same in every state; the state says the rest. Muted, recording, the wire down
     line=$l3
-    [ "$(frow wired)" = 'wired|network|wired||0|false|wrong|-|false|false|lan not connected' ] && [ "$(frow bluetooth)" = 'bluetooth|network|bt||0|false|ok|-|false|false|bluetooth MAJOR V connected' ] \
+    [ "$(frow wired)" = 'wired|network|wired||0|false|wrong|-|false|false|lan not connected' ] && [ "$(frow bluetooth)" = 'bluetooth|network|bt||0|false|ok|-|false|false|bluetooth MANGO Q connected' ] \
         && [ "$(frow wifi)" = 'wifi|network|wi-fi||0|false|ok|70|false|false|wifi 70%' ] && [ "$(frow volume)" = 'volume|sound|vol||0|false|off|40|true|true|output muted' ] \
         && [ "$(frow microphone)" = 'microphone|sound|mic||0|false|records|50|true|false|microphone 50%, recording' ] && [ "$(frow battery)" = 'battery|time|bat|80%|5|false|ok|-|false|false|battery 80%' ] && [ "$(fics)" = 'wired= bluetooth= wifi= microphone= volume= battery= time=' ] \
         && ok "facts in words (bar words rows 95 to 100): wired, bt, wi-fi, vol, mic and bat are their words and none has an icon, in every state; the wire down is wrong; out muted is off, since no word is hollow, and keeps its level; the mic recording is records" || bad "facts words" "$line"
@@ -9862,27 +9862,27 @@ DF
     # Bluetooth on plain ALSA (issue 6): bluez-alsa's devices beside the cards, a pick routed through spark-shell's file, its level bluez-alsa's mixer
     touch "$HOME/bt-audio"; rm -f "$amlog"
     out=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://output/rows"}}' | sh "$SH" provide output 2>/dev/null)
-    printf '%s\n' "$out" | jq -r 'select(.id == 2) | .result.contents[0].text' | jq -e '[.rows[] | .text, .step.values[]?.shown] | index("MAJOR V") != null and index("Crafted") == null' >/dev/null \
+    printf '%s\n' "$out" | jq -r 'select(.id == 2) | .result.contents[0].text' | jq -e '[.rows[] | .text, .step.values[]?.shown] | index("MANGO Q") != null and index("Crafted") == null' >/dev/null \
         && ok "out on plain ALSA: a headset bluez-alsa offers is a value of the output beside the cards; a device whose address is no address is not" || bad "bt out row" "$(printf '%s\n' "$out" | tail -2 | cut -c1-400)"
-    st=0; out=$(sh "$SH" bar panel output use major v 2>&1) || st=$?
-    [ "$st" -eq 0 ] && [ "$out" = 'output MAJOR V, for apps opened from now' ] && grep -qxF '    playback.pcm { type plug slave.pcm "bluealsa:DEV=00:25:D1:4A:C2:AA,PROFILE=a2dp" }' "$H/.config/alsa/asoundrc" \
-        && grep -qxF '    capture.pcm "sysdefault"' "$H/.config/alsa/asoundrc" && grep -qx '# bluetooth out: MAJOR V' "$H/.config/alsa/asoundrc" && head -1 "$H/.config/alsa/asoundrc" | grep -q '^# rendered by spark-shell' \
+    st=0; out=$(sh "$SH" bar panel output use mango q 2>&1) || st=$?
+    [ "$st" -eq 0 ] && [ "$out" = 'output MANGO Q, for apps opened from now' ] && grep -qxF '    playback.pcm { type plug slave.pcm "bluealsa:DEV=00:00:5E:00:53:AA,PROFILE=a2dp" }' "$H/.config/alsa/asoundrc" \
+        && grep -qxF '    capture.pcm "sysdefault"' "$H/.config/alsa/asoundrc" && grep -qx '# bluetooth out: MANGO Q' "$H/.config/alsa/asoundrc" && head -1 "$H/.config/alsa/asoundrc" | grep -q '^# rendered by spark-shell' \
         && ok "out use a headset: playing goes through bluez-alsa's A2DP for programs started from now, listening stays the card's, in spark-shell's own file" || bad "bt out use" "st=$st $out; $(cat "$H/.config/alsa/asoundrc" 2>&1)"
     line=$(sh "$SH" bar status --once)
-    [ "$(t volume name)" = "<span foreground='#ff5555'>$(printf '\342\227\200')</span>" ] && cur output | grep -q 'major v' && sh "$SH" bar panel output volume 35 >/dev/null && sh "$SH" bar panel output mute >/dev/null \
-        && [ "$(cat "$amlog")" = "$(printf '%s\n' '-D bluealsa sset MAJOR V - A2DP 35%' '-D bluealsa sset MAJOR V - A2DP mute')" ] \
+    [ "$(t volume name)" = "<span foreground='#ff5555'>$(printf '\342\227\200')</span>" ] && cur output | grep -q 'mango q' && sh "$SH" bar panel output volume 35 >/dev/null && sh "$SH" bar panel output mute >/dev/null \
+        && [ "$(cat "$amlog")" = "$(printf '%s\n' '-D bluealsa sset MANGO Q - A2DP 35%' '-D bluealsa sset MANGO Q - A2DP mute')" ] \
         && ok "out on a headset: the panel names it, and the level and mute are bluez-alsa's mixer" || bad "bt out level" "$(t volume name) $(cur output); $(cat "$amlog" 2>&1)"
     rm -f "$amlog" "$HOME/bmuted"
-    st=0; out=$(sh "$SH" bar panel microphone use major v 2>&1) || st=$?
-    [ "$st" -eq 0 ] && grep -qxF '    capture.pcm { type plug slave.pcm "bluealsa:DEV=00:25:D1:4A:C2:AA,PROFILE=sco" }' "$H/.config/alsa/asoundrc" && grep -q 'PROFILE=a2dp' "$H/.config/alsa/asoundrc" \
-        && sh "$SH" bar panel microphone mute >/dev/null && [ "$(cat "$amlog")" = '-D bluealsa sset MAJOR V - SCO nocap' ] \
+    st=0; out=$(sh "$SH" bar panel microphone use mango q 2>&1) || st=$?
+    [ "$st" -eq 0 ] && grep -qxF '    capture.pcm { type plug slave.pcm "bluealsa:DEV=00:00:5E:00:53:AA,PROFILE=sco" }' "$H/.config/alsa/asoundrc" && grep -q 'PROFILE=a2dp' "$H/.config/alsa/asoundrc" \
+        && sh "$SH" bar panel microphone mute >/dev/null && [ "$(cat "$amlog")" = '-D bluealsa sset MANGO Q - SCO nocap' ] \
         && ok "mic use a headset: listening on its hands-free link, playing kept; the mute is the SCO capture switch" || bad "bt mic" "st=$st $out; $(cat "$H/.config/alsa/asoundrc" 2>&1); $(cat "$amlog" 2>&1)"
     rm -f "$HOME/bcmuted"
     st=0; out=$(sh "$SH" bar panel output use hdmi 2>&1) || st=$?
     [ "$st" -eq 0 ] && ! grep -q 'PROFILE=a2dp' "$H/.config/alsa/asoundrc" && grep -q 'PROFILE=sco' "$H/.config/alsa/asoundrc" && grep -qx 'defaults.pcm.!card HDMI' "$H/.config/alsa/asoundrc" \
         && ok "out use a card after a headset: playing back on the card, the headset's mic kept" || bad "bt back to card" "st=$st $out; $(cat "$H/.config/alsa/asoundrc" 2>&1)"
     rm -f "$HOME/bt-audio"
-    cur microphone | grep -q 'major v' \
+    cur microphone | grep -q 'mango q' \
         && ok "a headset gone: the panel still names the device the file sends listening to" || bad "bt gone" "$(cur microphone)"
     rm -f "$H/.config/alsa/asoundrc"
     # your own ~/.asoundrc setting the default (here through a file it includes): spark-shell says so and writes nothing
@@ -9926,7 +9926,7 @@ STUB
     btfresh() { rm -f "$H/.local/state/spark-shell/panel/bt.list"; }   # the list of devices read again: it is kept thirty seconds
     touch "$H/bt-audio"; btfresh; out=$(sh "$SH" bar panel output --list); printf 'Jabra SPEAK 410\n' > "$H/bt-name"; btfresh; out0=$(sh "$SH" bar panel output --list)
     rm -f "$H/bt-audio" "$H/bt-name"; btfresh; out2=$(sh "$SH" bar panel output --list)
-    printf '%s\n' "$out" | grep -q 'MAJOR V is connected and gives no sound: disconnect it and connect it again' && ! printf '%s\n%s\n' "$out0" "$out2" | grep -q 'gives no sound' \
+    printf '%s\n' "$out" | grep -q 'MANGO Q is connected and gives no sound: disconnect it and connect it again' && ! printf '%s\n%s\n' "$out0" "$out2" | grep -q 'gives no sound' \
         && ok "panel output: Bluetooth headphones connected with no output of their own are said, with what to do; ones that have their output, and a device of another kind, are not" || bad "out silent bt" "$out | $out0 | $out2"
     line=$(sh "$SH" bar status --once)
     [ "$(t volume name)" = "<span foreground='#ff5555'>$(printf '\342\227\200')</span>" ] && [ "$(t microphone name)" = "<span foreground='#ff5555'>$(printf '\342\227\211')</span>" ] && cur output | grep -q 'jabra speak' && cur microphone | grep -q 'jabra speak' \
@@ -10020,7 +10020,7 @@ STUB
         && ok "panel wired: the wired section alone, never every other section after it: building them asked CUPS for a theme's list (#186)" || bad "panel wired rest" "$out"
     touch "$H/nm.on"   # native profile/AP fixture; labels never stand in for identities
     _d0=$(date '+%A %d %B'); out=$(sh "$SH" panel --list); _d1=$(date '+%A %d %B')   # the day before and after: a run across midnight has either
-    printf '%s\n' "$out" | sed -n 1p | grep -q -e "^$_d0 $SEP [0-9][0-9]:[0-9][0-9]$" -e "^$_d1 $SEP [0-9][0-9]:[0-9][0-9]$" && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "wifi home $SEP bt $DOT MAJOR V $SEP output 40% $SEP microphone 50% $SEP bat 80% $SEP no theme" ] && [ "$(printf '%s\n' "$out" | sed -n 3p)" = "$GO spark      chat	spark chat" ] && printf '%s\n' "$out" | grep -q "^$RING wifi       cafe .*	wifi connect wifi-ap:[a-f0-9:]*$" && ! printf '%s\n' "$out" | grep -q "	[a-z]* show$" \
+    printf '%s\n' "$out" | sed -n 1p | grep -q -e "^$_d0 $SEP [0-9][0-9]:[0-9][0-9]$" -e "^$_d1 $SEP [0-9][0-9]:[0-9][0-9]$" && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "wifi home $SEP bt $DOT MANGO Q $SEP output 40% $SEP microphone 50% $SEP bat 80% $SEP no theme" ] && [ "$(printf '%s\n' "$out" | sed -n 3p)" = "$GO spark      chat	spark chat" ] && printf '%s\n' "$out" | grep -q "^$RING wifi       cafe .*	wifi connect wifi-ap:[a-f0-9:]*$" && ! printf '%s\n' "$out" | grep -q "	[a-z]* show$" \
         && ok "panel with nothing first (Super+d): the glance (the date and time, the bar's facts; a wire that is up says nothing), the chat row first, then everything it can do" || bad "panel bar" "$out"
     out=$(sh "$SH" panel spark --list)
     [ "$(printf '%s\n' "$out" | sed -n 1p)" = "spark      a conversation, in this window" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "$GO spark      chat	spark chat" ] && ok "panel spark --list: the one row that opens the conversation" || bad "panel spark" "$out"
@@ -10158,20 +10158,20 @@ STUB
     rm -f "$H/nm.on"
     out=$(sh "$SH" bar panel bluetooth --list); blog=$H/.local/state/bt.log
     _btdata=$(python3 "$REPO/lib/bluetooth.py" devices list)
-    _btref=$(printf '%s' "$_btdata" | jq -r '.devices[] | select(.address == "00:25:D1:4A:C2:AA") | .id')
+    _btref=$(printf '%s' "$_btdata" | jq -r '.devices[] | select(.address == "00:00:5E:00:53:AA") | .id')
     _btbud=$(printf '%s' "$_btdata" | jq -r '.devices[] | select(.name == "Buds") | .id')
     _btadapter=$(printf '%s' "$_btdata" | jq -r '.adapters[0].id')
-    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "bluetooth  $DOT MAJOR V" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "  bluetooth  turn off	bluetooth power off adapter=$_btadapter" ] && printf '%s\n' "$out" | grep -q "^$DOT bluetooth  MAJOR V	bluetooth disconnect $_btref$" && printf '%s\n' "$out" | grep -q "^$RING bluetooth  Buds	bluetooth pair $_btbud$" && printf '%s\n' "$out" | grep -q "^  bluetooth  find new devices	bluetooth scan$" \
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "bluetooth  $DOT MANGO Q" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "  bluetooth  turn off	bluetooth power off adapter=$_btadapter" ] && printf '%s\n' "$out" | grep -q "^$DOT bluetooth  MANGO Q	bluetooth disconnect $_btref$" && printf '%s\n' "$out" | grep -q "^$RING bluetooth  Buds	bluetooth pair $_btbud$" && printf '%s\n' "$out" | grep -q "^  bluetooth  find new devices	bluetooth scan$" \
         && ok "panel bluetooth: the switch first, the connected device, a new one to pair, a row that scans" || bad "panel bluetooth" "$out"
     mcp bluetooth "$(rq 1 resources/read '{"uri":"spark-shell://bluetooth/rows"}')" "$(rq 2 resources/read "{\"uri\":\"spark-shell://bluetooth/page/$(b64u "bluetooth:disconnect $_btref")\"}")"
-    ans 1 | jq -r '.result.contents[0].text' | jq -e --arg target "$_btref" '([.rows[] | select(.tool.name == "bluetooth_forget")] == []) and ([.rows[] | select(.text == "MAJOR V")][0] | .more == [{name: "bluetooth_forget", arguments: {name: $target}, said: "forget"}] and .page != null)' >/dev/null \
-        && ans 2 | jq -r '.result.contents[0].text' | jq -e '.lines[0] == "MAJOR V" and (.lines | index("connected   yes")) and (.lines | index("address     00:25:D1:4A:C2:AA"))' >/dev/null \
+    ans 1 | jq -r '.result.contents[0].text' | jq -e --arg target "$_btref" '([.rows[] | select(.tool.name == "bluetooth_forget")] == []) and ([.rows[] | select(.text == "MANGO Q")][0] | .more == [{name: "bluetooth_forget", arguments: {name: $target}, said: "forget"}] and .page != null)' >/dev/null \
+        && ans 2 | jq -r '.result.contents[0].text' | jq -e '.lines[0] == "MANGO Q" and (.lines | index("connected   yes")) and (.lines | index("address     00:00:5E:00:53:AA"))' >/dev/null \
         && ok "provide bluetooth: forget is behind a paired device, no row of its own; Space shows a device, connected, paired, its address (#169)" || bad "bluetooth forget behind" "$(head -c 1200 "$H/mcp.out")"
     ans 1 | jq -r '.result.contents[0].text' | jq -e --arg a "$_btadapter" '[.rows[] | select(.switch)] | length == 1 and (.[0] | .text == "bluetooth" and .also == "turn off" and .tool == null
             and .switch == {on: true, turn_on: {name: "bluetooth_power", arguments: {state: "on", adapter: $a}}, turn_off: {name: "bluetooth_power", arguments: {state: "off", adapter: $a}}})' >/dev/null \
         && ok "provide bluetooth: the adapter's power is a switch, both its calls with the adapter" || bad "bluetooth switch" "$(head -c 1200 "$H/mcp.out")"
     rm -f "$blog"; st=0; out=$(sh "$SH" bar panel bluetooth disconnect "$_btref" 2>&1) || st=$?
-    [ "$st" -eq 0 ] && [ "$out" = 'disconnected' ] && grep -qx 'disconnect 00:25:D1:4A:C2:AA' "$blog" && [ -e "$H/bt-none" ] \
+    [ "$st" -eq 0 ] && [ "$out" = 'disconnected' ] && grep -qx 'disconnect 00:00:5E:00:53:AA' "$blog" && [ -e "$H/bt-none" ] \
         && ok "panel bluetooth disconnect NAME: the device's address told to bluetoothctl, and done because the device is connected no more, whatever sentence bluetoothctl says (v0.170.1)" || bad "bt disconnect" "st=$st $out; $(cat "$blog" 2>&1)"
     # a step is judged by the device's state: one that bluetoothctl calls done and that did not happen is not done
     rm -f "$H/bt-none"; touch "$H/bt-stuck"; st=0; out=$(sh "$SH" bar panel bluetooth disconnect "$_btref" 2>&1) || st=$?
@@ -10192,8 +10192,8 @@ STUB
     # two devices of one name are told apart by the end of their address, and a step is told its own device's
     touch "$H/bt-twin"; rm -f "$blog"; btfresh; out=$(sh "$SH" bar panel bluetooth --list)
     st=0; out2=$(sh "$SH" bar panel bluetooth disconnect "$_btref" 2>&1) || st=$?; rm -f "$H/bt-twin" "$H/bt-none"
-    printf '%s\n' "$out" | grep -q "MAJOR V (00:25:D1:4A:C2:AA)	bluetooth disconnect $_btref$" && printf '%s\n' "$out" | grep -q "MAJOR V (77:88:99:AA:BB:CC).*bluetooth pair bt:" \
-        && [ "$st" -eq 0 ] && [ "$out2" = 'disconnected' ] && grep -qx 'disconnect 00:25:D1:4A:C2:AA' "$blog" \
+    printf '%s\n' "$out" | grep -q "MANGO Q (00:00:5E:00:53:AA)	bluetooth disconnect $_btref$" && printf '%s\n' "$out" | grep -q "MANGO Q (77:88:99:AA:BB:CC).*bluetooth pair bt:" \
+        && [ "$st" -eq 0 ] && [ "$out2" = 'disconnected' ] && grep -qx 'disconnect 00:00:5E:00:53:AA' "$blog" \
         && ok "bluetooth: two devices of one name each say the end of their address, and a step is told its own device's" || bad "bt twins" "$out | $st $out2 | $(cat "$blog" 2>&1)"
     # a name outside ASCII, with a backslash in it, matches its own row; one with an escape in it reaches no terminal whole
     _ru=$(printf '\320\232\320\276\320\273\320\276\320\275\320\272\320\260')   # a speaker's name in Cyrillic, said in bytes: this file is ASCII
@@ -10440,7 +10440,7 @@ EOF
         && ok "bar WORDS with an older spark: a protected step without local consent fails, with no Bluetooth mutation" || bad "bar valid want" "st=$st $out"
     rm -f "$H/bt-poff"   # the adapter on again, for what follows
     [ "$(cat "$amlog")" = "$(printf '%s\n' '-c 0 sset Master mute' '-c 0 sset Capture nocap')" ] && ! grep -qx 'power off' "$blog" && ok "bar WORDS: completed audio steps remain visible; denied Bluetooth is never applied" || bad "want steps" "$(cat "$amlog" "$blog" 2>&1)"
-    grep -q '^do this on the desktop: quiet please$' "$H/spark.argv" && grep -q "bluetooth: power off adapter=$_btadapter, disconnect $_btref, forget $_btref, pair $_btbud, scan" "$H/spark.argv" && grep -q 'output: use id:card:1, mute, adjust 5, adjust -5, volume N' "$H/spark.argv" && grep -q 'layout: new TASK' "$H/spark.argv" && grep -q 'theme: .*dracula, .*text bigger' "$H/spark.argv" && grep -q "What the bar shows now: wired connected $SEP 192.0.2.10; wifi .* home $SEP 192.0.2.20; bluetooth $DOT MAJOR V; output Jabra $SEP 40%" "$H/spark.argv" \
+    grep -q '^do this on the desktop: quiet please$' "$H/spark.argv" && grep -q "bluetooth: power off adapter=$_btadapter, disconnect $_btref, forget $_btref, pair $_btbud, scan" "$H/spark.argv" && grep -q 'output: use id:card:1, mute, adjust 5, adjust -5, volume N' "$H/spark.argv" && grep -q 'layout: new TASK' "$H/spark.argv" && grep -q 'theme: .*dracula, .*text bigger' "$H/spark.argv" && grep -q "What the bar shows now: wired connected $SEP 192.0.2.10; wifi .* home $SEP 192.0.2.20; bluetooth $DOT MANGO Q; output Jabra $SEP 40%" "$H/spark.argv" \
         && ok "bar WORDS: spark gets the words, what the bar shows now (a question has its facts) and what each section offers, a new layout among them" || bad "want brief" "$(cat "$H/spark.argv")"
     printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$HOME/spark.argv"; printf "{\\"why\\": \\"a question\\", \\"answer\\": \\"192.0.2.10 on the wire, 192.0.2.20 on wifi.\\", \\"steps\\": []}\\n"\n' > "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"
     rm -f "$H/spark.argv"; st=0; out=$(SWAYSOCK=/tmp/x sh "$SH" panel Firefox please 2>&1) || st=$?
@@ -11214,7 +11214,7 @@ case "$t $*" in
     pw-dump*) echo '[]' ;;
     dbus-send*) echo 'boolean true' ;;
     'bluetoothctl show') printf 'Controller 00:11:22:33:44:55 (public)\n\tPowered: yes\n' ;;
-    'bluetoothctl devices'*) echo 'Device 00:25:D1:4A:C2:AA MAJOR V' ;;
+    'bluetoothctl devices'*) echo 'Device 00:00:5E:00:53:AA MANGO Q' ;;
     lsblk*) echo '{"blockdevices": [{"name":"sdb","path":"/dev/sdb","type":"disk","rm":true,"hotplug":true,"size":31004295168,"model":"Ultra","vendor":"SanDisk","label":null,"fstype":null,"mountpoint":null,
         "children":[{"name":"sdb1","path":"/dev/sdb1","type":"part","rm":true,"hotplug":true,"size":31003246592,"start":2048,"label":"STICK","fstype":"exfat","mountpoints":["/run/media/ada/STICK"]}]}]}' ;;
     df*) printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/x 30000000 27000000 3000000 90%% /\n' ;;
@@ -11243,7 +11243,7 @@ STUB
     done
     _nn=$(ls "$HOME/notes"/*.md 2>/dev/null | wc -l | tr -d ' '); _n=$(asks notes "stat --printf"); [ "$_n" = 2 ] || _ob="$_ob [notes] $_n of 2"   # one stat for the whole walk (#a5-notes-on-files)
     _sp=" $(printf '\302\267') "; _dt=$(printf '\342\227\217')   # the panel's middle dot and its dot for in use
-    [ -z "$_ob" ] && [ "$_nn" -gt 0 ] && [ "$_os" = "Studio Speakers${_sp}40%|Studio Speakers${_sp}40%|Studio Mic${_sp}40%|Studio Mic${_sp}40%|$_dt MAJOR V|$_dt MAJOR V|$_dt MAJOR V|1 drive|1 drive|1 drive|br${_sp}2 layouts|1 screen|1 screen|0 today, 1 after|" ] \
+    [ -z "$_ob" ] && [ "$_nn" -gt 0 ] && [ "$_os" = "Studio Speakers${_sp}40%|Studio Speakers${_sp}40%|Studio Mic${_sp}40%|Studio Mic${_sp}40%|$_dt MANGO Q|$_dt MANGO Q|$_dt MANGO Q|1 drive|1 drive|1 drive|br${_sp}2 layouts|1 screen|1 screen|0 today, 1 after|" ] \
         && ok "provide: one rows read asks each device, list and file once, its title, short form and full form sharing the answer, and the next read asks again: sound, bluetooth, drives, keyboard, screens, brightness, notes and reminders (#196)" \
         || bad "one probe per read" "asked otherwise:$_ob; states: $_os"
     cp "$H/config.once" "$HOME/.config/spark-shell/config"; rm -rf "$H/once" "$H/sys/class/backlight" "$HOME/calendar/once-196.ics" "$H/.local/state/spark-shell/panel/bt.list" "$HOME/once.log" "$H/once.json" "$H/config.once"; unset ONCE_PATH
@@ -19703,11 +19703,11 @@ STUB
 #!/bin/sh
 case "$*" in
     show) printf 'Controller 00:11:22:33:44:55 (public)\n\tPowered: yes\n' ;;
-    'devices Paired') printf 'Device 00:25:D1:4A:C2:AA Major V\nDevice 00:25:D1:4A:C2:BB Fake Speaker\n' ;;
-    'devices Connected') echo 'Device 00:25:D1:4A:C2:BB Fake Speaker' ;;
-    devices) printf 'Device 00:25:D1:4A:C2:AA Major V\nDevice 00:25:D1:4A:C2:BB Fake Speaker\nDevice 11:22:33:44:55:66 Buds Nearby\n' ;;
-    'info 00:25:D1:4A:C2:AA') printf 'Device 00:25:D1:4A:C2:AA (public)\n\tName: Major V\n\tIcon: audio-headphones\n' ;;
-    'info 00:25:D1:4A:C2:BB') printf 'Device 00:25:D1:4A:C2:BB (public)\n\tName: Fake Speaker\n\tIcon: audio-card\n' ;;
+    'devices Paired') printf 'Device 00:00:5E:00:53:AA Mango Q\nDevice 00:00:5E:00:53:BB Fake Speaker\n' ;;
+    'devices Connected') echo 'Device 00:00:5E:00:53:BB Fake Speaker' ;;
+    devices) printf 'Device 00:00:5E:00:53:AA Mango Q\nDevice 00:00:5E:00:53:BB Fake Speaker\nDevice 11:22:33:44:55:66 Buds Nearby\n' ;;
+    'info 00:00:5E:00:53:AA') printf 'Device 00:00:5E:00:53:AA (public)\n\tName: Mango Q\n\tIcon: audio-headphones\n' ;;
+    'info 00:00:5E:00:53:BB') printf 'Device 00:00:5E:00:53:BB (public)\n\tName: Fake Speaker\n\tIcon: audio-card\n' ;;
 esac
 STUB
     notify_state '[[2, "app", "SECRET NOTICE TEXT"]]' '[[1, "app", "SECRET NOTICE TEXT"]]'
@@ -19747,7 +19747,7 @@ STUB
         && grep -q -- '^- Keys: .*terminal.open.*window.close' "$mf" \
         && ok "facts: the session with the Wayland tools that are here, the dialog's keys and the key table's, the screens by port with their make and model, place, turn and mode (#159)" || bad "facts session" "$(cat "$mf")"
     grep -qF -- '- Sound outputs: "Fake Speaker" (Bluetooth speaker), "HD-Audio Generic Digital Stereo (HDMI 2) [Desk 24]" (HDMI). Inputs: none.' "$mf" \
-        && grep -qF -- '- Bluetooth, paired: "Fake Speaker" (speaker), "Major V" (headphones).' "$mf" \
+        && grep -qF -- '- Bluetooth, paired: "Fake Speaker" (speaker), "Mango Q" (headphones).' "$mf" \
         && grep -qF -- '- Network: wired eth0; Wi-Fi wlan0 through wpa_cli, saved networks: home, old.' "$mf" \
         && grep -qF -- '- Keyboard layouts: us (English (US)), br (Portuguese (Brazil)); caps key caps' "$mf" \
         && grep -qF -- '- Saved layouts: writing. Notes in ~/notes, by file: alpha.md, beta.md.' "$mf" \
@@ -19775,7 +19775,7 @@ STUB
         && grep -qxF -- '- Keyboard layout in use: br. Palette nord, wallpaper default. Idle screen after 10 minutes (saver starfield), lock after 15 minutes.' "$mn" \
         && grep -qxF -- '- Drives plugged in: "Acme Fakestick (sdb)".' "$mn" && grep -qxF -- '- The bar is shown at the top of the screen; do not disturb is off.' "$mn" \
         && ok "now: the windows by con id and app_id, the focused one said, the dialog left out; the workspaces; the sound in use; who is connected; the wire and the radio; the layout, the look and the minutes; the drive; the bar (#159)" || bad "now" "$(cat "$mn")"
-    hit=$(grep -iF -e 'SECRET' -e 'hidden words' -e 'hidden-dir' -e 'secret-movie' -e 'cafe' -e 'dentist' -e '192.0.2' -e 'SN0001' -e 'SN0002' -e '00:25:D1' -e 'Buds Nearby' "$mf" "$mn" || :)
+    hit=$(grep -iF -e 'SECRET' -e 'hidden words' -e 'hidden-dir' -e 'secret-movie' -e 'cafe' -e 'dentist' -e '192.0.2' -e 'SN0001' -e 'SN0002' -e '00:00:5E:00:53' -e 'Buds Nearby' "$mf" "$mn" || :)
     [ -z "$hit" ] && ok "the machine folder holds no window's title, no network around that is not saved, no note's or reminder's words, no notification, no address, no serial, no device's address, no device that is not paired (#159)" || bad "machine never-list" "$hit"
     [ "$(wc -m < "$mf" | tr -d ' ')" -le 3000 ] && [ "$(wc -m < "$mn" | tr -d ' ')" -le 1200 ] && ! LC_ALL=C grep -q "$(printf '[\001-\010\011\013-\037\177]')" "$mf" "$mn" && ! grep -q '^$' "$mf" "$mn" \
         && ok "the two files: within what spark reads (3000 and 1200 characters), no tab, no control character, no empty line (#159)" || bad "machine sizes" "$(wc -m "$mf" "$mn")"

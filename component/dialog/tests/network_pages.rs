@@ -203,7 +203,7 @@ fn find_new_devices_stands_apart() {
     open(&mut a, "bluetooth");
     let s = scene_of(&mut a);
     let y = |w: &str| word(&s, w).1;
-    let (major, buds, find) = (y("MAJOR V"), y("Buds"), y("find new devices"));
+    let (major, buds, find) = (y("MANGO Q"), y("Buds"), y("find new devices"));
     assert!(find - buds > buds - major, "a gap before find new devices: {major} {buds} {find}");
 }
 

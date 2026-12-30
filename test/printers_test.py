@@ -20,7 +20,7 @@ printers = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(printers)
 
 DESKJET = "HP DeskJet 2800 series"
-DNSSD = "dnssd://HP%20DeskJet%202800%20series%20%5BA6D4D3%5D._ipp._tcp.local/?uuid=1021d1e4"
+DNSSD = "dnssd://HP%20DeskJet%202800%20series%20%5BA1B2C3%5D._ipp._tcp.local/?uuid=00000001"
 BROTHER = "Brother HL-L2350DW series"
 IPP_REPLY = b"\x02\x00\x00\x00\x00\x00\x00\x01\x01\x04\x42\x00\x0cprinter-name\x00\x04Hall\x03\n200 application/ipp"
 
@@ -42,9 +42,9 @@ def world():
         "default": "Desk", "jobs": ["Office-42"], "admin": True, "next": 7,
         "devices": [
             {"uri": "socket", "class": "network", "info": "AppSocket/HP JetDirect", "make-and-model": "Unknown"},
-            {"uri": DNSSD, "class": "network", "info": DESKJET + " [A6D4D3]", "make-and-model": DESKJET},
+            {"uri": DNSSD, "class": "network", "info": DESKJET + " [A1B2C3]", "make-and-model": DESKJET},
             {"uri": "socket://198.51.100.207:9100", "class": "network", "info": DESKJET, "make-and-model": DESKJET},
-            {"uri": "ipps://HP%20DeskJet%202800%20series%20%5BA6D4D3%5D._ipps._tcp.local/", "class": "network", "info": DESKJET + " (driverless)", "make-and-model": DESKJET},
+            {"uri": "ipps://HP%20DeskJet%202800%20series%20%5BA1B2C3%5D._ipps._tcp.local/", "class": "network", "info": DESKJET + " (driverless)", "make-and-model": DESKJET},
             {"uri": "socket://198.51.100.30:9100", "class": "network", "info": BROTHER, "make-and-model": BROTHER},
             {"uri": "usb://Zebra/LP2844?serial=1", "class": "direct", "info": "Zebra LP2844", "make-and-model": "Zebra LP2844"},
             {"uri": "ipp://user:secret@203.0.113.66/ipp/print", "class": "network", "info": "Spy", "make-and-model": "Spy 1"},
@@ -232,9 +232,9 @@ class Printers(unittest.TestCase):
     def test_find_shows_one_row_a_printer_ipp_first(self):
         found = printers.discover()["printers"]
         by = {item["name"]: item for item in found}
-        self.assertEqual(sorted(by), sorted([DESKJET + " [A6D4D3]", BROTHER, "Zebra LP2844", "Front desk"]))
-        self.assertEqual(by[DESKJET + " [A6D4D3]"]["uri"], DNSSD)   # not its raw port, not its second IPP entry
-        self.assertTrue(by[DESKJET + " [A6D4D3]"]["driverless"])
+        self.assertEqual(sorted(by), sorted([DESKJET + " [A1B2C3]", BROTHER, "Zebra LP2844", "Front desk"]))
+        self.assertEqual(by[DESKJET + " [A1B2C3]"]["uri"], DNSSD)   # not its raw port, not its second IPP entry
+        self.assertTrue(by[DESKJET + " [A1B2C3]"]["driverless"])
         self.assertEqual((by[BROTHER]["driverless"], by[BROTHER]["kind"]), (False, "network"))
         self.assertEqual(by["Zebra LP2844"]["kind"], "usb")
         self.assertEqual(by["Front desk"]["added"], "Desk")   # the same address as a queue
@@ -245,12 +245,12 @@ class Printers(unittest.TestCase):
 
     def test_add_driverless_unshared_and_described(self):
         got = printers.add(DNSSD)
-        name = "HP_DeskJet_2800_series_A6D4D3"
-        self.assertEqual(got, {"receipt": "added HP DeskJet 2800 series [A6D4D3]", "name": name})   # the name the list showed
+        name = "HP_DeskJet_2800_series_A1B2C3"
+        self.assertEqual(got, {"receipt": "added HP DeskJet 2800 series [A1B2C3]", "name": name})   # the name the list showed
         call = next(c for c in self.s["calls"] if c[0] == "lpadmin")
         self.assertEqual(call[1:5], ["-p", name, "-E", "-v"])   # -E after -p enables; before it, it would mean encryption
         opts = dict(zip(call[4::2], call[5::2]))
-        self.assertEqual((opts["-m"], opts["-o"], opts["-D"]), ("everywhere", "printer-is-shared=false", DESKJET + " [A6D4D3]"))
+        self.assertEqual((opts["-m"], opts["-o"], opts["-D"]), ("everywhere", "printer-is-shared=false", DESKJET + " [A1B2C3]"))
         self.assertFalse(self.s["queues"][name]["shared"])
         with self.assertRaisesRegex(printers.Refused, "added already, as " + name):
             printers.add(DNSSD)
@@ -279,7 +279,7 @@ class Printers(unittest.TestCase):
 
     def test_a_printer_s_address_is_its_host_or_the_name_it_was_found_by_and_none_for_usb(self):
         for uri, said in (("ipp://192.0.2.20/ipp/print", "192.0.2.20"), ("socket://198.51.100.207:9100", "198.51.100.207:9100"),
-                          (DNSSD, DESKJET + " [A6D4D3]._ipp._tcp.local"), ("usb://Zebra/LP2844?serial=1", ""), ("ipps://[2001:db8::1]:631/ipp", "[2001:db8::1]:631")):
+                          (DNSSD, DESKJET + " [A1B2C3]._ipp._tcp.local"), ("usb://Zebra/LP2844?serial=1", ""), ("ipps://[2001:db8::1]:631/ipp", "[2001:db8::1]:631")):
             self.assertEqual(printers.shown_address(uri), said, uri)
 
     def test_a_failed_add_leaves_no_queue_and_a_second_try_works(self):
@@ -362,13 +362,13 @@ class Printers(unittest.TestCase):
         # the security reviewer, 2026-12-25: a USB printer was hidden when another of its model was on the network
         model = "Brother HL-L2350DW series"
         self.s["devices"] = [
-            {"uri": "usb://Brother/HL-L2350DW%20series?serial=E78123A1N", "class": "direct", "info": model, "make-and-model": model},
-            {"uri": "dnssd://Brother%20HL-L2350DW%20series._ipp._tcp.local/?uuid=e3248000-80ce-11db-8000-30055c773bcf",
+            {"uri": "usb://Brother/HL-L2350DW%20series?serial=E00000A0N", "class": "direct", "info": model, "make-and-model": model},
+            {"uri": "dnssd://Brother%20HL-L2350DW%20series._ipp._tcp.local/?uuid=e3248000-80ce-11db-8000-00005e005301",
              "class": "network", "info": model, "make-and-model": model}]
         listed = printers.discover()["printers"]
         self.assertEqual(sorted(p["kind"] for p in listed), ["network", "usb"])
         # the same printer on USB and the network, its serial in both, is one row
-        self.s["devices"][1]["uri"] += "&serial=E78123A1N"
+        self.s["devices"][1]["uri"] += "&serial=E00000A0N"
         self.assertEqual(len(printers.discover()["printers"]), 1)
         # one network printer found by IPP and by its raw port is still one row
         self.s["devices"] = [self.s["devices"][1], {"uri": "socket://192.0.2.60:9100", "class": "network", "info": model, "make-and-model": model}]
@@ -757,13 +757,13 @@ class Provider(unittest.TestCase):
             self.assertIsNone(p.rows("spark-shell://printers/rows/printer/Nobody"))
             found = p.rows("spark-shell://printers/rows/add")
             self.assertEqual(found["state"], "4 printers found")
-            row = next(r for r in found["rows"] if r["text"] == DESKJET + " [A6D4D3]")
+            row = next(r for r in found["rows"] if r["text"] == DESKJET + " [A1B2C3]")
             self.assertEqual((row["tool"], row["columns"]), ({"name": "printers_add", "arguments": {"address": DNSSD}}, ["network, driverless"]))
             self.assertEqual(next(r for r in found["rows"] if r["text"] == "Front desk")["columns"], ["added as Desk"])
             self.assertEqual(found["rows"][-2]["tool"], {"name": "printers_add", "arguments": {}, "ask": ["address"]})
             got = p.call("printers_add", address=DNSSD)
             self.ok(got)
-            self.assertIn("HP_DeskJet_2800_series_A6D4D3", self.cups()["queues"])
+            self.assertIn("HP_DeskJet_2800_series_A1B2C3", self.cups()["queues"])
             got = p.call("printers_add", address="printer.local", name="Hall Printer")
             self.ok(got)
             self.assertEqual(self.cups()["queues"]["hall-printer"]["uri"], "ipp://printer.local/ipp/print")
@@ -1191,7 +1191,7 @@ sys.stdout.buffer.write(reply)
             self.page(p)
             got = p.call("printers_add", address=DNSSD)
             self.ok(got)
-            self.assertEqual(got["structuredContent"]["open"], "spark-shell://printers/rows/printer/HP_DeskJet_2800_series_A6D4D3")
+            self.assertEqual(got["structuredContent"]["open"], "spark-shell://printers/rows/printer/HP_DeskJet_2800_series_A1B2C3")
         self.assertFalse((self.home / "config/spark-shell/scanners.json").exists(), "a printer from the list is not tried as a scanner")
 
     def test_printing_opens_on_add_a_device_while_nothing_is_added(self):

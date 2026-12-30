@@ -80,7 +80,7 @@ fn a_question_names_what_its_row_says() {
     let id = format!("bt:{}", "ab".repeat(32));
     let r = rows(json!([
         {"id": "a", "text": "br", "columns": ["Portuguese (Brazil)"], "more": [{"name": "keyboard_remove", "arguments": {"layout": "br"}}]},
-        {"id": "b", "text": "MAJOR V", "tool": {"name": "bluetooth_connect", "arguments": {"name": id}}, "more": [{"name": "bluetooth_forget", "arguments": {"name": id}}]}
+        {"id": "b", "text": "MANGO Q", "tool": {"name": "bluetooth_connect", "arguments": {"name": id}}, "more": [{"name": "bluetooth_forget", "arguments": {"name": id}}]}
     ]));
     let r: Vec<&Row> = r.iter().collect();
     let q = of(&call("keyboard_remove", json!({"layout": "br"})), &r).unwrap();
@@ -90,7 +90,7 @@ fn a_question_names_what_its_row_says() {
     );
     assert_eq!(
         of(&call("bluetooth_forget", json!({"name": id})), &r).unwrap().heading,
-        "Forget the device MAJOR V?"
+        "Forget the device MANGO Q?"
     );
     // an id no row names is said by no plain question: the step's own line stands
     assert!(of(&call("bluetooth_forget", json!({"name": format!("bt:{}", "cd".repeat(32))})), &r).is_none());
@@ -198,18 +198,18 @@ fn a_printers_add_names_the_printer_as_a_person_reads_it() {
 /// what was typed).
 #[test]
 fn a_found_printer_s_question_shows_its_address_under_the_name() {
-    let uri = "dnssd://HP%20DeskJet%202800%20series%20%5BA6D4D3%5D._ipp._tcp.local/?uuid=1";
-    let found = rows(json!([{"id": "printers:found:x", "text": "HP DeskJet 2800 series [A6D4D3]",
+    let uri = "dnssd://HP%20DeskJet%202800%20series%20%5BA1B2C3%5D._ipp._tcp.local/?uuid=1";
+    let found = rows(json!([{"id": "printers:found:x", "text": "HP DeskJet 2800 series [A1B2C3]",
         "tool": {"name": "printers_add", "arguments": {"address": uri}}}]));
     let listed: Vec<&Row> = found.iter().collect();
     let q = of(&call("printers_add", json!({"address": uri})), &listed).unwrap();
     assert_eq!(
         q.note.as_deref(),
-        Some("address: HP DeskJet 2800 series [A6D4D3]._ipp._tcp.local"),
+        Some("address: HP DeskJet 2800 series [A1B2C3]._ipp._tcp.local"),
         "unresolved: its own"
     );
     // resolved by its provider: the numeric address, never the service's ._ipp._tcp.local name (the designer)
-    let resolved = rows(json!([{"id": "printers:found:x", "text": "HP DeskJet 2800 series [A6D4D3]", "at": "192.0.2.30",
+    let resolved = rows(json!([{"id": "printers:found:x", "text": "HP DeskJet 2800 series [A1B2C3]", "at": "192.0.2.30",
         "tool": {"name": "printers_add", "arguments": {"address": uri}}}]));
     let listed_at: Vec<&Row> = resolved.iter().collect();
     let q = of(&call("printers_add", json!({"address": uri})), &listed_at).unwrap();

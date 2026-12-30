@@ -622,12 +622,12 @@ class Network(unittest.TestCase):
     def test_the_update_writes_each_lan_and_bt_step_of_v0238_in_todays_names(self):
         token, device, adapter = "c" * 64, "bt:" + "d" * 64, ADAPTER
         old = ("lan\trestore %s\tlan restored\n" % token
-               + "bt\tconnect %s\tbt MAJOR V\n" % device + "bt\tdisconnect %s\tbt MAJOR V off\n" % device
-               + "bt\tremove %s\tbt MAJOR V removed\n" % device + "bt\tpower on adapter=%s\tbt on\n" % adapter)
+               + "bt\tconnect %s\tbt MANGO Q\n" % device + "bt\tdisconnect %s\tbt MANGO Q off\n" % device
+               + "bt\tremove %s\tbt MANGO Q removed\n" % device + "bt\tpower on adapter=%s\tbt on\n" % adapter)
         self.assertEqual(self.update_twice(old),
                          "wired\trestore %s\tlan restored\n" % token
-                         + "bluetooth\tconnect %s\tbluetooth MAJOR V\n" % device + "bluetooth\tdisconnect %s\tbluetooth MAJOR V off\n" % device
-                         + "bluetooth\tforget %s\tbluetooth MAJOR V removed\n" % device + "bluetooth\tpower on adapter=%s\tbluetooth on\n" % adapter)
+                         + "bluetooth\tconnect %s\tbluetooth MANGO Q\n" % device + "bluetooth\tdisconnect %s\tbluetooth MANGO Q off\n" % device
+                         + "bluetooth\tforget %s\tbluetooth MANGO Q removed\n" % device + "bluetooth\tpower on adapter=%s\tbluetooth on\n" % adapter)
 
     def test_the_update_writes_each_lan_and_bt_tool_of_v0237_in_todays_names(self):
         net, device = "net:eth0:" + "a" * 64, "bt:" + "d" * 64

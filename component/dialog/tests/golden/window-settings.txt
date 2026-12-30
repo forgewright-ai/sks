@@ -5,7 +5,7 @@
     theme          tokyonight-night · size 12            ▸  
                                                             
   connect                                                   
-    bluetooth      MAJOR V                               ▸  
+    bluetooth      MANGO Q                               ▸  
                                                             
   you                                                       
     time & language time zone, time format, language     ▸  

@@ -87,11 +87,11 @@ fn base() -> App {
     );
     let bt = provider(
         "bluetooth",
-        "MAJOR V",
+        "MANGO Q",
         json!({"title": "bluetooth", "rows": [
-        row("bluetooth:disconnect MAJOR V", "dot", "MAJOR V", Some(("bluetooth_disconnect", json!({"name": "MAJOR V"}))), None),
+        row("bluetooth:disconnect MANGO Q", "dot", "MANGO Q", Some(("bluetooth_disconnect", json!({"name": "MANGO Q"}))), None),
         row("bluetooth:connect Buds", "ring", "Buds", Some(("bluetooth_connect", json!({"name": "Buds"}))), None)
-    ], "short": ["bluetooth:disconnect MAJOR V", "bluetooth:connect Buds"]}),
+    ], "short": ["bluetooth:disconnect MANGO Q", "bluetooth:connect Buds"]}),
         json!([]),
     );
     let about_rows: serde_json::Value = serde_json::from_str(include_str!("golden/about-rows.json")).unwrap();
