@@ -1213,7 +1213,7 @@ theme_picture() {   # theme_picture PATH [face=F] [family=G] [animation=N]
     theme_apply "$name"
 }
 theme_from_words() {   # theme_from_words WORDS
-    spark=$(spark_bin); [ -n "$spark" ] || refuse_in theme "spark is not installed -- spark reads the words (github.com/forgewright-ai/spark)"
+    spark=$(spark_bin); [ -n "$spark" ] || refuse_in theme "spark is not installed -- spark reads the words (github.com/forgewright-ai/sk)"
     command -v python3 >/dev/null 2>&1 || refuse_in theme "python3 is not installed, and it makes the palette"
     [ "$OS" = Darwin ] || pm_detect; theme_load; SND=''
     printf 'theme> %s\n' "$1"

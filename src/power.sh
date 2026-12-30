@@ -7,7 +7,7 @@ browser_open() {   # browser_open URL -- the page in the app the system assigns 
     python3 -I "$REPO/lib/launch.py" "$OS" --url "$1" >/dev/null 2>&1 || { echo "$(tl 'nothing on this machine opens links')"; return 1; }
     : > "$TMP/opened"
 }
-about_site() { browser_open https://github.com/forgewright-ai/spark-shell && echo "$(tl 'opened in the browser')"; }
+about_site() { browser_open https://github.com/forgewright-ai/sks && echo "$(tl 'opened in the browser')"; }
 power_tool() {   # -> systemd | sudo | nothing
     if [ "$(init_shape)" = systemd ] && command -v systemctl >/dev/null 2>&1; then echo systemd
     elif [ -s "$STATE_DIR/power.sudoers" ] && command -v sudo >/dev/null 2>&1; then echo sudo; fi

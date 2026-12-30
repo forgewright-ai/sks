@@ -51,7 +51,7 @@ want_plan() {   # want_plan WORDS -> $TMP/plan; exit 1 when the words could not 
     if [ "$(accounts_ai)" = off ]; then want_put no "the AI is off on this account (settings, accounts)"; return 1; fi
     WANT_Q=''; ! want_is_question "$1" || WANT_Q=1   # a question's steps are proposals
     command -v jq >/dev/null 2>&1 || { want_put no "jq is not installed (spark-shell on)"; return 1; }
-    spark=$(spark_bin); [ -n "$spark" ] || { want_put no "spark is not installed -- spark reads what you want (github.com/forgewright-ai/spark)"; return 1; }
+    spark=$(spark_bin); [ -n "$spark" ] || { want_put no "spark is not installed -- spark reads what you want (github.com/forgewright-ai/sk)"; return 1; }
     SND=${SND:-$(snd_tool)}
     if [ -z "$WANT_Q" ] && ! want_says_close "$1" && _app=$(want_names_app "$1"); then   # an app named opens, or is a layout for the task
         if [ "$(printf '%s\n' "$1" | wc -w | tr -d ' ')" -le 2 ] && [ "$(layout_words_full "$1")" = false ] && [ -z "$(layout_words_ws "$1")" ]; then   # a word or two and no layout word: the app itself, at once
@@ -505,7 +505,7 @@ want_attach() {   # want_attach FILE WORDS -> spark's answer about the file; exi
     [ "$_n" -gt 0 ] || { echo "$(tl '%s is empty' "${1##*/}")"; return 1; }
     [ "$(LC_ALL=C tr -d '\000' < "$1" | wc -c | tr -d ' ')" = "$_n" ] || { echo "$(tl '%s is not text: spark reads text' "${1##*/}")"; return 1; }
     ! command -v iconv >/dev/null 2>&1 || iconv -f UTF-8 -t UTF-8 < "$1" > /dev/null 2>&1 || { echo "$(tl '%s is not UTF-8 text' "${1##*/}")"; return 1; }
-    spark=$(spark_bin); [ -n "$spark" ] || { echo "spark is not installed -- spark reads what you want (github.com/forgewright-ai/spark)"; return 1; }
+    spark=$(spark_bin); [ -n "$spark" ] || { echo "spark is not installed -- spark reads what you want (github.com/forgewright-ai/sk)"; return 1; }
     st=0
     if [ "$_n" -le "$WANT_ATTACH_MAX" ]; then "$spark" edit --source --name "${1##*/}" -- '?' "$2" < "$1" > "$TMP/attach.out" 2>"$TMP/attach.err" || st=$?
     else "$spark" read --name "${1##*/}" "$2" < "$1" > "$TMP/attach.out" 2>"$TMP/attach.err" || st=$?; fi   # a longer text: spark read takes it by parts
@@ -543,7 +543,7 @@ cmd_want() {   # cmd_want [--attach FILE] [--json] WORDS -- the one entry to the
     return "$st"
 }
 bar_want() {   # bar_want WORDS -- from the shell: spark-shell panel "mute everything"
-    [ -n "$(spark_bin)" ] || refuse_in panel "spark is not installed -- spark reads what you want (github.com/forgewright-ai/spark)"
+    [ -n "$(spark_bin)" ] || refuse_in panel "spark is not installed -- spark reads what you want (github.com/forgewright-ai/sk)"
     printf 'panel> %s\n' "$1"
     panel_group_begin
     st=0; want_play "$1" > "$TMP/want.out" 2>&1 || st=$?

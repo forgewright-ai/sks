@@ -713,7 +713,7 @@ a home of its own with sudo refused. `sh test/lane.sh` names the jobs
 CI runs for a change. The suite,
 `sh test/shell_test.sh`, runs in a throwaway HOME and never touches
 yours. Report a problem at
-https://github.com/forgewright-ai/spark-shell/issues.
+https://github.com/forgewright-ai/sks/issues.
 
 ### Voice
 
