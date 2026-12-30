@@ -1320,6 +1320,8 @@ pub struct App {
     pub attachment: Option<String>,
     /// A row's pick is choosing a file for a tool of its own provider (the wallpaper's picture).
     pub picking: Option<Picking>,
+    /// How many questions and picks have opened: an answer names the one it is to.
+    asked: u64,
     /// The rows of a page left for a pick of a file, shown again on the way back while they are read again: the
     /// page stood blank the second its provider took (v0.172).
     pub left_rows: Option<(usize, String, Rows)>,
@@ -1678,6 +1680,7 @@ impl App {
             attaching: None,
             attachment: None,
             picking: None,
+            asked: 0,
             today: None,
             clock: String::new(),
             month_offset: 0,
@@ -6503,6 +6506,7 @@ impl App {
         let Some(root) = self.providers[f].rows.rows.iter().find_map(|r| r.children.clone()) else {
             return self.refuse(&spark_theme::lang::tr("no folder to pick from"));
         };
+        self.asked += 1;
         self.picking = Some(Picking {
             back: self.view.clone(),
             depth: self.came_from.len(),
@@ -7015,20 +7019,13 @@ impl App {
         }
         // the question's page (the dialog design notes, v0.127): Enter on the verb's row is the yes; on keep working, or
         // anywhere else, it keeps
-        if let Mode::Confirm(step) = &self.mode {
+        if matches!(self.mode, Mode::Confirm(_)) {
             let other = self.in_list && matches!(self.picks().get(self.sel), Some(Item::QuestionOther));
             let verb = self.in_list && matches!(self.picks().get(self.sel), Some(Item::Question(true)));
             if !verb && !other {
                 return Act::Escape.into();
             }
-            let mut step = step.clone();
-            // the other answer runs its own step: the same tool, the argument it changes
-            if other {
-                if let Some((_, c)) = crate::question::other(&step.call) {
-                    step.call = c;
-                }
-            }
-            return Act::Answer(Box::new(step)).into();
+            return Act::Answer { to: self.asked, other }.into();
         }
         // a composition is looked at large, as F3 does: a picture is never applied
         if self.mode == Mode::Normal && self.list_focus() && matches!(&self.view, View::Folder(_, uri) if crate::appearance::compositions(uri)) {
@@ -7208,13 +7205,9 @@ impl App {
                     return Act::Wait;
                 }
                 let Some(pk) = &self.picking else { return Act::Nothing };
-                let Some(mut step) = pk.step.clone() else { return Act::Nothing };
-                let Some(here) = self.folder.as_ref().and_then(|(_, _, r)| r.here.clone()) else {
-                    return Act::Nothing;
-                };
-                step.call.arguments.insert(pk.field.clone(), Value::String(here.clone()));
-                step.call.pick = None;
-                Act::Land(Box::new(step), here, pk.depth)
+                let here = self.folder.as_ref().and_then(|(_, _, r)| r.here.clone());
+                here.filter(|_| pk.step.is_some())
+                    .map_or(Act::Nothing, |here| Act::Land { to: self.asked, here })
             }
             Item::HelpGo(i, ..) => Act::HelpOpen(i),
             Item::HelpPart(k) => Act::Go(View::HelpPart(k)),
@@ -7310,7 +7303,7 @@ impl App {
                 if self.providers[p].label == "files" && crate::files::is_summary(&row) && self.files_acts() {
                     return Act::FilesActions(Box::new(row));
                 }
-                if let Some(pk) = self.picking.clone() {
+                if self.picking.is_some() {
                     // the file picked goes to the tool the pick names, at its own provider; the shell checks the path
                     let Some(path) = row.tool.as_ref().and_then(|t| t.arguments.get("path")).and_then(Value::as_str) else {
                         return Act::Nothing;
@@ -7318,19 +7311,11 @@ impl App {
                     if self.running.is_some() {
                         return Act::Wait;
                     }
-                    let mut arguments = pk.arguments.clone();
-                    arguments.insert("path".into(), Value::String(path.to_string()));
-                    let call = Call {
-                        name: pk.tool.clone(),
-                        arguments,
-                        ask: vec![],
-                        said: None,
-                        pick: None,
-                        value: None,
-                        children: None,
-                        key: None,
+                    return Act::Picked {
+                        to: self.asked,
+                        path: path.to_string(),
+                        text: row.text,
                     };
-                    return Act::Picked(Box::new(pk), call, row.text);
                 }
                 let call = if self.attaching.is_some() {
                     row.more.iter().find(|m| m.name.ends_with("_attach")).cloned()
@@ -7379,7 +7364,7 @@ impl App {
             Act::Refuse(why) => self.refuse(&why),
             Act::Wait => self.pick_waits(),
             Act::Escape => self.escape(),
-            Act::Answer(step) => self.answer_yes(*step),
+            Act::Answer { to, other } => self.answer_yes(to, other),
             Act::Submit => self.submit(),
             Act::Chip(c) => self.chip(c),
             Act::Plan => self.plan_apply(),
@@ -7432,32 +7417,8 @@ impl App {
             }
             Act::Steps(p, row) => self.steps_of(p, *row),
             Act::StartPick(p, pk) => self.start_pick(p, &pk),
-            Act::Land(step, here, depth) => {
-                self.picking = None;
-                self.came_from.truncate(depth);
-                // landed in the folder the pick began in: the copy pushed so Esc could cancel goes (the review's B)
-                if self.came_from.last() == Some(&self.view) {
-                    self.came_from.pop();
-                }
-                self.sel = 0;
-                // a files copy or move: the names already here are asked about first, and several files go as one
-                if self.files_picked((*step).clone(), &here) {
-                    return;
-                }
-                self.run(*step);
-            }
-            Act::Picked(pk, call, text) => {
-                self.picking = None;
-                self.came_from.truncate(pk.depth);
-                self.view = pk.back;
-                self.prompt_arrive();
-                self.folder = None;
-                self.sel = 0;
-                if let View::Folder(fp, uri) = self.view.clone() {
-                    self.folder_again(fp, &uri); // a pick begun on a list's page comes back to that page's rows
-                }
-                self.pick_step(pk.prov, call, &text);
-            }
+            Act::Land { to, here } => self.land(to, here),
+            Act::Picked { to, path, text } => self.picked(to, path, &text),
             Act::Go(v) => self.go(v),
             Act::OpenChildren(p, uri) => self.open_children(p, &uri),
             Act::OpenSub(s) => self.open_sub(s),
@@ -7507,9 +7468,69 @@ impl App {
         }
     }
 
-    /// The yes to a question: its step runs.
-    fn answer_yes(&mut self, step: Step) {
+    /// The pick answered, where it is still the one the answer is to.
+    fn pick_answered(&mut self, to: u64) -> Option<Picking> {
+        self.picking.take_if(|_| to == self.asked)
+    }
+
+    /// The folder picked: the step that waited for it runs with it.
+    fn land(&mut self, to: u64, here: String) {
+        let Some(pk) = self.pick_answered(to) else { return };
+        let Some(mut step) = pk.step else { return };
+        step.call.arguments.insert(pk.field, Value::String(here.clone()));
+        step.call.pick = None;
+        self.came_from.truncate(pk.depth);
+        // landed in the folder the pick began in: the copy pushed so Esc could cancel goes (the review's B)
+        if self.came_from.last() == Some(&self.view) {
+            self.came_from.pop();
+        }
+        self.sel = 0;
+        // a files copy or move: the names already here are asked about first, and several files go as one
+        if self.files_picked(step.clone(), &here) {
+            return;
+        }
+        self.run(step);
+    }
+
+    /// The file picked: it goes to the tool the pick names.
+    fn picked(&mut self, to: u64, path: String, text: &str) {
+        let Some(pk) = self.pick_answered(to) else { return };
+        let mut arguments = pk.arguments;
+        arguments.insert("path".into(), Value::String(path));
+        let call = Call {
+            name: pk.tool,
+            arguments,
+            ask: vec![],
+            said: None,
+            pick: None,
+            value: None,
+            children: None,
+            key: None,
+        };
+        self.came_from.truncate(pk.depth);
+        self.view = pk.back;
+        self.prompt_arrive();
+        self.folder = None;
+        self.sel = 0;
+        if let View::Folder(fp, uri) = self.view.clone() {
+            self.folder_again(fp, &uri); // a pick begun on a list's page comes back to that page's rows
+        }
+        self.pick_step(pk.prov, call, text);
+    }
+
+    /// The yes to a question, or its other answer: the step the question holds runs, where it is still the one asked.
+    fn answer_yes(&mut self, to: u64, other: bool) {
+        let mut step = match &self.mode {
+            Mode::Confirm(step) if to == self.asked => step.clone(),
+            _ => return,
+        };
         self.mode = Mode::Normal;
+        // the other answer runs its own step: the same tool, the argument it changes
+        if other {
+            if let Some((_, c)) = crate::question::other(&step.call) {
+                step.call = c;
+            }
+        }
         if self.is_logout(&step) {
             self.mode = Mode::Confirm(step.clone());
             self.approved(step);
@@ -9219,6 +9240,7 @@ impl App {
             } else {
                 self.came_from.push(self.view.clone());
             }
+            self.asked += 1;
             self.picking = Some(Picking {
                 back: self.view.clone(),
                 depth: self.came_from.len(),
@@ -9254,6 +9276,7 @@ impl App {
             self.stash_draft();
             self.question_back = Some((self.sel, self.in_list));
             self.mode = Mode::Confirm(step);
+            self.asked += 1;
             // the question's page, keep working lit first (the dialog design notes, v0.127.2): Enter again keeps, and the
             // verb takes Up or a click, so a bounce on Enter never shuts the machine down. The list has the keys from the
             // start: at rest, Up went to the prompt's recall and never reached the verb (A6's force quit proof)
@@ -12785,6 +12808,131 @@ mod said_row_tests {
         assert!(saved_layout(&row("layout:open writing", "writing", "another word"), &shout));
         assert!(!saved_layout(&row("layout:add stat", "stat", "ALSO OPEN"), &shout));
         assert!(saved_layout(&row("layout:writing", "writing", "layouts"), &|w| w.to_string()));
+    }
+}
+
+#[cfg(test)]
+mod prompt_tests {
+    use super::*;
+    use std::io::BufRead;
+
+    const MARKER: &str = "synthetic-marker";
+
+    /// An app whose network asks for a password, then for a folder (`folder`) or for a yes, with the calls it gets.
+    fn asked(folder: bool) -> (App, std::sync::mpsc::Receiver<Value>) {
+        let mut a = App::new(Config::default(), &[]);
+        let properties = json!({"name": {"type": "string"}, "password": {"type": "string", "format": "password"}, "to": {"type": "string"}});
+        let tools = json!({"tools": [{"name": "wifi_connect", "inputSchema": {"type": "object", "properties": properties}, "annotations": {"destructiveHint": !folder}}]});
+        let mut wifi = Provider::new("wifi");
+        (wifi.ready, wifi.tools) = (true, model::tools(&tools));
+        let mut files = Provider::new("files");
+        let rows = json!({"title": "files", "rows": [{"id": "files:home", "text": "home", "children": "spark-shell://files/rows/home"}]});
+        (files.ready, files.rows) = (true, model::rows(&rows.to_string()).unwrap());
+        a.providers = vec![wifi, files];
+        let (tx, _) = std::sync::mpsc::sync_channel(8);
+        let (heard, calls) = std::sync::mpsc::channel();
+        for (i, label) in ["wifi", "files"].into_iter().enumerate() {
+            let (from, to) = std::io::pipe().unwrap();
+            let (silent, _) = std::io::pipe().unwrap();
+            let heard = heard.clone();
+            std::thread::spawn(move || {
+                for line in std::io::BufReader::new(from).lines().map_while(Result::ok) {
+                    let v: Value = serde_json::from_str(&line).unwrap();
+                    if v["method"] == "tools/call" {
+                        let _ = heard.send(v["params"]["arguments"].clone());
+                    }
+                }
+            });
+            a.servers.push(Server::on_pipes(i, label, silent, to, tx.clone()));
+        }
+        ask(&mut a, folder);
+        (a, calls)
+    }
+
+    /// The step asked for again, and its password typed.
+    fn ask(a: &mut App, folder: bool) {
+        a.run(Step {
+            contract: None,
+            prov: 0,
+            call: Call {
+                name: "wifi_connect".into(),
+                arguments: json!({"name": "home"}).as_object().unwrap().clone(),
+                ask: vec!["password".into()],
+                said: None,
+                pick: folder.then(|| "to".to_string()),
+                value: None,
+                children: None,
+                key: None,
+            },
+            who: Who::Person,
+            line: "wifi connect home".into(),
+            typed: false,
+        });
+        assert!(matches!(a.mode, Mode::Ask { masked: true, .. }), "{:?}", a.mode);
+        MARKER.chars().for_each(|c| a.typed(c));
+        assert!(!format!("{:?}", a.resolve_enter()).contains(MARKER), "nor is it in the submit");
+        a.enter();
+        if folder {
+            let rows = json!({"title": "home", "here": "/data/home", "rows": []});
+            a.folder = Some((1, "spark-shell://files/rows/home".into(), model::rows(&rows.to_string()).unwrap()));
+            a.sel = a.picks().iter().position(|it| *it == Item::Here).expect("the row that lands it");
+        } else {
+            a.sel = a.picks().iter().position(|it| *it == Item::Question(true)).expect("the yes");
+        }
+        a.in_list = true;
+    }
+
+    /// All a person, a log or a test reads of the app.
+    fn told(a: &App) -> String {
+        let log = a.read_log.clone().unwrap_or_default();
+        let drawn: Vec<_> = a.picks().iter().map(|it| a.said_name(it)).collect();
+        format!(
+            "{} {:?} {:?} {:?} {:?} {log:?} {drawn:?} {}",
+            a.input,
+            a.reply,
+            a.exchange,
+            a.prompt_history,
+            a.jobs,
+            a.test_state().text()
+        )
+    }
+
+    #[test]
+    fn a_password_typed_is_in_no_operation_and_is_sent_once() {
+        for folder in [false, true] {
+            let (mut a, calls) = asked(folder);
+            a.read_log = Some(vec![]);
+            let operation = a.resolve_enter();
+            let said = format!("{operation:?}");
+            assert!(said.contains(if folder { "Land" } else { "Answer" }), "{said}");
+            assert!(!said.contains(MARKER), "{said}");
+            assert!(!told(&a).contains(MARKER), "{}", told(&a));
+            a.perform(operation);
+            assert!(!told(&a).contains(MARKER), "{}", told(&a));
+            let sent = calls.recv_timeout(Duration::from_secs(2)).expect("the call");
+            assert_eq!((&sent["password"], &sent["name"]), (&json!(MARKER), &json!("home")));
+            assert_eq!(sent.get("to"), folder.then(|| json!("/data/home")).as_ref());
+            a.enter();
+            assert!(calls.recv_timeout(Duration::from_millis(60)).is_err(), "once");
+        }
+    }
+
+    #[test]
+    fn an_answer_is_to_the_question_it_was_given_for() {
+        for folder in [false, true] {
+            let (mut a, calls) = asked(folder);
+            let (late, left) = (a.resolve_enter(), a.resolve_enter());
+            a.escape();
+            a.perform(left);
+            assert!(calls.recv_timeout(Duration::from_millis(60)).is_err(), "let go: nothing runs");
+            ask(&mut a, folder);
+            let (mode, picking) = (a.mode.clone(), a.picking.clone());
+            a.perform(late);
+            assert!(calls.recv_timeout(Duration::from_millis(60)).is_err(), "the same words, another question");
+            assert!(a.mode == mode && a.picking == picking, "it still waits for its own answer");
+            a.enter();
+            assert!(calls.recv_timeout(Duration::from_secs(2)).is_ok());
+        }
     }
 }
 

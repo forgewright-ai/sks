@@ -1,10 +1,12 @@
 //! What an input does, decided whole before any of it runs: the rows and the calls themselves, never a place in a list
-//! to look up again.
-use crate::app::{Held, Item, Picking, Step, View};
+//! to look up again. What was typed for a prompt stays in it: an operation names the prompt it is to, by its number
+//! (`to`), and holds no copy.
+use crate::app::{Held, Item, Step, View};
 use crate::model::{Call, Pick, Row};
 use crate::preview::Preview;
 
 /// What the prompt and the light give up first, in this order, then the act.
+#[cfg_attr(test, derive(Debug))]
 #[derive(Default)]
 pub(crate) struct Operation {
     /// The row the words named is forgotten: a later answer put another in its place.
@@ -22,6 +24,7 @@ impl From<Act> for Operation {
     }
 }
 
+#[cfg_attr(test, derive(Debug))]
 #[derive(Default)]
 pub(crate) enum Act {
     #[default]
@@ -30,8 +33,11 @@ pub(crate) enum Act {
     /// The last step has not answered: it is said, and the words come back.
     Wait,
     Escape,
-    /// The yes to a question, with the step it runs.
-    Answer(Box<Step>),
+    /// The yes to a question, or its other answer. The question keeps its step, which may hold a password.
+    Answer {
+        to: u64,
+        other: bool,
+    },
     /// What the line holds goes to the prompt that asked for it. The words stay in the line: they may be a password.
     Submit,
     Chip(usize),
@@ -59,10 +65,17 @@ pub(crate) enum Act {
     StepOfRow(usize, Call, String, String),
     Steps(usize, Box<Row>),
     StartPick(usize, Pick),
-    /// The step that waited for a folder, and the folder.
-    Land(Box<Step>, String, usize),
-    /// The file picked for the tool the pick names: the pick, its arguments' call, the row's words.
-    Picked(Box<Picking>, Call, String),
+    /// The folder picked. The pick keeps the step that waits for it, which may hold a password.
+    Land {
+        to: u64,
+        here: String,
+    },
+    /// The file picked, and the words of its row.
+    Picked {
+        to: u64,
+        path: String,
+        text: String,
+    },
     Go(View),
     OpenChildren(usize, String),
     OpenSub(crate::subpages::Sub),
@@ -86,6 +99,7 @@ pub(crate) enum Act {
 }
 
 /// What a switch, or a value kept in place, does.
+#[cfg_attr(test, derive(Debug))]
 pub(crate) enum Flip {
     Own(Item, bool),
     Muted,
