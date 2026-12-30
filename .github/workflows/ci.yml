@@ -172,6 +172,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0   # the records' step reads the whole history and its tags
       - name: privacy gate over the whole tree
         # the personal word list is a repository secret (one word per line),
         # in this step's environment and never on the disk, where what a
@@ -249,6 +250,12 @@ jobs:
         run: |
           python3 -I -B test/release_legacy.py --fixtures v0.179
           python3 -I test/update_helpers_test.py
+      - name: the version and license records a release asks for (test/release_records.py)
+        # two of a release's checks failed after its full run, and each fix cost another one (v0.248, 2026-12-30)
+        run: |
+          python3 -I test/release_records_test.py
+          python3 -I -B test/release_legacy.py --archive
+          python3 -I -B test/release_records.py
       - name: zizmor over .github/workflows
         # the workflows are code too: zizmor (its wheel pinned by its sha256,
         # in a venv of its own) reads every file under .github/workflows;
