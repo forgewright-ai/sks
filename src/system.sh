@@ -20,7 +20,7 @@ system_label() {   # system_label NAME -> the plain name of a check row
     esac
 }
 system_check_keep() {   # system_check_keep FILE RUN -- a completed check's lines kept with the time and the run's START and identity; 1 when they could not be
-    { echo "$(date +%s) $2"; cat "$1"; } > "$SYSTEM_CHECK.$$" 2>/dev/null && mv "$SYSTEM_CHECK.$$" "$SYSTEM_CHECK" || { rm -f "$SYSTEM_CHECK.$$"; return 1; }
+    { echo "$(date +%s) $2"; cat "$1"; } 2>/dev/null > "$SYSTEM_CHECK.$$" && mv "$SYSTEM_CHECK.$$" "$SYSTEM_CHECK" || { rm -f "$SYSTEM_CHECK.$$"; return 1; }
 }
 # Reading the page starts nothing: a check runs when a person asks, by the page's action or spark-shell check, one at a
 # time for both. Its lock names its owner, so a live one is waited for however long it takes, and one that was stopped
@@ -28,13 +28,22 @@ system_check_keep() {   # system_check_keep FILE RUN -- a completed check's line
 system_check_mark() {   # system_check_mark RUN ENDING -- the run's own record, written by the lock's owner; none rather than an earlier run's
     write_whole "$SYSTEM_CHECK_RUN" printf '%s\n%s\n' "$1" "$2" || rm -f "$SYSTEM_CHECK_RUN"
 }
-system_check_held() { [ "$(lock_state "$SYSTEM_CHECK_LOCK")" = held ]; }   # true while a check runs
+system_check_spare() { _tcv=${XDG_RUNTIME_DIR:-}; runtime_private "$_tcv" || _tcv=/nonexistent; printf '%s' "$_tcv/spark-shell-check.lock"; }   # the lock where the state folder takes none: closed, or its disk full
+system_check_held() {   # system_check_held [BUT] -- true while a check runs, on either lock but BUT; SYSTEM_CHECK_LOCK is then the one it holds, and SYSTEM_CHECK_RUN the record beside it
+    for _tcl in "$STATE_DIR/check.lock" "$(system_check_spare)"; do
+        [ "$_tcl" = "${1:-}" ] || [ "$(lock_state "$_tcl")" != held ] || { SYSTEM_CHECK_LOCK=$_tcl; SYSTEM_CHECK_RUN=${_tcl%.lock}.run; return 0; }
+    done
+    return 1
+}
+system_check_place() {   # SYSTEM_CHECK_LOCK and SYSTEM_CHECK_RUN set to the first of the two that can be made now; 1 for neither
+    for _tcl in "$STATE_DIR/check.lock" "$(system_check_spare)"; do
+        ! lock_make "$_tcl.$$" "$$" || { rm -f "$_tcl.$$"; SYSTEM_CHECK_LOCK=$_tcl; SYSTEM_CHECK_RUN=${_tcl%.lock}.run; return 0; }
+    done
+    return 1
+}
 system_check_now() {   # -> running, done, unsaved, stopped (it has no ending and no owner) or never
-    _tcr=$(sed -n 2p "$SYSTEM_CHECK_RUN" 2>/dev/null || :)
-    if [ -z "$_tcr" ]; then
-        if system_check_held; then echo running; return; fi
-        _tcr=$(sed -n 2p "$SYSTEM_CHECK_RUN" 2>/dev/null || :)   # it may have ended between the two looks
-    fi
+    if system_check_held && [ -z "$(sed -n 2p "$SYSTEM_CHECK_RUN" 2>/dev/null)" ]; then echo running; return; fi
+    _tcr=$(sed -n 2p "$SYSTEM_CHECK_RUN" 2>/dev/null || :)   # after the look at the lock: one that ended by then has its ending here
     if [ "$_tcr" = unsaved ]; then echo unsaved
     elif [ -z "$_tcr" ] && [ -e "$SYSTEM_CHECK_RUN" ]; then echo stopped
     elif [ -s "$SYSTEM_CHECK" ]; then echo 'done'
@@ -47,7 +56,7 @@ system_check_when() {   # system_check_when FILE [N] -> the time FILE's first li
 }
 system_check_said() {   # system_check_said NOW -> what a person reads of a run that is not done
     case $1 in
-        running) tl 'checking this computer, started at %s' "$(system_check_when "$SYSTEM_CHECK_RUN")" ;;
+        running) system_check_held || :; tl 'checking this computer, started at %s' "$(system_check_when "$SYSTEM_CHECK_RUN")" ;;
         stopped) tl 'check failed: %s' "$(tl 'stopped before the last test')" ;;
         unsaved) tl 'check failed: %s' "$(tl 'could not save the result')" ;;
         never) tl 'not checked yet' ;;
@@ -69,6 +78,7 @@ system_check_ask() {   # a check asked for: the one that runs, else one started 
         if [ -n "$_tcp" ]; then   # its end is a failure when nothing completed and no other's check runs
             ! proc_ended "$_tcp" || system_check_held || system_check_answer "$_tci" "$_tcb" || [ $? = 3 ] || return 1
         elif ! system_check_held; then
+            [ -z "$_tci" ] || [ "$(system_check_now)" != unsaved ] || return 1   # the one joined ended and has no result to give
             # apart, in a session of its own: it goes on when the page, its provider or their group ends
             apart "$REPO/spark-shell" check </dev/null >/dev/null 2>&1 & _tcp=$!; _tci=$_tcp
         fi
@@ -86,7 +96,7 @@ system_check_past() {   # a check that runs now is waited out: what it read may 
 }
 system_check_join() {   # the check another started, waited for, its rows printed as this one's -> 1 when it did not complete
     _tci=$(system_check_owner) || :; _tcb=$(system_check_kept) || :
-    [ -n "$_tci" ] && [ "$(system_check_owner)" = "$_tci" ] || return 1   # it ended meanwhile: BEFORE may be its own
+    [ -n "$_tci" ] && [ "$(system_check_owner)" = "$_tci" ] || return 0   # it ended meanwhile, BEFORE may be its own: the caller looks again
     tl 'a check is running, started at %s: its result follows' "$(system_check_when "$SYSTEM_CHECK_RUN")" >&2; echo >&2
     system_check_wait "$_tci"
     system_check_answer "$_tci" "$_tcb" || { [ $? = 3 ] || return 1; system_check_later >&2; echo >&2; }
@@ -739,7 +749,7 @@ system_act() {   # system_act ACTION [ARG] -> one line; exit 1 when it was not d
             case $_tcx in
                 0) echo "checked: $(SYSTEM_CHECK=$TMP/check.kept; system_check_count)" ;;
                 3) echo "$(system_check_later): $(SYSTEM_CHECK=$TMP/check.kept; system_check_count)" ;;
-                2) echo unconfirmed > "$TMP/action.status"   # neither done nor failed
+                2) system_check_held || :; echo unconfirmed > "$TMP/action.status"   # neither done nor failed
                     echo "$(tl 'still checking, started at %s' "$(system_check_when "$SYSTEM_CHECK_RUN")")"; return 1 ;;
                 *) _tcn=$(system_check_now); case $_tcn in stopped|unsaved) ;; *) _tcn=unsaved ;; esac   # an earlier run's ending: this one could not write any
                     system_check_said "$_tcn"; return 1 ;;

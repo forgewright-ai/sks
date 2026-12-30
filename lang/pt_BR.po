@@ -11900,6 +11900,9 @@ msgstr "ainda verificando, início: %s"
 msgid "a check is running, started at %s: its result follows"
 msgstr "uma verificação está em andamento, início: %s: o resultado vem a seguir"
 
+msgid "cannot write to %s, nothing ran"
+msgstr "não foi possível escrever em %s, nada foi executado"
+
 msgid "a newer check answered, started at %s"
 msgstr "uma verificação mais recente respondeu, início: %s"
 

@@ -680,21 +680,23 @@ cmd_check() {   # [--new] the setup's tests, a line each in the person's languag
     [ "${1:-}" != --new ] || system_check_past
     set +e   # here, not `|| :` below, under which a check's own set -e would count for nothing
     while [ ! -e "$TMP/check.out" ]; do   # made by the tests here, or by the rows of another's run
-        { locked "$SYSTEM_CHECK_LOCK" check "$_cmt" cmd_check_kept 2>/dev/null; } 3>&2
-        if [ -e "$TMP/check.out" ]; then break
-        elif system_check_held; then system_check_join   # it was stopped: this one takes over
-        elif [ "$_cmt" = 0 ]; then _cmt=1   # nobody's by now, one that a power cut left empty, or two are clearing a stopped one's: tried again for a second
-        else cmd_check_tests; fi   # no lock can be made (a full disk): the tests still run, and nothing is kept
+        if system_check_held; then   # one that was stopped is taken over; one that could save nothing has no result to give
+            system_check_join || [ "$(system_check_now)" != unsaved ] || { system_check_said unsaved >&2; break; }
+        elif system_check_place; then
+            { locked "$SYSTEM_CHECK_LOCK" check "$_cmt" cmd_check_kept 2>/dev/null; } 3>&2
+            _cmt=1   # not had at once: another's by now, one that a power cut left empty, or two are clearing a stopped one's
+        else tl 'check failed: %s' "$(tl 'cannot write to %s, nothing ran' "$STATE_DIR")" >&2; echo >&2; break; fi
     done
     set -e
     [ -e "$TMP/check.end" ] && ! grep -q '^FAIL ' "$TMP/check.out"
 }
 cmd_check_kept() {   # under the lock: the tests, their start marked before and their ending after; stopped, they leave no ending
+    ! system_check_held "$SYSTEM_CHECK_LOCK" || return 0   # the state folder closed or opened just now, and another took the other lock
     exec 2>&3 3>&-
     _cks="$(date +%s) $$ $(system_check_owner)"; system_check_mark "$_cks" ''
     cmd_check_tests
     [ -e "$TMP/check.end" ] || return 0
-    if system_check_keep "$TMP/check.out" "$_cks"; then system_check_mark "$_cks" 'done'; else system_check_mark "$_cks" unsaved; fi
+    if system_check_keep "$TMP/check.out" "$_cks"; then system_check_mark "$_cks" 'done'; else system_check_mark "$_cks" unsaved; echo "$(tl 'could not save the result')" >&2; fi
 }
 cmd_check_tests() {   # check.end is there once the last test ran: a check that ends the shell (set -e, exit) ends its subshell alone
     : > "$TMP/check.out"

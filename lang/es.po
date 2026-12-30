@@ -11888,6 +11888,9 @@ msgstr "aún comprobando, inicio: %s"
 msgid "a check is running, started at %s: its result follows"
 msgstr "hay una comprobación en curso, inicio: %s: el resultado viene a continuación"
 
+msgid "cannot write to %s, nothing ran"
+msgstr "no se puede escribir en %s, no se ejecutó nada"
+
 msgid "a newer check answered, started at %s"
 msgstr "respondió una comprobación más reciente, inicio: %s"
 

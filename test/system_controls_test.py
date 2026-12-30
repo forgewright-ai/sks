@@ -420,7 +420,7 @@ esac
 
     def check_here(self):
         """A copy of spark-shell whose tests are a stand-in: each run is a line in checks, goes on while the file hold
-        is there, stops halfway when the file stop is, else gives NEW's rows and one with what the file name holds; one that starts beside a live one says so
+        is there, stops halfway when the file stop is, else gives NEW's rows, without the FAIL when the file fine is, and one with what the file name holds; one that starts beside a live one says so
         in overlaps. All around them is the real command."""
         self.shell_copy = self.root / "copy"
         self.shell_copy.mkdir()
@@ -439,7 +439,7 @@ cmd_check_lines() {
     while [ -e "$HOME/hold" ]; do sleep 0.05; done
     chk rc ok sourced
     [ ! -e "$HOME/stop" ] || exit 1
-    chk -t look fail 'out of date:%s' 'spark-shell on' ' sgr.sh'
+    [ -e "$HOME/fine" ] || chk -t look fail 'out of date:%s' 'spark-shell on' ' sgr.sh'
     chk font ok 'na (not set)'
     [ ! -e "$HOME/name" ] || chk builds ok "$(cat "$HOME/name")"
     rm -f "$HOME/checking"
@@ -451,7 +451,7 @@ cmd_check_lines() {
         self.env.update(SPARK_SHELL_PROVIDE_POLL="1")
 
     def clean_check(self, old=True):
-        for f in (self.hold, self.stop, self.root / "checks", self.root / "checking", self.root / "overlaps", self.root / "name"):
+        for f in (self.hold, self.stop, self.root / "checks", self.root / "checking", self.root / "overlaps", self.root / "name", self.root / "fine"):
             f.unlink(missing_ok=True)
         shutil.rmtree(self.state, ignore_errors=True)
         self.state.mkdir(parents=True)
@@ -859,6 +859,79 @@ cmd_check_lines() {
                         self.assertEqual(self.record.read_text().splitlines()[1:], list(self.OLD))
                     finally:
                         self.state.chmod(0o700)
+
+    @unittest.skipIf(os.getuid() == 0, "root writes to a closed folder")
+    def test_one_check_runs_where_the_state_folder_is_closed(self):
+        # closed all along, or closed or opened once the first check runs: both callers find the one lock
+        self.check_here()
+        cannot = "could not save the result\n"
+        for shell in self.SHELLS:
+            for first_mode, then in ((0o500, 0o500), (0o700, 0o500), (0o500, 0o700)):
+                with self.subTest(shell=shell, first=oct(first_mode), then=oct(then)):
+                    self.clean_check()
+                    (self.root / "fine").touch()
+                    try:
+                        with self.check_held():
+                            self.state.chmod(first_mode)
+                            first = self.check_command(shell)
+                            self.until(self.checks, "the first check")
+                            self.state.chmod(then)
+                            second = self.check_command(shell)
+                            time.sleep(2)   # a second one would have begun
+                            self.assertEqual((self.checks(), second.poll()), (1, None), "a second check beside the live one")
+                        out, err = first.communicate(timeout=60)
+                        if (first_mode, then) == (0o700, 0o500):   # rm says its lock could not be taken away either
+                            err = "".join(line for line in err.splitlines(True) if not line.startswith("rm: "))
+                        self.assertEqual((out.splitlines(), err, first.returncode), ([self.NEW[0]], "" if then == 0o700 else cannot, 0))
+                        out, err = second.communicate(timeout=60)
+                        self.assertRegex(err, r"^a check is running, started at \d\d:\d\d: its result follows\n")
+                        if then == 0o700:   # it could be saved by then
+                            self.assertEqual((out.splitlines(), second.returncode), ([self.NEW[0]], 0))
+                        elif first_mode == 0o500:
+                            self.assertEqual((out, err.splitlines()[1:], second.returncode), ("", ["check failed: " + cannot.strip()], 1))
+                        else:   # the first held the state folder's lock and left it: this one runs its own
+                            self.assertEqual((out.splitlines(), second.returncode), ([self.NEW[0]], 0))
+                    finally:
+                        self.state.chmod(0o700)
+                    self.assertFalse((self.root / "overlaps").exists(), "two checks at once")
+
+    @unittest.skipIf(os.getuid() == 0, "root writes to a closed folder")
+    def test_the_page_joins_the_check_of_a_closed_state_folder(self):
+        self.check_here()
+        for shell in self.SHELLS:
+            with self.subTest(shell=shell):
+                self.clean_check()
+                with self.system_copy(shell) as p:
+                    p.ask("resources/read", {"uri": "spark-shell://system/rows/updates"})   # the words are kept there too, before it closes
+                    self.state.chmod(0o500)
+                    try:
+                        with self.check_held():
+                            command = self.check_command(shell)
+                            self.until(self.checks, "the first check")
+                            self.assertRegex(json.dumps(self.check_read(p)), r"checking this computer, started at \d\d:\d\d")
+                            self.send_check(p)
+                            time.sleep(2)   # the page waits for it by now
+                        command.communicate(timeout=60)
+                        self.assertEqual(self.check_said(p), ("failed", "check failed: could not save the result"))
+                        self.assertEqual(self.checks(), 1, "the page began a check of its own")
+                    finally:
+                        self.state.chmod(0o700)
+
+    @unittest.skipIf(os.getuid() == 0, "root writes to a closed folder")
+    def test_no_check_runs_where_no_lock_can_be_made(self):
+        self.check_here()
+        self.env.pop("XDG_RUNTIME_DIR")
+        self.env["TMPDIR"] = str(self.root)   # no runtime folder of this machine's is found
+        for shell in self.SHELLS:
+            with self.subTest(shell=shell):
+                self.clean_check()
+                self.state.chmod(0o500)
+                try:
+                    command = self.check_command(shell)
+                    self.assertEqual(command.communicate(timeout=60), ("", "check failed: cannot write to %s, nothing ran\n" % self.state))
+                    self.assertEqual((command.returncode, self.checks()), (1, 0))
+                finally:
+                    self.state.chmod(0o700)
 
     def test_the_check_page_is_said_in_every_language(self):
         self.check_here()
