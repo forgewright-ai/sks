@@ -164,6 +164,8 @@ pub enum Target {
     Act(usize),
     /// A key of the secure keypad under the line (A2).
     Pad(crate::keypad::Press),
+    /// The way to put the keypad away, on the line.
+    HidePad,
     /// The keypad's panel between its keys: a press there is the keypad's, never a row's hidden under it.
     PadAir,
     /// The actions panel off its actions: a press there is the panel's, never a row's hidden under it.
@@ -226,6 +228,8 @@ pub struct Scrolled {
     pub focused: bool,
     pub width: f64,
     pub view: f64,
+    /// Whether the keypad stood under it.
+    pub keypad: bool,
 }
 
 /// A list of the last frame moved to `off`, as a drag and the wheel move it -> whether that is another place.
@@ -246,6 +250,8 @@ pub struct ListBox {
     pub h: f64,
     /// The most it scrolls: nothing where every row is in view.
     pub most: f64,
+    /// Over the keypad, where the next row above and the next below stand whole: a turn of the wheel passes neither by.
+    pub turn: (f64, f64),
     pub at: Scrolled,
 }
 
@@ -276,17 +282,19 @@ pub struct Scene {
 impl Scene {
     /// What a click at a point does: the last thing drawn there.
     pub fn hit(&self, x: f64, y: f64) -> Option<&Target> {
-        self.hits
-            .iter()
-            .rev()
-            .find(|h| x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h)
-            .map(|h| &h.target)
+        self.hit_at(x, y).map(|h| &h.target)
+    }
+
+    /// The same, with its box.
+    pub fn hit_at(&self, x: f64, y: f64) -> Option<&Hit> {
+        self.hits.iter().rev().find(|h| x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h)
     }
 
     /// Where the wheel takes the list under the pointer, else the page's own, the first: its name and its new place.
     pub fn wheeled(&self, at: (f64, f64), by: f64) -> Option<(String, f64)> {
         let l = self.lists.iter().find(|l| l.holds(at.0, at.1)).or(self.lists.first())?;
-        Some((l.at.key.clone(), (l.at.off + by).clamp(0.0, l.most)))
+        let to = (l.at.off + by).clamp(l.turn.0, l.turn.1);
+        Some((l.at.key.clone(), to.clamp(0.0, l.most)))
     }
 }
 
@@ -523,13 +531,26 @@ fn app_row(m: &Metrics, s: Spacing) -> f64 {
         })
 }
 
+const PAD_ROWS: f64 = crate::keypad::ROWS as f64;
+
+/// The height of one row of the keypad, its air with it, where the results and the keypad share `room`: by the window
+/// alone, so it never changes as the results do. The results keep a name of three lines first, then the keys are as
+/// tall as fits, never under what a finger hits; a window too low for both keeps one row whole.
+fn pad_row(m: &Metrics, room: f64) -> f64 {
+    let left = |kept: f64| (room - kept) / PAD_ROWS;
+    let most = crate::keypad::HIGH + crate::keypad::GAP;
+    left(m.row() + m.px(48.0)).clamp(TAP, most).min(left(m.row())).floor().max(0.0)
+}
+
 /// Where the frame's parts stand.
 struct Geo {
     w: f64,
     inset: f64,
     top: f64,
     bottom: f64,
+    /// Where the body and the message end: the keypad's top while it is up, else the key row's.
     foot: f64,
+    keys: f64,
     path: bool,
     status: bool,
 }
@@ -537,7 +558,7 @@ struct Geo {
 impl Geo {
     fn new(app: &App, m: &Metrics, w: f64, h: f64, k: Kind) -> Geo {
         let inset = m.px(INSET);
-        let foot = h - m.px(FOOT);
+        let keys = h - m.px(FOOT);
         let path = app.view != View::Home;
         // the grid's rows always keep the message's line, as the grid kept its status row: a list of files says
         // the lit file there. The rows in pixels give it room only while there is something to say
@@ -550,9 +571,11 @@ impl Geo {
         // a list cut at its bottom keeps air over the message (v0.176.3: its words stood 8 px under the cut row)
         let room = match (trial, status) {
             (true, _) => card::height(m),
-            (false, true) => m.px(STATUS) + if k == Kind::Grid { 0.0 } else { m.px(STATUS_AIR) },
+            (false, true) => m.px(STATUS) + if k == Kind::Grid || app.keypad_up() { 0.0 } else { m.px(STATUS_AIR) },
             (false, false) => 0.0,
         };
+        let pad = if app.keypad_up() { pad_row(m, keys - room - top) * PAD_ROWS } else { 0.0 };
+        let foot = keys - pad;
         let bottom = (foot - room).max(top);
         Geo {
             w,
@@ -560,6 +583,7 @@ impl Geo {
             top,
             bottom,
             foot,
+            keys,
             path,
             status,
         }
@@ -624,6 +648,8 @@ struct Pen<'a> {
     pictures: Vec<PictureAt>,
     /// Where the next list's second words stand, from its left edge, where its page says: the column its options have.
     column: Option<f64>,
+    /// The keypad is up, and the lists are low: see layout::list_at.
+    keypad: bool,
     /// How the row of the app's own lists is drawn.
     light: Light,
     /// The next list holds no keys (full screen's parent column): its row is drawn as one left behind.
@@ -959,6 +985,7 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
         lists: vec![],
         pictures: vec![],
         column: None,
+        keypad: app.keypad_up(),
         light: light(app),
         quiet: false,
         over: vec![],
@@ -1035,8 +1062,7 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
         panel::draw(app, &mut pen, &g);
     }
     contextual_keys(app, &mut pen, &g);
-    // the keypad stands over all the frame paints, the pictures and a place's grid rows too, its steps apart; and
-    // over the key bar and the message in a short window, its keys the ones a press finds
+    // the keypad has its own room (Geo), and its steps stand apart, painted after the pictures and a place's grid rows
     let pad_from = pen.steps.len();
     if app.keypad_up() {
         keypad(app, &mut pen, &g);
@@ -1051,62 +1077,44 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
     scene
 }
 
-/// The secure keypad over the body, under the line, in the panel's ground (A2): each key a target of its own, and
-/// the panel one under them.
+/// The secure keypad between the body and the key row, in the panel's ground (A2): each key a target of its own, and
+/// the panel one under them, from edge to edge.
 fn keypad(app: &App, pen: &mut Pen, g: &Geo) {
-    use crate::keypad;
-    let (kw, kh) = keypad::size();
-    let pad = 2.0 * pen.m.cw;
-    // a narrow window: every key inside it, smaller, as the lock's keypad on a small screen
-    let s = ((g.w - 2.0 * g.inset - 2.0 * pad) / kw).clamp(0.3, 1.0);
-    let (kw, kh) = (kw * s, kh * s);
-    let x = ((g.w - kw) / 2.0).max(g.inset).round();
-    let y = (g.top + pen.m.ch).round();
-    pen.steps.push(Step::Fill {
-        x: x - pad,
-        y: y - pad,
-        w: kw + 2.0 * pad,
-        h: kh + 2.0 * pad,
-        color: pen.t.panel,
-    });
-    pen.hits.push(Hit {
-        x: x - pad,
-        y: y - pad,
-        w: kw + 2.0 * pad,
-        h: kh + 2.0 * pad,
-        target: Target::PadAir,
-    });
-    for (bx, by, bw, bh, k) in keypad::boxes_at(app.keypad.layer, "enter", x, y, s) {
-        pen.steps.push(Step::Fill {
-            x: bx,
-            y: by,
-            w: bw,
-            h: bh,
-            color: pen.t.lit,
-        });
-        let tw = k.label.chars().count() as f64 * pen.m.cw;
-        let action = k.press == keypad::Press::Enter;
+    use crate::keypad::{self, Press, COLS, GAP, HIGH, UNIT};
+    let high = (g.keys - g.foot) / PAD_ROWS;
+    let wide = (g.w / COLS).floor().min(UNIT + GAP);
+    let left = ((g.w - COLS * wide) / 2.0).round();
+    pen.fill(0.0, g.foot, g.w, g.keys - g.foot, pen.t.panel);
+    pen.hit(0.0, g.foot, g.w, g.keys - g.foot, Target::PadAir);
+    // where a key would be smaller than a finger's, its target takes the air around it
+    let air = |pitch: f64| (pitch - ROW).clamp(0.0, GAP) / 2.0;
+    let (ax, ay) = (air(wide), air(high));
+    // the keys as the keypad lays them, stretched each way to the room they have
+    let (sx, sy) = (wide / (UNIT + GAP), high / (HIGH + GAP));
+    for (bx, by, bw, bh, k) in keypad::boxes_at(app.keypad.layer, "enter", 0.0, 0.0, 1.0) {
+        let (x, w) = (left + bx * sx, (bw + GAP) * sx);
+        let (y, h) = (g.foot + by * sy, (bh + GAP) * sy);
+        let (fx, fy) = ((x + GAP / 2.0).round(), (y + GAP / 2.0).round());
+        let (fw, fh) = ((x + w - GAP / 2.0).round() - fx, (y + h - GAP / 2.0).round() - fy);
+        pen.fill(fx, fy, fw, fh, pen.t.lit);
+        let action = k.press == Press::Enter;
+        let count = k.label.chars().count();
+        let color = if action {
+            pen.t.accent
+        } else if count > 1 {
+            pen.t.muted
+        } else {
+            pen.t.ink
+        };
         pen.steps.push(Step::Text {
-            x: (bx + (bw - tw) / 2.0).round(),
-            y: (by + (bh - pen.m.ch) / 2.0).round(),
+            x: (fx + (fw - count as f64 * pen.m.cw) / 2.0).round(),
+            y: (fy + (fh - pen.m.ch) / 2.0).round(),
             text: k.label.into(),
-            size: crate::draw::Size::Main,
-            color: if action {
-                pen.t.accent
-            } else if k.label.chars().count() > 1 {
-                pen.t.muted
-            } else {
-                pen.t.ink
-            },
+            size: Size::Main,
+            color,
             bold: action,
         });
-        pen.hits.push(Hit {
-            x: bx,
-            y: by,
-            w: bw,
-            h: bh,
-            target: Target::Pad(k.press),
-        });
+        pen.hit(x + ax, y + ay, w - 2.0 * ax, h - 2.0 * ay, Target::Pad(k.press));
     }
 }
 
@@ -1169,9 +1177,26 @@ fn line(app: &App, pen: &mut Pen, g: &Geo) {
     // the controls, from the line's end backward: talk, remove, attach or the attached file's name
     let chips = app.chips();
     let mut x = right;
+    if app.keypad_up() {
+        // first, so it is always there: what else does not fit beside a few letters of the draft waits for it
+        let words = spark_theme::lang::tr("hide");
+        let w = pen.width(&words, Size::Small);
+        pen.text_end(x, base, &words, Size::Small, t.accent, false);
+        let tw = (w + m.px(20.0)).max(ROW);
+        pen.hit((x + m.px(10.0)).min(g.w) - tw, (top + (m.ch - ROW) / 2.0).max(0.0), tw, ROW, Target::HidePad);
+        x -= tw;
+    }
+    let least = if app.keypad_up() {
+        crate::ui::DRAFT_MIN as f64 * m.cw
+    } else {
+        f64::NEG_INFINITY
+    };
     let control = |pen: &mut Pen, x: &mut f64, words: &str, id: usize, on: bool, quiet: bool, live: bool| {
         let w = pen.width(words, Size::Small);
         let (pad, x0) = (m.px(6.0), *x - w);
+        if x0 - m.px(20.0) - tx < least {
+            return;
+        }
         let focus = app.chip_focus == Some(id);
         if focus {
             pen.fill(x0 - pad, top, w + 2.0 * pad, m.ch, t.lit);
@@ -1585,9 +1610,9 @@ fn contextual_keys(app: &App, pen: &mut Pen, g: &Geo) {
     let m = *pen.m;
     let t = pen.t;
     let room = g.w - 2.0 * g.inset;
-    pen.fill(g.inset, g.foot, room, 1.0, t.lit);
-    let base = g.foot + m.px(29.0);
-    let (top, band) = (g.foot + 1.0, m.px(FOOT) - 1.0);
+    pen.fill(g.inset, g.keys, room, 1.0, t.lit);
+    let base = g.keys + m.px(29.0);
+    let (top, band) = (g.keys + 1.0, m.px(FOOT) - 1.0);
     let status = !g.path && places.status.is_some();
     let budget = if status { room / 2.0 } else { room };
     if let Some(said) = places.status.as_deref().filter(|_| status) {
@@ -5384,6 +5409,7 @@ mod tests {
             lists: vec![],
             pictures: vec![],
             column: None,
+            keypad: false,
             light: Light::Focus,
             quiet: false,
             over: vec![],
@@ -5618,10 +5644,11 @@ mod tests {
             focused: true,
             width: 600.0,
             view: 150.0,
+            keypad: false,
         };
-        assert_eq!(scrolled(&m, &rows, (Some(2), true), 600.0, 150.0, 0, Some(&was)), 60.0);
+        assert_eq!(scrolled(&m, &rows, (Some(2), true), (600.0, 150.0, false), 0, Some(&was)), 60.0);
         // a lit row out of view still brings the list to it
-        let off = scrolled(&m, &rows, (Some(4), true), 600.0, 150.0, 0, Some(&was));
+        let off = scrolled(&m, &rows, (Some(4), true), (600.0, 150.0, false), 0, Some(&was));
         assert!(off > 60.0 && 256.0 <= off + 150.0, "the last row in view: {off}");
     }
 

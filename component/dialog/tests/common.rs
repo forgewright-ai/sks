@@ -1397,3 +1397,148 @@ pub fn focus_is_said_in_the_language() {
         assert!(named.iter().any(names), "{w}: Enter names what it opens: {named:?}");
     }
 }
+
+/// Home with these rows found by the words typed, and its own keypad up.
+pub fn keypad_home(names: &[String]) -> App {
+    let mut a = App::new(
+        Config {
+            band: false,
+            ..Config::default()
+        },
+        &[],
+    );
+    let opens = |(n, name): (usize, &String)| json!({"id": format!("notes:{n}"), "text": name, "children": format!("spark-shell://notes/rows/{n}")});
+    let mut p = spark_dialog::app::Provider::new("notes");
+    p.ready = true;
+    p.rows = spark_dialog::model::rows(&json!({"title": "notes", "rows": names.iter().enumerate().map(opens).collect::<Vec<_>>()}).to_string()).unwrap();
+    a.providers.push(p);
+    (a.pixels, a.window_focused, a.framed) = (true, true, true);
+    a.set_draft("memo");
+    keypad_over(&mut a);
+    a
+}
+
+/// Home with its own settings and pages found by these words, and its own keypad up.
+pub fn keypad_search(words: &str) -> App {
+    let mut a = tree_page("power", 600.0, 834.0);
+    (a.view, a.came_from) = (spark_dialog::app::View::Home, vec![]);
+    a.set_draft(words);
+    keypad_over(&mut a);
+    a
+}
+
+fn keypad_over(a: &mut App) {
+    a.finger = true;
+    a.focus_prompt();
+    assert!(a.keypad_up());
+}
+
+/// The sizes the keypad is checked at.
+pub const KEYPAD_SIZES: [(f64, f64); 5] = [(512.0, 670.0), (360.0, 640.0), (360.0, 400.0), (670.0, 400.0), (800.0, 512.0)];
+
+/// Home over its keypad in the language set, at each size, turned from one to the next: every target inside the window
+/// and none over another, every row a frame shows tapped at its middle, one whole at least at every place of the wheel,
+/// and each row and each option of a row reached by it.
+pub fn results_stand_over_the_keypad() {
+    use spark_dialog::scene::Target;
+    let many: Vec<String> = (0..12).map(|n| format!("memo {n:02}")).collect();
+    let mut found: Vec<(String, App)> = vec![
+        ("many".into(), keypad_home(&many)),
+        ("one".into(), keypad_home(&many[..1])),
+        ("none".into(), keypad_home(&[])),
+        ("empty".into(), {
+            let mut a = keypad_home(&many);
+            a.set_draft("");
+            a
+        }),
+    ];
+    for words in ["on", "size", "icon", "volume", "art", "a"] {
+        let words = spark_theme::lang::tr(words);
+        let a = keypad_search(&words);
+        found.push((words, a));
+    }
+    for (what, a) in &mut found {
+        // what there is to reach, in a window with no end
+        a.say_hint();
+        let mut was = vec![];
+        for (w, h) in KEYPAD_SIZES {
+            let at = format!("{what} at {w}x{h}");
+            let tall = scene::build(a, &nord(), &M, w, 4000.0, &[]);
+            // an option is reached where a finger finds it: 36 px of it, or all it has
+            let options = |s: &Scene| -> Vec<Target> {
+                let high = |s: &Scene, t: &Target| s.hits.iter().find(|h| h.target == *t).map_or(0.0, |h| h.h);
+                let of = s.hits.iter().map(|h| h.target.clone()).filter(|t| matches!(t, Target::Option(..)));
+                of.filter(|t| high(s, t) >= high(&tall, t).min(36.0) - 0.5).collect()
+            };
+            let (mut rows, mut opts) = ((0..a.picks().len()).collect::<Vec<_>>(), options(&tall));
+            a.size = scene::size(a, &M, w, h);
+            for step in 0.. {
+                assert!(step < 400, "{at}: the wheel stands still, {rows:?} and {opts:?} never seen");
+                let s = scene::build(a, &nord(), &M, w, h, &was);
+                let pad = s.hits.iter().find(|x| x.target == Target::PadAir).expect("the keypad");
+                let bar = s.hits.iter().filter(|x| matches!(x.target, Target::Key(_))).map(|x| x.y).fold(h, f64::min);
+                assert!(pad.y + pad.h <= bar && s.lists.iter().all(|l| l.y + l.h <= pad.y), "{at}: {pad:?}");
+                for x in &s.hits {
+                    // a switch's long words may end past a narrow window, keypad or not: its middle is in it
+                    let right = if matches!(x.target, Target::Option(..)) { x.x + x.w / 2.0 } else { x.x + x.w };
+                    let inside = x.x >= -0.5 && x.y >= -0.5 && right <= w + 0.5 && x.y + x.h <= h + 0.5;
+                    assert!(inside, "{at}: {x:?} in the window");
+                }
+                let hide = s.hits.iter().find(|x| x.target == Target::HidePad).expect("the way to hide it");
+                let said = spark_theme::lang::tr("hide");
+                assert!(
+                    hide.w >= 44.0 && hide.h >= 44.0 && words(&s).iter().any(|x| x.0 == said && x.2 < 72.0),
+                    "{at}: {hide:?}"
+                );
+                let line = s.hits.iter().find(|x| x.target == Target::Prompt).expect("the line");
+                assert!(line.w >= 80.0 && line.x + line.w <= hide.x + 0.5, "{at}: {line:?} {hide:?}");
+                for x in &s.hits {
+                    // on whole and on half pixels, as a screen at twice the scale says them
+                    for d in [0.0, 0.5] {
+                        let (cx, cy) = (x.x + x.w / 2.0 + d, x.y + x.h / 2.0 + d);
+                        match &x.target {
+                            Target::Pick(n) => assert!(
+                                matches!(s.hit(cx, cy), Some(Target::Pick(m) | Target::Option(m, _) | Target::Step(m, _)) if m == n),
+                                "{at}: {x:?}"
+                            ),
+                            // past the target itself: a gauge's stop, or what the list's edge cut, is a pixel or less
+                            _ if d >= x.w.min(x.h) / 2.0 => {}
+                            t @ (Target::Pad(_) | Target::Option(..) | Target::HidePad) => assert_eq!(s.hit(cx, cy), Some(t), "{at}"),
+                            _ => {}
+                        }
+                    }
+                }
+                let Some(l) = s.lists.first() else { break };
+                let seen: Vec<_> = s.hits.iter().filter(|x| matches!(x.target, Target::Pick(_))).collect();
+                assert!(a.picks().is_empty() || !seen.is_empty(), "{at}: a row at {}", l.at.off);
+                // whole: as tall as in the window with no end, or cut because it is taller than the list
+                let height = |s: &Scene, n: usize| {
+                    let of = s.hits.iter().filter(|x| x.target == Target::Pick(n));
+                    of.fold((f64::INFINITY, 0.0), |(t, b), x| (x.y.min(t), (x.y + x.h).max(b)))
+                };
+                let mut whole = false;
+                for x in &seen {
+                    let Target::Pick(n) = x.target else { continue };
+                    let ((t0, b0), (t1, b1)) = (height(&tall, n), height(&s, n));
+                    let all = b1 - t1 >= b0 - t0 - 0.5;
+                    whole |= all || b0 - t0 > l.h;
+                    if all || (b0 - t0 > l.h && b1 >= l.y + 1.0) {
+                        rows.retain(|r| *r != n);
+                    }
+                }
+                assert!(whole || seen.is_empty(), "{at}: one whole row at {}: {seen:?}", l.at.off);
+                let here = options(&s);
+                opts.retain(|o| !here.contains(o));
+                was = vec![l.at.clone()];
+                let (key, off) = s.wheeled((l.x + 5.0, l.y + 5.0), 60.0).unwrap();
+                // the first frame stands where the last size left it, then the wheel goes from the top
+                if step > 0 && l.at.off >= l.most {
+                    break;
+                }
+                scene::scroll_to(&mut was, &key, if step == 0 { 0.0 } else { off });
+            }
+            assert!(rows.is_empty() && opts.is_empty(), "{at}: never reached: {rows:?} {opts:?}");
+            // the next size starts where this one's list ended, as a window turned does
+        }
+    }
+}

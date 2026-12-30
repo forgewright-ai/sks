@@ -656,15 +656,15 @@ fn grid_cell(at: Option<(scene::GridBody, u16)>, (x, y): (f64, f64), cell: spark
     inside.then(|| (((x - g.x) / cell.w) as u16, ((y - g.y) / cell.h) as u16 + first))
 }
 
-/// A press on a list of the layout in pixels, not let go yet: the list, where the press began and how far the list
-/// was scrolled then, what a click there does, and whether the pointer has since moved far enough to be a drag.
+/// A press on the layout in pixels that acts as it is let go: on a list, and on anything off the keypad and its line
+/// while the keypad is up. The list as it stood, where the press began, what a click there does and where that stands
+/// in the frame, the keypad's panel where it is up, and whether the pointer has since moved far enough to be a drag.
 struct Press {
-    key: String,
+    list: Option<scene::ListBox>,
     x0: f64,
     y0: f64,
-    off0: f64,
-    most: f64,
-    target: Option<scene::Target>,
+    hit: Option<scene::Hit>,
+    keypad: Option<scene::Hit>,
     row: Option<String>,
     moved: bool,
     /// When it came down: a finger held on a row past LONG_PRESS lights it and opens its actions.
@@ -694,12 +694,30 @@ fn pressed(app: &App, target: &scene::Target) -> Option<String> {
     }
 }
 
-/// A press in the dialog's window, as the keypad takes it: the finger's or the mouse's, and off the line and the
-/// keypad it takes the keypad away (the keypad is the line's). -> whether it is on the line or the keypad.
+/// The same where the keypad is up and every press waits: the row with what it says and does, and for a key or an action
+/// the row it acts on. Hiding the keypad acts on none.
+fn pressed_over_keypad(app: &App, target: &scene::Target) -> Option<String> {
+    use scene::Target;
+    match target {
+        Target::Pick(n) | Target::Check(n) | Target::Step(n, _) | Target::Option(n, _) => app.pick_as_shown(*n),
+        Target::Key(spark_dialog::app::HintKey::Escape) => None,
+        Target::Key(_) | Target::Shown(_) | Target::Act(_) => app.pick_as_shown(app.shown_pick()?),
+        _ => pressed(app, target),
+    }
+}
+
+/// The keypad's panel in a frame: its box changes with the window.
+fn panel_of(sc: &scene::Scene) -> Option<&scene::Hit> {
+    sc.hits.iter().find(|h| h.target == scene::Target::PadAir)
+}
+
+/// A press in the dialog's window, as the keypad takes it: the finger's or the mouse's, and off the line it takes the
+/// docked keyboard away. The keypad goes as the press is let go (Press::let_go): the rows never move under a finger.
+/// -> whether it is on the line or the keypad.
 fn keypad_press(app: &mut App, target: Option<&scene::Target>, laid_out: bool, finger: bool) -> bool {
     app.finger = finger;
     let on_pad = matches!(target, Some(scene::Target::Prompt | scene::Target::Pad(_) | scene::Target::PadAir));
-    if laid_out && !on_pad {
+    if laid_out && !on_pad && !app.keypad_up() {
         app.keypad_away();
     }
     on_pad
@@ -711,6 +729,66 @@ const DRAG_SLOP: f64 = 8.0;
 /// How long a finger rests on a row for a long press (the click rule): the row is lit and its actions open, so a row
 /// that acts on one tap can still be removed or looked at by finger.
 const LONG_PRESS: Duration = Duration::from_millis(500);
+
+impl Press {
+    /// A press at a point of the frame; none where it acts at once.
+    fn begin(app: &App, sc: &scene::Scene, at: (f64, f64), on_pad: bool) -> Option<Press> {
+        let list = sc.lists.iter().find(|l| l.holds(at.0, at.1)).cloned();
+        if on_pad || (list.is_none() && !app.keypad_up()) {
+            return None;
+        }
+        let hit = sc.hit_at(at.0, at.1).cloned();
+        let keypad = panel_of(sc).cloned();
+        let row_of = if keypad.is_some() { pressed_over_keypad } else { pressed };
+        Some(Press {
+            list,
+            x0: at.0,
+            y0: at.1,
+            row: hit.as_ref().and_then(|h| row_of(app, &h.target)),
+            hit,
+            keypad,
+            moved: false,
+            at: Instant::now(),
+        })
+    }
+
+    fn target(&self) -> Option<&scene::Target> {
+        self.hit.as_ref().map(|h| &h.target)
+    }
+
+    /// The pointer moved, the button held: past a few pixels it is a drag, and the list follows it as far as it scrolls
+    /// -> the list's name and its new place.
+    fn drag(&mut self, at: (f64, f64)) -> Option<(String, f64)> {
+        let dy = at.1 - self.y0;
+        // with the keypad up a finger's slip along a row is no tap on it either
+        self.moved |= dy.abs() > DRAG_SLOP || (self.keypad.is_some() && (at.0 - self.x0).abs() > DRAG_SLOP);
+        let list = self.list.as_ref().filter(|_| self.moved)?;
+        Some((list.at.key.clone(), (list.at.off - dy).clamp(0.0, list.most)))
+    }
+
+    /// Whether the press is still on what it began on. With the keypad up, the window and the row's place must be as they
+    /// were too.
+    fn stands(&self, app: &App, sc: &scene::Scene) -> bool {
+        let row = |of: fn(&App, &scene::Target) -> Option<String>| self.target().and_then(|t| of(app, t));
+        if self.keypad.is_none() {
+            return row(pressed) == self.row;
+        }
+        app.keypad_up() && panel_of(sc) == self.keypad.as_ref() && self.hit.as_ref().is_none_or(|h| sc.hits.contains(h)) && row(pressed_over_keypad) == self.row
+    }
+
+    /// The button let go: the click where the press was no drag, and the keypad goes with it.
+    fn let_go(self, app: &mut App, sc: &scene::Scene) {
+        if self.moved || !self.stands(app, sc) {
+            return;
+        }
+        if let Some(hit) = self.hit {
+            let_go(app, hit.target, self.at.elapsed());
+        }
+        if self.keypad.is_some() {
+            app.keypad_away();
+        }
+    }
+}
 
 /// A press on a list let go where it began: the click, or a finger's long press on a row, which never runs the row.
 fn let_go(app: &mut App, target: scene::Target, held: Duration) {
@@ -737,6 +815,7 @@ fn act(app: &mut App, target: scene::Target) {
         scene::Target::Chip(c) => app.chip(c),
         scene::Target::Prompt => app.focus_prompt(),
         scene::Target::Pad(p) => app.pad_press(p),
+        scene::Target::HidePad => app.keypad_away(),
         scene::Target::PadAir | scene::Target::PanelAir => {}
         scene::Target::Undo => app.undo_now(),
         scene::Target::Head(label) => app.apps_heading(&label),
@@ -2032,24 +2111,10 @@ fn main() {
                         // a press on a list waits: let go where it began it is the click, dragged it scrolls the list,
                         // with the pointer or with a finger
                         // a key of the keypad over a list is the keypad's at once, never a drag of the list under it
-                        let on = shown
-                            .as_ref()
-                            .filter(|_| !on_pad)
-                            .and_then(|sc| sc.lists.iter().find(|l| l.holds(at_px.0, at_px.1)));
-                        if let Some(l) = on {
-                            press = Some(Press {
-                                key: l.at.key.clone(),
-                                x0: at_px.0,
-                                y0: at_px.1,
-                                off0: l.at.off,
-                                most: l.most,
-                                row: target.as_ref().and_then(|t| pressed(&app, t)),
-                                target,
-                                moved: false,
-                                at: Instant::now(),
-                            });
+                        press = shown.as_ref().and_then(|sc| Press::begin(&app, sc, at_px, on_pad));
+                        if press.is_some() {
+                            // it acts as it is let go
                         } else if let Some(target) = target {
-                            press = None;
                             act(&mut app, target);
                         } else if row == 0 && drawn.close.is_some_and(|(a, b)| col >= a && col < b) {
                             if matches!(app.motion, Some((Reel::Close, _))) {
@@ -2115,7 +2180,7 @@ fn main() {
                     MouseEventKind::Drag(MouseButton::Left) => {
                         if let Some(p) = press
                             .as_mut()
-                            .filter(|p| matches!(p.target, Some(scene::Target::Head(_))) && app.apps_reorders())
+                            .filter(|p| matches!(p.target(), Some(scene::Target::Head(_))) && app.apps_reorders())
                         {
                             // a category's name dragged: it goes where it is let go (v0.169); the list stays still
                             if p.moved || (at_px.1 - p.y0).abs() > DRAG_SLOP {
@@ -2127,31 +2192,29 @@ fn main() {
                             }
                         } else if let Some(p) = press
                             .as_mut()
-                            .filter(|p| !p.moved && matches!(p.target, Some(scene::Target::Option(..))) && (at_px.0 - p.x0).abs() > (at_px.1 - p.y0).abs())
+                            .filter(|p| !p.moved && matches!(p.target(), Some(scene::Target::Option(..))) && (at_px.0 - p.x0).abs() > (at_px.1 - p.y0).abs())
+                            .filter(|p| p.keypad.is_none() || shown.as_ref().is_some_and(|sc| p.stands(&app, sc)))
                         {
                             // a press on a setting's options moved along them more than up or down slides: the option
                             // under the pointer, a gauge's stop or a word, as a slider follows a finger (v0.190)
-                            if let (Some(scene::Target::Option(n, _)), Some(scene::Target::Option(on, k))) =
-                                (p.target.clone(), shown.as_ref().and_then(|sc| sc.hit(at_px.0, p.y0)).cloned())
-                            {
-                                if on == n && p.target != Some(scene::Target::Option(n, k)) {
-                                    p.target = Some(scene::Target::Option(n, k));
-                                    app.option_at(n, k);
-                                    dirty = true;
+                            let under = shown.as_ref().and_then(|sc| sc.hit_at(at_px.0, p.y0));
+                            if let (Some(&scene::Target::Option(n, was)), Some(hit)) = (p.target(), under) {
+                                if let scene::Target::Option(on, k) = hit.target {
+                                    if on == n && k != was {
+                                        p.hit = Some(hit.clone());
+                                        app.option_at(n, k);
+                                        dirty = true;
+                                    }
                                 }
                             }
                         } else if let Some(p) = press.as_mut() {
-                            // past a few pixels it is a drag: the list follows the pointer, as far as it scrolls
-                            let dy = at_px.1 - p.y0;
-                            if p.moved || dy.abs() > DRAG_SLOP {
-                                p.moved = true;
+                            if let Some((key, off)) = p.drag(at_px) {
                                 // the holding hand from the drag's first pixel
                                 if pointer != "grabbing" {
                                     pointer = "grabbing";
                                     point(&window, &mut out, pointer);
                                 }
-                                let off = (p.off0 - dy).clamp(0.0, p.most);
-                                dirty |= scene::scroll_to(&mut scrolls, &p.key, off);
+                                dirty |= scene::scroll_to(&mut scrolls, &key, off);
                             }
                         } else if let (Some((c0, r0)), Some(cell)) = (drag, cell_size(&window)) {
                             let own = window.as_ref().map(|w| (at_px, drag_px, w.scale() as f64));
@@ -2179,10 +2242,10 @@ fn main() {
                         // a press on a list let go: where it began, it is the click
                         if let Some(p) = press.take().filter(|_| button == MouseButton::Left) {
                             let onto = shown.as_ref().and_then(|sc| sc.hit(at_px.0, at_px.1)).cloned();
-                            if let (true, Some(scene::Target::Head(from)), Some(scene::Target::Head(to))) = (p.moved, &p.target, &onto) {
+                            if let (true, Some(scene::Target::Head(from)), Some(scene::Target::Head(to))) = (p.moved, p.target(), &onto) {
                                 app.apps_place_category(from, to);
-                            } else if let Some(target) = p.target.filter(|t| !p.moved && pressed(&app, t) == p.row) {
-                                let_go(&mut app, target, p.at.elapsed());
+                            } else if let Some(sc) = &shown {
+                                p.let_go(&mut app, sc);
                             }
                             dirty = true;
                         }
@@ -2269,7 +2332,7 @@ mod tests {
     }
 
     #[test]
-    fn a_press_off_the_line_and_the_keypad_takes_the_keypad_away() {
+    fn a_press_is_the_keypads_on_it_and_leaves_it_up_off_it() {
         let mut app = App::new(Config::default(), &[]);
         // a finger's tap on the line: the keypad comes, and a key or the panel between keys keeps it
         assert!(keypad_press(&mut app, Some(&scene::Target::Prompt), true, true));
@@ -2279,12 +2342,12 @@ mod tests {
             assert!(keypad_press(&mut app, Some(&on), true, true), "{:?} is the keypad's", on);
             assert!(app.keypad_up());
         }
-        // a row, or the header (no target): away
-        assert!(!keypad_press(&mut app, Some(&scene::Target::Pick(0)), true, true));
-        assert!(!app.keypad_up(), "a row tapped takes it away");
-        act(&mut app, scene::Target::Prompt);
-        assert!(!keypad_press(&mut app, None, true, false));
-        assert!(!app.keypad_up(), "a press on the header takes it away");
+        // a row, or the header (no target): it goes as the press is let go, never under the finger
+        for off in [Some(&scene::Target::Pick(0)), None] {
+            assert!(!keypad_press(&mut app, off, true, true));
+            assert!(app.keypad_up(), "{off:?} pressed leaves it up");
+        }
+        app.keypad_away();
         // the mouse's click on the line brings none for typed words
         assert!(keypad_press(&mut app, Some(&scene::Target::Prompt), true, false));
         act(&mut app, scene::Target::Prompt);
@@ -2301,6 +2364,217 @@ mod tests {
         assert!(app.keypad_up());
         keypad_press(&mut app, None, false, false);
         assert!(app.keypad_up());
+    }
+
+    /// Home with results to scroll, each opening a page of its own, and the keypad up over the words typed.
+    fn results(found: usize) -> App {
+        let mut app = App::new(
+            Config {
+                band: false,
+                ..Config::default()
+            },
+            &[],
+        );
+        rows_found(&mut app, 0..found);
+        (app.pixels, app.window_focused, app.framed) = (true, true, true);
+        app.set_draft("memo");
+        app.finger = true;
+        app.focus_prompt();
+        assert!(app.keypad_up());
+        app
+    }
+
+    fn rows_found(app: &mut App, which: std::ops::Range<usize>) {
+        let row = |n| serde_json::json!({"id": format!("notes:{n}"), "text": format!("memo {n:02}"), "children": format!("spark-shell://notes/rows/{n}")});
+        let rows = serde_json::json!({"title": "notes", "rows": which.map(row).collect::<Vec<_>>()});
+        let mut notes = spark_dialog::app::Provider::new("notes");
+        notes.ready = true;
+        notes.rows = spark_dialog::model::rows(&rows.to_string()).unwrap();
+        app.providers = vec![notes];
+    }
+
+    fn frame(app: &mut App, w: f64, h: f64) -> scene::Scene {
+        app.say_hint();
+        let m = scene::Metrics::SHEET;
+        app.size = scene::size(app, &m, w, h);
+        scene::build(app, &Palette::from(|_| None), &m, w, h, &[])
+    }
+
+    fn center(sc: &scene::Scene, want: impl Fn(&scene::Target) -> bool) -> (f64, f64) {
+        let h = sc.hits.iter().find(|h| want(&h.target)).expect("it is in the frame");
+        (h.x + h.w / 2.0, h.y + h.h / 2.0)
+    }
+
+    /// A finger down at a point, as the loop takes it: a press that waits, or none where it acted at once.
+    fn down(app: &mut App, sc: &scene::Scene, at: (f64, f64)) -> Option<Press> {
+        let target = sc.hit(at.0, at.1).cloned();
+        let on_pad = keypad_press(app, target.as_ref(), true, true);
+        let press = Press::begin(app, sc, at, on_pad);
+        if let (None, Some(target)) = (&press, target) {
+            act(app, target);
+        }
+        press
+    }
+
+    const HOME: spark_dialog::app::View = spark_dialog::app::View::Home;
+
+    #[test]
+    fn a_tap_on_a_result_over_the_keypad_opens_that_one_as_it_is_let_go() {
+        for (w, h) in [(512.0, 670.0), (360.0, 640.0), (360.0, 400.0), (670.0, 400.0), (800.0, 512.0)] {
+            let mut app = results(12);
+            let sc = frame(&mut app, w, h);
+            let at = center(&sc, |t| *t == scene::Target::Pick(0));
+            let press = down(&mut app, &sc, at).expect("a press on a row waits");
+            assert!(app.keypad_up() && app.view == HOME, "{w}x{h}: nothing moves or opens under the finger");
+            press.let_go(&mut app, &sc);
+            assert_eq!(app.view, spark_dialog::app::View::Folder(0, "spark-shell://notes/rows/0".into()), "{w}x{h}");
+            assert_eq!((app.came_from.len(), app.keypad_up()), (1, false), "{w}x{h}: opened once, the keypad gone");
+        }
+    }
+
+    #[test]
+    fn a_drag_over_the_keypad_scrolls_and_opens_and_dismisses_nothing() {
+        let mut app = results(12);
+        let sc = frame(&mut app, 512.0, 400.0);
+        let (x, y) = center(&sc, |t| *t == scene::Target::Pick(0));
+        let mut press = down(&mut app, &sc, (x, y)).expect("the press is the row's, no key's, and waits");
+        assert_eq!(press.drag((x, y - 4.0)), None, "a finger is never still");
+        assert_eq!(press.drag((x, y - 60.0)).map(|(_, off)| off), Some(60.0));
+        press.let_go(&mut app, &sc);
+        assert!(app.keypad_up() && app.view == HOME);
+        // along the row, and from a place that is no row's
+        for (from, to) in [((x, y), (x + 60.0, y)), ((x, 3.0), (x, 40.0))] {
+            let mut press = down(&mut app, &sc, from).unwrap();
+            press.drag(to);
+            press.let_go(&mut app, &sc);
+            assert!(app.keypad_up() && app.view == HOME && app.input == "memo", "{from:?}");
+        }
+    }
+
+    #[test]
+    fn a_press_whose_place_changed_before_it_is_let_go_is_no_tap() {
+        // the window turned or resized
+        for (w, h) in [(670.0, 512.0), (512.0, 400.0), (360.0, 640.0)] {
+            let mut app = results(12);
+            let sc = frame(&mut app, 512.0, 670.0);
+            for at in [center(&sc, |t| *t == scene::Target::Pick(1)), (200.0, 71.0)] {
+                let press = down(&mut app, &sc, at).expect("the press is the row's, no key's, and waits");
+                let turned = frame(&mut app, w, h);
+                press.let_go(&mut app, &turned);
+                assert!(app.keypad_up() && app.view == HOME, "{w}x{h}: {at:?}");
+            }
+        }
+        // the list scrolled by the wheel
+        let mut app = results(12);
+        let sc = frame(&mut app, 512.0, 400.0);
+        let press = down(&mut app, &sc, center(&sc, |t| *t == scene::Target::Pick(0))).unwrap();
+        let mut scrolled = vec![sc.lists[0].at.clone()];
+        scene::scroll_to(&mut scrolled, &sc.lists[0].at.key, 20.0);
+        let sc = scene::build(&app, &Palette::from(|_| None), &scene::Metrics::SHEET, 512.0, 400.0, &scrolled);
+        press.let_go(&mut app, &sc);
+        assert!(app.keypad_up() && app.view == HOME);
+        // other results in its place
+        let mut app = results(12);
+        let sc = frame(&mut app, 512.0, 670.0);
+        let press = down(&mut app, &sc, center(&sc, |t| *t == scene::Target::Pick(0))).unwrap();
+        rows_found(&mut app, 5..12);
+        let sc = frame(&mut app, 512.0, 670.0);
+        press.let_go(&mut app, &sc);
+        assert!(app.keypad_up() && app.view == HOME);
+        // the row in its place under its own name, now opening another page; and the key row's Enter over it
+        for target in [scene::Target::Pick(0), scene::Target::Key(spark_dialog::app::HintKey::Enter)] {
+            let mut app = results(1);
+            app.hint_key(spark_dialog::app::HintKey::Down);
+            let sc = frame(&mut app, 512.0, 670.0);
+            let press = down(&mut app, &sc, center(&sc, |t| *t == target)).unwrap();
+            app.providers[0].rows.rows[0].children = Some("spark-shell://notes/rows/other".into());
+            let sc = frame(&mut app, 512.0, 670.0);
+            press.let_go(&mut app, &sc);
+            assert!(app.keypad_up() && app.view == HOME, "{target:?}");
+        }
+    }
+
+    #[test]
+    fn a_window_made_lower_under_a_press_cancels_it_though_the_row_stands_still() {
+        for h in [669.0, 640.0, 600.0] {
+            let mut app = results(12);
+            let sc = frame(&mut app, 512.0, 670.0);
+            let first = |sc: &scene::Scene| center(sc, |t| *t == scene::Target::Pick(0));
+            let press = down(&mut app, &sc, first(&sc)).expect("the press is the row's, no key's, and waits");
+            let lower = frame(&mut app, 512.0, h);
+            assert_eq!(first(&lower), first(&sc));
+            press.let_go(&mut app, &lower);
+            assert!(app.keypad_up() && app.view == HOME, "{h}");
+        }
+    }
+
+    #[test]
+    fn with_no_keypad_a_press_on_a_row_is_its_click_wherever_the_row_stands_now() {
+        let mut app = results(12);
+        app.keypad_away();
+        let sc = frame(&mut app, 512.0, 670.0);
+        let press = down(&mut app, &sc, center(&sc, |t| *t == scene::Target::Pick(0))).unwrap();
+        let sc = frame(&mut app, 360.0, 640.0);
+        press.let_go(&mut app, &sc);
+        assert_eq!(app.view, spark_dialog::app::View::Folder(0, "spark-shell://notes/rows/0".into()));
+    }
+
+    #[test]
+    fn a_tap_while_the_docked_keyboard_is_asked_for_opens_one_result_and_brings_no_keypad() {
+        for answer in [Ok("home is above the on-screen keyboard".to_string()), Err("too little room".to_string())] {
+            let mut app = results(12);
+            app.keypad_away();
+            (app.dock_able, app.cfg.spark_shell) = (true, "/nowhere/spark-shell".into());
+            let sc = frame(&mut app, 512.0, 670.0);
+            assert!(down(&mut app, &sc, center(&sc, |t| *t == scene::Target::Prompt)).is_none());
+            assert_eq!(app.dock, spark_dialog::app::Dock::Asked);
+            let press = down(&mut app, &sc, center(&sc, |t| *t == scene::Target::Pick(0))).unwrap();
+            app.helper(spark_dialog::app::Helper::Dock, answer);
+            let sc = frame(&mut app, 512.0, 400.0);
+            assert!(app.view == HOME && !app.keypad_up() && app.input == "memo");
+            press.let_go(&mut app, &sc);
+            assert_eq!(app.view, spark_dialog::app::View::Folder(0, "spark-shell://notes/rows/0".into()));
+            assert_eq!((app.came_from.len(), app.keypad_up()), (1, false));
+        }
+    }
+
+    #[test]
+    fn hide_the_key_rows_esc_and_a_tap_on_no_row_put_the_keypad_away_and_keep_the_words() {
+        let esc = |t: &scene::Target| *t == scene::Target::Key(spark_dialog::app::HintKey::Escape);
+        let mut app = results(1);
+        let sc = frame(&mut app, 512.0, 670.0);
+        let list = &sc.lists[0];
+        let empty = (list.x + 100.0, list.y + list.h - 2.0);
+        assert_eq!(sc.hit(empty.0, empty.1), None);
+        for at in [center(&sc, |t| *t == scene::Target::HidePad), center(&sc, esc), empty] {
+            app.focus_prompt();
+            let sc = frame(&mut app, 512.0, 670.0);
+            let press = down(&mut app, &sc, at).unwrap();
+            assert!(app.keypad_up(), "not under the finger");
+            press.let_go(&mut app, &sc);
+            assert_eq!((app.keypad_up(), app.input.as_str(), &app.view), (false, "memo", &HOME), "{at:?}");
+        }
+        let sc = frame(&mut app, 512.0, 670.0);
+        act(&mut app, sc.hits.iter().find(|h| esc(&h.target)).unwrap().target.clone());
+        assert_eq!(app.input, "", "with no keypad Esc clears the words");
+    }
+
+    #[test]
+    fn a_key_types_at_once_and_the_air_between_keys_is_nothing_under_it() {
+        let mut app = results(12);
+        let sc = frame(&mut app, 512.0, 670.0);
+        let key = center(&sc, |t| *t == scene::Target::Pad(spark_dialog::keypad::Press::Char('a')));
+        let row_at = |(x, y): (f64, f64)| {
+            let over = |h: &&scene::Hit| x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h;
+            sc.hits.iter().filter(over).any(|h| matches!(h.target, scene::Target::Pick(_)))
+        };
+        assert!(!row_at(key), "no row under a key");
+        assert!(down(&mut app, &sc, key).is_none());
+        assert_eq!(app.input, "memoa");
+        let air = sc.hits.iter().find(|h| h.target == scene::Target::PadAir).unwrap();
+        let gap = (air.x + 0.2, air.y + 1.0);
+        assert!(!row_at(gap) && down(&mut app, &sc, gap).is_none());
+        assert!(app.keypad_up() && app.input == "memoa" && app.view == HOME);
     }
 
     #[test]
@@ -2467,12 +2741,11 @@ mod tests {
     fn a_press_whose_release_went_elsewhere_is_none() {
         let held = || {
             Some(Press {
-                key: String::new(),
+                list: None,
                 x0: 0.0,
                 y0: 0.0,
-                off0: 0.0,
-                most: 0.0,
-                target: None,
+                hit: None,
+                keypad: None,
                 row: None,
                 moved: false,
                 at: Instant::now(),

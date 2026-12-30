@@ -10,6 +10,9 @@
   moves. If the row is gone, you see the next one before Enter opens it.
   A held Enter acts once, and Left in the empty search stays there: Esc
   goes back. A held Backspace clears your words and stops there.
+- Home's touch keyboard no longer covers the results: scroll to any of
+  them and tap it above the keys. Hide, or a first Esc, puts the keyboard
+  away and keeps your words and your place.
 
 ## v0.247
 

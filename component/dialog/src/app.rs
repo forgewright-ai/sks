@@ -1344,6 +1344,8 @@ pub struct App {
     /// What the keypad came up for (App::pad_key): another question or page, or the request line again after a
     /// question, starts without it. A key, never the question's answers.
     keypad_for: Option<(u8, String, View)>,
+    /// The Esc that put the keypad away has not been let go: its repeats do no more.
+    esc_spent: bool,
     /// The press being handled is a finger's: the window says so before its button.
     pub finger: bool,
     /// The press being let go is a finger's long press on a row (the click rule): it lights the row and opens its
@@ -1688,6 +1690,7 @@ impl App {
             picker: None,
             keypad: crate::keypad::Keypad::default(),
             keypad_for: None,
+            esc_spent: false,
             finger: false,
             long_press: false,
             dock: Dock::Off,
@@ -5520,14 +5523,16 @@ impl App {
     }
 
     /// Whether a key counts: as its binding says, and Delete held counts once where it removes, so holding it walks
-    /// down no list, and Backspace held ends where it would go back a level: that takes a press of its own.
-    pub fn takes(&self, key: &ratatui::crossterm::event::KeyEvent) -> bool {
-        let held = (key.kind == ratatui::crossterm::event::KeyEventKind::Repeat)
-            .then(|| self.cfg.keys.action(*key))
-            .flatten();
+    /// down no list, and Backspace held ends where it would go back a level: that takes a press of its own. The Esc that
+    /// put the keypad away does no more until it is let go.
+    pub fn takes(&mut self, key: &ratatui::crossterm::event::KeyEvent) -> bool {
+        use ratatui::crossterm::event::KeyEventKind;
+        self.esc_spent &= key.kind != KeyEventKind::Press;
+        let held = (key.kind == KeyEventKind::Repeat).then(|| self.cfg.keys.action(*key)).flatten();
         let ends = match held {
             Some(HintKey::Delete) => self.list_holds_keys(),
             Some(HintKey::Backspace) => self.can_go_back(),
+            Some(HintKey::Escape) => self.esc_spent,
             _ => false,
         };
         self.cfg.keys.takes(key) && !ends
@@ -5876,7 +5881,12 @@ impl App {
         }
     }
 
-    /// The keypad goes away: a press off it and off the line, a request sent, or what it came up for gone.
+    /// Whether Esc only puts the keypad away: under a line of plain words. A secret's Esc cancels at once.
+    fn escape_hides_keypad(&self) -> bool {
+        self.keypad_up() && !self.secret_line()
+    }
+
+    /// The keypad goes away: a tap off it and off the line, a request sent, or what it came up for gone.
     pub fn keypad_away(&mut self) {
         self.keypad.shown = false;
         self.keypad_for = None;
@@ -6297,6 +6307,10 @@ impl App {
     pub fn escape(&mut self) {
         if self.logging_out() {
             return;
+        }
+        if self.escape_hides_keypad() {
+            self.esc_spent = true;
+            return self.keypad_away();
         }
         self.name_lit = None;
         if self.mode == Mode::Normal && self.files_stop_batch() {
@@ -9682,6 +9696,18 @@ impl App {
         }
     }
 
+    /// The same with what its provider's row says and does now: read again, one row may come to do another thing.
+    pub fn pick_as_shown(&self, n: usize) -> Option<String> {
+        let picks = self.picks();
+        let it = picks.get(n)?;
+        let does = self.row_ref(it).map(|r| {
+            let values = r.step.as_ref().map(|s| (&s.values, &s.set));
+            let flips = r.switch.as_ref().map(model::Switch::flip);
+            (&r.text, &r.children, &r.tool, &r.more, &r.delete, values, flips)
+        });
+        Some(format!("{} {does:?}", self.key_of(it)))
+    }
+
     /// A click lights row `n`: a choice, as a key's is, so the light kept from a preview lets go (#153).
     pub fn light(&mut self, n: usize) {
         self.in_list = true;
@@ -10711,6 +10737,9 @@ impl App {
             && !summary_alone
         {
             self.line_places(&mut places, lit.as_ref());
+        }
+        if self.escape_hides_keypad() {
+            places.esc.word = spark_theme::lang::tr("hide");
         }
         Some(places)
     }

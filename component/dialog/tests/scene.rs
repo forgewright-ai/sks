@@ -3371,31 +3371,17 @@ fn each_question_starts_without_the_keypad_a_secret_on_a_click_too() {
 }
 
 #[test]
-fn over_the_key_bar_in_a_short_window_a_press_is_the_keypads() {
+fn in_a_short_window_the_key_bar_stands_clear_of_the_keypad() {
     let mut a = apps();
     a.finger = true;
     a.focus_prompt();
     let s = scene(&mut a, 600.0, 400.0);
-    let panel = s.hits.iter().find(|h| h.target == Target::PadAir).expect("the keypad is up").clone();
-    let under: Vec<_> = s
-        .hits
-        .iter()
-        .filter(|h| !matches!(h.target, Target::Pad(_) | Target::PadAir))
-        .filter(|h| h.x < panel.x + panel.w && h.x + h.w > panel.x && h.y < panel.y + panel.h && h.y + h.h > panel.y)
-        .filter(|h| matches!(h.target, Target::Key(_)))
-        .cloned()
-        .collect();
-    assert!(!under.is_empty(), "in 400 px the key bar stands under the keypad's panel");
-    for h in under {
-        let (x0, x1) = (h.x.max(panel.x), (h.x + h.w).min(panel.x + panel.w));
-        let (y0, y1) = (h.y.max(panel.y), (h.y + h.h).min(panel.y + panel.h));
-        let at = s.hit((x0 + x1) / 2.0, (y0 + y1) / 2.0);
-        assert!(
-            matches!(at, Some(Target::Pad(_) | Target::PadAir)),
-            "{:?} under the keypad takes no press: {:?}",
-            h.target,
-            at
-        );
+    let panel = s.hits.iter().find(|h| h.target == Target::PadAir).expect("the keypad is up");
+    let bar: Vec<_> = s.hits.iter().filter(|h| matches!(h.target, Target::Key(_))).collect();
+    assert!(!bar.is_empty());
+    for h in bar {
+        assert!(h.y >= panel.y + panel.h, "{h:?} under {panel:?}");
+        assert_eq!(s.hit(h.x + h.w / 2.0, h.y + h.h / 2.0), Some(&h.target));
     }
 }
 
