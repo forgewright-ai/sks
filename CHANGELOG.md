@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.249
+
+- Letting go of a button after its question closed no longer answers the
+  next question.
+
 ## v0.248
 
 - Stopping an action now also stops the programs it started on Linux

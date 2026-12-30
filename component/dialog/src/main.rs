@@ -47,6 +47,9 @@ enum Ev {
     At(f64, f64),
     /// A finger came down on the dialog's own window, said before its button.
     Touch,
+    /// What was held ends with no release: the compositor took the finger, or the pointer left.
+    #[cfg(target_os = "linux")]
+    Cancel,
     Font(spark_dialog::draw::Cell, spark_dialog::draw::Cell, (f64, f64), [(f64, f64); 5]),
     Mcp(Incoming),
     Tick,
@@ -170,7 +173,8 @@ fn open_window(font: &str, title: &str, tx: mpsc::Sender<Ev>) -> Result<Window, 
             Out::Drawn => Ev::Drawn,
             Out::Gone => Ev::Gone,
             Out::Touch => Ev::Touch,
-            Out::Cancel | Out::Shown => return,
+            Out::Cancel => Ev::Cancel,
+            Out::Shown => return,
         });
     })
 }
@@ -666,6 +670,8 @@ struct Press {
     hit: Option<scene::Hit>,
     keypad: Option<scene::Hit>,
     row: Option<String>,
+    /// The question it came down on (App::question).
+    question: u64,
     moved: bool,
     /// When it came down: a finger held on a row past LONG_PRESS lights it and opens its actions.
     at: Instant,
@@ -682,6 +688,12 @@ fn opening(since: Instant, playing: bool, on_time: bool) -> Option<Instant> {
 /// A press as the next event leaves it: none after a move with no button held or another press, its release lost.
 fn kept(press: Option<Press>, kind: MouseEventKind) -> Option<Press> {
     press.filter(|_| !matches!(kind, MouseEventKind::Moved | MouseEventKind::Down(MouseButton::Left)))
+}
+
+/// A press after an event, whatever the event did: none once a question opened or closed since it came down.
+fn settled(app: &mut App, press: Option<Press>) -> Option<Press> {
+    app.question_settle();
+    press.filter(|p| p.question == app.question)
 }
 
 /// The row a press is on, by what it is: another may stand in its place when the button is let go.
@@ -752,6 +764,7 @@ impl Press {
             row: hit.as_ref().and_then(|h| row_of(app, &h.target)),
             hit,
             keypad,
+            question: app.question,
             moved: false,
             at: Instant::now(),
         })
@@ -783,7 +796,7 @@ impl Press {
 
     /// The button let go: the click where the press was no drag, and the keypad goes with it.
     fn let_go(self, app: &mut App, sc: &scene::Scene) {
-        if self.moved || !self.stands(app, sc) {
+        if self.moved || self.question != app.question || !self.stands(app, sc) {
             return;
         }
         if let Some(hit) = self.hit {
@@ -792,6 +805,17 @@ impl Press {
         if self.keypad.is_some() {
             app.keypad_away();
         }
+    }
+}
+
+/// The button or the finger lifted at a point: a category dragged goes there, any other press is let go. A question is
+/// answered only on the button the press began on; hiding the keypad is no answer.
+fn release(app: &mut App, p: Press, sc: &scene::Scene, at: (f64, f64)) {
+    let onto = sc.hit(at.0, at.1);
+    if let (true, Some(scene::Target::Head(from)), Some(scene::Target::Head(to))) = (p.moved, p.target(), onto) {
+        app.apps_place_category(from, to);
+    } else if !app.asking() || matches!(p.target(), None | Some(scene::Target::HidePad)) || onto == p.target() {
+        p.let_go(app, sc);
     }
 }
 
@@ -1155,6 +1179,7 @@ fn main() {
     loop {
         // the keypad goes with the question or the page it came up for, before the frame is drawn
         app.keypad_settle();
+        press = settled(&mut app, press);
         for j in std::mem::take(&mut app.jobs) {
             run_job(j, tx.clone(), listening.clone());
         }
@@ -1905,6 +1930,8 @@ fn main() {
             }
             Ev::At(x, y) => at_px = (x, y),
             Ev::Touch => finger = true,
+            #[cfg(target_os = "linux")]
+            Ev::Cancel => (press, dirty) = (None, dirty | app.map_cancel()),
             Ev::Font(cell, small, ascent, big) => {
                 if let Some(w) = &mut window {
                     (w.cell, w.small, w.ascent, w.big) = (cell, small, ascent, big);
@@ -2062,6 +2089,7 @@ fn main() {
             Ev::Term(Event::FocusLost) => {
                 app.window_focused = false;
                 app.map_cancel();
+                press = None;
                 app.focus_lost();
                 dirty = true;
             }
@@ -2245,11 +2273,8 @@ fn main() {
                     MouseEventKind::Up(button) => {
                         // a press on a list let go: where it began, it is the click
                         if let Some(p) = press.take().filter(|_| button == MouseButton::Left) {
-                            let onto = shown.as_ref().and_then(|sc| sc.hit(at_px.0, at_px.1)).cloned();
-                            if let (true, Some(scene::Target::Head(from)), Some(scene::Target::Head(to))) = (p.moved, p.target(), &onto) {
-                                app.apps_place_category(from, to);
-                            } else if let Some(sc) = &shown {
-                                p.let_go(&mut app, sc);
+                            if let Some(sc) = &shown {
+                                release(&mut app, p, sc, at_px);
                             }
                             dirty = true;
                         }
@@ -2321,6 +2346,9 @@ fn main() {
     }
     std::process::exit(code);
 }
+
+#[cfg(test)]
+mod held_press;
 
 #[cfg(test)]
 mod tests {
@@ -3223,6 +3251,7 @@ mod tests {
                 hit: None,
                 keypad: None,
                 row: None,
+                question: 0,
                 moved: false,
                 at: Instant::now(),
             })

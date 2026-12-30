@@ -1195,6 +1195,16 @@ impl Default for Config {
     }
 }
 
+/// What the person is asked, all none at rest: a step, a page of files or apps, a pick in its folder, a file to attach, a plan.
+type Asked = (
+    Option<Mode>,
+    Option<crate::files::Page>,
+    Option<crate::apps::Page>,
+    Option<(Picking, View)>,
+    Option<(View, usize)>,
+    Option<Staged>,
+);
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Item {
     Apps(crate::apps::Line),
@@ -1330,6 +1340,9 @@ pub struct App {
     pub month_offset: i32,
     pub monday_first: bool,
     pub mode: Mode,
+    /// The question asked now, by number: the same words asked again are another question.
+    pub question: u64,
+    asked: Asked,
     /// The draft; a newline in it is Shift+Enter's, never a send.
     pub input: String,
     /// The cursor in the draft, in characters.
@@ -1686,6 +1699,8 @@ impl App {
             month_offset: 0,
             monday_first: false,
             mode: Mode::Normal,
+            question: 0,
+            asked: Asked::default(),
             input: String::new(),
             cursor: 0,
             name_lit: None,
@@ -5832,6 +5847,31 @@ impl App {
         (kind, which, self.view.clone())
     }
 
+    /// A question opened, closed or replaced, by a key, a provider or the clock, takes another number, and a screen held on
+    /// the map is let go. Read after each event, so no way a question ends has to say so. The microphone asks nothing.
+    pub fn question_settle(&mut self) {
+        use crate::{apps::Page as Apps, files::Page as Files};
+        let (mode, files, apps) = (self.mode.clone(), self.files.page.clone(), self.apps.page.clone());
+        let now = (
+            Some(mode).filter(|m| !matches!(m, Mode::Normal | Mode::Listening)),
+            Some(files).filter(|p| matches!(p, Files::Conflict(_) | Files::Form(_))),
+            Some(apps).filter(|p| matches!(p, Apps::Form(_))),
+            self.picking.clone().map(|pk| (pk, self.view.clone())),
+            self.attaching.clone(),
+            self.staged.clone().filter(|_| self.staged_now()),
+        );
+        if self.asked != now {
+            self.asked = now;
+            self.question += 1;
+            self.map_cancel();
+        }
+    }
+
+    /// Whether anything is asked, as last settled.
+    pub fn asking(&self) -> bool {
+        self.asked != Asked::default()
+    }
+
     /// The keypad goes with what it came up for: a question asked or ended, a page opened, by a key, a provider or
     /// a press. Run before each frame, so a question that came and went in between is seen.
     pub fn keypad_settle(&mut self) {
@@ -8756,6 +8796,7 @@ impl App {
         // A new answer replaces the old proposal, including an invalid one.
         // Keep a person's newer draft, but never leave old steps executable.
         if self.staged.take().is_some_and(|s| s.text == self.input) {
+            self.question += 1; // the same steps planned again are another plan
             self.set_input(String::new());
         }
         let words = self.pending.as_ref().map(|(w, _)| w.clone()).unwrap_or_default();
@@ -9197,6 +9238,8 @@ impl App {
             self.stash_draft();
             self.question_back = Some((self.sel, self.in_list));
             self.mode = Mode::Confirm(step);
+            // one event may end a question and ask the same again
+            self.question += 1;
             // the question's page, keep working lit first (the dialog design notes, v0.127.2): Enter again keeps, and the
             // verb takes Up or a click, so a bounce on Enter never shuts the machine down. The list has the keys from the
             // start: at rest, Up went to the prompt's recall and never reached the verb (A6's force quit proof)
