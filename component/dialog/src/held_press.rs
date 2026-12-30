@@ -59,7 +59,7 @@ impl Loop {
             |n: &str, ends: bool| json!({"name": n, "title": n.replace('_', " "), "inputSchema": {"type": "object"}, "annotations": {"destructiveHint": ends}});
         let tools = json!([tool(risky, true), tool("output_show", false)]);
         let mut first = row("first", risky);
-        first["more"] = json!([{"name": risky, "arguments": {"name": "more"}, "said": "end it"}]);
+        first["more"] = json!([{"name": risky, "arguments": {"name": "more"}, "said": "Finish"}]);
         let rows = json!({"title": label, "rows": [first, row("second", risky), row("third", "output_show")]});
         let name = label.to_string();
         let script: Script = Box::new(move |v, send| {
@@ -388,10 +388,10 @@ fn an_answer_held_on_any_other_question_answers_no_later_one() {
     let first: Button = |_| true;
     let here: Button = |it| *it == Item::Here;
     let cases: [(&str, Asks, Button); 5] = [
-        ("a name taken", taken, first),
-        ("the next name taken", taken_next, first),
-        ("a folder to pick", pick, here),
-        ("the same pick in another folder", pick_elsewhere, here),
+        ("name_conflict", taken, first),
+        ("next_conflict", taken_next, first),
+        ("choose_folder", pick, here),
+        ("changed_parent_folder", pick_elsewhere, here),
         ("a plan", planned, |it| matches!(it, Item::Planned(_))),
     ];
     let asked = |a: &App| (a.files.page.clone(), a.picking.clone(), a.staged.clone());
@@ -432,12 +432,12 @@ fn a_form_and_a_file_to_attach_end_a_press_as_they_open_change_and_close() {
     type Change<'a> = Box<dyn Fn(&mut App) + 'a>;
     let changes: [(&str, Change); 8] = [
         ("a form", Box::new(|a| a.files.page = form("first"))),
-        ("another form", Box::new(|a| a.files.page = form("second"))),
-        ("no form", Box::new(|a| a.files.page = Page::List)),
-        ("an app's form", Box::new(|a| a.apps.page = app_form("one"))),
-        ("another app's", Box::new(|a| a.apps.page = app_form("two"))),
-        ("no app's", Box::new(|a| a.apps.page = Default::default())),
-        ("a file to attach", Box::new(|a| a.attaching = Some((View::Home, 0)))),
+        ("switch_file_form", Box::new(|a| a.files.page = form("second"))),
+        ("close_file_form", Box::new(|a| a.files.page = Page::List)),
+        ("open_app_form", Box::new(|a| a.apps.page = app_form("one"))),
+        ("switch_app_form", Box::new(|a| a.apps.page = app_form("two"))),
+        ("close_app_form", Box::new(|a| a.apps.page = Default::default())),
+        ("choose_attachment", Box::new(|a| a.attaching = Some((View::Home, 0)))),
         ("none", Box::new(|a| a.attaching = None)),
     ];
     for (what, change) in changes {
