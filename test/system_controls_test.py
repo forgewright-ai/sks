@@ -9,6 +9,7 @@ from pathlib import Path
 import select
 import shutil
 import signal
+import subprocess
 import sys
 import time
 import unittest
@@ -317,6 +318,75 @@ esac
                     rows, _took = self.software(p)
                 self.assertEqual([rows["system:software:" + k]["columns"] for k in ("apps", "tools")], [["0"], ["1"]])
                 self.assertEqual(self.old_list.read_text(), "app\thalf")
+
+    def test_a_v0_247_page_s_build_with_no_lock_changes_nothing_a_new_page_reads(self):
+        self.software_here()
+        for shell in self.SHELLS:
+            with self.subTest(shell=shell):
+                self.clean_software()
+                self.hold.touch()
+                with self.system(shell) as p:
+                    try:
+                        self.until(self.builds, "the background build")
+                        self.ask_software(p)
+                        self.until(self.asked.with_name("waiting.waits").exists, "the page waiting")
+                        self.old_list.write_text("app\told\n")   # that page's build ends while the new one goes on
+                        self.hold.unlink()
+                        rows = self.software_said(p)
+                    finally:
+                        self.hold.unlink(missing_ok=True)
+                self.assertEqual([rows["system:software:" + k]["columns"] for k in ("apps", "tools")], [["0"], ["1"]])
+                self.assertEqual(self.builds(), 1)
+                self.assertTrue(self.list.read_text().startswith("tool\treader\t"), self.list.read_text())
+                self.assertEqual(self.old_list.read_text(), "app\told\n")
+
+    def test_a_software_list_built_without_a_lock_is_the_page_s_alone(self):
+        self.software_here()
+        link = self.root / "bin/link"   # a drive with no hard links: no lock can be made
+        link.write_text("#!/bin/sh\nexit 1\n")
+        link.chmod(0o755)
+        for shell in self.SHELLS:
+            with self.subTest(shell=shell):
+                self.clean_software()
+                with self.system(shell) as p:
+                    rows, took = self.software(p)
+                self.assertEqual(rows["system:software:tools"]["columns"], ["1"])
+                self.assertLess(took, self.LIMIT)
+                self.assertFalse(self.list.exists(), "a list kept without the lock")
+
+    def test_a_build_taken_over_late_stays_inside_the_page_s_time_and_goes_on_after_it(self):
+        self.software_here()
+        for shell in self.SHELLS:
+            for late in (False, True):
+                with self.subTest(shell=shell, late=late):
+                    self.clean_software()
+                    owner = subprocess.Popen(["sleep", "120"])   # a build that will be stopped
+                    try:
+                        self.lock.write_text("%d\n\n" % owner.pid)
+                        if late:
+                            self.hold.touch()   # and a slow computer: the next one outlasts the page
+                        with self.system(shell) as p:
+                            began = time.monotonic()
+                            self.ask_software(p)
+                            self.until(self.asked.with_name("waiting.waits").exists, "the page waiting")
+                            self.until(lambda: not late or time.monotonic() - began > 6, "most of the page's time gone")
+                            self.assertEqual(self.builds(), 0)
+                            owner.kill()
+                            owner.wait()
+                            self.until(lambda: select.select([p.p.stdout], [], [], 0)[0] or time.monotonic() - began > 10, "an answer")
+                            self.assertLess(time.monotonic() - began, 10, "past the time a client gives a read")
+                            rows = self.software_said(p)
+                            if late:
+                                self.assertIn("open the page again", rows["system:fact:none"]["text"])
+                                self.hold.unlink()
+                                self.until(self.list.exists, "the build going on after the answer")
+                                rows = self.software(p)[0]
+                            self.assertEqual(rows["system:software:tools"]["columns"], ["1"])
+                            self.assertEqual(self.builds(), 1)
+                    finally:
+                        self.hold.unlink(missing_ok=True)
+                        owner.kill()
+                        owner.wait()
 
     def test_an_empty_software_lock_a_power_cut_left_is_cleared_at_once(self):
         self.software_here()
