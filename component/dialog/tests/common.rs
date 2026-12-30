@@ -467,12 +467,19 @@ pub fn page_app(label: &str, rows: &str, w: f64, h: f64) -> App {
     a.came_from = vec![spark_dialog::app::View::Home];
     a.pixels = true;
     a.window_focused = true;
-    a.rest_light();
     a.framed = true;
     a.pane_fits = scene::splits(&M, w);
     a.wide = scene::wide(&M, w);
     a.wide3 = scene::wide3(&M, w);
     a.size = scene::size(&a, &M, w, h);
+    a
+}
+
+/// The same page once Down has gone from the search to the row it opens on.
+pub fn page_focused(label: &str, rows: &str, w: f64, h: f64) -> App {
+    let mut a = page_app(label, rows, w, h);
+    a.down();
+    assert!(a.list_focus(), "{label}: Down goes to a row");
     a
 }
 
@@ -502,7 +509,6 @@ pub fn tree_page(label: &str, w: f64, h: f64) -> App {
     a.came_from = vec![spark_dialog::app::View::Home];
     a.pixels = true;
     a.window_focused = true;
-    a.rest_light();
     a.framed = true;
     a.pane_fits = scene::splits(&M, w);
     a.wide = scene::wide(&M, w);
@@ -528,7 +534,6 @@ pub fn page_scene_at(label: &str, rows: &str, w: f64, h: f64, m: &Metrics) -> Sc
     a.came_from = vec![spark_dialog::app::View::Home];
     a.pixels = true;
     a.window_focused = true;
-    a.rest_light();
     a.framed = true;
     a.pane_fits = scene::splits(m, w);
     a.size = scene::size(&a, m, w, h);
@@ -699,6 +704,7 @@ pub fn names_stay_and_our_words_are_said(off: &str, hidden: &str) {
 pub fn choose_beside(a: &mut App, next: bool) {
     use spark_dialog::app::HintKey;
     a.hint_key(HintKey::Enter);
+    a.hint_key(HintKey::Down); // from the search to the one in use
     a.hint_key(if next { HintKey::Down } else { HintKey::Up });
     a.hint_key(HintKey::Enter);
 }
@@ -1303,7 +1309,6 @@ pub fn help_is_whole_in_the_language(want: &[&str]) {
         a.pane_fits = spark_dialog::scene::splits(&M, w);
         a.wide = spark_dialog::scene::wide(&M, w);
         a.tall2 = spark_dialog::scene::two_columns(&M, w);
-        a.rest_light();
         a.size = spark_dialog::scene::size(&a, &M, w, h);
         let s = spark_dialog::scene::build(&a, &nord(), &M, w, h, &[]);
         let said: Vec<String> = words(&s).into_iter().map(|w| w.0).collect();
@@ -1346,4 +1351,49 @@ pub fn empty_notes_keys(back: &str, new: &str, actions: &str) {
         (line.split_whitespace().collect::<Vec<_>>().join(" "), labels),
         (expected.join(" "), expected.map(str::to_owned).to_vec())
     );
+}
+
+/// The key row at each width says what has the focus, in the language of the process: at the empty search Enter and Down
+/// go to the list; at words, Enter names the row they found; in the list, Enter's word is the row's.
+pub fn focus_is_said_in_the_language() {
+    use spark_dialog::app::HintKey;
+    use spark_theme::lang::{tr, trc};
+    for (w, h) in [(360.0, 780.0), (600.0, 834.0), (1200.0, 1920.0)] {
+        let mut a = App::new(
+            Config {
+                band: false,
+                ..Config::default()
+            },
+            &[],
+        );
+        (a.pixels, a.window_focused, a.framed) = (true, true, true);
+        let said = |a: &mut App| {
+            a.say_hint();
+            a.pane_fits = scene::splits(&M, w);
+            let s = frame(a, w, h);
+            let foot = s
+                .hits
+                .iter()
+                .filter(|x| matches!(x.target, scene::Target::Key(_)))
+                .map(|x| x.y)
+                .fold(0.0, f64::max);
+            words(&s).into_iter().filter(|t| t.2 >= foot).map(|t| t.0).collect::<Vec<_>>()
+        };
+        let (list, open) = (trc("hint", "list"), trc("hint", "open"));
+        let at_search = said(&mut a);
+        assert!(at_search.contains(&list) && !at_search.contains(&open), "{w}: {at_search:?}");
+        assert!(at_search.iter().any(|t| t == "Enter \u{2193}"), "{w}: {at_search:?}");
+        a.hint_key(HintKey::Down);
+        let in_list = said(&mut a);
+        assert!(in_list.contains(&open) && !in_list.contains(&list), "{w}: {in_list:?}");
+        a.hint_key(HintKey::Up);
+        let name = tr("calendar");
+        a.paste(&name);
+        let named = said(&mut a);
+        assert!(named.contains(&list), "{w}: {named:?}");
+        // at the least width as much of the name as fits, and at least six letters of it
+        let start: String = name.chars().take(6).collect();
+        let names = |t: &String| t.ends_with(&name) || (w == 360.0 && t.starts_with(&start) && t.ends_with('\u{2026}'));
+        assert!(named.iter().any(names), "{w}: Enter names what it opens: {named:?}");
+    }
 }

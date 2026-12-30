@@ -153,7 +153,6 @@ fn a_question_says_its_lit_answer() {
         line: String::new(),
         typed: false,
     });
-    a.rest_light();
     let at = a.picks().iter().position(|it| matches!(it, Item::Question(true))).unwrap();
     (a.in_list, a.sel) = (true, at);
     let k = keys(&scene_of(&mut a));

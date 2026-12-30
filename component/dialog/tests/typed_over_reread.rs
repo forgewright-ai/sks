@@ -274,6 +274,7 @@ fn words_that_found_a_step_by_meaning_stay_on_the_line_while_a_step_runs() {
         .map(|it| if matches!(it, Item::Step(_, n) if n == "alarm_new") { 0.9 } else { 0.1 })
         .collect();
     app.helper(Helper::Rank(serial), Ok(json!(scores).to_string()));
+    app.say_hint(); // the frame that says what the words name now
     let n = app
         .picks()
         .iter()
@@ -320,7 +321,7 @@ fn a_refused_pick_keeps_what_the_line_was_made_of() {
         .iter()
         .position(|it| matches!(it, Item::Row(0, r) if app.providers[0].rows.rows[*r].id == "clock:stopwatch"))
         .expect("the words found the row");
-    (app.in_list, app.sel) = (true, n);
+    (app.in_list, app.sel, app.list_keys) = (true, n, true);
     app.enter();
     assert_eq!(app.reply.as_ref().map(|r| r.text.as_str()), Some("wait for the current action's result"));
     assert_eq!(app.input, "stopwatch", "the words were lost");

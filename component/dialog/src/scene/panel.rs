@@ -148,6 +148,7 @@ pub(super) fn draw_at(app: &App, pen: &mut Pen, g: &Geo, at: Place) {
         });
         actions.extend(removals);
     }
+    pen.light = super::Light::Focus; // the keys are the panel's
     let mark = sheet(
         app,
         pen,
@@ -196,7 +197,7 @@ pub(super) fn files(app: &App, pen: &mut Pen, g: &Geo, at: Option<Place>, about:
             facts: facts.into_iter().map(|(_, v)| v).collect::<Vec<_>>().join(crate::ui::SEP),
             actions,
             shape,
-            lit: app.in_list.then_some(app.sel),
+            lit: super::lit(app),
             key: format!("panel\u{1f}files\u{1f}{}", about.title),
         },
     );
@@ -227,6 +228,7 @@ pub(super) fn app(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         .position(|it| matches!(it, Item::Apps(l) if l.action == Some(Action::Launch(id.clone()))));
     // the list under is a picture of where you were: its rows take no click, the panel's do
     let mark = pen.hits.len();
+    pen.quiet = true;
     list(
         pen,
         &rows,
@@ -262,7 +264,7 @@ pub(super) fn app(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             facts,
             actions,
             shape: Shape::DETAILS,
-            lit: app.in_list.then_some(app.sel),
+            lit: super::lit(app),
             key: format!("panel\u{1f}apps\u{1f}{id}"),
         },
     );

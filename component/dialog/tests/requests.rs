@@ -74,6 +74,7 @@ fn fill_request(app: &mut App, words: &str, tool: &str) -> (u64, String, Value) 
         .map(|it| if matches!(it, Item::Step(_, n) if n == tool) { 0.9 } else { 0.1 })
         .collect();
     app.helper(Helper::Rank(serial), Ok(json!(scores).to_string()));
+    app.say_hint(); // the frame that says what the words name now
     assert!(
         app.in_list && matches!(app.picks().get(app.sel), Some(Item::Step(_, n)) if n == tool),
         "the step is lit: {:?}",

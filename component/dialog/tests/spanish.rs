@@ -36,7 +36,6 @@ fn home() -> App {
     a.pixels = true;
     a.pane_fits = true;
     a.window_focused = true;
-    a.rest_light();
     a
 }
 
@@ -559,4 +558,10 @@ fn mixed_file_counts_fit_beside_undo_in_spanish() {
 fn empty_notes_keeps_all_three_keys_in_spanish_at_minimum_width() {
     spanish();
     common::empty_notes_keys("atr\u{e1}s", "nueva nota", "acciones");
+}
+
+#[test]
+fn the_focus_is_said_in_spanish() {
+    spanish();
+    common::focus_is_said_in_the_language();
 }

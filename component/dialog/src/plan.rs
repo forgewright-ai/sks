@@ -219,7 +219,7 @@ impl App {
             draft,
             changes: Some(changes),
         });
-        self.in_list = true;
+        (self.in_list, self.list_keys) = (true, true);
         self.sel = 0;
         // the plan's status is the path line's; a refusal of one of its steps stays said
         if self.reply.as_ref().is_none_or(|r| r.mark != Mark::Refused) {

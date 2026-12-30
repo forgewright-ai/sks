@@ -498,7 +498,7 @@ def help_light(d):
 
 def clipboard(d):
     """The clipboard's history by its keys: Super+Shift+V opens it, a few letters filter, Enter copies one back and
-    closes, Delete removes the lit entry, clear history empties it. What is kept is read from its file."""
+    closes, Delete removes the entry that has the focus, clear history empties it. What is kept is read from its file."""
     sys.path.insert(0, str(d.tree / "lib"))
     import clipboard as history
     kept_in = d.home / ".local/state/spark-shell/clipboard"
@@ -537,7 +537,8 @@ def clipboard(d):
         raise Broken("Enter put %r on the clipboard, not the entry found" % pasted())
     d.until(lambda: kept()[:1] == ["git status"], "the copy back on top")
     opened()
-    pressed(("-k", "Delete"), lambda: kept() == ["ssh box.local", "ls -la"], "Delete removing the newest entry, lit as the page opens")
+    # the page opens with its search focused: Home goes to its first row, the newest, however often it is pressed
+    pressed(("-k", "Home", "-k", "Delete"), lambda: kept() == ["ssh box.local", "ls -la"], "Delete removing the newest entry")
     d.key("clear history")
     # the entry is gone from the file before the page has its rows again, and Enter does nothing while they load: pressed
     # again, as above (twice on Void, 2026-12-25)

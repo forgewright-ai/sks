@@ -596,7 +596,7 @@ def files(binary, env, home):
         os.write(fd, b"\x7f")
         assert wait_for(lambda: "\u276fsearch" in shown() and "hello.txt" in shown()), "Backspace did not clear the v: " + screen.text()[-900:]
         ok(True, "v on a lit row types a letter and opens nothing")
-        os.write(fd, b"\x1b[B")       # typing took the keys to the prompt: Down two times lights the file again
+        os.write(fd, b"\x1b[B")       # typing took the keys to the search: Down goes to the first row, and again to the file
         time.sleep(0.3)
         os.write(fd, b"\x1b[B")
         assert wait_for(lambda: "hello.txt" in re.sub(r"\s+", "", "".join(screen.cells[35]))), "the file was not lit again: " + screen.text()[-900:]

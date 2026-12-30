@@ -65,7 +65,6 @@ fn a_rows_steps_beside_it_show_no_words_for_the_model() {
     a.view = View::Dest(spark_dialog::app::SETTINGS_DEST);
     a.came_from = vec![View::Home];
     a.view = View::Section(0);
-    a.rest_light();
     let n = a.picks().iter().position(|it| matches!(it, Item::Row(0, 0))).expect("the row");
     (a.in_list, a.sel) = (true, n);
     a.pixels = false; // F9 lists a row's steps as a page of their own here; the window and full screen draw it beside the row

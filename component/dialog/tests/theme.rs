@@ -324,26 +324,26 @@ fn a_color_is_picked_on_strips_and_typed_whole() {
     assert_eq!(calls.lock().unwrap().len(), 2);
 }
 
-/// On a work's page the keys' line says Enter applies, and with no row lit it does. It answered that nothing was lit.
+/// The keys' line says what Enter does: with no row lit it goes to the list and applies nothing; then it is the row's word.
 #[test]
 fn enter_does_what_the_keys_line_says_with_no_row_lit() {
     let (mut app, rx, calls) = theme();
     open(&mut app, WORK);
     assert!(!app.in_list);
-    assert!(keys(&app).contains("Apply"), "{}", keys(&app));
+    assert_eq!(app.key_places(1).unwrap().enter.word, "list");
+    app.enter();
+    assert!(app.list_focus() && calls.lock().unwrap().is_empty(), "nothing applied");
+    assert_eq!(app.key_places(1).unwrap().enter.word, "apply");
     app.enter();
     assert!(pump(&mut app, &rx, |_| calls.lock().unwrap().len() == 1), "{:?}", app.reply);
     assert_eq!(calls.lock().unwrap()[0]["name"], "theme_palette");
     assert_eq!(calls.lock().unwrap()[0]["arguments"], json!({"name": "mars-conquest"}));
-    // a list with no picture of a row says no word for Enter until a row is lit, and Enter then says why it did nothing
+    // a list with no picture of a row says no word for Enter until a row is lit, and Enter then lights one
     assert!(pump(&mut app, &rx, |a| a.running.is_none()));
     open(&mut app, WALLS);
     assert!(!keys(&app).contains("Enter"), "{}", keys(&app));
     app.enter();
-    assert_eq!(
-        app.reply.as_ref().map(|r| r.text.as_str()),
-        Some("nothing is lit: an arrow or a click lights a row")
-    );
+    assert!(app.list_focus() && calls.lock().unwrap().len() == 1, "nothing chosen");
     light(&mut app, "theme:wallpaper fjord");
     // one of a list, chosen: "use" went from Enter (line 099)
     assert!(keys(&app).contains("Choose") && keys(&app).contains("Enter"), "a wallpaper lit: {}", keys(&app));

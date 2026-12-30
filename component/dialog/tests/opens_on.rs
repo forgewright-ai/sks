@@ -44,16 +44,15 @@ fn settings(swap: &[(&str, &str)]) -> App {
     a.wide = scene::wide(&M, w);
     a.wide3 = scene::wide3(&M, w);
     a.size = scene::size(&a, &M, w, h);
-    a.rest_light();
     a
 }
 
-/// The id of the row lit once the page stands, as main.rs lights it before a frame.
+/// The id of the row the page opens on: the first Down goes to it.
 fn lit(a: &mut App) -> String {
-    a.rest_light();
+    a.down();
     assert!(
-        a.in_list,
-        "a row is lit: {:?} sel {} mode {:?} picks {}",
+        a.list_focus(),
+        "Down goes to a row: {:?} sel {} mode {:?} picks {}",
         a.view,
         a.sel,
         a.mode,
