@@ -10,6 +10,9 @@ while read -r _ object _ _; do
     [ "$(git rev-parse --verify --quiet "$object^{commit}")" = "$head" ] || { echo "pre-push: push the commit that is checked out"; exit 1; }
 done
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "pre-push: commit the changes in this tree first"; exit 1; }
+# git status says nothing of a file marked assume-unchanged or skip-worktree
+hidden=$(git ls-files -v | sed -n 's/^[a-zS] //p')
+[ -z "$hidden" ] || { echo "pre-push: git does not look at these files, so their changes are not seen: $hidden"; exit 1; }
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 env -i PATH="$PATH" HOME="$scratch" TMPDIR="$scratch" \
