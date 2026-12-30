@@ -6,7 +6,12 @@ each page calls are stand-ins that keep what they were told in the scratch home.
 import json
 import os
 from pathlib import Path
+import select
+import shutil
+import signal
+import subprocess
 import sys
+import time
 import unittest
 
 REPO = Path(__file__).resolve().parents[1]
@@ -90,6 +95,310 @@ class System(hc.Pages):
         about = self.by_id(self.rows("system", "spark-shell://system/rows/details"))
         self.assertEqual(about["system:fact:memory"]["columns"], ["15 gb"])
 
+    # --- the software list: one build at a time, and a stopped one holds nobody up
+    SHELLS = ("dash", "bash")
+    LIMIT = 9   # the seconds a page waits for a live build at most, and waited for a stopped one's lock before
+
+    def software_here(self):
+        """A pacman that says it was asked (a line in builds each time) and answers once the file hold is gone; the
+        list, its lock and the temp folder the provider is given."""
+        (self.root / "os-release").write_text("ID=arch\n")
+        pacman = self.root / "bin/pacman"
+        pacman.write_text("""#!/bin/sh
+case $1 in
+    -Qi) echo asked >> "$HOME/builds"; while [ -e "$HOME/hold" ]; do sleep 0.05; done
+        printf 'Name            : reader\\nVersion         : 1.0-1\\nLicenses        : MIT\\nDescription     : A reader\\nInstall Reason  : Explicitly installed\\n\\n' ;;
+    -Ql) echo 'reader /usr/bin/reader' ;;
+esac
+""")
+        pacman.chmod(0o755)
+        self.hold, self.temp, self.asked = self.root / "hold", self.root / "tmp", self.root / "waiting"
+        self.list = self.root / "state/spark-shell/system/software"
+        self.lock = self.list.with_name("software.lock")
+        self.old_list, self.old_lock = self.list.with_name("sbom"), self.list.with_name("sbom.lock")   # v0.247's
+        self.temp.mkdir()
+        self.list.parent.mkdir(parents=True, exist_ok=True)
+        self.env.update(TMPDIR=str(self.temp), SPARK_SHELL_CONFIG_HOLD=str(self.asked))   # its .waits: a process waits for a lock
+
+    def clean_software(self):
+        for f in (self.hold, self.list, self.root / "builds", self.asked.with_name("waiting.waits")):
+            f.unlink(missing_ok=True)
+        shutil.rmtree(self.temp)   # a KILL leaves what it cut
+        self.temp.mkdir()
+        self.old_list.unlink(missing_ok=True)
+        for lock in (self.lock, self.old_lock):
+            if lock.is_dir():
+                lock.rmdir()
+            lock.unlink(missing_ok=True)
+
+    def builds(self):
+        asked = self.root / "builds"
+        return len(asked.read_text().splitlines()) if asked.exists() else 0
+
+    def until(self, there, what):
+        end = time.monotonic() + 60
+        while not there():
+            self.assertLess(time.monotonic(), end, "not within a minute: " + what)
+            time.sleep(0.02)
+
+    def system(self, shell):
+        """The system provider under SHELL in a session of its own, as sk starts it."""
+        own = "import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])"
+        return Provider([sys.executable, "-c", own, shell, str(REPO / "spark-shell"), "provide", "system"], self.env)
+
+    def ask_software(self, provider):
+        provider.n += 1
+        provider.p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": provider.n, "method": "resources/read",
+                                           "params": {"uri": "spark-shell://system/rows/software"}}) + "\n")
+        provider.p.stdin.flush()
+
+    def software_said(self, provider):
+        """The software page's rows by id."""
+        got = json.loads(provider.p.stdout.readline())
+        self.assertEqual(got["id"], provider.n)
+        return self.by_id(json.loads(got["result"]["contents"][0]["text"])["rows"])
+
+    def software(self, provider):
+        """The software page's rows by id, and the seconds it took."""
+        began = time.monotonic()
+        self.ask_software(provider)
+        return self.software_said(provider), time.monotonic() - began
+
+    def group_there(self, group):
+        try:
+            os.killpg(group, 0)
+            return True
+        except ProcessLookupError:
+            return False
+
+    def stopped_build(self, shell, how):
+        """A provider ended while its first build of the list is under way, with all it started: by a signal to its
+        group, or as sk closes one, its input closed first and TERM to the group once it ended."""
+        self.hold.touch()
+        with self.system(shell) as p:
+            self.until(self.builds, "the background build")
+            if how == "close":
+                p.p.stdin.close()
+                p.p.wait(timeout=60)
+                self.assertTrue(self.group_there(p.p.pid), "the build outlives its provider until the group is ended")
+            os.killpg(p.p.pid, signal.SIGKILL if how == "KILL" else signal.SIGTERM)
+            p.p.wait(timeout=60)
+            self.until(lambda: not self.group_there(p.p.pid), "the provider's group ended")
+        self.assertFalse(self.list.exists())
+        self.hold.unlink()
+
+    def test_a_stopped_build_of_the_software_list_holds_up_no_page_and_no_later_build(self):
+        self.software_here()
+        for shell in self.SHELLS:
+            for how in ("close", "TERM", "KILL"):
+                with self.subTest(shell=shell, how=how, then="the page"):
+                    self.clean_software()
+                    self.stopped_build(shell, how)
+                    left = list(self.temp.iterdir())
+                    with self.system(shell) as p:
+                        rows, took = self.software(p)
+                    self.assertEqual(rows["system:software:tools"]["columns"], ["1"])
+                    self.assertLess(took, self.LIMIT, "the page waited for a lock nobody holds")
+                    self.assertFalse(self.lock.exists())
+                    if how != "KILL":
+                        self.assertEqual(left, [], "a temp folder left by the stopped build")
+                with self.subTest(shell=shell, how=how, then="a later background build"):
+                    self.clean_software()
+                    self.stopped_build(shell, how)
+                    with self.system(shell):
+                        self.until(self.list.exists, "a later background build")
+                        self.until(lambda: not self.lock.exists(), "its lock dropped")
+
+    def test_a_fresh_software_list_is_used_at_once_whoever_holds_its_lock(self):
+        self.software_here()
+        for shell in self.SHELLS:
+            with self.subTest(shell=shell):
+                self.clean_software()
+                self.list.write_text("tool\treader\t1.0-1\tMIT\tchosen\tA reader\treader\t\n")
+                self.lock.write_text("%d\n\n" % os.getpid())   # a live holder's
+                with self.system(shell) as p:
+                    rows, took = self.software(p)
+                self.assertEqual(rows["system:software:tools"]["columns"], ["1"])
+                self.assertLess(took, self.LIMIT)
+                self.assertEqual(self.builds(), 0)
+                self.assertTrue(self.lock.exists(), "a live holder's lock was taken")
+
+    def test_a_live_build_of_the_software_list_is_waited_for_and_never_doubled(self):
+        self.software_here()
+        for shell in self.SHELLS:
+            with self.subTest(shell=shell):
+                self.clean_software()
+                self.hold.touch()
+                with self.system(shell), self.system(shell) as second:
+                    try:
+                        self.until(self.builds, "the background build")
+                        began = time.monotonic()
+                        self.ask_software(second)   # the build outlasts the limit
+                        self.until(lambda: self.builds() > 1 or select.select([second.p.stdout], [], [], 0)[0], "an answer")
+                        self.assertEqual(self.builds(), 1, "a second build beside the live one")
+                        self.assertGreaterEqual(time.monotonic() - began, self.LIMIT - 1)
+                        self.assertEqual(self.software_said(second)["system:fact:none"]["text"], "pacman did not answer in 9 seconds; open the page again to try once more")
+                        waits = self.asked.with_name("waiting.waits")
+                        waits.unlink()
+                        self.ask_software(second)
+                        self.until(waits.exists, "the page waiting for the build")
+                        self.hold.unlink()   # the build ends while the page waits
+                        self.assertEqual(self.software_said(second)["system:software:tools"]["columns"], ["1"])
+                        self.assertEqual(self.builds(), 1)
+                    finally:
+                        self.hold.unlink(missing_ok=True)   # or its providers never end
+
+    def test_a_cancelled_software_page_ends_its_own_build_alone(self):
+        self.software_here()
+        cancel = lambda p: (p.p.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": p.n}}) + "\n"), p.p.stdin.flush())
+        waits = self.asked.with_name("waiting.waits")
+        for shell in self.SHELLS:
+            with self.subTest(shell=shell, build="the cancelled page's"):   # another page that waits for it builds the list itself
+                self.clean_software()
+                self.list.write_text("tool\treader\n")   # fresh, so no provider builds ahead
+                with self.system(shell) as first, self.system(shell) as second:
+                    try:
+                        self.list.unlink()
+                        self.hold.touch()
+                        self.ask_software(first)
+                        self.until(self.builds, "the first page's build")
+                        self.ask_software(second)
+                        self.until(lambda: self.builds() > 1 or waits.exists(), "the second page waiting")
+                        self.assertEqual(self.builds(), 1, "a second build beside the live one")
+                        cancel(first)
+                        self.until(lambda: self.builds() > 1, "the second page's own build")
+                        self.hold.unlink()
+                        self.assertEqual(self.software_said(second)["system:software:tools"]["columns"], ["1"])
+                        self.assertEqual(self.builds(), 2)
+                    finally:
+                        self.hold.unlink(missing_ok=True)
+            with self.subTest(shell=shell, build="the one ahead"):   # the provider's, not the page's
+                self.clean_software()
+                self.hold.touch()
+                with self.system(shell) as first:
+                    try:
+                        self.until(self.builds, "the background build")
+                        self.ask_software(first)
+                        self.until(waits.exists, "the page waiting")
+                        cancel(first)
+                        first.ask("ping")   # answered once the cancelled page is over
+                        self.hold.unlink()
+                        self.until(self.list.exists, "the background build's list")
+                        self.assertEqual(self.builds(), 1)
+                    finally:
+                        self.hold.unlink(missing_ok=True)
+
+    def test_v0_247_s_software_lock_is_neither_waited_for_nor_touched(self):
+        """Its lock says no owner: just left by a stopped build or old and still a live one's, nothing tells."""
+        self.software_here()
+        for shell in self.SHELLS:
+            for make in (self.old_lock.touch, self.old_lock.mkdir):
+                for age in (0, 180):
+                    with self.subTest(shell=shell, lock=make.__name__, age=age):
+                        self.clean_software()
+                        make()
+                        os.utime(self.old_lock, (time.time() - age,) * 2)
+                        made = self.old_lock.stat()
+                        with self.system(shell) as p:
+                            rows, took = self.software(p)
+                        self.assertIn("system:software:tools", rows, "no list")
+                        self.assertEqual(rows["system:software:tools"]["columns"], ["1"])
+                        self.assertLess(took, self.LIMIT)
+                        self.assertEqual(self.builds(), 1)
+                        self.assertTrue(self.old_lock.exists(), "a lock that may be a live build's was cleared")
+                        self.assertEqual((self.old_lock.stat().st_ino, self.old_lock.stat().st_mtime_ns), (made.st_ino, made.st_mtime_ns))
+
+    def test_v0_247_s_software_list_is_never_read_half_written(self):
+        self.software_here()
+        for shell in self.SHELLS:
+            with self.subTest(shell=shell):
+                self.clean_software()
+                self.old_list.write_text("app\thalf")   # as its mv across file systems leaves it for a moment, or for good when stopped
+                with self.system(shell) as p:
+                    rows, _took = self.software(p)
+                self.assertEqual([rows["system:software:" + k]["columns"] for k in ("apps", "tools")], [["0"], ["1"]])
+                self.assertEqual(self.old_list.read_text(), "app\thalf")
+
+    def test_a_v0_247_page_s_build_with_no_lock_changes_nothing_a_new_page_reads(self):
+        self.software_here()
+        for shell in self.SHELLS:
+            with self.subTest(shell=shell):
+                self.clean_software()
+                self.hold.touch()
+                with self.system(shell) as p:
+                    try:
+                        self.until(self.builds, "the background build")
+                        self.ask_software(p)
+                        self.until(self.asked.with_name("waiting.waits").exists, "the page waiting")
+                        self.old_list.write_text("app\told\n")   # that page's build ends while the new one goes on
+                        self.hold.unlink()
+                        rows = self.software_said(p)
+                    finally:
+                        self.hold.unlink(missing_ok=True)
+                self.assertEqual([rows["system:software:" + k]["columns"] for k in ("apps", "tools")], [["0"], ["1"]])
+                self.assertEqual(self.builds(), 1)
+                self.assertTrue(self.list.read_text().startswith("tool\treader\t"), self.list.read_text())
+                self.assertEqual(self.old_list.read_text(), "app\told\n")
+
+    def test_a_software_list_built_without_a_lock_is_the_page_s_alone(self):
+        self.software_here()
+        link = self.root / "bin/link"   # a drive with no hard links: no lock can be made
+        link.write_text("#!/bin/sh\nexit 1\n")
+        link.chmod(0o755)
+        for shell in self.SHELLS:
+            with self.subTest(shell=shell):
+                self.clean_software()
+                with self.system(shell) as p:
+                    rows, took = self.software(p)
+                self.assertEqual(rows["system:software:tools"]["columns"], ["1"])
+                self.assertLess(took, self.LIMIT)
+                self.assertFalse(self.list.exists(), "a list kept without the lock")
+
+    def test_a_build_taken_over_late_stays_inside_the_page_s_time_and_goes_on_after_it(self):
+        self.software_here()
+        for shell in self.SHELLS:
+            for late in (False, True):
+                with self.subTest(shell=shell, late=late):
+                    self.clean_software()
+                    owner = subprocess.Popen(["sleep", "120"])   # a build that will be stopped
+                    try:
+                        self.lock.write_text("%d\n\n" % owner.pid)
+                        if late:
+                            self.hold.touch()   # and a slow computer: the next one outlasts the page
+                        with self.system(shell) as p:
+                            began = time.monotonic()
+                            self.ask_software(p)
+                            self.until(self.asked.with_name("waiting.waits").exists, "the page waiting")
+                            self.until(lambda: not late or time.monotonic() - began > 6, "most of the page's time gone")
+                            self.assertEqual(self.builds(), 0)
+                            owner.kill()
+                            owner.wait()
+                            self.until(lambda: select.select([p.p.stdout], [], [], 0)[0] or time.monotonic() - began > 10, "an answer")
+                            self.assertLess(time.monotonic() - began, 10, "past the time a client gives a read")
+                            rows = self.software_said(p)
+                            if late:
+                                self.assertIn("open the page again", rows["system:fact:none"]["text"])
+                                self.hold.unlink()
+                                self.until(self.list.exists, "the build going on after the answer")
+                                rows = self.software(p)[0]
+                            self.assertEqual(rows["system:software:tools"]["columns"], ["1"])
+                            self.assertEqual(self.builds(), 1)
+                    finally:
+                        self.hold.unlink(missing_ok=True)
+                        owner.kill()
+                        owner.wait()
+
+    def test_an_empty_software_lock_a_power_cut_left_is_cleared_at_once(self):
+        self.software_here()
+        for shell in self.SHELLS:
+            with self.subTest(shell=shell):
+                self.clean_software()
+                self.lock.touch()
+                with self.system(shell) as p:
+                    rows, took = self.software(p)
+                self.assertEqual(rows["system:software:tools"]["columns"], ["1"])
+                self.assertLess(took, self.LIMIT)
+                self.assertFalse(self.lock.exists())
 
     # --- notifications
     def notifications_here(self, history=()):

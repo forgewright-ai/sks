@@ -357,24 +357,52 @@ system_updates_page() {   # -> the updates page: the releases in use as facts, t
              | .line = (("update system" | tr) + " " + $sep + " " + ("in a terminal: %s" | tr | sub("%s"; $up)))) end)]
         | {title: "updates", state: "", rows: ., short: []}'
 }
-SYSTEM_SBOM=$STATE_DIR/system/sbom   # the installed list, kept for an hour: reading every license takes seconds
-system_sbom_fresh() { _tsbt=$(stat -c %Y "$SYSTEM_SBOM" 2>/dev/null || echo 0); [ -s "$SYSTEM_SBOM" ] && [ $(( $(date +%s) - _tsbt )) -lt 3600 ]; }
-system_sbom_warm() {   # the list built ahead in the background when the kept one is old; its own TMP
-    system_sbom_fresh && return 0
-    mkdir_private "$STATE_DIR/system"; lock_take "$SYSTEM_SBOM.lock" || return 0
-    ( TMP=$(mktemp -d) && { sbom_collect >/dev/null 2>&1 || :; [ ! -s "$TMP/sbom" ] || mv "$TMP/sbom" "$SYSTEM_SBOM"; rm -rf "$TMP"; }; lock_drop "$SYSTEM_SBOM.lock" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- &
-}
-system_sbom() {   # -> $TMP/sbom, the kept list; one being built ahead is waited for, 9 seconds at most, else built now; 1 when
-    # there is none, $TMP/late naming a manager that did not answer in time
-    _tsbw=0; while [ -e "$SYSTEM_SBOM.lock" ] && [ "$_tsbw" -lt 45 ]; do sleep 0.2; _tsbw=$((_tsbw + 1)); done
-    if system_sbom_fresh; then cp "$SYSTEM_SBOM" "$TMP/sbom"; return 0; fi
+# the installed list, kept for an hour: reading every license takes seconds. Not system/sbom, v0.247's name: that lock says no
+# owner, so a live build of that release and a stopped one look the same, and its list may be read half written
+SYSTEM_SBOM=$STATE_DIR/system/software
+system_sbom_fresh() { [ -s "$SYSTEM_SBOM" ] && [ -n "$(find "$SYSTEM_SBOM" -mmin -60 2>/dev/null)" ]; }
+system_sbom_build() {   # -> $TMP/sbom collected and kept; its caller holds the lock. Nothing when another build kept one meanwhile
+    ! system_sbom_fresh || return 0
     sbom_collect 2>/dev/null || :
-    [ -s "$TMP/sbom" ] || return 1
-    mkdir_private "$STATE_DIR/system"; cp "$TMP/sbom" "$SYSTEM_SBOM"
+    [ ! -s "$TMP/sbom" ] || write_whole "$SYSTEM_SBOM" cat "$TMP/sbom" || :
+}
+system_sbom_alone() {   # -> 0 once this process built the list, 1 while another builds it; a stopped build's lock is cleared
+    mkdir_private "$STATE_DIR/system" || return 1
+    # a lock is there with its owner or not at all: an empty one is what a power cut left, never a live build's
+    [ "$(lock_state "$SYSTEM_SBOM.lock")" != blank ] || lock_clear "$SYSTEM_SBOM.lock" blank "$$" || :
+    locked "$SYSTEM_SBOM.lock" 'software list' 0 system_sbom_build 2>/dev/null
+}
+system_sbom_warm() { system_sbom_fresh || system_sbom_ahead; }   # the list built ahead when the kept one is old
+system_sbom_ahead() {   # -> $!, a build in the background; its own TMP
+    ( TMP=$(mktemp -d) || exit 0; trap 'rm -rf "$TMP"' EXIT; trap 'exit 143' INT TERM HUP   # sk ends a provider's whole group with TERM
+      system_sbom_alone ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- &
+}
+system_sbom_wait() {   # -> 0 once another build kept the list; 1 when there is none after 9 seconds, all this page has. A build that was
+    # stopped is begun again, once, in the background: what is left of the time may be too short for it, and it goes on after this answer
+    provide_seconds; _tsbe=$((PROVIDE_SECONDS + 9)); _tsbn=''
+    until system_sbom_fresh; do
+        provide_seconds; [ "$PROVIDE_SECONDS" -lt "$_tsbe" ] || return 1
+        if [ "$(lock_state "$SYSTEM_SBOM.lock")" != held ]; then
+            if [ -z "$_tsbn" ]; then system_sbom_ahead; _tsbn=$!
+            elif proc_ended "$_tsbn"; then system_sbom_fresh; return; fi
+        fi
+        sleep 0.2
+    done
+}
+system_sbom() {   # -> $TMP/sbom, the kept list; one being built is waited for, else built now; 1 when there is none, $TMP/late naming
+    # a manager that did not answer in _tsbs seconds
+    _tsbs=$SBOM_SECONDS; : > "$TMP/sbom"
+    # tried twice, as a lock may go between the two looks. None there and none made: none can be (a full disk), and the list is this page's alone
+    if ! { system_sbom_fresh || system_sbom_alone || dir_there "$SYSTEM_SBOM.lock" || system_sbom_alone || dir_there "$SYSTEM_SBOM.lock"; }; then
+        sbom_collect 2>/dev/null || :
+    elif [ ! -s "$TMP/sbom" ] && dir_there "$SYSTEM_SBOM.lock"; then
+        system_sbom_wait || { _tsbs=9; printf '%s\n' "$PM" > "$TMP/late"; return 1; }
+    fi
+    if system_sbom_fresh; then cp "$SYSTEM_SBOM" "$TMP/sbom"; else [ -s "$TMP/sbom" ]; fi
 }
 system_software_page() {   # -> apps, tools and parts, each its count and its list; export
     system_sbom || {
-        if [ -s "$TMP/late" ]; then _tsw=$(tl '%s did not answer in %s seconds; open the page again to try once more' "$(cat "$TMP/late")" "$SBOM_SECONDS")
+        if [ -s "$TMP/late" ]; then _tsw=$(tl '%s did not answer in %s seconds; open the page again to try once more' "$(cat "$TMP/late")" "$_tsbs")
         else _tsw=$(tl 'no supported package manager here'); fi
         jq -n --arg w "$_tsw" '{title: "software", state: "", rows: [{id: "system:fact:none", sign: "blank", text: $w, tool: null, more: [], columns: [], children: null, group: null, muted: true}], short: []}'; return 0; }
     jq -n --arg sep "$PANEL_SEP" --argjson dl "$(install_record_count)" --arg a "$(grep -c '^app	' "$TMP/sbom" || :)" --arg t "$(grep -c '^tool	' "$TMP/sbom" || :)" --arg p "$(grep -c '^part	' "$TMP/sbom" || :)" --slurpfile T "$(lang_json)" '

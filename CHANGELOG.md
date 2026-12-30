@@ -5,6 +5,8 @@
 - Stopping an action now also stops the programs it started on Linux
   systems that do not list a process's children. Before, a change such
   as the volume could still land after the action was cancelled.
+- The software page under system no longer waits 9 seconds each time
+  after a build of its list was stopped.
 
 ## v0.247
 
