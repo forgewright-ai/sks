@@ -167,7 +167,7 @@ class Release(unittest.TestCase):
                                    str(old), name], stdout=subprocess.PIPE, text=True)
             self.assertEqual(diff.returncode, 1)
             self.assertEqual(len(diff.stdout.splitlines()), 1)
-            self.assertEqual(diff.stdout.split()[:2], ["108", "173"])
+            self.assertEqual(diff.stdout.split()[:2], ["112", "174"])
         for changed, base in ((dict(row, sha256="0" * 64), prior), (dict(row), "0" * 40)):
             with self.assertRaisesRegex(ValueError, "review CI fixture preparation"):
                 release_rights.ci_prep(changed, base)
