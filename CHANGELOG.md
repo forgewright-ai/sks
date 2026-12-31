@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.251
 
 - A wallpaper across two or three screens, turned ones too, shows one
   sun, moon or planet, not one on each screen.
@@ -8,6 +8,7 @@
   for email. `--yes` and updates install neither.
 - A new desktop pins only foot to minimized windows. Pins you have stay.
 - Home shows Debian's Firefox ESR as Firefox.
+- Updates trust the release key alone. The patch key is gone.
 
 ## v0.250
 
