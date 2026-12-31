@@ -13,6 +13,7 @@
 #                                     parts by name: desktop,firefox
 #   spark-shell on --lang en|pt|es    the language, for setup and after it
 #   spark-shell on --yes --quiet      say only what goes wrong
+#   spark-shell on --plain            plain lines, no drawn screens
 #   spark-shell on terminal           the terminal, no new part (asks first)
 #   spark-shell status                show what is set up
 #   spark-shell check                 test the setup, exit 0 when all is ok
@@ -449,7 +450,10 @@ main() {
         a=$1; shift; n=$((n - 1))
         case $a in
             --dry-run) MODE=dry ;; --yes) YES=1 ;; --verbose|-v) VERBOSE=1 ;;
-            --lang|--with|--without|--quiet)   # setup's own; any other verb keeps the word
+            --lang|--with|--without|--quiet|--plain)   # setup's own, --plain update's and ver's too; any other verb keeps the word
+                case $sub in
+                    on|apply|update|ver|version|--version) [ "$a" != --plain ] || { wiz_flat; continue; } ;;
+                esac
                 case $sub in
                     on|apply) if [ "$a" = --quiet ]; then wiz_hush; continue; fi
                         _mv=''; if [ "$n" -gt 0 ]; then _mv=$1; shift; n=$((n - 1)); fi; wiz_option "$a" "$_mv" ;;

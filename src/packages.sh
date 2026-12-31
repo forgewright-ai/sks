@@ -71,7 +71,7 @@ pkg_install() {   # pkg_install NAME... -- as root, the manager's own way
         *) return 1 ;;
     esac
 }
-pkg_unasked() { [ "$YES" = 1 ] && [ -z "${_ont:-}${_onu:-}" ]; }   # a typed on --yes asks nothing, pacman's upgrade included (w, 2026-12-31); update's on terminal --yes leaves that question to the person
+pkg_unasked() { [ "$YES" = 1 ] && [ -z "${_ont:-}${_onu:-}" ]; }   # a typed on --yes asks nothing, pacman's upgrade included; update's on terminal --yes leaves that question to the person
 pkg_nobody() {   # -> true when no one here can answer: no terminal, and sudo wants its password or pacman asks before its upgrade
     [ ! -t 0 ] || return 1
     [ "$PM" != pacman ] || pkg_unasked || return 0   # its install is the upgrade, and it asks: with no terminal nobody answers, whatever stands in for one in a test

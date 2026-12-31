@@ -5,11 +5,11 @@
 #   curl -fsSL https://github.com/forgewright-ai/sks/releases/latest/download/get | sh
 #   curl -fsSL https://github.com/forgewright-ai/sks/releases/latest/download/get | sh -s -- --yes
 #
-# What follows goes to setup as it is: --yes, --lang, --with, --without, --quiet.
+# What follows goes to setup as it is: --yes, --lang, --with, --without, --quiet, --plain.
 # It takes the published release only: the newest on main, signed by the release key in this file, with its
 # signed review line. It runs no sudo: setup asks for that. A copy that is here already moves forward by its
-# own update, then runs setup. The body is one function called on the last line, so a download cut short runs
-# nothing.
+# own update, then runs setup. The body is one function called on the last line, in braces, so a download cut
+# short anywhere runs nothing.
 set -eu
 
 # allowed-signers' release line, byte for byte (test/get_test.py holds the two equal)
@@ -75,7 +75,7 @@ main() {
     else
         # checked in a private folder beside its place: a failure leaves nothing there
         stage=$(mktemp -d "$HOME/.sks-get.XXXXXXXX") || refuse 'cannot write in your home folder'
-        trap 'rm -rf "$stage"' EXIT; trap 'exit 1' HUP INT TERM
+        trap 'rm -rf "$stage"' EXIT; trap 'exit 1' HUP TERM; trap 'exit 130' INT
         fetch
         [ ! -d "$dir" ] || rmdir "$dir"
         mv "$stage/sks" "$dir" || refuse 'cannot write ~/.spark-shell'
@@ -86,4 +86,4 @@ main() {
     exec "$dir/spark-shell" on "$@" < /dev/null
 }
 
-main "$@"
+{ main "$@"; }

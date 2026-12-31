@@ -1,5 +1,5 @@
 # --- wizard: setup's screens at a terminal, the progress of a run, what a script reads instead, and ver
-# sets: WIZ WIZ_APPS WIZ_BAR WIZ_COLOR WIZ_COLS WIZ_LANG WIZ_QUIET WIZ_WITH WIZ_WITHOUT
+# sets: WIZ WIZ_APPS WIZ_BAR WIZ_COLOR WIZ_COLS WIZ_LANG WIZ_PLAIN WIZ_QUIET WIZ_WITH WIZ_WITHOUT
 # reads: APPS_WANTED LANG_FN LANG_NOW MODE NEON_SIZE NEON_URL NL PM PROGRAMS_SIZE REPO SEMANTIC_SIZE STATE_DIR TAB TMP TOOLS_SIZE VERBOSE YES
 # A plain on at a terminal: the banner, the language, the parts, then a line for each step while it runs. The marks, why a
 # part cannot be had and what is written are plan.sh's. A narrow or a plain terminal keeps plan.sh's numbered rows, and a
@@ -10,14 +10,16 @@ WIZ_LANG=''    # --lang, or the language picked
 WIZ_WITH=''
 WIZ_WITHOUT=''
 WIZ_QUIET=''
+WIZ_PLAIN=${SPARK_SHELL_PLAIN:-}   # update's word to its on
 WIZ_APPS=''
 WIZ_COLS=80
 WIZ_BAR=20
 WIZ_COLOR=''
 _we=$(printf '\033')
+_wbell=$(printf '\007')
 
 wiz_here() {   # the screens fit: a real terminal at both ends, 56 columns or more
-    [ "$MODE$VERBOSE" = apply0 ] && [ -z "${SPARK_SHELL_TEST_TTY:-}$WIZ_QUIET" ] && [ -t 0 ] && [ -t 1 ] || return 1
+    [ "$MODE$VERBOSE" = apply0 ] && [ -z "${SPARK_SHELL_TEST_TTY:-}$WIZ_QUIET$WIZ_PLAIN" ] && [ -t 0 ] && [ -t 1 ] || return 1
     case ${TERM:-dumb} in dumb) return 1 ;; esac
     wiz_size; [ "$WIZ_COLS" -ge 56 ]
 }
@@ -30,6 +32,7 @@ wiz_size() {
 
 wiz_begin() { WIZ=1; }
 wiz_hush() { WIZ_QUIET=1; }   # --quiet: only what goes wrong is said
+wiz_flat() { WIZ_PLAIN=1; SPARK_SHELL_PLAIN=1; export SPARK_SHELL_PLAIN; }   # --plain: a pipe's lines, at a terminal too
 
 # --- drawing
 wiz_c() { if [ -n "$WIZ_COLOR" ]; then printf '%s[%sm%s%s[0m' "$_we" "$1" "$2" "$_we"; else printf '%s' "$2"; fi; }   # wiz_c CODE TEXT
@@ -73,7 +76,7 @@ wiz_banner() {   # the letters in spark's colors, with the name, the version and
     wiz_nl
 }
 cmd_ver() {   # ver -- the banner at a terminal, one plain line anywhere else
-    if [ -t 1 ] && [ "${TERM:-dumb}" != dumb ]; then wiz_size; wiz_banner; else printf 'sks %s\n' "$(wiz_version)"; fi
+    if [ -t 1 ] && [ "${TERM:-dumb}" != dumb ] && [ -z "$WIZ_PLAIN" ]; then wiz_size; wiz_banner; else printf 'sks %s\n' "$(wiz_version)"; fi
 }
 
 # --- keys
@@ -86,7 +89,7 @@ wiz_key() {   # -> _wk: up down space enter quit other
         "$NL"|"$(printf '\r')") _wk=enter ;; *) _wk=other ;;
     esac
 }
-wiz_raw() { _wst=$(stty -g </dev/tty); CURSOR_AWAY=1; trap 'wiz_cooked; echo; setup_cancel' INT; stty -icanon -echo min 1 time 0 </dev/tty; printf '%s[?25l' "$_we"; }
+wiz_raw() { _wst=$(stty -g </dev/tty); CURSOR_AWAY=1; trap 'wiz_cooked; echo; setup_cancel 130' INT; stty -icanon -echo min 1 time 0 </dev/tty; printf '%s[?25l' "$_we"; }
 wiz_cooked() { [ -z "${_wst:-}" ] || stty "$_wst" 2>/dev/null </dev/tty || :; _wst=''; CURSOR_AWAY=''; printf '%s[?25h' "$_we"; trap 'exit 130' INT; }
 wiz_quit() { wiz_cooked; echo; setup_cancel; }
 wiz_show() { _wpg=$("$@"; echo .); _wpg=${_wpg%.}; _wtl=$(printf '%s' "$_wpg" | wc -l | tr -d ' '); printf '%s%s[J' "$_wpg" "$_we"; }   # wiz_show FUNCTION -- its page in one write
@@ -219,7 +222,7 @@ wiz_screens() {   # wiz_screens [desktop|login|terminal] -- the banner, the lang
     wiz_parts
 }
 
-# --- the words of the command line: --with NAMES --without NAMES --lang CODE --quiet
+# --- the words of the command line: --with NAMES --without NAMES --lang CODE --quiet --plain
 wiz_stop() { printf 'sks: %s\n' "$1" >&2; exit 2; }
 wiz_option() {   # wiz_option FLAG VALUE -- kept, or refused before anything
     [ -n "$2" ] || wiz_stop "$(tl '%s needs a value' "$1")"
@@ -458,25 +461,33 @@ wiz_rows() {   # the end of on --yes in a pipe: a row for each thing a script ma
 }
 
 # --- what is new
-news_since() {   # news_since OLD NEW -> "VERSION<tab>TEXT" for each entry of CHANGELOG.md after OLD, up to NEW
-    LC_ALL=C awk -v old="$1" -v new="$2" '
+NEWS_MAX=10
+news_since() {   # news_since OLD NEW FILE -> "VERSION<tab>TEXT" for each entry of the changelog FILE after OLD, up to NEW, scrubbed
+    tr '\t' ' ' < "$3" | sed "s/$_we\\[[0-9;:?]*[a-zA-Z]//g; s/$_we\\][^$_wbell$_we]*//g" | scrub_text | LC_ALL=C awk -v old="$1" -v new="$2" '
         function n(v,   a) { split(v, a, "."); return a[1] * 1000000 + a[2] * 1000 + a[3] }
         function wn_out() { if (t != "" && n(v) > n(old) && n(v) <= n(new)) print v "\t" t; t = "" }
-        /^## v[0-9]/ { wn_out(); v = substr($2, 2); next }
+        /^## v[0-9]/ { wn_out(); v = substr($2, 2); gsub(/[^0-9.]/, "", v); next }
         /^#/ { wn_out(); v = "0"; next }
         /^- / { wn_out(); t = substr($0, 3); next }
         /^  [^ ]/ { if (t != "") t = t " " substr($0, 3); next }
         /^$/ { next }
-        END { wn_out() }' "$REPO/CHANGELOG.md"
+        END { wn_out() }'
 }
-news_said() {   # news_said OLD NEW -- the entries on the screen, or a row each in a pipe
-    _nsa=$(news_since "$1" "$2"); [ -n "$_nsa" ] || return 0
-    if [ ! -t 1 ]; then printf '%s\n' "$_nsa" | while IFS="$TAB" read -r _nsv _nst; do row_always new "$_nsv" "$_nst"; done; return 0; fi
+news_said() {   # news_said OLD NEW [FILE] -- the entries on the screen, or a row each in a pipe; NEWS_MAX at most
+    _nsa=$(news_since "$1" "$2" "${3:-$REPO/CHANGELOG.md}"); [ -n "$_nsa" ] || return 0
+    _nsm=$(($(printf '%s\n' "$_nsa" | wc -l) - NEWS_MAX)); _nsa=$(printf '%s\n' "$_nsa" | sed "${NEWS_MAX}q")
+    [ "$_nsm" -le 0 ] || _nsm=$(tl '%s more in %s' "$_nsm" "$(files_home "$REPO/CHANGELOG.md")")
+    if [ ! -t 1 ] || [ -n "$WIZ_PLAIN" ]; then
+        printf '%s\n' "$_nsa" | while IFS="$TAB" read -r _nsv _nst; do row_always new "$_nsv" "$_nst"; done
+        case $_nsm in 0|-*) ;; *) row_always note changelog "$_nsm" ;; esac
+        return 0
+    fi
     wiz_size; wiz_nl; printf '  '; wiz_c 1 "$(tl "What's new")"; wiz_nl; _nsp=''
     _nsw=$((WIZ_COLS - 6)); [ "$_nsw" -le 70 ] || _nsw=70
     printf '%s\n' "$_nsa" | while IFS="$TAB" read -r _nsv _nst; do
         [ "$_nsv" = "$_nsp" ] || { wiz_nl; printf '  '; wiz_c '1;33' "$_nsv"; wiz_nl; _nsp=$_nsv; }
         printf '%s\n' "$_nst" | wrap_text "$_nsw" | awk '{ print (NR == 1 ? "  - " : "    ") $0 }'
     done
+    case $_nsm in 0|-*) ;; *) wiz_nl; printf '  %s' "$_nsm"; wiz_nl ;; esac
     wiz_nl
 }

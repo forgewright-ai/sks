@@ -10,12 +10,14 @@
   progress, and what to do next.
 - `--yes` asks nothing, for a script. `--with` and `--without` name the
   parts, `--lang` the language, and `--quiet` says only what went wrong.
-  On Arch, `--yes` includes the full system upgrade.
+  On Arch, `--yes` includes the full system upgrade. With no terminal,
+  setup now takes the defaults too. `--plain` prints plain lines.
 - `sks` and `fsks` are two more names for `spark-shell`. If another
   program already has one of them, setup leaves it alone.
 - `sks ver` shows the banner and the version. In a pipe it prints one
   line, `sks 0.252`.
-- `sks update` ends with what is new since the version you had.
+- `sks update` ends with what is new since the version you had, and
+  `sks update --dry-run` lists it first.
 - Debian 13 and Ubuntu 26.04 now get starship, the prompt the other
   systems have. Existing users get it at their next `sks on` or update.
 - The terminal alone installs less: jq comes with the desktop, and kbd

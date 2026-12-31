@@ -77,7 +77,7 @@ class Get(unittest.TestCase):
         rows = [r for r in (REPO / "allowed-signers").read_text().splitlines() if r.startswith("spark-shell-release ")]
         self.assertEqual(re.findall(r"(?m)^SIGNER='(.*)'$", text), rows)
         self.assertIn("\nURL=%s\n" % URL, text)
-        self.assertTrue(text.endswith('\n}\n\nmain "$@"\n'), "a download cut short must run nothing")
+        self.assertTrue(text.endswith('\n}\n\n{ main "$@"; }\n'), "a download cut short must run nothing")
 
     def test_the_readme_gives_the_commands_the_script_names(self):
         named = re.findall(r"(?m)^#   (curl .*)$", (REPO / "get").read_text())

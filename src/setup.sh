@@ -11,13 +11,13 @@ noun_ok() {   # noun_ok on|off [WORD...]
     [ "$*" != "on terminal" ] || return 0
     _v=$1; shift; _w=$*
     case $_w in *[!\ ]*) ;; *) _w="an empty word" ;; esac
-    [ "$_v" != on ] || { echo "$(tl 'spark-shell on: %s is not known here (only desktop, login and terminal are)' "$_w")"; exit 1; }
-    echo "$(tl 'spark-shell %s: %s is not known here (only desktop and login are)' "$_v" "$_w")"; exit 1
+    [ "$_v" != on ] || { echo "$(tl 'spark-shell on: %s is not known here (only desktop, login and terminal are)' "$_w")"; exit 2; }
+    echo "$(tl 'spark-shell %s: %s is not known here (only desktop and login are)' "$_v" "$_w")"; exit 2
 }
 # on, on desktop and quiet boot on say what they change and ask first;
-# --yes skips the question, --dry-run never asks. With no terminal and no
-# --yes: one line and exit 1. The suite answers through stdin with
-# SPARK_SHELL_TEST_TTY set.
+# --yes skips the question, --dry-run never asks. With no terminal on goes on
+# as with --yes; quiet boot on says one line and exits 1. The suite answers
+# through stdin with SPARK_SHELL_TEST_TTY set.
 asks() { [ "$MODE" = apply ] && [ "$YES" = 0 ]; }   # will this run ask?
 ask_terminal() {   # before a word is printed: no terminal, one line and exit 1
     [ -t 0 ] || [ -n "${SPARK_SHELL_TEST_TTY:-}" ] || { echo "spark-shell: no terminal to ask on -- add --yes to go ahead"; exit 1; }
@@ -28,9 +28,9 @@ ask_continue() {   # the question; anything but y or yes stops here, nothing cha
     ! answer_yes "$_ans" || return 0
     setup_cancel
 }
-setup_cancel() {
+setup_cancel() {   # setup_cancel [STATUS]
     case ${SPARK_SHELL_MOVED:-} in v*) echo "$(tl 'stopped')" ;; *) echo "$(tl 'spark-shell: nothing was changed.')" ;; esac
-    exit 1
+    exit "${1:-1}"
 }
 answer_yes() { case $1 in y|Y|yes|Yes|YES|s|S|si|Si|SI|sim|Sim|SIM|"$(printf 's\303\255')") return 0 ;; esac; return 1; }   # answer_yes ANSWER -- yes, si with its accent or sim: a person answers in the language they read
 # clen(s): letters, not bytes. Run under LC_ALL=C, every awk (mawk, gawk, busybox, Apple's) sees bytes; a UTF-8
@@ -96,7 +96,6 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
     pm_detect
     if [ "${1:-}" = login ]; then
         [ -z "$(desktop_na)" ] || return 0   # refused next, before anything
-        ask_terminal
         [ "$VERBOSE" = 1 ] || { on_screen login; return 0; }
         printf '%s\n' 'spark-shell on login changes how this machine starts:' ''
         # shellcheck disable=SC2086
@@ -117,7 +116,6 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
     if [ "${1:-}" = desktop ]; then
         [ -z "$(desktop_na)" ] || return 0   # refused next, before anything
     fi
-    ask_terminal
     if wiz_here; then
         _owc=$(config_load 2>&1 >/dev/null) || { printf '%s\n' "$_owc" >&2; exit 1; }
         [ $# -gt 0 ] || on_move
@@ -232,6 +230,7 @@ boot_warning() {   # boot_warning SHAPE -- before quiet boot on: what it changes
     ask_continue
 }
 cmd_on() {   # cmd_on [desktop|login|terminal]
+    [ "$MODE" != apply ] || [ -t 0 ] || [ -n "${SPARK_SHELL_TEST_TTY:-}" ] || YES=1   # nobody to ask: the defaults, as with --yes
     on_warning "$@"
     noun_ok on "$@"
     [ -z "$WIZ" ] || [ "${1:-}" = terminal ] || set --   # the screens' marks say it all, the part named among them

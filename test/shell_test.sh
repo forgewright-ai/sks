@@ -990,17 +990,17 @@ printf '%s\n' "$out" | grep -Eq '^[0-9]+ to do$' && ok "dry-run ends with the co
 printf '%s\n' "$out" | grep -Eq '^(would|todo|FAIL|warn) +font' && bad "a font row acts with CONSOLE_FONT unset" "$out" || ok "dry-run: no font row acts (CONSOLE_FONT unset)"
 [ ! -e "$HOME/.config/spark-shell/sgr.sh" ] && ok "dry-run touched nothing" || bad "dry-run wrote files"
 rc=0; out=$(sh "$SH" on nonsense 2>&1) || rc=$?
-[ "$rc" -eq 1 ] && [ "$out" = "spark-shell on: nonsense is not known here (only desktop, login and terminal are)" ] && [ ! -e "$HOME/.config/spark-shell/sgr.sh" ] && [ ! -e "$HOME/.config/spark-shell/config" ] \
-    && ok "on NOUN: an unknown noun is refused in one sentence before anything runs (exit 1)" || bad "on nonsense" "rc=$rc $out"
+[ "$rc" -eq 2 ] && [ "$out" = "spark-shell on: nonsense is not known here (only desktop, login and terminal are)" ] && [ ! -e "$HOME/.config/spark-shell/sgr.sh" ] && [ ! -e "$HOME/.config/spark-shell/config" ] \
+    && ok "on NOUN: an unknown noun is refused in one sentence before anything runs (exit 2)" || bad "on nonsense" "rc=$rc $out"
 rc=0; out=$(sh "$SH" off nonsense 2>&1) || rc=$?
-[ "$rc" -eq 1 ] && [ "$out" = "spark-shell off: nonsense is not known here (only desktop and login are)" ] && ok "off NOUN: the same refusal" || bad "off nonsense" "rc=$rc $out"
+[ "$rc" -eq 2 ] && [ "$out" = "spark-shell off: nonsense is not known here (only desktop and login are)" ] && ok "off NOUN: the same refusal" || bad "off nonsense" "rc=$rc $out"
 rc=0; out=$(sh "$SH" apply nonsense 2>&1) || rc=$?
-[ "$rc" -eq 1 ] && [ "$out" = "spark-shell on: nonsense is not known here (only desktop, login and terminal are)" ] && ok "apply NOUN: the spelling refuses like on" || bad "apply nonsense" "rc=$rc $out"
+[ "$rc" -eq 2 ] && [ "$out" = "spark-shell on: nonsense is not known here (only desktop, login and terminal are)" ] && ok "apply NOUN: the spelling refuses like on" || bad "apply nonsense" "rc=$rc $out"
 rc=0; out=$(sh "$SH" desktop on extra 2>&1) || rc=$?
-[ "$rc" -eq 1 ] && [ "$out" = "spark-shell on: desktop extra is not known here (only desktop, login and terminal are)" ] && [ ! -e "$HOME/.config/spark-shell/sgr.sh" ] && [ ! -e "$HOME/.config/spark-shell/config" ] \
+[ "$rc" -eq 2 ] && [ "$out" = "spark-shell on: desktop extra is not known here (only desktop, login and terminal are)" ] && [ ! -e "$HOME/.config/spark-shell/sgr.sh" ] && [ ! -e "$HOME/.config/spark-shell/config" ] \
     && ok "desktop on EXTRA: the spelling refuses an extra word, nothing written" || bad "desktop on extra" "rc=$rc $out"
 rc=0; out=$(sh "$SH" on "" 2>&1) || rc=$?
-[ "$rc" -eq 1 ] && [ "$out" = "spark-shell on: an empty word is not known here (only desktop, login and terminal are)" ] && [ ! -e "$HOME/.config/spark-shell/sgr.sh" ] && ok "on '': an empty word is refused (every word byte-exact)" || bad "on empty" "rc=$rc $out"
+[ "$rc" -eq 2 ] && [ "$out" = "spark-shell on: an empty word is not known here (only desktop, login and terminal are)" ] && [ ! -e "$HOME/.config/spark-shell/sgr.sh" ] && ok "on '': an empty word is refused (every word byte-exact)" || bad "on empty" "rc=$rc $out"
 
 fi
 
@@ -8090,15 +8090,6 @@ console_stubs Linux
 printf '#!/bin/sh\necho "sudo $*" >> "%s/sudo.log"\n' "$H" > "$H/lx/sudo"; chmod +x "$H/lx/sudo"
 snap_a=$(mktemp); snap_b=$(mktemp)
 snap > "$snap_a"
-rc=0; out=$(L on </dev/null 2>&1) || rc=$?
-[ "$rc" = 1 ] && [ "$out" = "spark-shell: no terminal to ask on -- add --yes to go ahead" ] && ok "warning: no terminal and no --yes, one line, exit 1" || bad "warning no terminal" "rc=$rc $out"
-rc=0; out=$(L apply </dev/null 2>&1) || rc=$?
-[ "$rc" = 1 ] && [ "$out" = "spark-shell: no terminal to ask on -- add --yes to go ahead" ] && ok "warning: apply is on, the same line" || bad "warning apply" "rc=$rc $out"
-printf 'ID=arch\n' > "$H/os-release"
-rc=0; out=$(L on desktop </dev/null 2>&1) || rc=$?
-[ "$rc" = 1 ] && [ "$out" = "spark-shell: no terminal to ask on -- add --yes to go ahead" ] && ok "warning: on desktop with no terminal, the same line" || bad "warning desktop no terminal" "rc=$rc $out"
-rc=0; out=$(L desktop on </dev/null 2>&1) || rc=$?
-[ "$rc" = 1 ] && [ "$out" = "spark-shell: no terminal to ask on -- add --yes to go ahead" ] && ok "warning: desktop on is on desktop, the same line" || bad "warning desktop on" "rc=$rc $out"
 printf 'ID=fixture\n' > "$H/os-release"
 # a plain on: the screen. The parts as numbered rows; a number and Enter changes one, Enter alone goes to the question
 rc=0; out=$(printf 'n\n' | A on 2>&1) || rc=$?
@@ -17658,6 +17649,8 @@ if command -v ssh-keygen >/dev/null 2>&1; then
     [ "$rc" -eq 1 ] && [ "$out" = "spark-shell update: the clone is shallow, and a release is checked against its history -- nothing moved; git -C $U/s fetch --unshallow gets it" ] && ok "update: a shallow clone is refused, and told how to get its history" || bad "update: shallow" "$rc $out"
     # Keep v0.245's order in this signed fixture even when the checkout has no historical tags.
     awk '/^    config_bar_words / { next } { print } /^cmd_on\(\) \{/ { print "    config_bar_words" }' "$REPO/src/setup.sh" > "$U/w/src/setup.sh"
+    # its changelog: twelve entries, and a heading and an entry that carry what a terminal would obey
+    { printf '# Changelog\n\n## v9.1\033[31m\n\n- first \033[31mred\033[0m \342\200\256turned\n  and on.\n'; for _i in 2 3 4 5 6 7 8 9 10 11 12; do printf -- '- entry %s.\n' "$_i"; done; printf '\n## v9.0\n\n- old.\n'; } > "$U/w/CHANGELOG.md"
     echo one > "$U/w/one"; git -C "$U/w" add -A; git -C "$U/w" commit -q -m v9.1; git -C "$U/w" tag -s -m v9.1 v9.1
     cp "$REPO/src/setup.sh" "$U/w/src/setup.sh"
     echo two > "$U/w/two"; git -C "$U/w" add -A; git -C "$U/w" commit -q -m v9.2; git -C "$U/w" tag -a -m v9.2 v9.2
@@ -17665,9 +17658,11 @@ if command -v ssh-keygen >/dev/null 2>&1; then
     git -C "$U/w" tag -s -m v9.4 v9.4
     git -C "$U/w" push -q origin main v9.1 v9.2 v9.3 refs/tags/v9.4:refs/tags/v9.5
     out=$(sh "$C" update --dry-run 2>&1) && rc=0 || rc=$?
-    [ "$rc" -eq 0 ] && [ "$out" = "spark-shell update: would move v9.0 -> v9.1, signed by spark-shell-release (skipped, not a signed release: v9.5 v9.3 v9.2)" ] \
+    _un=$(printf 'new    9.1          first red turned and on.\n'; for _i in 2 3 4 5 6 7 8 9 10; do printf 'new    9.1          entry %s.\n' "$_i"; done; printf 'note   changelog    2 more in %s/c/CHANGELOG.md' "$U")
+    [ "$rc" -eq 0 ] && [ "$out" = "spark-shell update: would move v9.0 -> v9.1, signed by spark-shell-release (skipped, not a signed release: v9.5 v9.3 v9.2)
+$_un" ] \
         && [ "$(git -C "$U/c" rev-parse HEAD)" = "$(git -C "$U/c" rev-parse 'v9.0^{commit}')" ] \
-        && ok "update --dry-run: names the move and the tags skipped (unsigned, another key, another name), moves nothing" || bad "update --dry-run" "$rc $out"
+        && ok "update --dry-run: names the move, the tags skipped (unsigned, another key, another name) and what is new, ten at most and no terminal code; moves nothing" || bad "update --dry-run" "$rc $out"
     echo x >> "$U/c/spark-shell"
     out=$(sh "$C" update --dry-run 2>&1) && rc=0 || rc=$?
     [ "$rc" -eq 1 ] && [ "$out" = "spark-shell update: the clone has changes of its own (git -C $U/c status) -- nothing moved" ] && ok "update --dry-run: a clone with changes of its own is refused as the run would refuse it, never a move said" || bad "update --dry-run: dirty clone" "$rc $out"
@@ -17675,7 +17670,8 @@ if command -v ssh-keygen >/dev/null 2>&1; then
     [ "$rc" -eq 1 ] && [ "$out" = "spark-shell update: the clone has changes of its own (git -C $U/c status) -- nothing moved" ] && ok "update: a clone with changes of its own is refused, nothing moved" || bad "update: dirty clone" "$rc $out"
     git -C "$U/c" checkout -q -- spark-shell
     out=$(sh "$C" update 2>&1) && rc=0 || rc=$?
-    [ "$rc" -eq 0 ] && [ "$out" = "spark-shell update: v9.1, signed by spark-shell-release (was v9.0) (skipped, not a signed release: v9.5 v9.3 v9.2)" ] \
+    [ "$rc" -eq 0 ] && [ "$out" = "spark-shell update: v9.1, signed by spark-shell-release (was v9.0) (skipped, not a signed release: v9.5 v9.3 v9.2)
+$_un" ] \
         && [ "$(git -C "$U/c" rev-parse HEAD)" = "$(git -C "$U/c" rev-parse 'v9.1^{commit}')" ] && [ ! -e "$HOME/.config/spark-shell/sgr.sh" ] \
         && ok "update: moves to the newest signed tag, says who signed it, runs no on while the seat is off" || bad "update: the move" "$rc $out"
     out=$(sh "$C" update 2>&1) && rc=0 || rc=$?

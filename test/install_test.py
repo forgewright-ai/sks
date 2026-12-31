@@ -431,7 +431,8 @@ fi
         self.assertRegex(result.stdout, r"(?m)^ok +pacotes +instalado$")
         for name in ("spark-shell", "sks", "fsks"):
             self.assertTrue((self.root / ".local/bin" / name).is_symlink(), name)
-        quiet = self.run_shell("on", "terminal", "--yes", "--quiet", terminal=False)
+        # no terminal and no --yes: the defaults, as with --yes
+        quiet = self.run_shell("on", "terminal", "--quiet", terminal=False, SPARK_SHELL_TEST_TTY="")
         self.assertEqual((quiet.returncode, quiet.stdout), (0, ""), quiet.stderr)
 
     def test_a_wrong_word_changes_nothing(self):
@@ -471,6 +472,13 @@ fi
         rc, said = keys("on", typed=[b"\r", b"q"])
         self.assertEqual(rc, 1, said)
         self.assertIn("What to install", said)
+        self.assertFalse(self.config.exists() or self.transactions(), "a cancel changed something")
+        rc, said = keys("on", typed=[b"\x03"])
+        self.assertEqual(rc, 130, said)
+        rc, said = keys("ver", "--plain", typed=[])
+        self.assertRegex(said, r"^sks [0-9.]+\r\n$")
+        rc, said = keys("on", "--plain", typed=[b"\r", b"n\r"])
+        self.assertEqual((rc, "\x1b[" in said), (1, False), said)
         self.assertFalse(self.config.exists() or self.transactions(), "a cancel changed something")
         # down to Portuguese; down past the desktop to the login screen, which goes out; install; no restart
         (self.root / "installed").touch()

@@ -34,6 +34,7 @@ Then run `sh get`.
     --without NAMES    leave parts out
     --lang CODE        the language: en, pt or es
     --quiet            say only what goes wrong
+    --plain            plain lines at a terminal, no drawn screens
 
 The parts are terminal, desktop, login, boot, firefox and thunderbird.
 The terminal is always included. For the terminal alone:
@@ -42,8 +43,9 @@ The terminal is always included. For the terminal alone:
 curl -fsSL https://github.com/forgewright-ai/sks/releases/latest/download/get | sh -s -- --yes --without desktop,login,boot
 ```
 
-With no terminal to ask at, sudo must work without a password. On Arch,
-`--yes` includes the full system upgrade.
+With no terminal to ask at, sks takes the defaults, as with `--yes`, and
+sudo must work without a password. On Arch, `--yes` includes the full
+system upgrade. A wrong word stops it with status 2, and Ctrl+C with 130.
 
 ## What changes
 

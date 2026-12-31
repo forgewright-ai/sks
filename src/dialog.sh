@@ -288,6 +288,8 @@ cmd_update() {   # the clone moves forward to the newest signed tag that holds i
     if [ "$MODE" = dry ]; then
         echo "spark-shell update: would move $_here -> $_to, signed by ${_by:-a key in allowed-signers}$_note"
         ! seat_on || echo "spark-shell update: then spark-shell on terminal --yes, from $_to"
+        git -C "$REPO" show "refs/tags/$_to:CHANGELOG.md" > "$TMP/changelog" 2>/dev/null || : > "$TMP/changelog"
+        news_said "${_here#v}" "${_to#v}" "$TMP/changelog"
         return 0
     fi
     release_change "$_to" "$_update" || return 1

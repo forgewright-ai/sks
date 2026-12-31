@@ -15230,6 +15230,9 @@ msgstr "abra um novo terminal"
 msgid "What's new"
 msgstr "O que mudou"
 
+msgid "%s more in %s"
+msgstr "mais %s em %s"
+
 #~ msgid "beside %s"
 #~ msgstr "ao lado de %s"
 
