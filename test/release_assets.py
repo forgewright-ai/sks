@@ -150,6 +150,39 @@ CURRENT_INDEX = {
 }
 
 
+# Drawings changed since v0.246, by the digest of the reviewed file: one sun or moon, edges that meet.
+REDRAWN = {
+    "gallery/wallpaper/arches-2.svg": "cf0ac9e4120cbb04424c93703edbd7b30151a069baf3bcae49c3bd46540b918c",
+    "gallery/wallpaper/arches-portrait.svg": "f1def5bf8784834516ae031d934cf6810a0bc220149b72bef3b351e68094e12d",
+    "gallery/wallpaper/contours-2.svg": "f9e999c8e753ea318eac4087dca89d2119a3473289216bdc0cde08c952794cb7",
+    "gallery/wallpaper/dunes-2.svg": "49ef91a90831427456fd32a2c499725c779e36ddc3ea277b1457d2d400416bd9",
+    "gallery/wallpaper/dunes-portrait.svg": "aeb0dec1687bfeea1c3fdd84ec4a111e1d3e02bc11f7513de48cf45667a2f2a3",
+    "gallery/wallpaper/fields-2.svg": "36f6588efef3901a60d2b7b778933be1774221c75550b8952cc47e83b1a74b67",
+    "gallery/wallpaper/fields-portrait.svg": "28ddfd326cb47c7eaa84931564dcdff63405e5aea5ba3724811371a5ddca041a",
+    "gallery/wallpaper/fjord-2.svg": "1c209d6ac198ef91b457c40e1ead02e7f90ee4f66e797040d74d1e1aba2f663c",
+    "gallery/wallpaper/flight-2.svg": "b04400a06d00e8bb79ca1b3be4f5aa849ea424d7e0c072aa52458195bd7c8b7e",
+    "gallery/wallpaper/forest-2.svg": "fb52646dd2a87bb8bbc5b672e29ea442e19113624cab1d106990473690aed55a",
+    "gallery/wallpaper/forest-portrait.svg": "51c4fd7c0b38a2ac5c9e0d3f0958ae720418a3becf0408a0cbb4ab9bb2681b1e",
+    "gallery/wallpaper/grove-2.svg": "2c8be72980b580c821891cf741a9ae0e5a123d1652b158885c6e742972742a0f",
+    "gallery/wallpaper/grove-portrait.svg": "ace20505e76d94422ebdc8e88349b78a3736c5213a49010f1bb89fcc80cc7148",
+    "gallery/wallpaper/hills-2.svg": "93f20da460fd5e0be8c711a4ec45e48ec8b8977f23b72f005bb4a3692893ca6c",
+    "gallery/wallpaper/hills-portrait.svg": "1857849c93dbc01c3dc285ffb2fd2051d3fe2390ff6cba20fc0c947a9761403d",
+    "gallery/wallpaper/kites-2.svg": "6391d7d8de21a22bf9abb62bcfc4c51657c0af8d468660f695fcabafdd6a6b61",
+    "gallery/wallpaper/meadow-2.svg": "7b7ea92a56dbbae7843638833750a149408dcff095ad583c06789804c386dc82",
+    "gallery/wallpaper/meadow-portrait.svg": "40c928ab4ff32df1c19e3f80e618b580e60e4ac7919db7ab78948bc7951801eb",
+    "gallery/wallpaper/morning-2.svg": "e5314f03dbff910880267f4d7c785054ba6a70241f250c6bfcb2eaeb6992f1da",
+    "gallery/wallpaper/morning-portrait.svg": "9b37fa7f8a5e9a0348e7626e38e9c721f3ae0320052482aea3a488d724fcea93",
+    "gallery/wallpaper/orbit-2.svg": "0ac6d6a6cc646949f4d947cd1b15193f652942288c6d67c9bf61c4a9720ef302",
+    "gallery/wallpaper/orbit-portrait.svg": "5586f19b5b0e2e655fcc7040a4b2af16aaf910af16c0a84a20fc6ddd02d2201b",
+    "gallery/wallpaper/ripples-2.svg": "47308a2920d92ddb001da12ed4be5849f79d4a5a22e8ad50bd40e921cdae4a4b",
+    "gallery/wallpaper/shore-2.svg": "2761c12bce20bba664c17da167c797205eab1eb0d0629d6f958b6e82e27b5c68",
+    "gallery/wallpaper/skyline-2.svg": "e081b189a3829f084dde5669483de20ce6549e3ddd69a8d4969e9f5752da9671",
+    "gallery/wallpaper/skyline-portrait.svg": "786da12dd622cece28d8b0a80cfd1aad3b07d1655263a29baf78c62f641f32a0",
+    "gallery/wallpaper/sunset-2.svg": "9c36f427b8bff96699c56d2ef9a8bc555157a1a9772f410dcf2c752234fbf835",
+    "gallery/wallpaper/sunset-portrait.svg": "f2dcaac92049e2247d7b3c2ef0dfd50485c8f483d5ef847eceb6a697cdaf37da",
+}
+
+
 def check_collection(files):
     # The three aliases retain their old pictures. Nothing else ships a work folder.
     expected = set(CURRENT_INDEX) | {f"gallery/core/core-{name}/look.env"
@@ -181,7 +214,8 @@ def annotate(files, base, notice, current=False):
                     "review shipped palette: " + path)
             blob = subprocess.check_output(["git", "hash-object", "--stdin"], input=original).decode().strip()
         if not current or path not in CURRENT_INDEX:
-            require(base.get(path) == blob, "review changed asset: " + path)
+            require(base.get(path) == blob or (current and REDRAWN.get(path) == row["sha256"]),
+                    "review changed asset: " + path)
         kind = row["originGroup"] = group(path)
         if kind == "transition":
             _, _, piece, name, output = path.split("/")
