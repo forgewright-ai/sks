@@ -507,7 +507,6 @@ A	loading…
 10	readme:The dialog, bar and winpad share the Rust library in `component/theme`.
 10	readme:To offer a theme of yours to everyone, choose "publish" on
 10	readme:a home of its own with sudo refused. `sh test/lane.sh` names the jobs
-10	readme:alone. The clone checks by its own copy of that rule's list,
 10	readme:as your theme. **Theme's own** puts the theme you wear on the login
 10	readme:asks one. The last administrator, the caller, a signed-in account and the
 10	readme:back while the dialog is open. No model sees it. Turning it off, and
