@@ -22,7 +22,7 @@ NOTICE = "80d2def11494b6821036f94a1cadbde68046ede0dc26a92ddd769fbb61327bf5"
 FONT = "0e84e5f7dd6f05e74a00f2fb828ca43e489d954f5509ff0fa439ea18c0d35fe9"
 
 # Reviewed project files outside every rule by name: sorted path and digest pairs.
-PROJECT_FILES = "d6e7fc2b2b297d04658fa4b1f030efd5676cc24b1cdaed72b74a875ae22fe5eb"
+PROJECT_FILES = "19e2a5cb3777e48f8c13dc333a6aaaa053ede58303f2997f432b2d52d6dd598c"
 
 SHERPA = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
 ORT = "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c"
