@@ -155,6 +155,9 @@ first.
 
 ## Documents
 
+On your computer, these files are in `~/.spark-shell`. For example, run
+`cat ~/.spark-shell/docs/CHEATSHEET.txt`.
+
 - [Install guide](docs/INSTALL.md): what changes, updates and the way
   back.
 - [Cheatsheet](docs/CHEATSHEET.txt): commands and keys on one page.
