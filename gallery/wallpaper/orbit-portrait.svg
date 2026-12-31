@@ -154,6 +154,7 @@
 <circle cx="321.05" cy="314.08" r="0.79" fill="#f8f8f2" opacity="0.206"/>
 <circle cx="660.78" cy="1006.73" r="1.02" fill="#ff79c6" opacity="0.364"/>
 <g transform="translate(250.00 1460.00)"><circle cx="0" cy="0" r="34.00" fill="#44475a"/><g clip-path="url(#far)"><circle cx="16.00" cy="12.00" r="34.00" fill="#21222c" opacity="0.72"/></g></g>
+<!-- one -->
 <g transform="translate(640.00 700.00) rotate(-22.0)">
 <path d="M-212.00 0 A212.00 46.64 0 0 1 212.00 0" fill="none" stroke="#bd93f9" opacity="0.55" stroke-width="2.0"/>
 <path d="M-236.00 0 A236.00 51.92 0 0 1 236.00 0" fill="none" stroke="#6272a4" opacity="0.45" stroke-width="7.0"/>
@@ -174,4 +175,5 @@
 <path d="M-236.00 0 A236.00 51.92 0 0 0 236.00 0" fill="none" stroke="#6272a4" opacity="0.45" stroke-width="7.0"/>
 <path d="M-262.00 0 A262.00 57.64 0 0 0 262.00 0" fill="none" stroke="#bd93f9" opacity="0.3" stroke-width="1.5"/>
 </g>
+<!-- /one -->
 </svg>

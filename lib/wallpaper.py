@@ -3863,11 +3863,11 @@ class Watch(Pixel):
 
     def layout(self, portrait):
         """Where things are: landscape, or a portrait's tall sky and long road of moonlight; or the
-        second view's, the harbor, the headland and its lighthouse near on the left, the moon high."""
+        second view's, the harbor, the headland and its lighthouse near on the left, with no moon."""
         if portrait:
             self.HZ, self.MOON, self.LX, self.BUOY, self.CLOUDS, self.SHIFT = 274, (168.0, 150.0), 40, (204, 283), (96, 236), -12
         elif self.view2:
-            self.HZ, self.MOON, self.LX, self.BUOY, self.CLOUDS, self.SHIFT = 150, (396.0, 46.0), 58, (338, 172), (64, 118), 0
+            self.HZ, self.MOON, self.LX, self.BUOY, self.CLOUDS, self.SHIFT = 150, None, 58, (338, 172), (64, 118), 0
         else:
             self.HZ, self.MOON, self.LX, self.BUOY, self.CLOUDS, self.SHIFT = 152, (140.0, 110.0), 52, (330, 161), (78, 135), 0
         z = 40.0 if self.view2 else 60.0  # the lamp in the world: across, up, away; on screen at LX, 29 over the horizon (104 here)
@@ -3910,11 +3910,12 @@ class Watch(Pixel):
             for i in range(170 if self.gw > self.gh else 230):
                 x, y = rnd.randrange(self.gw), rnd.randrange(self.HZ - 30)
                 put(a, x, y, c["star"] if rnd.random() < 0.3 else c["stardim"])
-        mx, my = self.MOON
-        pglow(a, mx, my, 44, c["moon"], 0.22 if dk else 0.35, add=False)
-        fill(a, Mask().ell(mx, my, 9, 9), c["moon"])
-        for dx, dy in ((-3, -2), (-2, -2), (-3, -1), (2, 1), (3, 1), (2, 2), (0, 4), (-1, 3)):
-            put(a, mx + dx, my + dy, c["mare"])
+        if not self.view2:  # one moon across the screens: the first has it
+            mx, my = self.MOON
+            pglow(a, mx, my, 44, c["moon"], 0.22 if dk else 0.35, add=False)
+            fill(a, Mask().ell(mx, my, 9, 9), c["moon"])
+            for dx, dy in ((-3, -2), (-2, -2), (-3, -1), (2, 1), (3, 1), (2, 2), (0, 4), (-1, 3)):
+                put(a, mx + dx, my + dy, c["mare"])
         clouds(a, 8 if self.view2 else 5, 5, self.CLOUDS, c["cloud"], c["cloudlit"], 0.9, lit_below=False, wmin=60, wmax=170)
         if self.view2:
             return self.harbor(a, p, c)
@@ -4031,7 +4032,7 @@ class Watch(Pixel):
 
     def beam2(self, a, c, t, dk):
         """The beam seen from the harbor: a long ray going round, short when it points to or from
-        us, a flash when it faces us; once a loop it looks up at the moon, as from the sea."""
+        us, a flash when it faces us."""
         lx, ly = self.LAMPXY
         X0, Y0, Z0 = self.LAMP
         ang = 2 * math.pi * t / 8.0
@@ -4046,32 +4047,18 @@ class Watch(Pixel):
         side = 2 + 0.05 * S
         e1 = self.scr(ex - side * dz, Y0 - 0.06 * S, ez + side * dx)
         e2 = self.scr(ex + side * dz, Y0 - 0.06 * S, ez - side * dx)
-        w = ease_io(window(t, 12.3, 13.3)) * (1 - ease_io(window(t, 14.9, 15.9)))
-        mx, my = self.MOON
-        if w > 0:
-            pts = [(x + (mx + (x - end[0]) * 0.25 - x) * w, y + (my + (y - end[1]) * 0.25 - y) * w) for x, y in (end, e1, e2)]
-        else:
-            pts = [end, e1, e2]
-        pts = [(x, min(max(y, ly - 4), ly + 40)) if w == 0 else (x, y) for x, y in pts]  # over us it is end on, not up
-        k = (1 - 0.5 * max(0.0, dz)) * (1 - w) + w
+        pts = [(x, min(max(y, ly - 4), ly + 40)) for x, y in (end, e1, e2)]  # over us it is end on, not up
+        k = 1 - 0.5 * max(0.0, dz)
         m = Mask().poly(hull(pts[1:] + [(lx, ly - 1), (lx, ly + 1)])).m()
         m[self.HZ :] = False
         m &= ~self.landm
         fill(a, m, c["beam"], (0.16 if dk else 0.24) * k)
         put(a, lx, ly, c["beam"])
-        pglow(a, lx, ly, 3 + 16 * facing * (1 - w), c["beam"], 0.5 + 0.45 * facing * (1 - w), add=dk)
-        return facing * (1 - w)
+        pglow(a, lx, ly, 3 + 16 * facing, c["beam"], 0.5 + 0.45 * facing, add=dk)
+        return facing
 
     def draw2(self, a, p, c, t):
         dk = p.dark
-        mx, my = self.MOON
-        rnd = random.Random(7)
-        for i in range(40):  # the moon's road, out beyond the breakwater
-            y = self.HZ + 2 + int(26 * rnd.random() ** 1.3)
-            spread = 4 + (y - self.HZ) * 0.5
-            x = mx + rnd.uniform(-1, 1) * spread
-            if wave(t, 24 / rnd.choice((6, 8, 12)), rnd.random()) > 0.1:
-                hline(a, x - 1, x + 2 + (y - self.HZ) // 10, y, c["glint"] if rnd.random() < 0.5 else c["glintdim"])
         if (t % 3.0) < 0.35:  # the breakwater's light, green, every three seconds
             put(a, 336, 156, c["buoy"])
             pglow(a, 336, 156, 6, c["buoy"], 0.4, add=dk)
@@ -5025,7 +5012,7 @@ class Crossing(Pixel):
             self.CLOUDS, self.TOWER, self.DUST = (30, 140), (150, 166), (200, 470, 95, 200)
             self.SKY = ((0, "top"), (105, "mid"), (200, "low"))
         if self.view2:
-            self.RAIL, self.SUN, self.CLOUDS, self.DUST = 206, (78, 168), (24, 120), (150, 470, 120, 186)
+            self.RAIL, self.CLOUDS, self.DUST = 206, (24, 120), (150, 470, 120, 186)
             self.SKY = ((0, "top"), (100, "mid"), (176, "low"))
 
     def colors(self, p):
@@ -5070,9 +5057,10 @@ class Crossing(Pixel):
     def back(self, a, p, c):
         dk = p.dark
         pgrad(a, 0, self.RAIL, [(y, c[k]) for y, k in self.SKY])
-        sx, sy = self.SUN
-        pglow(a, sx, sy, 60, c["sun"], 0.35 if dk else 0.45, add=False)
-        fill(a, Mask().ell(sx, sy, 11, 11), c["sun"])
+        if not self.view2:  # one sun across the screens: the first has it
+            sx, sy = self.SUN
+            pglow(a, sx, sy, 60, c["sun"], 0.35 if dk else 0.45, add=False)
+            fill(a, Mask().ell(sx, sy, 11, 11), c["sun"])
         clouds(a, 27 if self.view2 else 21, 6, self.CLOUDS, c["cloud"], c["cloudlit"], 0.95, lit_below=True, wmin=60, wmax=180)
         if self.view2:
             return self.station(a, p, c)
@@ -5168,9 +5156,6 @@ class Crossing(Pixel):
             hline(a, 0, gw, y, c["paddylit"], 0.35)
         for x in range(-40, gw + 40, 46):
             fill(a, Mask().line([(x, hz + 5), (x - 10, self.TR)]), c["field"])
-        rx, ry = self.SUN
-        for d in range(6, 14, 2):
-            hline(a, rx - 9 + d // 3, rx + 10 - d // 3, hz + d, c["sun"], 0.5 * (1 - d / 14))
         box(a, 0, self.TR - 2, gw, 3, c["ground"])
         front = Mask()  # what stands between us and the train
         front.rect(x0 - 6, PL - 4, x1 - x0 + 12, gh)
