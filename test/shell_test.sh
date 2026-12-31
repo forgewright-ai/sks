@@ -7595,12 +7595,12 @@ rm -f "$HOME/player.log" "$HOME/mpv.log" "$HOME/scene.log" "$HOME/mosway.log" "$
 printf 'DESKTOP=sway\nTHEME=dracula\nWALLPAPER=watch\nWALLPAPER_MOTION=on\n' > "$HOME/.config/spark-shell/config"
 mo desktop --motion >/dev/null 2>&1; mo_wait 1; mo_clean
 _ml=$(sed -n 1p "$HOME/player.log" 2>/dev/null || :)
-case $_ml in "--scale nearest --screen DP-3=$_mdir/watch-"*"-270x480.mp4 --screen HDMI-A-1=$_mdir/watch-"*"-480x270.mp4") _mok=1 ;; *) _mok='' ;; esac
+case $_ml in "--scale nearest --screen DP-3=$_mdir/watch-"*"-270x480-2.mp4 --screen HDMI-A-1=$_mdir/watch-"*"-480x270.mp4") _mok=1 ;; *) _mok='' ;; esac
 [ -n "$_mok" ] && [ "$(grep -c -- '--demuxer=rawvideo' "$HOME/mpv.log")" = 2 ] && grep -q -- '--demuxer-rawvideo-w=270 --demuxer-rawvideo-h=480 .*--vf=format=yuv444p' "$HOME/mpv.log" \
     && grep -q -- '--raw --scene watch --size 480x270 ' "$HOME/scene.log" && [ -z "$(ls "$H/motmp")" ] \
     && ok "desktop --motion, a scene: a loop a screen at its shape (a pixel scene at its grid, lossless), played with square pixels (#187, #188)" || bad "scene loops" "$_ml | $(cat "$HOME/mpv.log" "$HOME/scene.log" 2>&1)"
-_i=0; while [ "$_i" -lt 50 ] && ! grep -q '^-- output "DP-3" bg ".*/watch-dracula-1200x1920.png" fill$' "$HOME/mosway.log" 2>/dev/null; do sleep 0.2; _i=$((_i + 1)); done   # the still goes after the look's own output *, half a second on
-grep -q -- "--still poster --size 1200x1920 " "$HOME/scene.log" && grep -q '^-- output "DP-3" bg ".*/watch-dracula-1200x1920.png" fill$' "$HOME/mosway.log" && ! grep -q 'HDMI-A-1" bg' "$HOME/mosway.log" \
+_i=0; while [ "$_i" -lt 50 ] && ! grep -q '^-- output "DP-3" bg ".*/watch-dracula-1200x1920-second.png" fill$' "$HOME/mosway.log" 2>/dev/null; do sleep 0.2; _i=$((_i + 1)); done   # the still goes after the look's own output *, half a second on
+grep -q -- "--still poster --size 1200x1920 " "$HOME/scene.log" && grep -q '^-- output "DP-3" bg ".*/watch-dracula-1200x1920-second.png" fill$' "$HOME/mosway.log" && ! grep -q 'HDMI-A-1" bg' "$HOME/mosway.log" \
     && ok "desktop --motion, a scene: the portrait screen's still in its own shape, on that screen alone (#188)" || bad "scene portrait still" "$(cat "$HOME/scene.log" "$HOME/mosway.log" 2>&1)"
 mo_stop
 # a theme's own loops (Atlas Awakening): each screen's still has its loop beside it, linked into the cache and played as it is, none made
