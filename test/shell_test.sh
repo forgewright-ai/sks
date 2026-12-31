@@ -2316,7 +2316,7 @@ keys=$(sh "$SH" desktop keys)
 [ "$(printf '%s\n' "$keys" | wc -l | tr -d ' ')" -ge 8 ] && ok "desktop keys: the template's key sentences, eight or more" || bad "desktop keys count" "$keys"
 printf '%s\n' "$keys" | grep -vq '\.$' && bad "desktop keys: a line that is not a whole sentence" "$(printf '%s\n' "$keys" | grep -v '\.$')" || ok "desktop keys: every line is a sentence ending with a period"
 printf '%s\n' "$keys" | grep -q '^Super+space home.open.$' && ok "desktop keys: the configured home entry is listed" || bad "desktop keys home.open" "$keys"
-grep -q 'desktop-keys.json' "$REPO/README.md" && grep -q 'home-keys.json' "$REPO/README.md" && ok "README documents both named binding maps" || bad "README key maps"
+grep -q 'desktop-keys.json' "$REPO/docs/REFERENCE.md" && grep -q 'home-keys.json' "$REPO/docs/REFERENCE.md" && ok "the reference documents both named binding maps" || bad "reference key maps"
 
 [ ! -e "$H/.local/state/spark-shell/desktop.seen" ] && ok "desktop keys: no stamp written" || bad "desktop keys wrote the stamp"
 # the first login opens home, later ones nothing; --first ends and leaves no shell (#502). A python3 that records stands
@@ -7323,14 +7323,14 @@ _pe=$(. "$REPO/src/compositor.sh"; . "$REPO/src/winpad.sh"; winpad_pid() { retur
     for _pew in 'top center' 'left start' 'right end' 'bottom center' 'free 10 10'; do WINPAD_PLACE=$_pew; printf '%s ' "$(winpad_edge_on X)"; done)
 [ "$_pe" = "top bottom bottom top left right bottom none " ] \
     && ok "pad edge: the bar's place with spark's bar on top or at the bottom, the bottom with none; a side's own; a free pad none (#a4-pad-up)" || bad "pad edge" "$_pe"
-# one line for Super+Ctrl+arrow in the README, the sway template and Help, and it names no edge: the key toward the pad
+# one line for Super+Ctrl+arrow in the cheatsheet, the sway template and Help, and it names no edge: the key toward the pad
 # leads to it, wherever the pad stands
-_pkr=$(sed -n 's/^ *\(Super+Ctrl+arrow places the window at a half, a quarter, then minimizes it\.\)$/\1/p' "$REPO/README.md")
+_pkr=$(sed -n 's/^ *\(Super+Ctrl+arrow places the window at a half, a quarter, then minimizes it\.\)$/\1/p' "$REPO/docs/CHEATSHEET.txt")
 _pkt=$(sed -n 's/^# key: \(Super+Ctrl+arrow places the window at a half, a quarter, then minimizes it\.\)$/\1/p' "$REPO/template/.config/sway/config")
 _pkh=$(awk -F '\t' '$1 ~ /"windows$/ && $3 ~ /desktop-window-up/ && NF == 3 { print $2 }' "$REPO/src/system.sh")   # Help's row, as help_keys gives it
 [ -n "$_pkr" ] && [ "$_pkr" = "$_pkt" ] && [ "$_pkh" = "place the window at a half, then a quarter, then minimize it" ] \
     && ! printf '%s %s' "$_pkr" "$_pkh" | grep -qiE 'top|bottom|\bup\b|\bdown\b' \
-    && ok "Super+Ctrl+arrow: the README, the template and Help say one line, naming no edge (#a4-pad-up)" || bad "window keys line" "$_pkr | $_pkt | $_pkh"
+    && ok "Super+Ctrl+arrow: the cheatsheet, the template and Help say one line, naming no edge (#a4-pad-up)" || bad "window keys line" "$_pkr | $_pkt | $_pkh"
 padr place 'bottom center' 0 36 76
 pad_tree; padr keys; pad_up
 _pi=0; while [ "$_pi" -lt 20 ] && ! grep -qx 'PAD_SHOW=names' "$HOME/winpad.env" 2>/dev/null; do sleep 0.1; _pi=$((_pi + 1)); done
@@ -13143,7 +13143,7 @@ while IFS='|' read -r _lw _ll _lp; do
 done <<'CASES'
 fast|10|src/bar.sh
 fast|10|src/notes.sh src/home.sh
-fast|0|README.md CHANGELOG.md CREDITS.md config.example
+fast|0|README.md docs/INSTALL.md CHANGELOG.md CREDITS.md config.example
 fast|0|test/shell_test.sh test/modules_check.py
 fast|400|src/bar.sh test/shell_test.sh CHANGELOG.md
 standard|401|src/bar.sh test/shell_test.sh CHANGELOG.md
@@ -17698,12 +17698,12 @@ if command -v ssh-keygen >/dev/null 2>&1; then
     [ "$rc" -eq 0 ] && [ "$first" = "spark-shell update: v9.6, signed by spark-shell-release (was v9.1)" ] \
         && [ "$(printf '%s\n' "$out" | wc -l)" -gt 1 ] && [ "$(git -C "$U/c" rev-parse HEAD)" = "$(git -C "$U/c" rev-parse 'v9.6^{commit}')" ] \
         && ok "update with the seat on: the move, then on --yes from the new tree" || bad "update: seat on" "$rc $out"
-    # the way back, by the README's own lines: the tag's signature checked by this tree's allowed-signers, the release
+    # the way back, by the install guide's own lines: the tag's signature checked by this tree's allowed-signers, the release
     # before checked out by its tag and on terminal run from it. The settings stay, one a later release added among them, and
     # update moves forward again. A tag no key in allowed-signers signed stops at the first line: nothing is checked out
-    _wv=$(sed -n '/^    git -c gpg\.format=ssh .* \\$/{N;s/ \\\n *\(verify-tag\) vX\.Y$/ \1/;s/^    //;p;}' "$REPO/README.md")
-    _wb=$(sed -n 's/^    \(git checkout -q --detach\) vX\.Y$/\1/p' "$REPO/README.md")
-    _wo=$(sed -n '/^    git checkout -q --detach vX\.Y$/,/^$/p' "$REPO/README.md" | sed '1d;s/^    //')
+    _wv=$(sed -n '/^    git -c gpg\.format=ssh .* \\$/{N;s/ \\\n *\(verify-tag\) vX\.Y$/ \1/;s/^    //;p;}' "$REPO/docs/INSTALL.md")
+    _wb=$(sed -n 's/^    \(git checkout -q --detach\) vX\.Y$/\1/p' "$REPO/docs/INSTALL.md")
+    _wo=$(sed -n '/^    git checkout -q --detach vX\.Y$/,/^$/p' "$REPO/docs/INSTALL.md" | sed '1d;s/^    //')
     _wc=$HOME/.config/spark-shell/config; mkdir -p "${_wc%/*}"; printf 'A_SETTING_OF_A_LATER_RELEASE=kept\n' >> "$_wc"; cp "$_wc" "$U/config.was"
     # shellcheck disable=SC2086   # the README's words are command lines
     _wn=''; for _wt in v9.2 v9.3; do ( cd "$U/c" && $_wv "$_wt" && $_wb "$_wt" ) >/dev/null 2>&1 && _wn="$_wn $_wt"; done   # v9.2 unsigned, v9.3 another key's
@@ -19757,13 +19757,13 @@ fi
 rm -rf "$H"
 
 # --- the voice: the docs and the help hold to it -------------------------
-# README.md, the top entry of CHANGELOG.md, CREDITS.md, config.example, the
+# README.md, docs/, the top entry of CHANGELOG.md, CREDITS.md, config.example, the
 # help (sh spark-shell -h) and the comment lines of the sway template are
 # plain English: none of the made-up words that are out, no contraction,
 # capitals only for acronyms and placeholders, 80 columns. README is read
 # without its fenced and indented blocks (a command block is quoted there,
 # not prose). The key sentences are held above (desktop keys: a period
-# each, verbatim in README). Not uname-guarded: the words are the same on
+# each). Not uname-guarded: the words are the same on
 # both OSes. Each check names the file and the words it found. Runs last:
 # a red row here belongs to a document, not to the program.
 # Native settings and portals: a fake bus and settings store, never the
@@ -20170,7 +20170,9 @@ done)
 [ -z "$wrong" ] && ok "credits: each tool's CREDITS.md entry says the licence distro/licenses holds" || bad "credits: an entry with another licence, or none" "$wrong"
 
 voice=$(mktemp -d)
-awk '/^```/ {fence = !fence; next} fence {next} /^    / {next} {print}' "$REPO/README.md" > "$voice/README.md"
+for n in README.md AGENTS.md docs/INSTALL.md docs/REFERENCE.md docs/CONTRIBUTING.md docs/CHEATSHEET.txt; do
+    awk '/^```/ {fence = !fence; next} fence {next} /^    / {next} {print}' "$REPO/$n" > "$voice/${n#docs/}"
+done
 awk '/^## v/ {n++} n == 1' "$REPO/CHANGELOG.md" > "$voice/CHANGELOG.md"
 cp "$REPO/CREDITS.md" "$voice/CREDITS.md"
 cp "$REPO/config.example" "$voice/config.example"
@@ -20178,8 +20180,8 @@ sh "$SH" -h > "$voice/help"
 grep '^ *#' "$REPO/template/.config/sway/config" > "$voice/sway-config-comments"
 out_words="colours?|desks?|rooms?|seat|login box|marks?|marked|player|this machine's cycles|the forge wallpaper|greeter|the box|stranger|newcomer|founder|inventory|the hands|shell layer|monitors?"
 contractions="[A-Za-z]*n't\b|\bit's\b|\byou'll\b|\bwe're\b|\bthat's\b|\bthere's\b|\blet's\b"
-caps_ok='COUNT|ACTION|ADDRESS|GATEWAY|SERVERS|CUPS|SANE|JPEG|DAY|TIME|YYYY|KEYBOARD|POINTER|VOICE|ASCII|ALSA|A2DP|POSIX|JSON|SGR|SBOM|PATH|NAME|FORMAT|WORDS|PAGE|SECTION|KEY|VALUE|FILE|DIR|PLACE|WIDTH|SIDE|HEIGHT|HOME|EDITOR|FACE|SIZE|GRUB|FAIL|WARN|TODO|LICENSE|MIT|ISC|EUPL|GPL|LGPL|GNOME|CC|README|CHANGELOG|CREDITS|VGA|RGB|ANSI|CI|LAN|XDG|PPT|HDMI|URL|HTTP|THEME|SITE|SPARK|DESKTOP|LOGIN|WALLPAPER|ALPHA|WINDOWS|FONT|PROMPT|GIT|PM|PKG|CDX|CP437|UKI|macOS'
-for n in README.md CHANGELOG.md CREDITS.md config.example help sway-config-comments; do
+caps_ok='COUNT|ACTION|ADDRESS|GATEWAY|SERVERS|CUPS|SANE|JPEG|DAY|TIME|YYYY|KEYBOARD|POINTER|VOICE|ASCII|ALSA|A2DP|POSIX|JSON|SGR|SBOM|PATH|NAME|FORMAT|WORDS|PAGE|SECTION|KEY|VALUE|FILE|DIR|PLACE|WIDTH|SIDE|HEIGHT|HOME|EDITOR|FACE|SIZE|GRUB|FAIL|WARN|TODO|LICENSE|MIT|ISC|EUPL|GPL|LGPL|GNOME|CC|README|CHANGELOG|CREDITS|INSTALL|REFERENCE|CONTRIBUTING|CHEATSHEET|VGA|RGB|ANSI|CI|LAN|XDG|PPT|HDMI|URL|HTTP|THEME|SITE|SPARK|DESKTOP|LOGIN|WALLPAPER|ALPHA|WINDOWS|FONT|PROMPT|GIT|PM|PKG|CDX|CP437|UKI|macOS'
+for n in README.md AGENTS.md INSTALL.md REFERENCE.md CONTRIBUTING.md CHEATSHEET.txt CHANGELOG.md CREDITS.md config.example help sway-config-comments; do
     f=$voice/$n
     # (a) the words that are out, as whole words in any case
     hit=$(grep -ioEw "$out_words" "$f" | sort -u | paste -sd, -)
@@ -20196,8 +20198,8 @@ done
 # (e) the widths: the help and README at most 80 columns a line
 wide=$(awk 'length > 80 {print FNR ": " length}' "$voice/help" | head -3 | paste -sd, -)
 [ -z "$wide" ] && ok "voice: every help line is 80 columns or fewer" || bad "voice: a help line is wider than 80 (line: width)" "$wide"
-wide=$(awk 'length > 80 {print FNR ": " length}' "$REPO/README.md" | head -3 | paste -sd, -)
-[ -z "$wide" ] && ok "voice: every README line is 80 columns or fewer" || bad "voice: a README line is wider than 80 (line: width)" "$wide"
+wide=$(cd "$REPO" && awk 'length > 80 {print FILENAME " " FNR ": " length}' README.md AGENTS.md docs/* | head -3 | paste -sd, -)
+[ -z "$wide" ] && ok "voice: every line of README and docs is 80 columns or fewer" || bad "voice: a line of README or docs is wider than 80 (line: width)" "$wide"
 # no test acts on this machine's own system files: each proof, and each test that runs spark-shell with a home of its
 # own, names a root of its own too. With none, a step that needs root goes to sudo, and where sudo asks no password it
 # writes the machine's own files: a proof turned a login screen off that way (v0.150)

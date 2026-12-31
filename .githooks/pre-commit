@@ -70,7 +70,7 @@ python3 -m py_compile test/system_controls_test.py || bad "python syntax: system
 
 # --- 3. docs, script and templates stay ASCII (read on a console) -----
 tab=$(printf '\t')
-for f in README.md CHANGELOG.md CREDITS.md LICENSE config.example spark-shell src/*.sh test/shell_test.sh lib/saver.py test/saver_test.py $(find template distro gallery/theme -type f | sort); do
+for f in README.md AGENTS.md docs/* CHANGELOG.md CREDITS.md LICENSE config.example spark-shell src/*.sh test/shell_test.sh lib/saver.py test/saver_test.py $(find template distro gallery/theme -type f | sort); do
     hit=$(LC_ALL=C grep -n "[^ -~${tab}]" "$f" | head -3 || true)
     [ -z "$hit" ] || bad "non-ASCII in $f:
 $hit"

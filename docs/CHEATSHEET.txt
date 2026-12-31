@@ -1,0 +1,77 @@
+spark-shell on one page
+
+Commands
+
+    spark-shell on              choose what to set up
+    spark-shell on terminal     set up the terminal
+    spark-shell on desktop      add the desktop
+    spark-shell on login        add the login screen
+    spark-shell quiet boot on   boot without messages
+    spark-shell off             undo it all
+    spark-shell status          what is set up
+    spark-shell check           test it
+    spark-shell update          move to the newest signed release
+    spark-shell theme           the theme in use
+    spark-shell theme NAME      change the theme
+    spark-shell want "WORDS"    ask the local AI for a plan
+    spark-shell desktop keys    the keys as bound on this machine
+    spark-shell -h              every command
+
+Keys
+
+    Super+Return opens a terminal window.
+    Super+Space opens home; held, it listens and types what you say.
+    Super+period held listens too, with your prefix and suffix around the words.
+    Super+Alt+Space switches focus between floating and tiled windows.
+    Super+q closes the window.
+    Super+Shift+c reloads the desktop after spark-shell on.
+    Super+Shift+e leaves the desktop.
+    Super+arrow moves the focus to the window in sight, and Super+h/j/k/l too.
+    Super+Tab goes back to the window before, and again to the one before that.
+    Super+Ctrl+arrow places the window at a half, a quarter, then minimizes it.
+    Super+Ctrl+arrow twice quickly sends the window to the next screen.
+    Super+m minimizes the window; Super+minus puts the keys on
+      minimized windows.
+    Among minimized windows, Shift+arrow moves an icon; p or a right
+      click pins its app.
+    Super+Shift+f fills the screen below the bar, or puts the window back.
+    Super+Shift+space floats the window, or tiles it again.
+    Super+Shift+arrow moves the window a place over, then to the next screen.
+    Super+Shift+h/j/k/l move the window in the tiling too.
+    A title's buttons close, minimize and fill; at its right end, float or tile.
+    The mic on a title bar listens until clicked again.
+    Super+f makes a window full screen, over the bar.
+    Super+r resizes the window, until Enter.
+    The mouse resizes too: drag the strip between two windows.
+    Super+right-drag resizes a window by its corner, Super+left-drag moves it.
+    Super+w makes tabs, Super+Shift+s a stack, Super+e side by side again.
+    Super+b puts the next window beside this one, and Super+v below it.
+    Super+1..0 go to workspaces 1 to 10; with Shift the window goes there.
+    Super+PageUp/PageDown go to the previous or next workspace.
+    Super+Shift+PageUp/PageDown take the window there too.
+    Super+Escape locks the screen; it locks by itself after idle minutes.
+    Super+n puts the keys on the notifications: arrows move, Delete dismisses.
+    Super+Shift+v opens the clipboard's history: Enter copies, Delete removes.
+    Print captures the screen, Shift+Print an area, Super+Print the window.
+    Super+Ctrl+space goes to the next keyboard layout, kept across a restart.
+    Super+k shows or hides the on-screen keyboard; Super+Up moves the focus up.
+    The volume and mute keys set the volume, and the microphone mute key
+    mutes the microphone.
+    The media keys play, pause, skip and stop what plays.
+    The brightness keys set the brightness of the screen in focus.
+    Super+equal puts the keyboard on the bar: arrows move and set, Enter acts.
+    Drag a dotted grip to move a group or module. Escape cancels the move.
+    Ctrl+Left moves earlier and Ctrl+Right later, including on a side bar.
+    On a side bar Up and Down navigate. Left and Right adjust a level.
+    Choose the place in settings > bar or with spark-shell bar top, bottom,
+    left or right. On a side the system tray stays at the last horizontal edge.
+
+Documents
+
+    README.md               what it is, and how to start
+    docs/INSTALL.md         what changes, updates and the way back
+    docs/REFERENCE.md       every part in detail
+    docs/CONTRIBUTING.md    how to send a change
+    AGENTS.md               the rules for an AI agent
+    CHANGELOG.md            changes in each release
+    CREDITS.md              the sources of artwork and other software

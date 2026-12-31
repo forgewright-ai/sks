@@ -4,7 +4,7 @@
     python3 -I test/voice_check.py                 (exit 1 on a finding)
     python3 -I test/voice_check.py --write-known   (writes test/voice.known from what breaks a rule today)
 
-The rule is the "Voice" part of README.md's Contributing section. Its checkable parts are checked here, each by its
+The rule is the "Voice" part of docs/CONTRIBUTING.md. Its checkable parts are checked here, each by its
 number (A is the alphabet line at the rule's top):
   A   English is printable ASCII; a translation uses only its language's letters and marks (LETTERS below)
   2   lowercase: a capital only for a question, or a name or key in test/voice.allow
@@ -20,8 +20,8 @@ dialog half of 5 ("a command in a dialog fix") needs to know where the message s
 
 What it reads: the English msgids of lang/es.po (the source text) and their translations in lang/es.po and
 lang/pt_BR.po, and the English that no catalog holds yet, as test/lang_leaks.known lists it. For rule 10 alone, under
-a prefix in test/voice.known: README.md's prose but its Voice part (readme:), the help spark-shell prints (help:), and
-what template/ files print, as string literals (template:PATH:). Not read: CHANGELOG.md (its older entries keep their
+a prefix in test/voice.known: the prose of README.md and docs/ but the Voice part (readme:), the help spark-shell prints
+(help:), and what template/ files print, as string literals (template:PATH:). Not read: CHANGELOG.md (its older entries keep their
 words), and anything lang_leaks.py does not find.
 
 The baseline: test/voice.known lists each message that breaks a rule today, with the rules it breaks. A message
@@ -382,7 +382,7 @@ SHELL_DOTFILES = (".bashrc", ".bash_profile", ".profile", ".zprofile", ".zshrc",
 
 
 def readme_lines(text):
-    """README.md's prose lines: not a fenced or indented code block, not the Voice part, which quotes the words"""
+    """a document's prose lines: not a fenced or indented code block, not the Voice part, which quotes the words"""
     out, fence, voice = [], False, False
     for line in text.splitlines():
         if line.startswith("```"):
@@ -435,10 +435,12 @@ def template_texts(path, text):
 
 
 def other_texts():
-    """-> {key: text}: README.md's lines, the help's lines, each template literal, under their source's prefix"""
+    """-> {key: text}: the lines of README.md and docs/, the help's lines, each template literal, under their source's prefix"""
     out = {}
-    for line in readme_lines(read(os.path.join(REPO, "README.md"))):
-        out[("", "readme:" + line)] = line
+    docs = ["README.md", "AGENTS.md"] + sorted("docs/" + f for f in os.listdir(os.path.join(REPO, "docs")))
+    for name in docs:
+        for line in readme_lines(read(os.path.join(REPO, name))):
+            out[("", "readme:" + line)] = line
     for line in help_lines(read(os.path.join(REPO, "spark-shell"))):
         out[("", "help:" + line)] = line
     for root, _dirs, files in os.walk(os.path.join(REPO, "template")):
@@ -582,7 +584,7 @@ def main(argv):
         print(line)
     print("voice_check: %d messages have a known kind and a budget, %d have none" % (with_kind, without))
     if out:
-        print("voice_check: %d findings: rewrite the message to the rule (README.md, Voice), or take a passing rule off test/voice.known" % len(out))
+        print("voice_check: %d findings: rewrite the message to the rule (docs/CONTRIBUTING.md, Voice), or take a passing rule off test/voice.known" % len(out))
         return 1
     print("voice_check: ok (%d listed in test/voice.known)" % len(known))
     return 0

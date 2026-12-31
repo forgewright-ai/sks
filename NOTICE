@@ -24,8 +24,8 @@ Attribution-ShareAlike 4.0 International (CC-BY-SA-4.0), to the extent
 it holds the rights. See LICENSES/CC-BY-SA-4.0.txt and
 https://creativecommons.org/licenses/by-sa/4.0/ for the terms.
 
-* New original prose in README.md, CHANGELOG.md, CREDITS.md and
-  test/release_inventory.md. Prose inherited from v0.246 retains
+* New original prose in README.md, docs/, AGENTS.md, CHANGELOG.md,
+  CREDITS.md and test/release_inventory.md. Prose inherited from v0.246 retains
   the MIT notice. New executable examples, including the rollback
   procedure and verification scripts, follow AGPL-3.0-only. Earlier
   examples and quoted third-party material keep their existing terms.

@@ -298,7 +298,9 @@ class Release(unittest.TestCase):
         nodes = {n["bom-ref"]: n for n in load("installer.cdx")["components"]}
         expected = {"README.md": "MIT AND AGPL-3.0-only AND CC-BY-SA-4.0",
                     "test/release_inventory.md": "AGPL-3.0-only AND CC-BY-SA-4.0",
-                    "CREDITS.md": "MIT AND CC-BY-SA-4.0", "CHANGELOG.md": "MIT AND CC-BY-SA-4.0"}
+                    "AGENTS.md": "AGPL-3.0-only AND CC-BY-SA-4.0",
+                    "CREDITS.md": "MIT AND CC-BY-SA-4.0", "CHANGELOG.md": "MIT AND CC-BY-SA-4.0",
+                    **dict.fromkeys(release_rights.GUIDES, "MIT AND AGPL-3.0-only AND CC-BY-SA-4.0")}
         self.assertEqual({p: r["license"] for p, r in rows.items() if r["kind"] == "documentation"}, expected)
         self.assertNotIn("Unresolved file terms: documentation", rights["pending"])
         for p, row in rows.items():

@@ -18,7 +18,7 @@ HISTORICAL = {BASE, *INHERITED.values()}
 MIT = "e6b7a3679efbc0203c6797f50a39a1f4e2d52fbeb5a68e7b2961c4a66aed987d"
 AGPL = "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0"
 BY_SA = "23ee78c8bae49cf08ea2f0c84945c66b987ebe4520881fb51b3dad4fb43d07c2"
-NOTICE = "80d2def11494b6821036f94a1cadbde68046ede0dc26a92ddd769fbb61327bf5"
+NOTICE = "39eadfc7803c465d04fbe647923c94f8f3039b586811345363d8432d39910f64"
 FONT = "0e84e5f7dd6f05e74a00f2fb828ca43e489d954f5509ff0fa439ea18c0d35fe9"
 
 # Reviewed project files outside every rule by name: sorted path and digest pairs.
@@ -39,6 +39,10 @@ def sha(data):
 
 def run(*args, cwd="."):
     return subprocess.check_output(args, cwd=cwd, text=True, encoding="utf-8").strip()
+
+
+# The guides split from README.md after v0.251, on the same terms.
+GUIDES = ("docs/INSTALL.md", "docs/REFERENCE.md", "docs/CONTRIBUTING.md", "docs/CHEATSHEET.txt")
 
 
 def terms():
@@ -134,15 +138,15 @@ def origins(candidate, current):
 def declared_parts(files):
     """Scope current grants to the exact contributions in NOTICE, keeping earlier permissions."""
     paths = {path for path, row in files.items() if row["kind"] == "documentation"}
-    require(paths == {"README.md", "CHANGELOG.md", "CREDITS.md", "test/release_inventory.md"},
+    require(paths == {"README.md", "CHANGELOG.md", "CREDITS.md", "test/release_inventory.md", "AGENTS.md", *GUIDES},
             "review documentation scope")
     for path in paths:
         row = files[path]
         parts = []
-        if path != "test/release_inventory.md":
+        if path not in {"AGENTS.md", "test/release_inventory.md"}:
             row.update(inheritedLicense="MIT", inheritedFrom="v0.246", inheritedNoticeSha256=MIT)
             parts.append("MIT")
-        if path in {"README.md", "test/release_inventory.md"}:
+        if path in {"README.md", "AGENTS.md", "test/release_inventory.md", *GUIDES}:
             row.update(exampleLicense="AGPL-3.0-only", exampleNoticeSha256=AGPL)
             parts.append(row["exampleLicense"])
         parts.append("CC-BY-SA-4.0")
@@ -182,10 +186,10 @@ def declared_parts(files):
 CI_ADDITIONS = {
     ".github/workflows/ci.yml": (
         "72c34c7a53f94146715cbb833b1316e8d30cf895",
-        "136318953ae57b04045677a557cc15488c91828f37704ee45d5c4dccb50692e0"),
+        "00fb0f6519ff1b0c245cb4b147d7ac2e2a933b0ad44478bee5d654c599bd7499"),
     ".githooks/pre-commit": (
         "2e75b63ce79d0b5251d69f35d3bc2c19038ff323",
-        "7a6c5db25c022f5e4f689d7fb73424418baedbc587164fdbe05dbc0d7be63434"),
+        "0ca3c821b6ad147700fbf81a8190a45d3b74754330ad3818ba27a25460fcba57"),
     ".githooks/pre-push": (
         "b9e0991f6e07cb9e76d7ee60537fb2aa0d484245",
         "17561bbf5f287bdfdedb5d9592e02132568ff1fe696130937b8905dd08e2576f"),
@@ -236,7 +240,7 @@ def source_inventory(archive, candidate=None):
                 row["kind"] = "asset"
             elif path.startswith("LICENSE") or path == "NOTICE":
                 row["kind"] = "notice"
-            elif path.endswith(".md"):
+            elif path.endswith(".md") or path.startswith("docs/"):
                 row["kind"] = "documentation"
             elif path.startswith(("test/", ".github/", ".githooks/")) or "/tests/" in path:
                 row["kind"] = "development"

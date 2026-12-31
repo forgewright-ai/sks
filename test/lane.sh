@@ -160,7 +160,7 @@ area() {
         lib/*) if either says "$1"; then echo guarded; else echo standard; fi ;;
         test/*_proof.py|test/*_proof.sh|test/desk.py|test/touchscreen.py|test/journeys.py|test/replay.py|test/dialog_pty.py) echo standard ;;   # run by the desktop job or a build job
         test/*) echo fast ;;
-        README.md|CHANGELOG.md|CREDITS.md|LICENSE|config.example) echo fast ;;
+        README.md|AGENTS.md|docs/*|CHANGELOG.md|CREDITS.md|LICENSE|config.example) echo fast ;;
         *) echo standard ;;
     esac
 }
