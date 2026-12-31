@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- A wallpaper across two or three screens, turned ones too, shows one
+  sun, moon or planet, not one on each screen.
+- A fresh install asks if you want Firefox for the web and Thunderbird
+  for email. `--yes` and updates install neither.
+- A new desktop pins only foot to minimized windows. Pins you have stay.
+- Home shows Debian's Firefox ESR as Firefox.
+
 ## v0.250
 
 - spark-shell runs on Linux, and in Windows under WSL 2. It no longer
@@ -7,10 +16,6 @@
   On a Mac, run `spark-shell off` before updating.
 - An action held down while its list of actions closes no longer acts on
   the next item.
-- A fresh install asks if you want Firefox for the web and Thunderbird
-  for email. `--yes` and updates install neither.
-- A new desktop pins only foot to minimized windows. Pins you have stay.
-- Home shows Debian's Firefox ESR as Firefox.
 
 ## v0.249.1
 
