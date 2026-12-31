@@ -890,8 +890,8 @@ wait $!
             detail, portrait, panels = [text(replies[2 + 3 * i + n]) for n in range(3)]
             facts = {r["id"]: (r.get("columns") or [None])[0] for r in detail["rows"]}
             # the page says what it is on its poster (apply's line), and what it includes where it sets it; its wallpaper is a
-            # link by its role (none on a Mac, which has no desktop), the dialog's motion its own
-            wall = None if sys.platform == "darwin" else "landscape 1"
+            # link by its role, the dialog's motion its own
+            wall = "landscape 1"
             self.assertEqual((detail["title"], detail["rows"][0]["line"], facts.get("theme:compositions"), facts["theme:detail:motion"]),
                              (work_title, "cinematic illustration \u00b7 dark", wall, "its own" if opens == "own" else opens))
             self.assertFalse([r for r in detail["rows"] if (r.get("columns") or [""])[0] == "keep current"], "nothing a theme leaves alone is listed")
@@ -926,10 +926,7 @@ wait $!
         other = next(r for r in detail["rows"] if r["id"] == "theme:variant:dark")
         self.assertEqual((other["children"], other["columns"], other.get("tool")), (base + "/tokyonight-night", ["Tokyo Night, night style"], None))
         compositions = [r for r in detail["rows"] if r["id"] == "theme:compositions"]
-        if sys.platform == "darwin":   # no desktop on a Mac: no screens to compose
-            self.assertEqual(compositions, [])
-        else:
-            self.assertEqual(compositions[0]["children"], base + "/core-tokyonight-day/art")
+        self.assertEqual(compositions[0]["children"], base + "/core-tokyonight-day/art")
         # every theme is three pictures (the owner's rule): the drawing's own portrait and its second landscape
         self.assertEqual([r["id"] for r in art["rows"]], ["theme:art:landscape", "theme:art:portrait", "theme:art:panels-2"])
         self.assertEqual([(r["text"], r.get("columns")) for r in art["rows"]],
@@ -1550,32 +1547,6 @@ if [ "$1" = "$SAMPLE" ]; then touch "$SAMPLE/late.txt"; fi
         self.assertEqual(json.loads(said.stdout)["state"], "stopped", said.stdout + said.stderr)
         self.assertIsNotNone(proc.poll(), "the job ended")
         self.assertEqual(sorted(p.name for p in d.iterdir()), ["big.txt.gz"])
-
-    @unittest.skipUnless(sys.platform == "darwin", "a Linux provider makes its runtime folder: the Mac has none")
-    def test_with_no_runtime_folder_a_job_keeps_its_record_in_the_state_folder(self):
-        import gzip
-        (self.home / "downloads").mkdir()
-        with gzip.open(self.home / "downloads/notes.txt.gz", "wb") as f:
-            f.write(b"n" * 1000)
-        self.env.pop("XDG_RUNTIME_DIR")   # as on the Mac: none
-        root = self.home.resolve()
-        packets = [rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={"roots": {}}, clientInfo={"name": "test", "version": "0"}),
-                   {"jsonrpc": "2.0", "method": "notifications/initialized"},
-                   {"jsonrpc": "2.0", "id": "roots", "result": {"roots": [{"uri": "file://" + str(root)}]}},
-                   call(1, "files_extract", path=str(root / "downloads/notes.txt.gz"))]
-        got = subprocess.run(["sh", str(PROGRAM), "provide", "files"], env=self.env, input="".join(json.dumps(p) + "\n" for p in packets),
-                             text=True, capture_output=True, timeout=60)
-        self.assertIn('"is being extracted', got.stdout.replace("notes.txt.gz ", '"'))
-        jobs = self.home / "state/spark-shell/jobs"
-        self.assertEqual(jobs.stat().st_mode & 0o777, 0o700)
-        records = list(jobs.glob("*.json"))
-        self.assertEqual(len(records), 1)
-        self.assertEqual(records[0].stat().st_mode & 0o777, 0o600)
-        end = time.monotonic() + 20
-        while json.loads(records[0].read_text())["state"] != "done" and time.monotonic() < end:
-            time.sleep(0.1)
-        self.assertEqual(json.loads(records[0].read_text())["state"], "done")
-        self.assertEqual((self.home / "downloads/notes.txt").read_bytes(), b"n" * 1000)
 
     def test_duplicate_reminders_done_undo_and_snooze_use_the_returned_uid(self):
         # Force equal second-resolution metadata, so a same-size reschedule

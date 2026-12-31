@@ -2460,12 +2460,6 @@ msgstr "fonte  não há console-setup, vconsole.conf nem rc.conf aqui"
 msgid "font  unset: the console keeps its font (spark-shell font list shows the faces)"
 msgstr "fonte  não definida: o console mantém sua fonte (spark-shell font list mostra as famílias)"
 
-msgid "The monospace faces here, by PostScript name (the size is points, 13):"
-msgstr "As fontes monoespaçadas daqui, pelo nome PostScript (o tamanho é em pontos, 13):"
-
-msgid "Font Book shows any other font's PostScript name."
-msgstr "O Font Book mostra o nome PostScript de qualquer outra fonte."
-
 msgid "WSL has no console: the font is Windows Terminal's."
 msgstr "O WSL não tem console: a fonte é a do Terminal do Windows."
 
@@ -2967,8 +2961,11 @@ msgstr "expected é uma versão de arquivo de um recibo de desfazer"
 msgid "spark-shell sbom: jq is not installed (spark-shell on)"
 msgstr "spark-shell sbom: jq não está instalado (spark-shell on)"
 
-msgid "spark-shell sbom: no package manager here that this repo knows (pacman, apt, xbps, brew)"
-msgstr "spark-shell sbom: nenhum gerenciador de pacotes aqui que este repositório conheça (pacman, apt, xbps, brew)"
+msgid "spark-shell sbom: no package manager here that this repo knows (pacman, apt, xbps)"
+msgstr "spark-shell sbom: nenhum gerenciador de pacotes aqui que este repositório conheça (pacman, apt, xbps)"
+
+msgid "spark-shell runs on Linux, not on macOS"
+msgstr "spark-shell funciona no Linux, não no macOS"
 
 msgid "scale takes a positive decimal"
 msgstr "scale aceita um decimal positivo"
@@ -8412,9 +8409,6 @@ msgstr "unidade"
 msgid "entries"
 msgstr "entradas"
 
-msgid "font  %s: Terminal.app's profile%s"
-msgstr "font  %s: perfil do Terminal.app%s"
-
 msgid "format"
 msgstr "formato"
 
@@ -10745,9 +10739,6 @@ msgstr "desligar com bateria fraca ativado"
 msgid "shut down at low battery off"
 msgstr "desligar com bateria fraca desativado"
 
-msgid "spark-shell sbom: %s did not answer in %s seconds; try again"
-msgstr "spark-shell sbom: %s não respondeu em %s segundos; tente de novo"
-
 msgid "%s memory"
 msgstr "%s de memória"
 
@@ -10818,9 +10809,6 @@ msgstr "ainda não há uma compilação de voz para esta máquina"
 
 msgid "spark-shell on sets up these parts of this machine:"
 msgstr "spark-shell on configura estas partes desta máquina:"
-
-msgid "your shell files and the prompt; Terminal.app's colors and font; Monaspace, %s"
-msgstr "seus arquivos do shell e o prompt; as cores e a fonte do Terminal.app; Monaspace, %s"
 
 msgid "your shell files and the prompt in your colors; the console colors; Monaspace, %s"
 msgstr "seus arquivos do shell e o prompt nas suas cores; as cores do console; Monaspace, %s"

@@ -122,10 +122,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
     # own line here, before the move: the screen reads it with no voice
     if [ $# -eq 0 ]; then _owc=$(config_load 2>&1 >/dev/null) || { printf '%s\n' "$_owc" >&2; exit 1; }; on_move; plan_screen; ask_continue; return 0; fi
     [ "$VERBOSE" = 1 ] || { on_screen "$1"; return 0; }   # the screen's rows; -v says the lists below as before (#514)
-    if [ "$OS" = Darwin ]; then
-        printf '%s\n' 'spark-shell replaces your shell files, installs packages and' \
-            'a font, and changes the Terminal.app colors and font.' 'spark-shell on --dry-run shows every change.'
-    elif [ "${1:-}" = desktop ]; then
+    if [ "${1:-}" = desktop ]; then
         printf '%s\n' 'spark-shell replaces your shell files, installs packages' \
             'and changes the console colors.' 'spark-shell on desktop --dry-run shows every change.'
     else
@@ -288,16 +285,7 @@ on_config() {   # on_config [desktop|login] -- LOGIN=yes or DESKTOP=sway for thi
 }
 on_packages() {   # on_packages [desktop|login] -- the packages row: the lists installed, or a todo; a return of 1 ends the run (set -e) before any file changes
     pm_detect
-    if [ "$PM" = brew ]; then
-        if ! command -v brew >/dev/null 2>&1; then
-            row todo packages "Homebrew is not installed: https://brew.sh (then run again)"
-        elif brew bundle check --file "$REPO/distro/brewfile" --no-upgrade >/dev/null 2>&1; then
-            ok packages "distro/brewfile satisfied"
-        elif need packages "brew bundle --file distro/brewfile"; then
-            brew bundle --file "$REPO/distro/brewfile" --no-upgrade
-            ok packages "distro/brewfile satisfied"
-        fi
-    elif [ -z "$PM" ]; then
+    if [ -z "$PM" ]; then
         row todo packages "no package list for this Linux: spark-shell knows $FAMILIES_SAID"
     else
         missing=''
@@ -480,12 +468,9 @@ cmd_off() {   # cmd_off [desktop|login]
     console_off   # the palette, the font, the login screen and the boot, as they were
     # spark's hook line survives the hand-back when spark is installed here
     hook_line=''
-    case $OS in
-        Darwin) [ -r "$SPARK_CONFIG_DIR/hook.zsh" ] && hook_line='[[ -r ~/.config/spark/hook.zsh ]] && source ~/.config/spark/hook.zsh   # spark: the AI at the prompt' ;;
-        *) [ -r "$SPARK_CONFIG_DIR/hook.bash" ] && hook_line='[ -r ~/.config/spark/hook.bash ] && . ~/.config/spark/hook.bash   # spark: the AI at the prompt' ;;
-    esac
+    [ -r "$SPARK_CONFIG_DIR/hook.bash" ] && hook_line='[ -r ~/.config/spark/hook.bash ] && . ~/.config/spark/hook.bash   # spark: the AI at the prompt'
     if [ -n "$hook_line" ]; then
-        case $OS in Darwin) rcf=$HOME/.zshrc ;; *) rcf=$HOME/.bashrc ;; esac
+        rcf=$HOME/.bashrc
         if ! grep -q 'config/spark/hook\.' "$rcf" 2>/dev/null; then
             printf '%s\n' "$hook_line" >> "$rcf"
             row ok rc "$rcf -- spark's hook line kept"
@@ -554,7 +539,7 @@ off_would() {   # off_would [desktop|login]
             ! link_ours "$p" || row would rc "$p"
         done
         # the one write off may do: spark's hook line into the rc file it leaves
-        case $OS in Darwin) hook=hook.zsh; rcf=$HOME/.zshrc ;; *) hook=hook.bash; rcf=$HOME/.bashrc ;; esac
+        hook=hook.bash; rcf=$HOME/.bashrc
         if [ -r "$SPARK_CONFIG_DIR/$hook" ]; then
             after=$rcf; if [ -L "$rcf" ]; then case $(readlink "$rcf") in "$REPO"/*) after=$rcf.bak ;; esac; fi
             grep -q 'config/spark/hook\.' "$after" 2>/dev/null || row would rc "$rcf -- spark's hook line kept"

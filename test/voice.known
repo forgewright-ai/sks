@@ -78,7 +78,6 @@ A	1 change · nothing done yet
 2,7	Battery at %d%% -- plug in or save your work
 2	Battery at %d%% -- shutting down at %s
 2	CONSOLE_FONT unset: the console keeps its font
-2	CONSOLE_FONT=$CONSOLE_FONT is yours: $NEON is not fetched
 4	CUPS still lists that printer; the removal is not confirmed
 2	Category no longer exists
 2	Continue? [y/N] 
@@ -91,9 +90,7 @@ A	1 change · nothing done yet
 2	FAIL	status
 2	FONT=$FONT is yours: $NEON is not fetched
 4	Flatpak installed metadata; application behavior is not inferred
-2,3	Font Book shows any other font's PostScript name.
 2,3	Hiding only changes the launcher. Confirm in Flatpak.
-2	Homebrew is not installed: https://brew.sh (then run again)
 2	Invalid native Apps response
 2,3	It adds a GRUB settings file and runs update-grub (sudo).
 2,3	It edits the GRUB settings and the runit boot files (sudo).
@@ -154,10 +151,6 @@ A	1 change · nothing done yet
 2	THEME unset: the palette stays as it is (spark-shell theme NAME)
 2	THEME=none, but a palette is still set at boot
 2	THEME=none, but theme.env is here
-2	Terminal.app kept the profile: Terminal > Settings > Profiles removes it
-2	Terminal.app's profile is the palette, in $_face $_size
-2	Terminal.app's spark-shell profile removed
-2	Terminal.app's spark-shell profile removed, open windows keep their look
 2	That category already exists
 2	That category is first already
 2	That category is last already
@@ -171,7 +164,6 @@ A	1 change · nothing done yet
 2	The last looks (spark-shell theme back steps through them):
 2,3,7	The machine woke with the session open. Super+Escape locks it.
 2	The memory guard stopped
-2	The monospace faces here, by PostScript name (the size is points, 13):
 2	The palettes (yours in %s come first):
 2,7	The screen did not lock
 2,3	There is no GRUB with update-grub here, so the boot loader stays as it is.
@@ -378,7 +370,6 @@ A	loading…
 6	login takes on or off
 7	look for scanners again
 6	loop $1 takes an MP4, or none
-6	macOS has no Linux console: Terminal.app takes the palette
 3	macOS has no boot menu or kernel line to quiet.
 3	macOS has no login notice or boot menu to quiet.
 10	mako's config, rendered before v0.170, handed back
@@ -525,7 +516,6 @@ A	loading…
 10	readme:own opening and closing. A bundled theme changes as a look of its own
 10	readme:password on a keypad drawn by the login screen, the lock and the dialog;
 10	readme:starts with a number pad. Both screens handle input locally.
-10	readme:| macOS                    | yes      | no, its own          | no, its own     |
 4	recovery requires local human authorization; use the native action
 6	reel $1 takes an animated WebP, or none
 6	reel takes open or close, then an animated WebP or none
@@ -564,7 +554,6 @@ A	loading…
 4	spark-shell off puts back what this run sets up; packages stay
 3	spark-shell off puts both back and sets them to no.
 3	spark-shell quiet boot off puts it back.
-4	spark-shell sbom: %s did not answer in %s seconds; try again
 3,4,10	spark-shell theme NAME uses one everywhere; theme save NAME keeps the look in use.
 3,10	spark-shell theme install NAME saves one, the look as it was.
 3,10	spark-shell theme keep NAME keeps an exhibition or one of its works, the look as it was.
@@ -855,4 +844,3 @@ A:es	turn off "set automatically" first
 3	wrong user name or password.
 10	you suspend, restart and shut down from the dialog (/$POWER_SUDOERS)
 4	your shell files and the prompt in your colors; the console colors; Monaspace, %s
-4	your shell files and the prompt; Terminal.app's colors and font; Monaspace, %s

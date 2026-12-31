@@ -256,17 +256,15 @@ WINPAD_BAND=off
 # sets this; theme save NAME keeps the look in use.
 THEME=none
 
-# The console font on Linux, or the Terminal.app font on a Mac: the name
-# and the size (Terminus 16x32, or MonaspaceNeon-Regular 13). Empty keeps
-# the console's own font on Linux; on a Mac it is Monaspace Neon at 13
-# once spark-shell on has installed it. spark-shell font sets this.
+# The console font: the name and the size (Terminus 16x32). Empty keeps
+# the console's own font. spark-shell font sets this.
 CONSOLE_FONT=
 
-# Linux only. yes hides the distro's notice and the kernel line before
+# yes hides the distro's notice and the kernel line before
 # the login prompt. spark-shell quiet login on|off sets this.
 QUIET_LOGIN=no
 
-# Linux only. yes hides the boot menu and the boot messages.
+# yes hides the boot menu and the boot messages.
 # spark-shell quiet boot on|off sets this.
 QUIET_BOOT=no
 

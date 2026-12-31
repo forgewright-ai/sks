@@ -9,9 +9,6 @@ set -eu
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 fixture_python=$(command -v python3)
 sys_timeout=$(command -v timeout || :)   # macOS has none: fresh puts a stand-in on PATH
-# on a Mac the suite builds Terminal.app's profile and prints it, never
-# applying it: the developer's own terminal and profiles stay as they are
-[ "$(uname -s)" != Darwin ] || export SPARK_SHELL_NO_APPLY=1
 pass=0; fail=0
 ok() { pass=$((pass + 1)); printf '  ok   %s\n' "$1"; [ ! -s "${suite_installs:-}" ] || installs_said "$1"; }
 bad() { fail=$((fail + 1)); printf '  FAIL %s   %s\n' "$1" "${2:-}"; [ ! -s "${suite_installs:-}" ] || installs_said "$1"; }
@@ -44,14 +41,6 @@ if [ "$(uname -s)" != Darwin ]; then
     if ! grep -qxF "$TMPDIR" "$TMPDIRS" || [ ! -d "$TMPDIR" ] || [ -e "$suite_runtime" ] || [ -L "$suite_runtime" ]; then
         echo "shell_test: the runtime folder its runs would adopt is not in a folder the suite made ($suite_runtime)" >&2; rm -f "$TMPDIRS"; exit 1
     fi
-fi
-# never the Mac's own notifications: a run there popped "notes.txt.gz is ready" on the owner's screen (2026-12-15), as
-# osascript needs no session to reach it. Stand-ins for it and notify-send come first on PATH for every test; a test that
-# reads what was said keeps its own, nearer. Linux needs none: the suite drops the session's bus below
-if [ "$(uname -s)" = Darwin ]; then
-    suite_notifier=$(tmpd)
-    for _sn in notify-send osascript; do printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/said.log"\n' "$suite_notifier" > "$suite_notifier/$_sn"; chmod +x "$suite_notifier/$_sn"; done
-    PATH=$suite_notifier:$PATH; export PATH
 fi
 # the suite's own exit status kept: under set -e a command of the trap that failed (a chmod in a tree a test left) ended
 # the suite with 1 after 0 failed
@@ -1020,7 +1009,7 @@ if want 2; then
 theme_fixture '#ff5555'
 printf 'yours\n' > "$HOME/.bashrc"     # a pre-existing rc file of the user's
 out=$(sh "$SH" on terminal --yes)
-case $(uname -s) in Darwin) rc1=.zshrc ;; *) rc1=.bashrc ;; esac
+rc1=.bashrc
 [ -L "$HOME/$rc1" ] && ok "on: $rc1 is spark-shell's link" || bad "rc link" "$(ls -la "$HOME")"
 if [ "$rc1" = .bashrc ]; then
     [ -f "$HOME/.bashrc.bak" ] && grep -q yours "$HOME/.bashrc.bak" && ok "on: yours went to .bak" || bad "rc backup"
@@ -1032,7 +1021,7 @@ for rel in $RENDERS; do
     plain "$HOME/$rel" && ok "on: $rel is plain (no hex, ASCII)" || bad "on: $rel not plain" "$(grep -nE '#[0-9a-fA-F]{6}' "$HOME/$rel" | head -2)"
 done
 
-grep -q "EDITOR\|editor = " "$REPO/template/linux/.bashrc" "$REPO/template/macos/.zshrc" && bad "an editor is still configured" || ok "templates: no EDITOR, no git editor"
+grep -q "EDITOR\|editor = " "$REPO/template/linux/.bashrc" && bad "an editor is still configured" || ok "templates: no EDITOR, no git editor"
 # the window's title hook joins the hooks before it with one ';': zoxide 0.9 (Debian 13) ends its own with one, and
 # a second made every prompt say "syntax error near unexpected token ;;"
 if command -v bash >/dev/null; then
@@ -1150,7 +1139,7 @@ fi
 if want 5; then
 # a yazi theme v0.35 rendered over one of yours (.bak): off hands yours back
 mkdir -p "$HOME/.config/yazi"; printf '# rendered by spark-shell\n' > "$HOME/.config/yazi/theme.toml"; printf 'mine\n' > "$HOME/.config/yazi/theme.toml.bak"
-: > "$HOME/.config/spark/hook.bash"; : > "$HOME/.config/spark/hook.zsh"   # spark installed here: off keeps its hook line
+: > "$HOME/.config/spark/hook.bash"   # spark installed here: off keeps its hook line
 # dictation that listens, a stand-in by its pid file (Linux: a Mac has no desktop to dictate into): the full off ends it, as off desktop does
 # its files are in the runtime folder, which off is given here: with none named it makes one of its own
 _vop=''; _vor=''
@@ -1302,7 +1291,7 @@ ln -s "$SH" "$H/.local/bin/spark-shell"
 sh -c '"$0" on terminal --yes' "$H/.local/bin/spark-shell" >/dev/null 2>&1 || true
 [ -f "$HOME/.config/spark-shell/sgr.sh" ] && grep -q "SPARK_ACCENT_SGR='1;95'" "$HOME/.config/spark-shell/sgr.sh" \
     && ok "a symlinked spark-shell still finds its templates" || bad "symlink invocation" "$(ls -la "$HOME" | head -4)"
-case $(uname -s) in Darwin) r8=.zshrc ;; *) r8=.bashrc ;; esac
+r8=.bashrc
 [ -L "$HOME/$r8" ] && [ -e "$HOME/$r8" ] && ok "the rc link resolves (no dangling target)" || bad "rc link dangles" "$(readlink "$HOME/$r8" 2>&1)"
 
 fi
@@ -1321,8 +1310,8 @@ fi
 
 # --- 10. the templates themselves: no truecolor flag, ASCII fzf ----------
 if want 10; then
-grep -q MICRO_TRUECOLOR "$REPO/template/linux/.bashrc" "$REPO/template/macos/.zshrc" && bad "MICRO_TRUECOLOR still exported" || ok "rc files: no MICRO_TRUECOLOR"
-grep -q -- '--no-unicode' "$REPO/template/linux/.bashrc" && grep -q -- '--no-unicode' "$REPO/template/macos/.zshrc" && ok "rc files: fzf asked for ASCII" || bad "fzf opts"
+grep -q MICRO_TRUECOLOR "$REPO/template/linux/.bashrc" && bad "MICRO_TRUECOLOR still exported" || ok "rc files: no MICRO_TRUECOLOR"
+grep -q -- '--no-unicode' "$REPO/template/linux/.bashrc" && ok "rc files: fzf asked for ASCII" || bad "fzf opts"
 grep -rEq '#[0-9a-fA-F]{6}' "$REPO/template" && bad "a template names a hex color" "$(grep -rnE '#[0-9a-fA-F]{6}' "$REPO/template" | head -2)" || ok "templates: no hex color anywhere"
 # the dialog's test hook (SPARK_SHELL_TEST_STATE): only a test sets it; no shipped file, unit or config does
 _ts=$(grep -rl --exclude-dir=.git --exclude-dir=target --exclude-dir=test --exclude-dir=tests SPARK_SHELL_TEST_STATE "$REPO" | grep -v -e '/component/dialog/src/test_state\.rs$' -e '/CHANGELOG\.md$' || :)
@@ -1333,26 +1322,25 @@ if command -v bash >/dev/null 2>&1; then
     _ez2=$(PATH="$H/ezabin:$PATH" HOME=$H/ezahome bash --norc -ic "unset EZA_COLORS; . '$REPO/template/linux/.bashrc' >/dev/null 2>&1; printf %s \"\$EZA_COLORS\"" 2>/dev/null </dev/null || :)
     [ -z "$_ez" ] && [ "$_ez2" = or=31 ] && ok "rc files: a broken link is listed in red on no ground of its own, unless your EZA_COLORS says otherwise (v0.168.1)" || bad "eza colors" "$_ez | $_ez2"
 fi
-for rc in linux/.bashrc macos/.zshrc; do
-    grep -q 'spark-shell/sgr.sh' "$REPO/template/$rc" && ok "rc files: $rc sources spark-shell/sgr.sh" || bad "$rc: no sgr.sh"
-    # the order: starship's init, then sgr.sh, then spark's hook line, then zoxide
-    l_st=$(grep -n 'starship init' "$REPO/template/$rc" | head -1 | cut -d: -f1)
-    l_sgr=$(grep -n '^[^#]*spark-shell/sgr.sh' "$REPO/template/$rc" | head -1 | cut -d: -f1)
-    l_hook=$(grep -n '^[^#]*config/spark/hook\.' "$REPO/template/$rc" | head -1 | cut -d: -f1)
-    l_zo=$(grep -n 'zoxide init' "$REPO/template/$rc" | head -1 | cut -d: -f1)
-    [ "$l_st" -lt "$l_sgr" ] && [ "$l_sgr" -lt "$l_hook" ] && [ "$l_hook" -lt "$l_zo" ] \
-        && ok "rc files: $rc keeps the order (starship, sgr.sh, spark's hook, zoxide)" || bad "$rc order" "starship $l_st sgr $l_sgr hook $l_hook zoxide $l_zo"
-    l_you=$(grep -n 'config/spark-shell/rc' "$REPO/template/$rc" | grep -v '^[0-9]*:#' | head -1 | cut -d: -f1)
-    [ -n "$l_you" ] && [ "$l_you" -gt "$l_zo" ] && ok "rc files: $rc sources ~/.config/spark-shell/rc (yours) last" || bad "$rc yours" "line $l_you vs zoxide $l_zo"
-    # that line is the file's last word: with no rc of yours it must leave status 0, or the first prompt of every new shell shows a failure
-    _ry=$(sed -n "${l_you}p" "$REPO/template/$rc"); _rh=$(mktemp -d); _rs=bash; command -v bash >/dev/null 2>&1 || _rs=zsh
-    _r0=0; HOME=$_rh "$_rs" -c "$_ry" >/dev/null 2>&1 || _r0=$?
-    mkdir -p "$_rh/.config/spark-shell"; echo 'echo mine' > "$_rh/.config/spark-shell/rc"
-    _r1=$(HOME=$_rh "$_rs" -c "$_ry" 2>&1) || :
-    [ "$_r0" = 0 ] && [ "$_r1" = mine ] && [ "$(tail -n 1 "$REPO/template/$rc")" = "$_ry" ] \
-        && ok "rc files: $rc ends with status 0 when you have no rc of your own (the first prompt shows no failure), and runs yours when you have one" || bad "$rc last status" "no rc: $_r0, with one: $_r1"
-    rm -rf "$_rh"
-done
+rc=linux/.bashrc
+grep -q 'spark-shell/sgr.sh' "$REPO/template/$rc" && ok "rc files: $rc sources spark-shell/sgr.sh" || bad "$rc: no sgr.sh"
+# the order: starship's init, then sgr.sh, then spark's hook line, then zoxide
+l_st=$(grep -n 'starship init' "$REPO/template/$rc" | head -1 | cut -d: -f1)
+l_sgr=$(grep -n '^[^#]*spark-shell/sgr.sh' "$REPO/template/$rc" | head -1 | cut -d: -f1)
+l_hook=$(grep -n '^[^#]*config/spark/hook\.' "$REPO/template/$rc" | head -1 | cut -d: -f1)
+l_zo=$(grep -n 'zoxide init' "$REPO/template/$rc" | head -1 | cut -d: -f1)
+[ "$l_st" -lt "$l_sgr" ] && [ "$l_sgr" -lt "$l_hook" ] && [ "$l_hook" -lt "$l_zo" ] \
+    && ok "rc files: $rc keeps the order (starship, sgr.sh, spark's hook, zoxide)" || bad "$rc order" "starship $l_st sgr $l_sgr hook $l_hook zoxide $l_zo"
+l_you=$(grep -n 'config/spark-shell/rc' "$REPO/template/$rc" | grep -v '^[0-9]*:#' | head -1 | cut -d: -f1)
+[ -n "$l_you" ] && [ "$l_you" -gt "$l_zo" ] && ok "rc files: $rc sources ~/.config/spark-shell/rc (yours) last" || bad "$rc yours" "line $l_you vs zoxide $l_zo"
+# that line is the file's last word: with no rc of yours it must leave status 0, or the first prompt of every new shell shows a failure
+_ry=$(sed -n "${l_you}p" "$REPO/template/$rc"); _rh=$(mktemp -d); _rs=bash; command -v bash >/dev/null 2>&1 || _rs=zsh
+_r0=0; HOME=$_rh "$_rs" -c "$_ry" >/dev/null 2>&1 || _r0=$?
+mkdir -p "$_rh/.config/spark-shell"; echo 'echo mine' > "$_rh/.config/spark-shell/rc"
+_r1=$(HOME=$_rh "$_rs" -c "$_ry" 2>&1) || :
+[ "$_r0" = 0 ] && [ "$_r1" = mine ] && [ "$(tail -n 1 "$REPO/template/$rc")" = "$_ry" ] \
+    && ok "rc files: $rc ends with status 0 when you have no rc of your own (the first prompt shows no failure), and runs yours when you have one" || bad "$rc last status" "no rc: $_r0, with one: $_r1"
+rm -rf "$_rh"
 for t in minimal full; do
     st_t=$REPO/template/.config/starship.toml.$t
     grep -q 'custom' "$st_t" && bad "starship $t: a segment of spark's" || ok "starship $t: no spark segment on the prompt"
@@ -1603,16 +1591,7 @@ printf 'THEME=nord\n' > "$HOME/.config/spark-shell/config"
 printf 'DESKTOP=gnome\n' > "$HOME/.config/spark-shell/config"
 sh "$SH" status >/dev/null 2>&1 && bad "DESKTOP=gnome accepted" || ok "config: DESKTOP=gnome is refused"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
-if [ "$(uname -s)" = Darwin ]; then
-    out=$(sh "$SH" on terminal --dry-run)
-    printf '%s\n' "$out" | grep -q '^skip   desktop      not on macOS' && ok "macOS: DESKTOP=sway is na, said in a row" || bad "macOS na row" "$out"
-    sh "$SH" on terminal --yes >/dev/null
-    [ ! -e "$HOME/.config/sway" ] && ok "macOS: nothing rendered for the desktop" || bad "macOS rendered sway"
-    out=$(sh "$SH" desktop 2>&1 || true)
-    printf '%s\n' "$out" | grep -q '^spark-shell desktop: not on macOS' && ok "macOS: desktop refuses, not on macOS" || bad "macOS desktop" "$out"
-    out=$(sh "$SH" check -v || true)
-    printf '%s\n' "$out" | grep -q '^ok     desktop      na (macOS)' && ok "macOS: check says na" || bad "macOS check" "$out"
-else
+if [ "$(uname -s)" != Darwin ]; then
     out=$(sh "$SH" on terminal --dry-run)
     printf '%s\n' "$out" | grep -q '^would  look .*foot/foot.ini' && printf '%s\n' "$out" | grep -q '^would  look .*sway/config' \
         && ok "DESKTOP=sway: dry-run would render foot.ini and sway/config" || bad "sway dry-run" "$out"
@@ -2042,9 +2021,7 @@ desktop_stubs
 theme_fixture '#ff5555'
 fz=$H/fz; mkdir -p "$fz/repo"
 cfg=$HOME/.config/spark-shell/config; mkdir -p "$HOME/.config/spark-shell"
-if [ "$(uname -s)" = Darwin ]; then
-    fdir=$HOME/Library/Fonts; key=CONSOLE_FONT; was='Menlo-Regular 18'; now='MonaspaceNeon-Regular 18'; old=Menlo-Regular; keep='Terminal.app keeps its font'
-else
+if [ "$(uname -s)" != Darwin ]; then
     fdir=$HOME/.local/share/fonts/monaspace-neon; key=FONT; was='DejaVu Sans Mono:size=11'; now='Monaspace Neon:size=11'; old='DejaVu Sans Mono'; keep='foot draws DejaVu Sans Mono'
     printf 'DESKTOP=sway\n' > "$cfg"
 fi
@@ -2099,19 +2076,7 @@ z.close()' "$fz/monaspace.zip"
     out=$(sh "$FX" on terminal --yes 2>&1); printf '%s\n' "$out" | grep -Eq '^[a-z]+ +font ' && bad "font: a second on says a font row" "$out" || ok "font: a second on does nothing for the font"
     out=$(sh "$FX" on terminal --dry-run); printf '%s\n' "$out" | grep -qxF "ok     font         Monaspace Neon is in $fdir" && ! printf '%s\n' "$out" | grep -q '^would  font' \
         && ok "font: the dry run after it says the font is in place" || bad "font: second dry run" "$out"
-    if [ "$(uname -s)" = Darwin ]; then
-        [ ! -s "$H/fc.log" ] && ok "font: no fontconfig cache on a Mac" || bad "font: mac fc-cache" "$(cat "$H/fc.log")"
-        out=$(sh "$FX" font); [ "$out" = "font  MonaspaceNeon-Regular 18: Terminal.app's profile" ] && ok "font: Terminal.app's font is MonaspaceNeon-Regular, at the size you had" || bad "font: mac show" "$out"
-        sed 's/^CONSOLE_FONT=.*/CONSOLE_FONT=/' "$cfg" > "$cfg.new" && mv "$cfg.new" "$cfg"
-        out=$(sh "$FX" font); [ "$out" = "font  MonaspaceNeon-Regular 13: Terminal.app's profile (the default)" ] && ok "font: CONSOLE_FONT empty, Terminal.app's default is Monaspace Neon once it is installed" || bad "font: mac default" "$out"
-        printf 'THEME=nord\n' >> "$cfg"
-        out=$(SPARK_SHELL_NO_APPLY=1 sh "$FX" on terminal --yes -v 2>&1)
-        printf '%s\n' "$out" | grep -qxF "ok     terminal     Terminal.app's profile is the palette, in MonaspaceNeon-Regular 13" \
-            && ok "font: the Terminal.app profile takes it just installed: the helper finds its file before Spotlight does (never applied here)" || bad "font: mac profile" "$out"
-        out=$(SPARK_SHELL_NO_APPLY=1 sh "$FX" font MonaspaceNeon-Regular 15 2>&1); grep -qx 'CONSOLE_FONT=MonaspaceNeon-Regular 15' "$cfg" && ok "font MonaspaceNeon-Regular 15: the face is taken once it is in ~/Library/Fonts" || bad "font: mac verb" "$out"
-        printf 'CONSOLE_FONT=Menlo-Regular 14\n' >> "$cfg"
-        SPARK_SHELL_NO_APPLY=1 sh "$FX" on terminal --yes >/dev/null 2>&1; grep -qx 'CONSOLE_FONT=Menlo-Regular 14' "$cfg" && ok "font: after the move, Menlo-Regular set again is a choice: on leaves it" || bad "font: mac choice" "$(cat "$cfg")"
-    else
+    if [ "$(uname -s)" != Darwin ]; then
         grep -qxF "fc-cache -f $fdir" "$H/fc.log" && ok "font: fontconfig's cache is made for the folder (fc-cache -f)" || bad "font: fc-cache" "$(cat "$H/fc.log" 2>&1)"
         grep -qx 'font=Monaspace Neon:size=11,DejaVu Sans Mono:size=11' "$HOME/.config/foot/foot.ini" && grep -q '^    font pango:Monaspace Neon 11$' "$HOME/.config/sway/config" \
             && ok "font: foot.ini names Monaspace Neon, then DejaVu Sans Mono for a glyph it lacks; the bar's font follows" || bad "font: renders" "$(grep -n 'font' "$HOME/.config/foot/foot.ini" "$HOME/.config/sway/config")"
@@ -2172,7 +2137,7 @@ out=$(sh "$SH" follow)
 rm -f "$HOME/.config/spark/theme.env"
 out=$(sh "$SH" follow)
 printf '%s\n' "$out" | grep -q 'updated for the new palette' && grep -q "SPARK_ACCENT_SGR='1;34'" "$HOME/.config/spark-shell/sgr.sh" && ok "follow: theme none (no theme.env) is a change too" || bad "follow none" "$out"
-grep -q 'spark-shell follow' "$REPO/template/linux/.bash_profile" && grep -q 'spark-shell follow' "$REPO/template/macos/.zprofile" && ok "the login profiles run spark-shell follow" || bad "profiles follow"
+grep -q 'spark-shell follow' "$REPO/template/linux/.bash_profile" && ok "the login profile runs spark-shell follow" || bad "profiles follow"
 
 # --- the wallpaper: a verb that sets and applies; gaps and a translucent foot
 if [ "$(uname -s)" != Darwin ]; then
@@ -2390,12 +2355,7 @@ theme_fixture '#ff5555'
 mkdir -p "$HOME/.config/spark-shell"
 printf 'PROMPT_STYLE=full\nDESKTOP=none\n' > "$HOME/.config/spark-shell/config"
 st=$(PATH=$H/.local/bin:$sys sh "$SH" status); printf '%s\n' "$st" | grep -q '^  next  spark .*Install spark, the local AI: github.com/forgewright-ai/sk\.$' && ok "status: next says install spark first, without spark on PATH" || bad "status next spark" "$(printf '%s\n' "$st" | grep next)"
-if [ "$(uname -s)" = Darwin ]; then
-    st=0; out=$(sh "$SH" on desktop --yes 2>&1) || st=$?
-    [ "$st" -eq 1 ] && [ "$(printf '%s\n' "$out" | wc -l)" -eq 1 ] && printf '%s\n' "$out" | grep -q '^spark-shell desktop: not on macOS' \
-        && ok "macOS: on desktop refuses, one line, exit 1" || bad "macOS on desktop" "st=$st $out"
-    grep -q 'DESKTOP=none' "$HOME/.config/spark-shell/config" && [ ! -e "$H/root/etc" ] && ok "macOS: on desktop wrote nothing" || bad "macOS on desktop wrote" "$(cat "$HOME/.config/spark-shell/config")"
-else
+if [ "$(uname -s)" != Darwin ]; then
     printf '#!/bin/sh\necho "$*" >> "%s/units.log"\n[ "$1" != is-enabled ] || exit 1\n' "$H" > "$H/.local/bin/systemctl"; chmod +x "$H/.local/bin/systemctl"
     for _desk_tool in bluetoothctl nft pkexec; do
         printf '#!/bin/sh\nexit 0\n' > "$H/.local/bin/$_desk_tool"; chmod +x "$H/.local/bin/$_desk_tool"
@@ -2510,16 +2470,7 @@ desks=$H/.config/spark-shell/layouts
 theme_fixture '#ff5555'
 mkdir -p "$HOME/.config/spark-shell"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 sh "$SH" on terminal --yes >/dev/null
-if [ "$(uname -s)" = Darwin ]; then
-    na_form() {   # na_form WORDS... -> one line, na, exit 1
-        st=0; out=$(sh "$SH" desktop "$@" 2>&1) || st=$?
-        [ "$st" -eq 1 ] && [ "$(printf '%s\n' "$out" | wc -l)" -eq 1 ] && printf '%s\n' "$out" | grep -q '^spark-shell desktop: not on macOS, which has its own desktop$' \
-            && ok "macOS: desktop $1 refuses, na, one line, exit 1" || bad "macOS desktop $*" "st=$st $out"
-    }
-    na_form apps   # a desk itself plays as rooms here (18)
-    [ ! -e "$layout_last" ] && [ ! -e "$layout_pending" ] && [ ! -e "$desks" ] && [ ! -e "$argv" ] && [ ! -e "$swlog" ] \
-        && ok "macOS: the picker wrote nothing (no layout.last, no pending, no desks dir, spark and swaymsg never called)" || bad "macOS desk wrote" "$(find "$H/.local/state" "$H/.config/spark-shell")"
-else
+if [ "$(uname -s)" != Darwin ]; then
     export SWAYSOCK=$H/sway.sock WAYLAND_DISPLAY=wayland-1    # inside the desktop
     mkdir -p "$H/.local/state/spark-shell"; printf '{"words":"old"}\n' > "$H/.local/state/spark-shell/desk.last"   # v0.137 wrote desk.*: moved to the new name on the next run
     sh "$SH" status >/dev/null 2>&1 || :
@@ -2912,33 +2863,12 @@ fresh
 desktop_stubs
 layout_stubs
 sbom_stubs
-# the software page waits on Homebrew SECONDS at most, then says so; Homebrew's own answer still makes the list (the card
-# "macOS: the software page waits on Homebrew with no limit"). A brew of its own folder, on PATH for these calls alone
-mkdir -p "$H/brewbin"
-printf '#!/bin/sh\necho $$ > "$HOME/brew.pid"\nexec sleep 30\n' > "$H/brewbin/brew"; chmod +x "$H/brewbin/brew"
-swpage() { PATH=$H/brewbin:$PATH SPARK_SHELL_PKG_SECONDS=2 sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; pm_detect() { PM=brew; }; TMP=$(mktemp -d); system_software_page | jq -r "$2"; rm -rf "$TMP"' sh "$REPO" "$1"; }
-_bt0=$(date +%s); _bw=$(swpage '.rows[0].text'); _bt1=$(date +%s)
-[ "$_bw" = 'Homebrew did not answer in 2 seconds; open the page again to try once more' ] && [ $((_bt1 - _bt0)) -le 7 ] && ! kill -0 "$(cat "$HOME/brew.pid")" 2>/dev/null \
-    && ok "software page: a Homebrew that does not answer is ended at the time limit, and the page says so" || bad "software page slow brew" "$_bw ($((_bt1 - _bt0)) s)"
-# a command deaf to TERM is ended too, by KILL two seconds on (red on #250)
+# in_time ends a command deaf to TERM, by KILL two seconds on (red on #250)
 _bt0=$(date +%s); _bst=0; sh -c '. "$1/src/core.sh" 2>/dev/null; in_time 1 sh -c "trap \"\" TERM; sleep 20"' sh "$REPO" || _bst=$?; _bt1=$(date +%s)
 [ "$_bst" -eq 124 ] && [ $((_bt1 - _bt0)) -le 6 ] && ok "in_time: a command deaf to TERM is ended by KILL, and says 124" || bad "in_time deaf" "status $_bst in $((_bt1 - _bt0)) s"
-printf '#!/bin/sh\ncase $1 in --prefix) echo "$HOME/bp" ;; *) printf %%s %s ;; esac\n' "'{\"formulae\":[{\"name\":\"ripgrep\",\"installed\":[{\"version\":\"14.1.1\",\"installed_on_request\":true}],\"license\":\"MIT\",\"desc\":\"Search tool\"}],\"casks\":[]}'" > "$H/brewbin/brew"
-_bw=$(swpage '[.rows[0].columns[0], .rows[2].columns[0]] | join(" ")')
-[ "$_bw" = '0 1' ] && ok "software page: Homebrew's answer in time is the list (one part)" || bad "software page brew list" "$_bw"
-rm -rf "$H/brewbin" "$HOME/brew.pid"
 mkdir -p "$HOME/.config/spark-shell"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 apps_file=$HOME/.config/spark-shell/apps; argv=$H/.local/state/spark.argv
-if [ "$(uname -s)" = Darwin ]; then
-    sh "$SH" on terminal --yes >/dev/null
-    st=0; out=$(sh "$SH" desktop apps </dev/null 2>&1) || st=$?
-    [ "$st" -eq 1 ] && [ "$(printf '%s\n' "$out" | wc -l)" -eq 1 ] && printf '%s\n' "$out" | grep -q '^spark-shell desktop: not on macOS, which has its own desktop$' \
-        && ok "macOS: desktop apps refuses, na, one line, exit 1" || bad "macOS desktop apps" "st=$st $out"
-    st=0; out=$(sh "$SH" apps </dev/null 2>&1) || st=$?
-    [ "$st" -eq 1 ] && [ "$out" = "spark-shell apps: not on macOS, which has its own desktop" ] && ok "macOS: apps refuses, na, one line, exit 1" || bad "macOS apps" "st=$st $out"
-    ck=$(sh "$SH" check -v || true)
-    printf '%s\n' "$ck" | grep -q '^ok     apps         na (' && ok "macOS: the check apps row says na" || bad "macOS check apps" "$(printf '%s\n' "$ck" | grep apps)"
-else
+if [ "$(uname -s)" != Darwin ]; then
     sh "$SH" on terminal --yes >/dev/null
 
     # the table and the kinds: the counts line, exit 0, one row per package
@@ -2983,7 +2913,7 @@ else
     plain "$cdx" && ok "sbom.cdx.json: plain (no hex, ASCII)" || bad "cdx not plain"
     # no package manager this repo knows: one line, exit 1
     st=0; out=$(sh "$SH" sbom 2>&1) || st=$?
-    [ "$st" -eq 1 ] && [ "$out" = "spark-shell sbom: no package manager here that this repo knows (pacman, apt, xbps, brew)" ] && ok "sbom with ID=fixture: no known package manager, one line, exit 1" || bad "sbom fixture" "st=$st $out"
+    [ "$st" -eq 1 ] && [ "$out" = "spark-shell sbom: no package manager here that this repo knows (pacman, apt, xbps)" ] && ok "sbom with ID=fixture: no known package manager, one line, exit 1" || bad "sbom fixture" "st=$st $out"
     # the picker with no terminal: refused in one line naming the file (apps, and the old desktop apps|tools)
     st=0; out=$(sh "$SH" apps </dev/null 2>&1) || st=$?
     [ "$st" -eq 1 ] && [ "$out" = "spark-shell apps: the picker needs a terminal -- the file is $apps_file (name[: your words], one per line)" ] \
@@ -3503,14 +3433,6 @@ grep -qF "$slots" "$H/pts/4" && grep -qF "$band" "$H/pts/4" && grep -qF "$(print
     && printf '%s\n' "$out" | grep -qx 'Repainted 3 open terminals.' \
     && ok "theme test on the desktop: a window of foot takes the six slots (the header's band among them, v0.124.5) and its transparency ([75]), the dialog's window its surface, opaque; an ssh pty the sixteen alone" || bad "repaint kinds" "$(od -c "$H/pts/4" | tail -4; od -c "$H/pts/5" | tail -3; od -c "$H/pts/6" | tail -3; printf '%s\n' "$out" | tail -3)"
 rm -f "$H/lx/ps" "$H/pts/4" "$H/pts/5" "$H/pts/6"
-# macOS: Terminal.app is its profile's, no pty is written
-fresh
-console_stubs Darwin
-palette_fixture test '#fe8019'
-mkdir -p "$H/pts"; : > "$H/pts/0"
-out=$(L theme test)
-[ ! -s "$H/pts/0" ] && ! printf '%s\n' "$out" | grep -q '^Repainted' && ok "macOS: theme test writes to no pty (the profile does it)" || bad "mac repaint" "$out"
-
 # theme, runit: one marked line in /etc/rc.local, and off hands it back byte for byte
 fresh
 console_stubs Linux
@@ -8144,33 +8066,19 @@ printf '%s\n' "$out" | grep -qx 'ok     private      yours alone now (0700): .lo
 out=$(L on terminal --yes 2>&1); ! printf '%s\n' "$out" | grep -q 'private' && ok "on again: nothing to say about them" || bad "private again" "$(printf '%s\n' "$out" | grep private)"
 rm -f "$HOME/notes"; rm -rf "$H/shared"
 
-# macOS: the palette and the font are Terminal.app's profile, through the helper
+# macOS: every verb is refused in one line, and nothing is written
 fresh
 console_stubs Darwin
-palette_fixture test '#fe8019'
-L theme test >/dev/null
-grep -qx "python3 $REPO/lib/terminal.py apply $HOME/.config/spark/theme.env Menlo-Regular 13" "$H/log" && [ ! -e "$H/root/etc" ] \
-    && ok "macOS: theme test runs the helper with theme.env, Menlo-Regular 13, no root file" || bad "mac theme" "$(cat "$H/log")"
-: > "$H/log"; L theme test >/dev/null
-[ "$(cat "$H/log")" = "python3 $REPO/lib/terminal.py has-profile" ] && ok "macOS: theme test again asks the helper, and leaves the profile alone" || bad "mac idempotent" "$(cat "$H/log")"
-: > "$H/gone"; : > "$H/log"
-ck=$(L check || true)
-printf '%s\n' "$ck" | grep -q "^warn   theme        test: Terminal.app has no spark-shell profile -- spark-shell on$" && ok "macOS: check warns when the profile is gone, the stamp alone is not enough" || bad "mac check gone" "$(printf '%s\n' "$ck" | grep theme)"
-L theme test >/dev/null
-grep -qx "python3 $REPO/lib/terminal.py apply $HOME/.config/spark/theme.env Menlo-Regular 13" "$H/log" && ok "macOS: theme test imports the profile again when it is gone" || bad "mac reimport" "$(cat "$H/log")"
-rm -f "$H/gone"
-rc=0; out=$(SPARK_SHELL_MAC_FONTS="Menlo-Regular Monaco" L font VGA 14 2>&1) || rc=$?
-[ "$rc" = 1 ] && [ "$out" = "spark-shell font: no font named VGA is installed here (spark-shell font list shows them)" ] && ok "macOS: a face this Mac lacks is refused" || bad "mac font refused" "rc=$rc $out"
-SPARK_SHELL_MAC_FONTS="Menlo-Regular Monaco" L font Monaco 14 >/dev/null
-grep -qx "python3 $REPO/lib/terminal.py apply $HOME/.config/spark/theme.env Monaco 14" "$H/log" && ok "macOS: font Monaco 14 rewrites the profile" || bad "mac font" "$(cat "$H/log")"
-rc=0; out=$(L quiet login on 2>&1) || rc=$?
-[ "$rc" = 1 ] && [ "$out" = "spark-shell quiet: macOS has no login notice or boot menu to quiet." ] && ok "macOS: quiet login on is one sentence" || bad "mac quiet" "rc=$rc $out"
-: > "$H/stuck"; out=$(L theme none)
-printf '%s\n' "$out" | grep -q '^todo   terminal     Terminal.app kept the profile' && [ -f "$HOME/.local/state/spark-shell/terminal.seen" ] \
-    && ok "macOS: a remove that failed is a todo, and the stamp stays" || bad "mac remove stuck" "$out"
-rm -f "$H/stuck"; : > "$H/log"; L theme none >/dev/null
-grep -qx "python3 $REPO/lib/terminal.py remove" "$H/log" && [ ! -e "$HOME/.config/spark/theme.env" ] && [ ! -e "$HOME/.local/state/spark-shell/terminal.seen" ] \
-    && ok "macOS: theme none removes the profile and theme.env" || bad "mac none" "$(cat "$H/log")"
+_mb=''
+for _mv in on status theme off; do
+    rc=0; out=$(L $_mv 2>&1) || rc=$?
+    [ "$rc" = 1 ] && [ "$out" = 'spark-shell runs on Linux, not on macOS' ] || _mb="$_mb $_mv: rc=$rc $out;"
+done
+[ -z "$_mb" ] && [ ! -e "$H/root/etc" ] && [ ! -e "$HOME/.config/spark-shell" ] && [ ! -e "$HOME/.bashrc" ] \
+    && ok "macOS: on, status, theme and off are refused in one line, nothing written" || bad "macOS refused" "$_mb $(ls -A "$HOME" "$HOME/.config" 2>&1)"
+
+fresh
+console_stubs Linux
 rc=0; out=$(L theme -h 2>&1) || rc=$?
 [ "$rc" = 0 ] && printf '%s\n' "$out" | grep -q '^  spark-shell theme NAME|none  ' && ok "theme -h: the help answers first" || bad "theme -h" "rc=$rc $out"
 
@@ -8757,14 +8665,6 @@ done
 unset -f _rnl
 [ -z "$_rnb" ] && ok "on, on desktop and on login --dry-run with none of the tools the steps wait on (Debian, Void): rc 0, a would row for each step that has one with the tools, the run's count last (#514)" || bad "dry run with no tools (#514)" "$_rnb"
 unset -f clean_debian
-# macOS: the Terminal.app colors, and the font
-fresh
-console_stubs Darwin
-rc=0; out=$(printf '\nn\n' | A on 2>&1) || rc=$?
-[ "$rc" = 1 ] && printf '%s\n' "$out" | tr '\n' ' ' | tr -s ' ' | grep -qF "Terminal.app's colors and font" && printf '%s\n' "$out" | grep -qx '  2     desktop         not on macOS, which has its own desktop' \
-    && ! printf '%s\n' "$out" | grep -q '^  password ' && [ "$(printf '%s\n' "$out" | tail -n 1)" = 'Continue? [y/N] spark-shell: nothing was changed.' ] \
-    && ok "screen (macOS): the terminal with Terminal.app's colors and font; the desktop's rows say why they cannot be had; no sudo" || bad "warning mac" "rc=$rc $out"
-
 fresh_cases
 fi
 
@@ -8944,14 +8844,7 @@ theme_fixture '#ff5555'
 mkdir -p "$HOME/.config/spark-shell"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 sh "$SH" on terminal --yes >/dev/null
 sway=$HOME/.config/sway/config; amlog=$H/.local/state/amixer.log
-if [ "$(uname -s)" = Darwin ]; then
-    st=0; out=$(sh "$SH" bar status --once 2>&1) || st=$?
-    [ "$st" -eq 1 ] && [ "$out" = 'spark-shell bar: not on macOS, which has its own desktop' ] && ok "macOS: bar status refuses, na, one line, exit 1" || bad "macOS bar status" "st=$st $out"
-    st=0; out=$(sh "$SH" bar --desktop 2>&1) || st=$?
-    [ "$st" -eq 1 ] && [ "$out" = 'spark-shell bar: no desktop here (spark-shell on desktop)' ] && ok "macOS: bar --desktop refuses, one line" || bad "macOS bar --desktop" "st=$st $out"
-    st=0; out=$(sh "$SH" bar 2>&1) || st=$?
-    [ "$st" -eq 0 ] && ok "macOS: bare bar exits 0 (no desktop)" || bad "macOS bar" "st=$st $out"
-else
+if [ "$(uname -s)" != Darwin ]; then
     # the render: the bar block from the config, the palette's hex, the font in pango's words
     grep -q '^bar {$' "$sway" && grep -q '^    position top$' "$sway" && grep -q "^    status_command $REPO/spark-shell bar status\$" "$sway" && grep -q '^    mode dock$' "$sway" \
         && ok "sway: a bar at the top, dock mode, drawn by the clone's spark-shell bar status" || bad "sway bar render" "$(grep -n 'bar {\|position\|status_command\|mode ' "$sway")"
@@ -11700,9 +11593,7 @@ st=0; WAYLAND_DISPLAY=wayland-9 PATH="$MG/bin:$PATH" sh "$SH" desktop memory not
     || bad "memory guard notice" "$_mg1 / $_mg3 / $_mg0 / $_mgq / $st"
 [ "$_mgg" = "${_mgh}The memory guard stopped|It ended five times and was not started again. Nothing stops a program when memory runs out: spark-shell check says more.|" ] \
     && ok "memory guard: a guard that could not be kept running is said, critical, in the guard's own category" || bad "memory guard gone notice" "$_mgg"
-if [ "$(uname -s)" = Darwin ]; then
-    sh "$SH" check -v 2>/dev/null | grep -qx 'ok     memory       na (no desktop)' && ok "check: the memory guard's row on a Mac says there is no desktop (v0.200)" || bad "memory guard check row, macOS" "$(sh "$SH" check -v 2>&1 | grep memory)"
-else
+if [ "$(uname -s)" != Darwin ]; then
     _mgcf=$HOME/.config/spark-shell/config; mkdir -p "${_mgcf%/*}"; touch "$_mgcf"; cp "$_mgcf" "$MG/cfg"; sed -i.bak -e '/^DESKTOP=/d' -e '/^MEMORY_GUARD=/d' "$_mgcf"; rm -f "$_mgcf.bak"; echo 'DESKTOP=sway' >> "$_mgcf"
     # a guard's stand-in: the names it was handed, three stops and one nothing, as the guard says them
     printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$HOME/guard/handed"\necho "stopped firefox"; echo "stopped code"; echo "stopped notes sync"; echo nothing\n' > "$MG/bin/spark-guard"; chmod +x "$MG/bin/spark-guard"
@@ -13921,10 +13812,7 @@ mkdir -p "$HOME/.config/sway"; : > "$HOME/.config/sway/config"; _hk2=$(aboutkeys
     && ok "provide about: help's keys are the template's when desktop-keys.json cannot be read or the sway config binds none of them, never none (v0.176)" || bad "help keys fallback" "[$_hk1] [$_hk2]"
 sh "$SH" desktop keys | grep -v '^[A-Za-z0-9_+]* [a-z][a-z0-9.-]*\.$' > "$H/keys.odd" || :
 [ ! -s "$H/keys.odd" ] && ok "desktop keys: each sentence opens with one combo and a verb (the about's two columns)" || bad "key sentences" "$(cat "$H/keys.odd")"
-if [ "$(uname -s)" = Darwin ]; then
-    st=0; out=$(sh "$SH" dialog 2>&1) || st=$?
-    [ "$st" -eq 1 ] && [ "$out" = 'spark-shell dialog: the dialog is the Linux desktop'"'"'s; in a terminal here, spark-shell panel' ] && ok "macOS: dialog refuses in one line, the panel named" || bad "macOS dialog" "st=$st $out"
-else
+if [ "$(uname -s)" != Darwin ]; then
     # The release fixture is a shell script, packaged as x86_64. Keep this
     # packaging test useful on ARM too, without pretending its host is x86.
     if [ "$(uname -m)" != x86_64 ]; then
@@ -14559,12 +14447,7 @@ if want 23; then
 # disables, never starts or stops; Void's line in rc.local runs
 # login-boot before runit. A clone with a signed tag pins the stub
 # dialog, as section 22 does. Every root tool is a stub that logs.
-if [ "$(uname -s)" = Darwin ]; then
-    fresh
-    st=0; out=$(sh "$SH" on login --yes 2>&1) || st=$?
-    [ "$st" -eq 1 ] && [ "$out" = "spark-shell login: not on macOS, which has its own login screen" ] && [ ! -e "$HOME/.config/spark-shell/config" ] \
-        && ok "macOS: on login refuses in one line, nothing written" || bad "macOS on login" "st=$st $out"
-else
+if [ "$(uname -s)" != Darwin ]; then
     login_clone() {   # login_clone -- $C: this tree, a tag signed by a key in its allowed-signers, the stub dialog pinned and in place
         C=$H/clone; mkdir -p "$C"
         release_tree "$C"
@@ -15307,7 +15190,7 @@ done
 # no browser, mail app or editor is any family's own, nor their language packs and dictionaries: foot and mpv are
 # spark-shell's apps
 ! grep -qi '^PKG_[A-Z]*=.*\(firefox\|thunderbird\|mousepad\|micro\|hunspell\|aspell\|myspell\|gspell\|dconf\)' "$REPO"/distro/*.env \
-    && ! grep -qi 'firefox\|thunderbird\|mousepad\|micro\|aspell' "$REPO/distro/brewfile" && grep -q '^PKG_DESKTOP=.* foot ' "$REPO/distro/arch.env" \
+    && grep -q '^PKG_DESKTOP=.* foot ' "$REPO/distro/arch.env" \
     && ok "distro/*.env: no browser, mail app or editor, nor their languages; foot and mpv are spark-shell's" || bad "no other apps" "$(grep -il 'firefox\|thunderbird\|mousepad' "$REPO"/distro/* 2>&1)"
 ! grep -v '^#' "$REPO/template/login/sway.conf" | grep -q fullscreen && grep -q '^gaps outer 0$' "$REPO/template/login/sway.conf" && grep -q '^alpha=0.0$' "$REPO/template/login/foot.ini" \
     && ok "template/login: the window fills the screen tiled, never fullscreen (foot draws a fullscreen background solid), clear over the wallpaper" || bad "login sway fullscreen"
@@ -15568,10 +15451,9 @@ fi
 # --- 24. the theme end to end (#24): one choice brings the rest, saved and tracked like layouts, from a picture and from words
 if want 24; then
 legacy_cases
-# On a Mac the palette reaches Terminal.app through the helper: here it builds and prints, never touching Terminal.app (SPARK_SHELL_NO_APPLY), with Menlo pinned as installed
 fresh
 desktop_stubs
-export SPARK_SHELL_NO_APPLY=1 SPARK_SHELL_MAC_FONTS=Menlo-Regular
+export SPARK_SHELL_NO_APPLY=1
 SEP=$(printf '\302\267')
 theme_fixture '#ff5555'
 mkdir -p "$HOME/.config/spark-shell"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
@@ -16851,7 +16733,7 @@ if want 24a; then
 legacy_cases
 fresh
 desktop_stubs
-export SPARK_SHELL_NO_APPLY=1 SPARK_SHELL_MAC_FONTS=Menlo-Regular
+export SPARK_SHELL_NO_APPLY=1
 SEP=$(printf '\302\267')
 theme_fixture '#ff5555'
 mkdir -p "$HOME/.config/spark-shell"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
@@ -18618,7 +18500,7 @@ fi
 # --- 24b. the themes' state: a full disk, a kill at any step, two verbs at once, odd names, and never a lie
 if want 24b; then
 fresh
-export SPARK_SHELL_NO_APPLY=1 SPARK_SHELL_MAC_FONTS=Menlo-Regular
+export SPARK_SHELL_NO_APPLY=1
 th=$HOME/.config/spark-shell/themes; cfg=$HOME/.config/spark-shell/config; st=$HOME/.local/state/spark-shell
 T() { sh "$SH" theme "$@" </dev/null 2>&1; }   # T WORD... -> what the theme verb says
 last() { printf '%s\n' "$1" | tail -n 1; }
@@ -18918,16 +18800,7 @@ fresh
 desktop_stubs
 theme_fixture '#ff5555'
 mkdir -p "$HOME/.config/spark-shell"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
-if [ "$(uname -s)" = Darwin ]; then
-    _nb=''
-    for v in notifications storage power; do
-        rc=0; out=$(sh "$SH" desktop "$v" 2>&1) || rc=$?
-        [ "$rc" = 1 ] && case $out in "spark-shell desktop: not on macOS"*) true ;; *) false ;; esac || _nb="$_nb $v:$out"
-    done
-    [ -z "$_nb" ] && ok "macOS: desktop notifications, storage and power are refused, the Mac has its own" || bad "macOS desktop verbs" "$_nb"
-    out=$(sh "$SH" panel --list 2>&1 || :)
-    printf '%s\n' "$out" | grep -qE '^. (notifications|storage|power) ' && bad "macOS: a desktop section is listed" "$out" || ok "macOS: the panel lists no notifications, storage or power"
-else
+if [ "$(uname -s)" != Darwin ]; then
     nlog=$HOME/notify.log
     notify_stub
     printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$HOME/notify.log"; echo >> "$HOME/notify.log"\n[ ! -e "$HOME/notify.click" ] || echo default\n' > "$H/.local/bin/notify-send"
@@ -19673,10 +19546,7 @@ printf 'DESKTOP=sway\nTHEME=nord\nKEYBOARD=us br\nDISPLAY_SAVER=starfield\n' > "
 printf '# rendered by spark-shell from templates/.config/sway/config\n' > "$HOME/.config/sway/config"; : > "$HOME/.config/foot/foot.ini"
 M=$H/machine; mf=$M/spark-shell.facts; mn=$M/spark-shell.now
 inode() { ls -i "$1" 2>/dev/null | awk '{ print $1 }'; }
-if [ "$(uname -s)" = Darwin ]; then
-    rc=0; out=$(SPARK_MACHINE_DIR=$M SWAYSOCK=$H/sock sh "$SH" desktop --machine 2>&1) || rc=$?
-    [ "$rc" = 0 ] && [ ! -e "$M" ] && ok "macOS: the machine folder is the desktop's (#159), and the Mac has its own: nothing written" || bad "macOS machine" "rc=$rc $out $(ls -la "$M" 2>&1)"
-else
+if [ "$(uname -s)" != Darwin ]; then
     bar_fixture   # a wire up (eth0 at 192.0.2.10), wlan0 through wpa_cli (home saved and in use, old saved, cafe around), a controller, a battery
     cat > "$H/.local/bin/swaymsg" <<'STUB'
 #!/bin/sh

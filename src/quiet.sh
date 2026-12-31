@@ -1291,16 +1291,14 @@ screen_undo() {   # screen_undo SHAPE OLD [kept] -- after a boot screen that did
     return "$_uh"
 }
 
-console_apply() {   # after the renders: the palette at boot, the font, a quiet login and boot; macOS: the profile
+console_apply() {   # after the renders: the palette at boot, the font, a quiet login and boot
     if palette_mine; then palette_boot; fi   # another account's palette at boot stays as it is, with no row; theme NAME takes it
-    terminal_apply
     font_apply
     if [ "$QUIET_LOGIN" = yes ] || config_chose QUIET_LOGIN; then login_apply; fi   # an account that never chose leaves the computer's as it is, with no row
     if [ "$QUIET_BOOT" = yes ] || config_chose QUIET_BOOT; then boot_apply; fi
 }
 console_off() {   # off: every one handed back
     palette_off ours
-    terminal_off
     font_off
     login_off
     boot_off

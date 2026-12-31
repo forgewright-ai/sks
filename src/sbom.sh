@@ -77,18 +77,6 @@ sbom_collect() {   # -> $TMP/sbom: NAME VERSION LICENSE REASON DESCRIPTION COMMA
                 { printf "%s\t%s\t%s\t%s\t%s\n", $1, $2, ($3 == "" ? "?" : $3), (($1 in M) ? "chosen" : other), $5 }' > "$TMP/pkgs"
             # every file list in one query: one a package took 10 s for 1,910, past the page's wait
             rpm -qa --qf '[%{=NAME}\t%{FILENAMES}\n]' 2>/dev/null | awk -F'\t' '$2 ~ /^\/usr\/bin\/[^\/]+$/ || $2 ~ /\/applications\/[^\/]+\.desktop$/' > "$TMP/files" ;;
-        brew)   # Homebrew may fetch its index over the network first: past the time limit, $TMP/late names it and the list is empty
-            if in_time "$SBOM_SECONDS" env HOMEBREW_NO_AUTO_UPDATE=1 brew info --json=v2 --installed > "$TMP/brew.json" 2>/dev/null; then :
-            else [ $? -ne 124 ] || echo Homebrew > "$TMP/late"; : > "$TMP/brew.json"; fi
-            jq -r '
-                (.formulae[] | [.name, (.installed[0].version // .versions.stable // "?"), (.license // "?"),
-                    (if (.installed[0].installed_on_request // false) then "chosen" else "dependency" end), (.desc // "")] | @tsv),
-                (.casks[] | [.token, (.installed // .version // "?"), "?", "chosen", (.desc // "")] | @tsv)' 2>/dev/null < "$TMP/brew.json" > "$TMP/pkgs"
-            [ -s "$TMP/pkgs" ] || { : > "$TMP/sbom"; return 0; }   # no answer in time: no more of Homebrew asked
-            prefix=$(brew --prefix 2>/dev/null)
-            while IFS='	' read -r n _ _ _ _; do
-                for b in "$prefix/opt/$n/bin"/*; do [ -x "$b" ] && printf '%s\t/usr/bin/%s\n' "$n" "${b##*/}"; done
-            done 2>/dev/null < "$TMP/pkgs" >> "$TMP/files" ;;
         *) : > "$TMP/pkgs" ;;
     esac
     # kind, commands and entries per package
@@ -123,8 +111,7 @@ cmd_sbom() {   # sbom [apps|tools|parts|NAME] [--json]
     for a in "$@"; do case $a in --json) json=1 ;; -*) ;; *) pick=$a ;; esac; done
     command -v jq >/dev/null 2>&1 || { echo "$(tl 'spark-shell sbom: jq is not installed (spark-shell on)')"; return 1; }
     sbom_collect
-    [ -s "$TMP/sbom" ] || [ ! -s "$TMP/late" ] || { echo "$(tl 'spark-shell sbom: %s did not answer in %s seconds; try again' "$(cat "$TMP/late")" "$SBOM_SECONDS")"; return 1; }
-    [ -s "$TMP/sbom" ] || { echo "$(tl 'spark-shell sbom: no package manager here that this repo knows (pacman, apt, xbps, brew)')"; return 1; }
+    [ -s "$TMP/sbom" ] || { echo "$(tl 'spark-shell sbom: no package manager here that this repo knows (pacman, apt, xbps)')"; return 1; }
     if [ "$json" = 1 ]; then
         mkdir_private "$(dirname "$SBOM_JSON")"
         sbom_json > "$SBOM_JSON"

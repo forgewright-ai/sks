@@ -149,7 +149,6 @@ src/facts.sh	what the desktop told spark's prompt line is gone ($(files_home "$(
 src/font.sh	$(font_file "$shape") says $(font_now "$shape")
 src/font.sh	$CONSOLE_FONT ($file): the console has it now and at every boot
 src/font.sh	$CONSOLE_FONT in $file, the console redrawn (sudo)
-src/font.sh	$CONSOLE_FONT in Terminal.app's profile
 src/font.sh	$NEON $NEON_VERSION from GitHub
 src/font.sh	$NEON $NEON_VERSION installed in $NEON_DIR, its sha256 checked
 src/font.sh	$NEON is in $NEON_DIR
@@ -158,9 +157,7 @@ src/font.sh	$_nkey=$_nval, the new default face at your size ($_nold was the old
 src/font.sh	$face comes in $(sed -n "s/^$face //p" "$TMP/fonts" | paste -sd' ' -), not $size
 src/font.sh	$face is not a font name (spark-shell font list shows them)
 src/font.sh	$size is not a size: WxH on the console (16x32)
-src/font.sh	$size is not a size: points on macOS, 6 to 72 (13)
 src/font.sh	CONSOLE_FONT unset: the console keeps its font
-src/font.sh	CONSOLE_FONT=$CONSOLE_FONT is yours: $NEON is not fetched
 src/font.sh	DESKTOP=none: Monaspace Neon is for $TERM_NAME, the desktop's terminal
 src/font.sh	FONT=$FONT is yours: $NEON is not fetched
 src/font.sh	Monaspace $NEON_VERSION from GitHub
@@ -183,7 +180,6 @@ src/font.sh	na (WSL has no console)
 src/font.sh	no console font named $face here (spark-shell font list shows them)
 src/font.sh	no console-setup, vconsole.conf or rc.conf here
 src/font.sh	no console-setup, vconsole.conf or rc.conf here -- spark-shell font none
-src/font.sh	no font named $face is installed here (spark-shell font list shows them)
 src/font.sh	no release to fetch $NEON from (SPARK_SHELL_FONT_URL=none): $_nkeep
 src/font.sh	no release to fetch them from (SPARK_SHELL_FONT_URL=none): theme face takes neon alone
 src/font.sh	none takes no word
@@ -363,16 +359,11 @@ src/palette.sh	$THEME: $_d could not be written$(store_said)
 src/palette.sh	$THEME: $_d written
 src/palette.sh	$THEME: write $_d
 src/palette.sh	THEME unset: the palette stays as it is (spark-shell theme NAME)
-src/palette.sh	Terminal.app kept the profile: Terminal > Settings > Profiles removes it
-src/palette.sh	Terminal.app's profile is the palette, in $_face $_size
-src/palette.sh	Terminal.app's spark-shell profile removed
-src/palette.sh	Terminal.app's spark-shell profile removed, open windows keep their look
 src/palette.sh	WSL has no console: the palette is Windows Terminal's
 src/palette.sh	a line in /etc/rc.local sets it at boot
 src/palette.sh	add one line at the end of /etc/rc.local, before any exit 0 (sudo)
 src/palette.sh	every console uses the palette now
 src/palette.sh	its $_lk is not icons or names
-src/palette.sh	macOS has no Linux console: Terminal.app takes the palette
 src/palette.sh	no systemd or runit here: nothing sets the palette at boot
 src/palette.sh	none: theme.env removed, terminal default colors
 src/palette.sh	remove $THEME_ENV (THEME=none)
@@ -384,7 +375,6 @@ src/palette.sh	spark-shell-console.service sets it at boot
 src/palette.sh	the bar's colors could not be written$(store_said)
 src/palette.sh	the console's default colors again, nothing sets a palette at boot (sudo)
 src/palette.sh	the console's default colors are back, nothing sets a palette at boot
-src/palette.sh	the helper could not write Terminal.app's profile -- spark-shell on again
 src/palette.sh	the palette files are removed from ~/.config (theme.env, console-colors)
 src/palette.sh	the palette files stay until sudo resets the console colors -- spark-shell off at a terminal
 src/palette.sh	write /$CONSOLE_UNIT and enable it (sudo)
@@ -524,7 +514,6 @@ src/setup.sh	(sudo)
 src/setup.sh	Alt+F2 is a plain shell
 src/setup.sh	DESKTOP=none (the config)
 src/setup.sh	EmbeddingGemma 2 from Hugging Face, $(size_mb "$SEMANTIC_SIZE"), sha256 checked, for the dialog's search by meaning
-src/setup.sh	Homebrew is not installed: https://brew.sh (then run again)
 src/setup.sh	Monaspace Neon $NEON_VERSION and its other faces from GitHub to your fonts, $(size_mb "$NEON_SIZE"), sha256 checked
 src/setup.sh	Monaspace's other faces from GitHub to your fonts, $(size_mb "$NEON_SIZE"), sha256 checked
 src/setup.sh	PROMPT=$PROMPT (the config): the shell's own
@@ -535,10 +524,8 @@ src/setup.sh	adds $LOGIN_ACCOUNT to _seatd (sudo)
 src/setup.sh	adds you to _seatd and audio (sudo)
 src/setup.sh	allowed but not here:$gone
 src/setup.sh	an rc file is not spark-shell's
-src/setup.sh	brew bundle --file distro/brewfile
 src/setup.sh	cannot render:$render_failed
 src/setup.sh	check python3 and desktop-keys.json
-src/setup.sh	distro/brewfile satisfied
 src/setup.sh	greetd is not installed
 src/setup.sh	hidden (spark-shell bar on --desktop shows it)
 src/setup.sh	install python3, or spark-shell theme saver clock
@@ -677,13 +664,10 @@ src/theme.sh	$1 cannot be shared: its $_txb is $(head -1 "$TMP/theme.why" | cut 
 src/theme.sh	$1 could not be exported$(store_said)
 src/theme.sh	$1 is a palette file of yours ($PALETTE_DIR/$1.env): remove the file to drop it
 src/theme.sh	$1 is a palette spark-shell ships, not a saved theme
-src/theme.sh	$THEME: Terminal.app has no spark-shell profile
-src/theme.sh	$THEME: Terminal.app's profile is not the palette's yet
 src/theme.sh	$THEME: console-colors is not the palette's
 src/theme.sh	$THEME: no line in /etc/rc.local sets it at boot
 src/theme.sh	$THEME: spark-shell-console.service does not set it at boot
 src/theme.sh	$THEME: the console uses another palette until the next boot
-src/theme.sh	$THEME: theme.env and Terminal.app's profile are current
 src/theme.sh	$THEME: theme.env and the console's palette are current
 src/theme.sh	$THEME: theme.env is not the palette's
 src/theme.sh	$_tkn not taken: $_tki$(art_media_why "$_tky")

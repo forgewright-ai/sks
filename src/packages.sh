@@ -1,13 +1,12 @@
 # shellcheck extended-analysis=false
 # -------------------------------------------------------------- packages
 # sets: DISTRO FAMILIES FAMILIES_SAID PKG_GUARD PM
-# reads: OS REPO ROOT TMP
+# reads: REPO ROOT TMP
 PM=
 DISTRO=
 PKG_GUARD=   # before|after when the firewall check, not the package manager, ended an install (pkg_install_on): the packages row says so
 pm_detect() {
-    # SPARK_OS_RELEASE pins the family (tests), even on macOS
-    if [ "$OS" = Darwin ] && [ -z "${SPARK_OS_RELEASE:-}" ]; then PM=brew; return; fi
+    # SPARK_OS_RELEASE pins the family (tests)
     _f=${SPARK_OS_RELEASE:-/etc/os-release}
     for w in $(sed -n 's/^ID=//p; s/^ID_LIKE=//p' "$_f" 2>/dev/null | tr -d '"'); do
         case " $FAMILIES " in *" $w "*) DISTRO=$w; break ;; esac
@@ -24,7 +23,7 @@ pm_detect() {
 FAMILIES='debian arch void fedora opensuse'
 FAMILIES_SAID='Debian, Ubuntu, Arch, Void, Fedora and openSUSE'
 pkg_listed() { case " $PKG_SHELL $PKG_CLI $PKG_CONSOLE $PKG_DESKTOP $PKG_SOUND $PKG_LOGIN " in *" $1 "*) return 0 ;; esac; return 1; }   # pkg_listed NAME -- the family's lists name the package (after pm_detect)
-starship_listed() { [ "$PM" = brew ] || pkg_listed starship; }   # the prompt comes with the packages: brew always, a family's list may
+starship_listed() { pkg_listed starship; }   # the prompt comes with the packages: a family's list may
 pkg_update_said() {   # -> the family's own step when an install is refused: a rolling distro wants the whole upgrade first
     case $PM in
         xbps) echo 'sudo xbps-install -Su' ;;   # not pacman: its install is that upgrade already

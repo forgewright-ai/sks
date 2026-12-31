@@ -67,8 +67,7 @@ plan_rows() {   # the screen: the seven rows, then the download, the password, t
     _plu=''; [ "$PLAN_D" != yes ] || [ -n "$(plan_why 2)" ] || _plu=$(tl utilities)
     _plg=''; [ "$PM" != pacman ] || _plg=$(tl upgrade)
     WARN_W=$(label_width 13 "$_plu" "$(tl 'in all')" "$(tl password)" "$(tl 'way back')" "$_plg")
-    if [ "$OS" = Darwin ]; then plan_line 1 "$(tl terminal)" "$(tl "your shell files and the prompt; Terminal.app's colors and font; Monaspace, %s" "$(size_mb "$NEON_SIZE")")"
-    else plan_line 1 "$(tl terminal)" "$(tl 'your shell files and the prompt in your colors; the console colors; Monaspace, %s' "$(size_mb "$NEON_SIZE")")"; fi
+    plan_line 1 "$(tl terminal)" "$(tl 'your shell files and the prompt in your colors; the console colors; Monaspace, %s' "$(size_mb "$NEON_SIZE")")"
     _plp=''; ! wallpaper_target >/dev/null 2>&1 || _plp="; $(tl "spark-shell's own programs, about %s" "$(size_mb "$PROGRAMS_SIZE")")"
     ! ( config_load; semantic_fetches ) >/dev/null 2>&1 || _plp="$_plp; $(tl 'the search model, %s' "$(size_mb "$SEMANTIC_SIZE")")"
     plan_line 2 "$(tl desktop)" "$(plan_says 2 "$(tl 'sway and %s; logging in on tty1 starts it' "$TERM_NAME")$_plp")"

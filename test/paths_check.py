@@ -29,7 +29,7 @@ BY_HAND = {
     "dhcp_proof.sh": "namespaces: root, and the dhcpcd of a machine",
 }
 TEXT = (".sh", ".py", ".rs", ".toml", ".yml", ".yaml", ".md", ".env", ".ini", ".conf", ".json", ".txt", ".svg", ".desktop", ".rules", ".service")
-NOEXT = ("spark-shell", "allowed-signers", "pre-commit", "pre-push", "xterm", "brewfile", "licenses", "run", "finish", "session", "window", "login-boot", "sudoers", ".gitignore")
+NOEXT = ("spark-shell", "allowed-signers", "pre-commit", "pre-push", "xterm", "licenses", "run", "finish", "session", "window", "login-boot", "sudoers", ".gitignore")
 
 
 def tracked():

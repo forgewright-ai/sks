@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # ------------------------------------------------------------- the console
-# sets: CONSOLE_AGAIN CONSOLE_COLORS CONSOLE_RGB CONSOLE_UNIT CURSOR_ON PALETTE_MARK POINTER_SEEN QUIET_MARK QUIET_WORDS REBUILD SPLASH_MARK TERMINAL_SEEN
+# sets: CONSOLE_AGAIN CONSOLE_COLORS CONSOLE_RGB CONSOLE_UNIT CURSOR_ON PALETTE_MARK POINTER_SEEN QUIET_MARK QUIET_WORDS REBUILD SPLASH_MARK
 # reads: CONFIG_DIR MODE NOTES_DIR OS PALETTE_DIR ROOT STATE_DIR
 # Four config keys, each written by its verb and applied by `on`: THEME
 # (a palette name, or none), CONSOLE_FONT ("FACE SIZE", empty: the console
@@ -34,7 +34,6 @@ private_dirs() {   # the state, the themes and the notes made 0700; a link is le
     [ -z "$_pd" ] || row ok private "yours alone now (0700):$_pd"
 }
 REBUILD=$STATE_DIR/boot-rebuild                    # a boot rebuild that has not held yet: grub | uki, one a line
-TERMINAL_SEEN=$STATE_DIR/terminal.seen             # macOS: the palette and font Terminal.app's profile has
 POINTER_SEEN=$STATE_DIR/pointer.seen               # the spark pointer's version a running sway last loaded
 CONSOLE_UNIT=etc/systemd/system/spark-shell-console.service
 PALETTE_MARK=' #spark-shell-palette#'
@@ -161,11 +160,9 @@ marked_text() {   # marked_text FILE MARK [LINESFILE [exit]] -> FILE without MAR
 
 
 status_console() {   # the font and quiet rows of status
-    if [ "$OS" = Darwin ]; then printf '  font  %-16s %s\n' "$(term_font)" "Terminal.app's profile (spark-shell font FACE SIZE)"
-    elif is_wsl; then printf '  font  %-16s %s\n' na "WSL has no console"
+    if is_wsl; then printf '  font  %-16s %s\n' na "WSL has no console"
     elif [ -z "$CONSOLE_FONT" ]; then printf '  font  %-16s %s\n' unset "the console keeps its font (spark-shell font list)"
     else printf '  font  %-16s %s\n' "$CONSOLE_FONT" "$(font_file "$(console_shape)")"; fi
-    if [ "$OS" = Darwin ]; then printf '  quiet %-16s %s\n' na "macOS has no login notice or boot menu"; return 0; fi
     l=off; [ "$QUIET_LOGIN" != yes ] || l=on
     b=off; [ "$QUIET_BOOT" != yes ] || b=on
     [ -z "$(boot_refusal "$(boot_shape)")" ] || b=na

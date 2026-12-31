@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # ---------------------------------------------- verbs: theme, font, quiet
 # sets: MOTION_DIR MOTION_NOW THEME_COLOR_WORDS THEME_WORDS WORDS_TAKE
-# reads: ANIMATION_NAMES CONFIG CONFIG_DIR CONSOLE_AGAIN CONSOLE_COLORS CONSOLE_RGB CONSOLE_UNIT FONT_FACES GALLERY_KEYS GLYPH_FAMILIES LOOKS_DIR LOOK_FORMAT MODE NEON NEON_OLD NL OS PALETTE_DIR PALETTE_MARK PALETTE_WHY PANEL_SEP PANEL_TICK PATH_REFUSED PM RENDERED REPO ROOT SCENE_MAKE SHOW_KEYS STATE_DIR TAB TERMINAL_SEEN TERM_PALETTE_FORMATS THEME_ENV THEME_FILE_PICTURE_MAX THEME_KEYS THEME_OWN_KEYS THEME_TRASH TMP WALL_NAMES WALL_SCENES WALL_SHIPPED
+# reads: ANIMATION_NAMES CONFIG CONFIG_DIR CONSOLE_AGAIN CONSOLE_COLORS CONSOLE_RGB CONSOLE_UNIT FONT_FACES GALLERY_KEYS GLYPH_FAMILIES LOOKS_DIR LOOK_FORMAT MODE NEON NEON_OLD NL OS PALETTE_DIR PALETTE_MARK PALETTE_WHY PANEL_SEP PANEL_TICK PATH_REFUSED PM RENDERED REPO ROOT SCENE_MAKE SHOW_KEYS STATE_DIR TAB TERM_PALETTE_FORMATS THEME_ENV THEME_FILE_PICTURE_MAX THEME_KEYS THEME_OWN_KEYS THEME_TRASH TMP WALL_NAMES WALL_SCENES WALL_SHIPPED
 refuse_in() { echo "spark-shell $1: $2"; exit 1; }   # refuse_in VERB SENTENCE
 seat_on() { _r=$(rc_files); _r=${_r%% *}; [ -L "$HOME/$_r" ] && [ "$(readlink "$HOME/$_r")" = "$(rc_tree)/$_r" ]; }
 look_now() {   # after a palette change
@@ -258,8 +258,8 @@ theme_apply() {   # theme_apply NAME|none [back] -- back keeps the history
     look_now
     case "$_ltk " in *' BAR_SHOW '*|*' GLYPH_FAMILY '*) [ "$MODE" = dry ] || { bar_redraw; ! wm_session || bar_ws_names; } ;; esac
     case "$_ltk " in *' PAD_SHOW '*) [ "$MODE" = dry ] || ! winpad_pid >/dev/null || winpad_again ;; esac   # the pad drawn again with the theme's show
-    if [ "$name" = none ]; then palette_off all; terminal_off
-    else palette_boot; terminal_apply; fi
+    if [ "$name" = none ]; then palette_off all
+    else palette_boot; fi
     console_now
     if [ "$_painted" -eq 1 ]; then echo "$(tl 'Repainted 1 open terminal.')"
     elif [ "$_painted" -gt 1 ]; then echo "$(tl 'Repainted %s open terminals.' "$_painted")"; fi
@@ -1262,13 +1262,6 @@ check_theme() {
     fi
     if ! palette_render "$THEME"; then chk theme fail "THEME=$THEME: $PALETTE_WHY" "spark-shell theme list"; return; fi
     cmp -s "$TMP/theme.env" "$THEME_ENV" || { chk theme fail "$THEME: theme.env is not the palette's" "spark-shell on"; return; }
-    if [ "$OS" = Darwin ]; then
-        if [ "$(cat "$TERMINAL_SEEN" 2>/dev/null)" != "$(cksum < "$THEME_ENV" | cut -d' ' -f1) $(term_font)" ]; then
-            chk theme warn "$THEME: Terminal.app's profile is not the palette's yet" "spark-shell on"; return
-        fi
-        terminal_has || { chk theme warn "$THEME: Terminal.app has no spark-shell profile" "spark-shell on"; return; }
-        chk theme ok "$THEME: theme.env and Terminal.app's profile are current"; return
-    fi
     if console_linux; then
         { cmp -s "$TMP/console-colors" "$CONSOLE_COLORS" && cmp -s "$TMP/console-colors.rgb" "$CONSOLE_RGB"; } \
             || { chk theme fail "$THEME: console-colors is not the palette's" "spark-shell on"; return; }

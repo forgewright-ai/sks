@@ -295,7 +295,6 @@ def packages():
     profiles = {}
     for f in sorted(Path("distro").glob("*.env")):
         profiles[f.stem] = {k: v.split() for k, v in re.findall(r"^(PKG_\w+)=(.*)$", f.read_text(), re.M)}
-    profiles["brew"] = {"brew": re.findall(r'^brew "([^"]+)"', Path("distro/brewfile").read_text(), re.M)}
     return profiles
 
 

@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------- the console font
-# sets: FACES_OTHER FONT_FACES MAC_FACES MAC_SYSTEM_FACES NEON NEON_MOVED NEON_OLD NEON_PS NEON_PS_OLD NEON_SHA256 NEON_SIZE NEON_STYLES NEON_URL NEON_VERSION NEON_WOULD
-# reads: CONFIG MODE OS REPO ROOT STATE_DIR TERM_NAME THEME_ENV TMP
+# sets: FACES_OTHER FONT_FACES NEON NEON_DIR NEON_MOVED NEON_OLD NEON_SHA256 NEON_SIZE NEON_STYLES NEON_URL NEON_VERSION NEON_WOULD
+# reads: CONFIG MODE OS REPO ROOT STATE_DIR TERM_NAME TMP
 # console-setup (Debian), vconsole.conf (Arch), rc.conf (Void).
 console_shape() {   # -> setup | vconsole | rcconf
     console_linux || return 0
@@ -106,35 +106,23 @@ console_fonts() {   # -> "FACE SIZE" lines, sorted
         done
     fi | sort -u
 }
-MAC_FACES="MonaspaceNeon-Regular Menlo-Regular Monaco SFMono-Regular Courier CourierNewPSMT AndaleMono JetBrainsMono-Regular FiraCode-Regular Hack-Regular SourceCodePro-Regular CascadiaCode-Regular UbuntuMono-Regular DejaVuSansMono IBMPlexMono"
-MAC_SYSTEM_FACES="Menlo-Regular Monaco SFMono-Regular Courier CourierNewPSMT AndaleMono"
-mac_face_here() {   # mac_face_here FACE; tests pin SPARK_SHELL_MAC_FONTS
-    if [ -n "${SPARK_SHELL_MAC_FONTS:-}" ]; then case " $SPARK_SHELL_MAC_FONTS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; fi
-    case " $MAC_SYSTEM_FACES " in *" $1 "*) return 0 ;; esac
-    for _d in "$HOME/Library/Fonts" /Library/Fonts; do for _x in otf ttf ttc; do [ ! -f "$_d/$1.$_x" ] || return 0; done; done
-    [ -n "$(mdfind "kMDItemFonts == '$1'" 2>/dev/null | head -1)" ] && return 0
-    python3 -I "$REPO/lib/terminal.py" has-font "$1" >/dev/null 2>&1   # when Spotlight is off
-}
 
 # ---------------------------------------------------- the terminal's font
 # Monaspace Neon (SIL OFL 1.1). Until it is installed FONT keeps the
 # old face: fontconfig draws a missing face in a proportional one.
 NEON='Monaspace Neon'                      # FONT's face
-NEON_PS=MonaspaceNeon-Regular              # its PostScript name
 NEON_OLD='DejaVu Sans Mono'                # FONT's old face
-NEON_PS_OLD=Menlo-Regular                  # Terminal.app's default face
 NEON_VERSION=1.400
 NEON_URL=${SPARK_SHELL_FONT_URL:-https://github.com/githubnext/monaspace/releases/download/v1.400/monaspace-static-v1.400.zip}   # tests: a file:// zip, or none
 NEON_SHA256=ab66d71be751495f679727332a3345597943bd4d7beebca03f5cde04bf994de7   # the zip's sha256 (GitHub's listing)
 NEON_SIZE=55607551   # the zip's bytes, 56 MB: moves with the sha256
 NEON_STYLES='Regular Bold Italic BoldItalic'   # the styles foot uses
 NEON_MOVED=$STATE_DIR/font.moved           # after the move an old face is a choice
-if [ "$OS" = Darwin ]; then NEON_DIR=$HOME/Library/Fonts; else NEON_DIR=${XDG_DATA_HOME:-$HOME/.local/share}/fonts/monaspace-neon; fi
+NEON_DIR=${XDG_DATA_HOME:-$HOME/.local/share}/fonts/monaspace-neon
 NEON_WOULD=0                               # a dry run would fetch: say the move too
 neon_ours() { for _s in $NEON_STYLES; do [ -f "$NEON_DIR/MonaspaceNeon-$_s.otf" ] || return 1; done; }   # all four in NEON_DIR
 neon_here() {
     neon_ours && return 0
-    if [ "$OS" = Darwin ]; then [ -f "/Library/Fonts/$NEON_PS.otf" ]; return; fi
     [ ! -d "$NEON_DIR" ] || return 1   # our folder, incomplete: install again
     command -v fc-list >/dev/null 2>&1 && [ -n "$(fc-list "$NEON" family 2>/dev/null)" ]
 }
@@ -150,13 +138,6 @@ font_spec() {   # -> FONT as foot can draw it
             fi ;;
     esac
     printf '%s' "$FONT"
-}
-term_font() {   # -> Terminal.app's "FACE SIZE" (13 points)
-    # shellcheck disable=SC2086   # FACE SIZE, split on purpose
-    set -- $CONSOLE_FONT
-    if [ -n "${1:-}" ]; then printf '%s %s' "$1" "${2:-13}"
-    elif neon_here; then printf '%s 13' "$NEON_PS"
-    else printf '%s 13' "$NEON_PS_OLD"; fi
 }
 neon_unzip() {   # neon_unzip ZIP DIR (Void has no unzip)
     _nmiss=0
@@ -176,25 +157,17 @@ for s in sys.argv[3:]:
     for _s in $NEON_STYLES; do [ -s "$2/MonaspaceNeon-$_s.otf" ] || return 1; done
 }
 neon_wanted() {   # Neon, or the old face before the move
-    if [ "$OS" = Darwin ]; then
-        # shellcheck disable=SC2086   # FACE SIZE, split on purpose
-        set -- $CONSOLE_FONT
-        case ${1:-} in ''|"$NEON_PS") return 0 ;; "$NEON_PS_OLD") [ ! -e "$NEON_MOVED" ]; return ;; *) return 1 ;; esac
-    fi
     case $FONT in "$NEON"|"$NEON":*) return 0 ;; "$NEON_OLD"|"$NEON_OLD":*) [ ! -e "$NEON_MOVED" ]; return ;; *) return 1 ;; esac
 }
 font_notice() { notice_put "$REPO/LICENSES/Monaspace.txt" "$1/spark-shell-Monaspace.txt"; }
 neon_install() {   # the font row of `on`
-    if [ "$OS" != Darwin ] && ! desktop_wanted && ! login_wanted; then skip font "DESKTOP=none: Monaspace Neon is for $TERM_NAME, the desktop's terminal"; return 0; fi
+    if ! desktop_wanted && ! login_wanted; then skip font "DESKTOP=none: Monaspace Neon is for $TERM_NAME, the desktop's terminal"; return 0; fi
     if neon_ours; then
         font_notice "$NEON_DIR" || { row todo font "could not write $NEON_DIR -- spark-shell on again"; return 0; }
         ok font "$NEON is in $NEON_DIR"; return 0; fi
-    if ! neon_wanted; then
-        if [ "$OS" = Darwin ]; then skip font "CONSOLE_FONT=$CONSOLE_FONT is yours: $NEON is not fetched"; else skip font "FONT=$FONT is yours: $NEON is not fetched"; fi
-        return 0
-    fi
+    if ! neon_wanted; then skip font "FONT=$FONT is yours: $NEON is not fetched"; return 0; fi
     if neon_here; then ok font "$NEON is installed$(_np=$(neon_pkg) && printf ' (%s)' "$_np")"; return 0; fi
-    if [ "$OS" = Darwin ]; then _nkeep="Terminal.app keeps its font"; else _nkeep="$TERM_NAME draws $NEON_OLD"; fi
+    _nkeep="$TERM_NAME draws $NEON_OLD"
     [ "$NEON_URL" != none ] || { skip font "no release to fetch $NEON from (SPARK_SHELL_FONT_URL=none): $_nkeep"; return 0; }
     command -v curl >/dev/null 2>&1 || { row todo font "curl is not installed, so $NEON cannot be fetched: $_nkeep -- spark-shell on desktop installs curl"; return 0; }
     need font "fetch $NEON $NEON_VERSION from GitHub ($(size_mb "$NEON_SIZE")), check its sha256 and put its four faces in $NEON_DIR" || { NEON_WOULD=1; return 0; }
@@ -213,21 +186,14 @@ neon_install() {   # the font row of `on`
         cp "$_nd/MonaspaceNeon-$_s.otf" "$NEON_DIR/MonaspaceNeon-$_s.otf.new" && chmod 0644 "$NEON_DIR/MonaspaceNeon-$_s.otf.new" && mv -f "$NEON_DIR/MonaspaceNeon-$_s.otf.new" "$NEON_DIR/MonaspaceNeon-$_s.otf" \
             || { row todo font "could not write $NEON_DIR -- spark-shell on again"; acting=0; return 0; }
     done
-    [ "$OS" = Darwin ] || ! command -v fc-cache >/dev/null 2>&1 || fc-cache -f "$NEON_DIR" >/dev/null 2>&1 || :
+    ! command -v fc-cache >/dev/null 2>&1 || fc-cache -f "$NEON_DIR" >/dev/null 2>&1 || :
     ok font "$NEON $NEON_VERSION installed in $NEON_DIR, its sha256 checked"
 }
 neon_move() {   # once: the old face moves to Neon
     [ ! -e "$NEON_MOVED" ] || return 0
-    if [ "$OS" = Darwin ]; then
-        # shellcheck disable=SC2086   # FACE SIZE, split on purpose
-        set -- $CONSOLE_FONT
-        _nold=$NEON_PS_OLD
-        if [ "${1:-}" = "$NEON_PS_OLD" ]; then _nkey=CONSOLE_FONT; _nval="$NEON_PS ${2:-13}"; else _nkey=''; fi
-    else
-        desktop_wanted || login_wanted || return 0
-        _nwas=$(sed -n 's/^FONT=//p' "$CONFIG" 2>/dev/null | tail -1); _nwas=${_nwas#\"}; _nwas=${_nwas%\"}; _nold=$NEON_OLD
-        case $_nwas in "$NEON_OLD"|"$NEON_OLD":*) _nkey=FONT; _nval="$NEON${_nwas#"$NEON_OLD"}" ;; *) _nkey='' ;; esac
-    fi
+    desktop_wanted || login_wanted || return 0
+    _nwas=$(sed -n 's/^FONT=//p' "$CONFIG" 2>/dev/null | tail -1); _nwas=${_nwas#\"}; _nwas=${_nwas%\"}; _nold=$NEON_OLD
+    case $_nwas in "$NEON_OLD"|"$NEON_OLD":*) _nkey=FONT; _nval="$NEON${_nwas#"$NEON_OLD"}" ;; *) _nkey='' ;; esac
     if [ -n "$_nkey" ]; then
         neon_here || [ "$NEON_WOULD" = 1 ] || return 0   # not installed: the move waits
         need font "$_nkey=$_nval, the new default face at your size ($_nold was the old one)" || return 0
@@ -250,7 +216,7 @@ face_name() {   # face_name argon -> Monaspace Argon; the curated names need no 
     printf 'Monaspace %s' "$_face_name"
 }
 face_word() { case $1 in 'Monaspace '*) _fw=${1#Monaspace }; case " $FONT_FACES " in *" $(printf '%s' "$_fw" | tr 'A-Z' 'a-z') "*) printf '%s' "$_fw" | tr 'A-Z' 'a-z'; return 0 ;; esac ;; esac; return 1; }   # face_word "Monaspace Argon" -> argon, or 1
-face_dir() { if [ "$OS" = Darwin ]; then printf '%s' "$NEON_DIR"; else printf '%s/fonts/monaspace-%s' "${XDG_DATA_HOME:-$HOME/.local/share}" "$1"; fi; }   # face_dir argon -> its folder
+face_dir() { printf '%s/fonts/monaspace-%s' "${XDG_DATA_HOME:-$HOME/.local/share}" "$1"; }   # face_dir argon -> its folder
 face_file() { _ff=$(face_name "$1"); printf 'Monaspace%s-%s.otf' "${_ff#Monaspace }" "$2"; }   # face_file argon Bold -> MonaspaceArgon-Bold.otf
 face_ours() { for _s in $NEON_STYLES; do [ -f "$(face_dir "$1")/$(face_file "$1" "$_s")" ] || return 1; done; }   # face_ours argon -> four styles in place
 font_with() {   # font_with FACE SIZE -> FONT with them set, empty ones kept
@@ -274,7 +240,6 @@ open(sys.argv[3], "wb").write(zipfile.ZipFile(sys.argv[1]).read(sys.argv[2]))' "
     done
 }
 faces_install() {   # the faces row of `on`
-    [ "$OS" != Darwin ] || return 0   # a Mac draws CONSOLE_FONT
     desktop_wanted || login_wanted || return 0
     face_word "${FONT%%:*}" >/dev/null || return 0   # your own FONT: nothing fetched
     if faces_ours; then
@@ -318,52 +283,32 @@ cmd_font() {   # font [FACE SIZE|list|none]
             [ $# -eq 1 ] || refuse_in font "none takes no word"
             [ "$MODE" = dry ] || [ -z "$CONSOLE_FONT" ] || config_set CONSOLE_FONT ''
             CONSOLE_FONT=''
-            if [ "$OS" = Darwin ]; then terminal_apply; else font_off; fi
+            font_off
             verb_close "The console keeps its own font."; return ;;
     esac
     [ $# -eq 2 ] || refuse_in font "a face and a size: spark-shell font FACE SIZE (spark-shell font list shows them)"
     face=$1; size=$2
     printf '%s' "$face" | grep -qE '^[A-Za-z0-9._-]+$' || refuse_in font "$face is not a font name (spark-shell font list shows them)"
-    if [ "$OS" = Darwin ]; then
-        printf '%s' "$size" | grep -qE '^[0-9]{1,2}(\.[0-9])?$' && [ "${size%%.*}" -ge 6 ] && [ "${size%%.*}" -le 72 ] \
-            || refuse_in font "$size is not a size: points on macOS, 6 to 72 (13)"
-        mac_face_here "$face" || refuse_in font "no font named $face is installed here (spark-shell font list shows them)"
-    else
-        is_wsl && refuse_in font "WSL has no console: the font is Windows Terminal's."
-        [ -n "$(console_shape)" ] || refuse_in font "this Linux has no console-setup, vconsole.conf or rc.conf."
-        printf '%s' "$size" | grep -qE '^[0-9]+x[0-9]+$' || refuse_in font "$size is not a size: WxH on the console (16x32)"
-        console_fonts > "$TMP/fonts"
-        if [ -s "$TMP/fonts" ]; then
-            grep -q "^$face " "$TMP/fonts" || refuse_in font "no console font named $face here (spark-shell font list shows them)"
-            grep -qx "$face $size" "$TMP/fonts" || refuse_in font "$face comes in $(sed -n "s/^$face //p" "$TMP/fonts" | paste -sd' ' -), not $size"
-        fi
+    is_wsl && refuse_in font "WSL has no console: the font is Windows Terminal's."
+    [ -n "$(console_shape)" ] || refuse_in font "this Linux has no console-setup, vconsole.conf or rc.conf."
+    printf '%s' "$size" | grep -qE '^[0-9]+x[0-9]+$' || refuse_in font "$size is not a size: WxH on the console (16x32)"
+    console_fonts > "$TMP/fonts"
+    if [ -s "$TMP/fonts" ]; then
+        grep -q "^$face " "$TMP/fonts" || refuse_in font "no console font named $face here (spark-shell font list shows them)"
+        grep -qx "$face $size" "$TMP/fonts" || refuse_in font "$face comes in $(sed -n "s/^$face //p" "$TMP/fonts" | paste -sd' ' -), not $size"
     fi
     [ "$MODE" = dry ] || [ "$CONSOLE_FONT" = "$face $size" ] || config_set CONSOLE_FONT "$face $size"
     CONSOLE_FONT="$face $size"; export CONSOLE_FONT
-    if [ "$OS" = Darwin ]; then
-        [ -f "$THEME_ENV" ] && [ -n "$THEME" ] && [ "$THEME" != none ] \
-            || { verb_close "On a Mac the font is part of the Terminal.app profile, which spark-shell theme NAME makes."; return 0; }
-        terminal_apply
-    else
-        font_apply
-    fi
+    font_apply
     verb_close "The console's font is $face $size."
 }
 font_show() {
-    if [ "$OS" = Darwin ]; then
-        echo "$(tl "font  %s: Terminal.app's profile%s" "$(term_font)" "$([ -n "$CONSOLE_FONT" ] || printf ' (the default)')")"
-    elif is_wsl; then echo "$(tl "font  WSL has no console: the font is Windows Terminal's")"
+    if is_wsl; then echo "$(tl "font  WSL has no console: the font is Windows Terminal's")"
     elif [ -z "$(console_shape)" ]; then echo "$(tl 'font  there is no console-setup, vconsole.conf or rc.conf here')"
     elif [ -z "$CONSOLE_FONT" ]; then echo "$(tl 'font  unset: the console keeps its font (spark-shell font list shows the faces)')"
     else echo "font  $CONSOLE_FONT ($(font_file "$(console_shape)"))"; fi
 }
 font_list() {
-    if [ "$OS" = Darwin ]; then
-        echo "$(tl 'The monospace faces here, by PostScript name (the size is points, 13):')"
-        for f in $MAC_FACES; do mac_face_here "$f" && printf '  %s\n' "$f"; done
-        echo "$(tl "Font Book shows any other font's PostScript name.")"
-        return 0
-    fi
     is_wsl && { echo "$(tl "WSL has no console: the font is Windows Terminal's.")"; return 0; }
     shape=$(console_shape)
     [ -n "$shape" ] || { echo "$(tl 'There is no console-setup, vconsole.conf or rc.conf here.')"; return 0; }
@@ -375,7 +320,6 @@ font_list() {
 }
 check_font() {
     if [ -z "$CONSOLE_FONT" ]; then chk font ok "na (CONSOLE_FONT unset: the console keeps its font)"; return; fi
-    if [ "$OS" = Darwin ]; then chk font ok "$CONSOLE_FONT in Terminal.app's profile"; return; fi
     if is_wsl; then chk font ok "na (WSL has no console)"; return; fi
     shape=$(console_shape)
     if [ -z "$shape" ]; then chk font warn "no console-setup, vconsole.conf or rc.conf here" "spark-shell font none"; return; fi

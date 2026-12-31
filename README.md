@@ -1,6 +1,6 @@
 # spark-shell
 
-A minimal desktop for Linux, and a terminal setup for Linux, macOS and
+A minimal desktop for Linux, and a terminal setup for Linux and
 Windows under WSL 2. One command sets up either. The desktop has home
 (Super+Space) for apps, files, windows, notes, the calendar and the
 settings, a bar, minimized windows, a lock screen and a login
@@ -33,7 +33,7 @@ hashes are in `src/voice.sh`.
 `spark-shell on` replaces your shell
 files and the settings of the tools it sets up (yours are saved as
 `.bak` files), installs packages (sudo) and sets the console colors,
-also at boot. On a Mac it sets a terminal profile instead.
+also at boot.
 `spark-shell on desktop` makes a login on tty1 start the desktop.
 `spark-shell on login` puts a login screen on tty1 from the next boot.
 `spark-shell quiet boot on` changes how the machine boots: GRUB's two
@@ -56,8 +56,7 @@ The lines below use git with signature checks, ssh-keygen and Python 3.
 Where git is missing, install it as root.
 `apt install git` (Debian, Ubuntu), `dnf install git` (Fedora),
 `zypper install git` (openSUSE), `pacman -S git` (Arch) or
-`xbps-install git` (Void). On a Mac, git comes with the developer
-tools: `xcode-select --install`.
+`xbps-install git` (Void).
 
 Use an empty destination for a new installation. The commands check
 that the newest tag matches the published release and names the signed
@@ -178,7 +177,6 @@ next update. `spark-shell update` moves forward again.
 | Void (glibc)             | yes      | yes                  | yes             |
 | Fedora                   | yes      | yes, proven headless | yes, not proven |
 | openSUSE Tumbleweed      | yes      | yes, proven headless | yes, not proven |
-| macOS                    | yes      | no, its own          | no, its own     |
 | Windows, Ubuntu on WSL 2 | yes      | no                   | no              |
 
 "Proven headless" means CI ran the desktop in a container of that
@@ -430,7 +428,7 @@ desktop proof's namespace fence and does not change the running desktop.
 foot and mpv are spark-shell's own apps, in your theme's colors.
 spark-shell installs no browser, mail app or editor. Home opens a file,
 a note, a link or a web page with your system's default app
-(`xdg-open`; `open` on macOS). Where none opens that kind of file, one
+(`xdg-open`). Where none opens that kind of file, one
 line says so. Home's apps show every app your machine has.
 
 Releases v0.224 to v0.235.2 installed Firefox and Thunderbird and

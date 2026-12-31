@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # ------------------------------------------------------------ the palette
 # sets: CONSOLE_NOW CORE_DIR EXHIBITION_DIR KEPT_LAYOUTS KEPT_MAX LOOKS_DIR LOOK_FORMAT PALETTE_DIR PALETTE_WHY PTS_DIR THEME_TRASH VT_SYSFS WALL_CACHE WALL_COVER
-# reads: ANIMATION_NAMES CONFIG_DIR CONSOLE_COLORS CONSOLE_RGB CONSOLE_UNIT FONT_FACES GLYPH_FAMILIES MODE NL OS PALETTE_MARK PATH_SAID REPO ROOT STATE_DIR TAB TERMINAL_SEEN TERM_NAME TERM_PALETTE_FORMATS THEME_ENV THEME_KEYS THEME_WORDS TMP VGA_HEX WALL_TYPES
+# reads: ANIMATION_NAMES CONFIG_DIR CONSOLE_COLORS CONSOLE_RGB CONSOLE_UNIT FONT_FACES GLYPH_FAMILIES MODE NL OS PALETTE_MARK PATH_SAID REPO ROOT STATE_DIR TAB TERM_NAME TERM_PALETTE_FORMATS THEME_ENV THEME_KEYS THEME_WORDS TMP VGA_HEX WALL_TYPES
 PALETTE_DIR=$CONFIG_DIR/themes
 CORE_DIR=$REPO/gallery/core
 EXHIBITION_DIR=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/exhibitions   # what was kept of an exhibition: its works are bundled themes (src/exhibition.sh)
@@ -412,9 +412,7 @@ palette_mine() {   # the palette at boot is this account's to write: none is set
 palette_boot() {   # the boot palette, root's; the kernel's now
     [ -n "$THEME" ] && [ "$THEME" != none ] && [ -f "$CONSOLE_RGB" ] || return 0
     if ! console_linux; then
-        if [ "$OS" = Darwin ]; then skip palette "macOS has no Linux console: Terminal.app takes the palette"
-        else skip palette "WSL has no console: the palette is Windows Terminal's"; fi
-        return 0
+        skip palette "WSL has no console: the palette is Windows Terminal's"; return 0
     fi
     shape=$(init_shape)
     if [ "$shape" = none ]; then skip palette "no systemd or runit here: nothing sets the palette at boot"; return 0; fi
@@ -493,38 +491,6 @@ palette_off() {   # palette_off all|ours|on -- VGA again, the files gone; only t
         row todo theme "the palette files stay until sudo resets the console colors -- spark-shell off at a terminal"
     fi
     return 0
-}
-
-# macOS: the stamp says what Terminal.app got; imported again on change
-terminal_has() { python3 -I "$REPO/lib/terminal.py" has-profile >/dev/null 2>&1; }
-terminal_apply() {
-    [ "$OS" = Darwin ] || return 0
-    [ -f "$THEME_ENV" ] && [ -n "$THEME" ] && [ "$THEME" != none ] || return 0
-    # shellcheck disable=SC2046   # FACE SIZE, split on purpose
-    set -- $(term_font)
-    _face=$1; _size=$2
-    _want="$(cksum < "$THEME_ENV" | cut -d' ' -f1) $_face $_size"
-    _why="Terminal.app's profile from the palette, in $_face $_size"
-    if [ "$(cat "$TERMINAL_SEEN" 2>/dev/null)" = "$_want" ]; then
-        if terminal_has; then ok terminal "Terminal.app's profile is the palette, in $_face $_size"; return 0; fi
-        _why="Terminal.app lost the spark-shell profile: import it again, in $_face $_size"
-    fi
-    need terminal "$_why" || return 0
-    if python3 -I "$REPO/lib/terminal.py" apply "$THEME_ENV" "$_face" "$_size"; then
-        mkdir_private "$STATE_DIR"; printf '%s\n' "$_want" > "$TERMINAL_SEEN"
-        ok terminal "Terminal.app's profile is the palette, in $_face $_size"
-    else
-        row todo terminal "the helper could not write Terminal.app's profile -- spark-shell on again"; acting=0
-    fi
-}
-terminal_off() {
-    [ "$OS" = Darwin ] && [ -f "$TERMINAL_SEEN" ] || return 0
-    if [ "$MODE" = dry ]; then row would terminal "Terminal.app's spark-shell profile removed"; return 0; fi
-    if python3 -I "$REPO/lib/terminal.py" remove; then
-        rm -f "$TERMINAL_SEEN"; row ok terminal "Terminal.app's spark-shell profile removed, open windows keep their look"
-    else
-        row todo terminal "Terminal.app kept the profile: Terminal > Settings > Profiles removes it"
-    fi
 }
 
 # tests set SPARK_SHELL_PTS_DIR

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- spark-shell runs on Linux, and in Windows under WSL 2. It no longer
+  sets up the terminal on macOS: there it says so and changes nothing.
+
 ## v0.249.1
 
 - When two results of one name open the same page, as power does in

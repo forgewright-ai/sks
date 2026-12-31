@@ -143,7 +143,7 @@ svg_tool() {   # -> the SVG tool here, or nothing (SPARK_SHELL_NO_SVG: none)
     if command -v rsvg-convert >/dev/null 2>&1; then echo rsvg-convert; elif command -v gdk-pixbuf-thumbnailer >/dev/null 2>&1; then echo gdk-pixbuf-thumbnailer; fi
 }
 svg_pkg() {   # -> the package with rsvg-convert here
-    case $PM in apt) echo librsvg2-bin ;; pacman) echo librsvg ;; xbps) echo librsvg-utils ;; dnf) echo librsvg2-tools ;; zypper) echo rsvg-convert ;; brew) echo librsvg ;; *) echo librsvg ;; esac
+    case $PM in apt) echo librsvg2-bin ;; pacman) echo librsvg ;; xbps) echo librsvg-utils ;; dnf) echo librsvg2-tools ;; zypper) echo rsvg-convert ;; *) echo librsvg ;; esac
 }
 svg_png() {   # svg_png SVG OUT WIDTH -> a PNG WIDTH wide, whole or not there
     stage_new "$2" || return 1

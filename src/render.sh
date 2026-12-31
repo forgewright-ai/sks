@@ -186,8 +186,8 @@ mozilla_hand_back() {   # mozilla_hand_back [off] -- off: no login runs it again
         esac
     done < "$TMP/mozilla.back"
 }
-rc_files() { if [ "$OS" = Darwin ]; then echo ".zshrc .zprofile"; else echo ".bashrc .bash_profile"; fi; }
-rc_tree() { if [ "$OS" = Darwin ]; then echo "$REPO/template/macos"; else echo "$REPO/template/linux"; fi; }
+rc_files() { echo ".bashrc .bash_profile"; }
+rc_tree() { echo "$REPO/template/linux"; }
 # the desktop's renders, only with DESKTOP=sway on Linux; off hands them
 # back whatever the config says
 DESKTOP_RENDERED="$TERM_CONFIG_REL $TERM_DIALOG_REL $WM_CONFIG_REL .local/share/applications/spark-shell-pictures.desktop .config/fontconfig/conf.d/50-spark-shell.conf .local/share/dbus-1/services/org.freedesktop.Notifications.service .local/share/dbus-1/services/org.freedesktop.ScreenSaver.service .config/xdg-desktop-portal/sway-portals.conf"   # fontconfig: the wifi bars' family, unhinted; the service file: the bus starts the notifications' server

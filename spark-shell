@@ -212,7 +212,7 @@
 #
 # The one interface to spark is ~/.config/spark/theme.env, the palette
 # `spark-shell theme NAME` writes; spark itself is optional. spark-shell
-# is POSIX sh for Linux and macOS: the terminal, its colors and a sway
+# is POSIX sh for Linux: the terminal, its colors and a sway
 # desktop. Its choices live in ~/.config/spark-shell/config, one
 # KEY=value a line. The root files (the console's palette, font, login
 # screen and kernel line) are written with sudo, only when they differ.
@@ -449,6 +449,7 @@ main() {
     case ${1:-} in -h|--help) usage; return 0 ;; esac   # a verb's -h answers first
     runtime_adopt
     lang_init
+    if [ "$OS" = Darwin ]; then echo "$(tl 'spark-shell runs on Linux, not on macOS')" >&2; exit 1; fi
     case $sub in
         -h|--help|help) usage ;;
         on) cmd_on "$@" ;;
