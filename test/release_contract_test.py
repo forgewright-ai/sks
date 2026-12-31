@@ -50,7 +50,7 @@ class Contract(unittest.TestCase):
         contract.verify(self.out, self.evidence, self.source, live)
 
     def test_expected_14_plus_12(self):
-        self.assertEqual((len(contract.INPUTS), len(contract.PRODUCTS) + 1), (14, 12))
+        self.assertEqual((len(contract.INPUTS), len(contract.PRODUCTS) + 1), (15, 12))
         self.check(self.live)
         (self.out / "notes.md").write_text("release notes")
         self.check()

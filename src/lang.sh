@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- lang: the person's words, from lang/CODE.po (English is the key: a message with no entry says itself)
-# reads: CONFIG MODE OS REPO STATE_DIR
-# sets: LANG_DIR LANG_FN LANG_NOW LANG_PICK LANG_POINT
+# reads: CONFIG MODE OS REPO STATE_DIR TMP
+# sets: LANG_AT LANG_DIR LANG_FN LANG_NOW LANG_PICK LANG_POINT
 # The language is, in order: SPARK_LANG (a process's own word, as the suite sets it), LANG_UI in the config (en, es,
 # pt_BR or auto), then the first of LC_ALL, LC_MESSAGES, LANGUAGE and LANG that names a language with a catalog (a
 # region's own first: pt_BR.UTF-8 is pt_BR, es_MX.UTF-8 is es). No system locale
@@ -50,12 +50,15 @@ lang_resolve() {   # lang_resolve -- sets LANG_NOW to the code in use now; no pr
 }
 lang_build() {   # lang_build CODE -- sets _lgf to the generated catalog of CODE.po, in the state folder (made again when the .po or
     # the generator is newer); 1 when the generator refuses the .po, which leaves no catalog: the words stay English
-    _lgf=$STATE_DIR/lang/$1.sh
+    _lgf=${LANG_AT:-$STATE_DIR}/lang/$1.sh
     if [ ! -f "$_lgf" ] || [ "$LANG_DIR/$1.po" -nt "$_lgf" ] || [ "$LANG_DIR/po2sh.awk" -nt "$_lgf" ]; then
-        mkdir_private "$STATE_DIR/lang"
+        mkdir_private "${LANG_AT:-$STATE_DIR}/lang"
         if awk -f "$LANG_DIR/po2sh.awk" "$LANG_DIR/$1.po" > "$_lgf.$$"; then mv "$_lgf.$$" "$_lgf"; else rm -f "$_lgf.$$" "$_lgf"; return 1; fi
     fi
 }
+LANG_AT=''   # another folder for the generated catalog, before a person's yes
+lang_try() { SPARK_LANG=$1; export SPARK_LANG; LANG_AT=$TMP; lang_init; }   # lang_try CODE -- the words of CODE for this run, nothing written in the state folder
+lang_settle() { unset SPARK_LANG; LANG_AT=''; lang_init; }   # after the yes: the config's language
 lang_json() {   # lang_json -> the path of a JSON file of the language's words (message -> words) for jq --slurpfile T, read as $T[0]; {} in English. A file, not an argument: the catalog is past the 128 KB one argument may be
     _lgj=$STATE_DIR/lang/${LANG_NOW:-en}.json
     [ -n "$LANG_FN" ] || _lgj=$STATE_DIR/lang/none.json

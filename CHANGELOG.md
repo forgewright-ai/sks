@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.252
+
+- One command installs or updates sks. It checks the release's signature
+  first: `curl -fsSL
+  https://github.com/forgewright-ai/sks/releases/latest/download/get | sh`
+- Setup has new screens in English, Brazilian Portuguese and Spanish:
+  the language, the parts to install with their size and license, the
+  progress, and what to do next.
+- `--yes` asks nothing, for a script. `--with` and `--without` name the
+  parts, `--lang` the language, and `--quiet` says only what went wrong.
+  On Arch, `--yes` includes the full system upgrade.
+- `sks` and `fsks` are two more names for `spark-shell`. If another
+  program already has one of them, setup leaves it alone.
+- `sks ver` shows the banner and the version. In a pipe it prints one
+  line, `sks 0.252`.
+- `sks update` ends with what is new since the version you had.
+
 ## v0.251
 
 - A wallpaper across two or three screens, turned ones too, shows one

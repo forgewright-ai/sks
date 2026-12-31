@@ -15049,6 +15049,184 @@ msgstr "este pacote adicionaria uma fonte de software ou uma chave de assinatura
 msgid "%s is in this system's software sources -- install it from there"
 msgstr "%s está nas fontes de software deste sistema -- instale de lá"
 
+# --- setup: the screens and the steps
+msgid "%s is another program here: spark-shell works the same"
+msgstr "%s é outro programa aqui: spark-shell funciona igual"
+
+msgid "A terminal and desktop for Linux"
+msgstr "Terminal e área de trabalho para Linux"
+
+msgid "AGPL-3.0-only, no warranty"
+msgstr "AGPL-3.0-only, sem garantia"
+
+msgid "Language"
+msgstr "Idioma"
+
+msgid "[ARROWS] move   [ENTER] choose"
+msgstr "[SETAS] mover   [ENTER] escolher"
+
+msgid "Desktop"
+msgstr "Área de trabalho"
+
+msgid "Login screen"
+msgstr "Tela de login"
+
+msgid "Quiet boot"
+msgstr "Boot silencioso"
+
+msgid "Packages"
+msgstr "Pacotes"
+
+msgid "Downloads"
+msgstr "Downloads"
+
+msgid "Settings"
+msgstr "Ajustes"
+
+msgid "Check"
+msgstr "Verificação"
+
+msgid "Release"
+msgstr "Versão"
+
+msgid "windows, bar, apps and font"
+msgstr "janelas, barra, apps e fonte"
+
+msgid "from the next restart"
+msgstr "na próxima inicialização"
+
+msgid "web browser"
+msgstr "navegador"
+
+msgid "needs Desktop"
+msgstr "requer área de trabalho"
+
+msgid "email"
+msgstr "e-mail"
+
+msgid "Desktop is on too: %s needs it."
+msgstr "A área de trabalho também foi marcada: %s precisa dela."
+
+msgid "%s is off too: it needs Desktop."
+msgstr "%s também foi desmarcado: precisa da área de trabalho."
+
+msgid "What to install"
+msgstr "O que instalar"
+
+msgid "Always included"
+msgstr "Sempre incluído"
+
+msgid "prompt and command-line tools"
+msgstr "prompt e ferramentas de terminal"
+
+msgid "sks programs"
+msgstr "programas do sks"
+
+msgid "Monaspace font"
+msgstr "Fonte Monaspace"
+
+msgid "by %s"
+msgstr "da %s"
+
+msgid "Missing packages need a full system upgrade. pacman asks first."
+msgstr "Os pacotes que faltam pedem uma atualização completa do sistema. O pacman pergunta antes."
+
+msgid "Asks for your password once. To undo it:"
+msgstr "Pede sua senha uma vez. Para desfazer:"
+
+msgid "[ARROWS] move   [SPACE] change   [ENTER] install"
+msgstr "[SETAS] mover   [ESPAÇO] mudar   [ENTER] instalar"
+
+msgid "%s needs a value"
+msgstr "%s precisa de um valor"
+
+msgid "no language %s: one of en pt es"
+msgstr "não há idioma %s: um de en pt es"
+
+msgid "no part named %s: one of %s"
+msgstr "não há parte chamada %s: uma de %s"
+
+msgid "the terminal is always included"
+msgstr "o terminal está sempre incluído"
+
+msgid "%s needs the desktop"
+msgstr "%s precisa da área de trabalho"
+
+msgid "%s of %s MB"
+msgstr "%s de %s MB"
+
+msgid "sks is ready."
+msgstr "sks está pronto."
+
+msgid "After the restart:"
+msgstr "Depois de reiniciar:"
+
+msgid "opens home: apps, files and settings"
+msgstr "abre o início: apps, arquivos e ajustes"
+
+msgid "opens a terminal window"
+msgstr "abre uma janela de terminal"
+
+msgid "In a terminal, type one of these, then press [ENTER]:"
+msgstr "Em um terminal, digite uma destas linhas e tecle [ENTER]:"
+
+msgid "shows what is set up"
+msgstr "mostra o que está configurado"
+
+msgid "lists the looks you can choose"
+msgstr "lista os visuais que você pode escolher"
+
+msgid "[SUPER] is the Windows key. With sk installed, {?} and plain words put a command on your line. Nothing runs until you press [ENTER] again."
+msgstr "[SUPER] é a tecla Windows. Com o sk instalado, {?} e palavras simples põem um comando na sua linha. Nada é executado até você teclar [ENTER] de novo."
+
+msgid "Licenses"
+msgstr "Licenças"
+
+msgid "Every change:"
+msgstr "Todas as mudanças:"
+
+msgid "Restart now to open the desktop?   [ENTER] yes   [N] no "
+msgstr "Reiniciar agora para abrir a área de trabalho?   [ENTER] sim   [N] não "
+
+msgid "Left for you to do:"
+msgstr "Falta você fazer:"
+
+msgid "all is well"
+msgstr "tudo certo"
+
+msgid "see: %s"
+msgstr "veja: %s"
+
+msgid "see below"
+msgstr "veja abaixo"
+
+msgid "Updating %s"
+msgstr "Atualizando %s"
+
+msgid "Installing %s"
+msgstr "Instalando %s"
+
+msgid "signature verified"
+msgstr "assinatura conferida"
+
+msgid "verified"
+msgstr "conferidos"
+
+msgid "add it with: %s"
+msgstr "adicione com: %s"
+
+msgid "it opens the login screen"
+msgstr "abre a tela de login"
+
+msgid "log in on the first console (tty1) to start the desktop"
+msgstr "faça login no primeiro console (tty1) para abrir a área de trabalho"
+
+msgid "open a new terminal"
+msgstr "abra um novo terminal"
+
+msgid "What's new"
+msgstr "O que mudou"
+
 #~ msgid "beside %s"
 #~ msgstr "ao lado de %s"
 

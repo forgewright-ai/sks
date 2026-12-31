@@ -1,6 +1,6 @@
 # --- plan: the screen of a plain on, its parts, their marks and the choice
 # sets: PLAN_SHOWN PLAN_STEP
-# reads: BAR_SYS CONFIG MODE NEON_SIZE OS PM PROGRAMS_SIZE SEMANTIC_SIZE TERM_NAME TMP YES
+# reads: BAR_SYS CONFIG MODE NEON_SIZE OS PM PROGRAMS_SIZE SEMANTIC_SIZE TERM_NAME TMP WIZ_WITH WIZ_WITHOUT YES
 # A plain on at a terminal, with no --yes, shows the parts it can set up as
 # numbered rows, each kept or dropped. A number and Enter changes that row,
 # Enter alone goes to the question. A row's base is what the config says now;
@@ -112,6 +112,8 @@ plan_screen_here() {   # a screen a desktop can show on: a connected display (a 
 plan_unseen() {   # on --yes or --dry-run: the screen's marks, no screen; a part kept that this machine cannot have is a skip row with the screen's reason
     plan_marks
     for _pu in 2 3 4; do
+        case " $WIZ_WITH " in *" $(plan_part "$_pu") "*) continue ;; esac   # asked for by name: wiz_chosen answers
+        case " $WIZ_WITHOUT " in *" $(plan_part "$_pu") "*) continue ;; esac
         [ "$(plan_get "$_pu")" = yes ] && [ "$(plan_based "$_pu")" = no ] || continue
         _puw=$(plan_why "$_pu")
         # with no screen (a server or a cloud machine over ssh) none of the three is taken unasked: a login screen there
@@ -127,7 +129,9 @@ plan_unseen() {   # on --yes or --dry-run: the screen's marks, no screen; a part
         [ -n "$_puw" ] || continue
         case $_pu in 2) skip desktop "$_puw" ;; 3) skip login "$_puw" ;; 4) skip boot "$_puw" ;; esac
     done
+    [ -z "$WIZ_WITH$WIZ_WITHOUT" ] || { wiz_ready; wiz_chosen; }
 }
+plan_part() { case $1 in 2) echo desktop ;; 3) echo login ;; 4) echo boot ;; esac; }   # plan_part N -> the row's name on the command line
 plan_screen() {   # the rows, then a number to change one or Enter to go on; EOF stops with nothing changed
     plan_marks
     plan_rows
@@ -166,7 +170,7 @@ plan_take() {   # after config_load: the values the screen changed, for this run
 }
 PLAN_STEP=0
 plan_step() {   # plan_step WORDS -- after the screen, the line before a group: "step 2 of 5: the terminal"
-    [ -n "$PLAN_SHOWN" ] && [ "$MODE" = apply ] || return 0
+    [ -n "$PLAN_SHOWN" ] && [ "$MODE" = apply ] && [ -z "$march_on" ] && [ "$YES" = 0 ] || return 0   # the drawn steps and a script's rows say it themselves
     PLAN_STEP=$((PLAN_STEP + 1))
     _psn=3; ! desktop_wanted || _psn=5   # the packages, the terminal, the system; with the desktop its programs and the large downloads too
     printf '\n%s\n' "$(tl 'step %s of %s: %s' "$PLAN_STEP" "$_psn" "$*")"

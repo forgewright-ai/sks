@@ -151,6 +151,7 @@ area() {
         test/*_build.sh|test/dialog_sbom.sh) echo guarded ;;   # a release runs them
         *deny.toml|*build.rs|.cargo/*|*/.cargo/*|*rust-toolchain*) echo guarded ;;   # how a build is made, and what it may take
         *Cargo.lock|*Cargo.toml) cargo "$1" ;;
+        get) echo guarded ;;                          # the one command: what it trusts is what a new machine runs
         spark-shell) echo guarded ;;                  # the entry: every verb passes through it, the update too, and the help is its head
         src/setup.sh|src/plan.sh|src/dialog.sh|src/gallery.sh|src/exhibition.sh) echo guarded ;;   # on and off, on's screen; the update and the gallery, which read a signature and say what is trusted
         src/render.sh|template/etc/*|template/login/*) echo guarded ;;   # root's own files, and what renders them

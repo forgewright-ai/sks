@@ -173,7 +173,7 @@ neon_install() {   # the font row of `on`
     need font "fetch $NEON $NEON_VERSION from GitHub ($(size_mb "$NEON_SIZE")), check its sha256 and put its four faces in $NEON_DIR" || { NEON_WOULD=1; return 0; }
     fetching font "$NEON $NEON_VERSION from GitHub" "$NEON_SIZE"
     _nz=$TMP/monaspace.zip; _nd=$TMP/monaspace; mkdir -p "$_nd"
-    if ! curl -fsSL --proto '=https,file' --proto-redir '=https' --connect-timeout 30 -o "$_nz" "$NEON_URL" 2>/dev/null; then
+    if ! fetch_to "$NEON_URL" "$_nz"; then
         rm -f "$_nz"; row todo font "could not fetch $NEON: $_nkeep until spark-shell on fetches it"; acting=0; return 0
     fi
     if [ "$(sha256_of "$_nz")" != "$NEON_SHA256" ]; then
@@ -254,7 +254,7 @@ faces_install() {   # the faces row of `on`
     _nz=$TMP/monaspace.zip; _fd=$TMP/faces; mkdir -p "$_fd"
     if [ ! -s "$_nz" ] || [ "$(sha256_of "$_nz")" != "$NEON_SHA256" ]; then   # unless the font row fetched it
         fetching faces "Monaspace $NEON_VERSION from GitHub" "$NEON_SIZE"
-        if ! curl -fsSL --proto '=https,file' --proto-redir '=https' --connect-timeout 30 -o "$_nz" "$NEON_URL" 2>/dev/null; then
+        if ! fetch_to "$NEON_URL" "$_nz"; then
             rm -f "$_nz"; row todo faces "could not fetch the faces: theme face takes neon until spark-shell on fetches them"; acting=0; return 0
         fi
         [ "$(sha256_of "$_nz")" = "$NEON_SHA256" ] || { rm -f "$_nz"; row todo faces "the file fetched is not the zip spark-shell pins: nothing installed"; acting=0; return 0; }

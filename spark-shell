@@ -9,12 +9,17 @@
 #   spark-shell off                   undo it all (packages stay installed)
 #   spark-shell on --dry-run          show what on would change, change nothing
 #   spark-shell on --yes              do not ask first: the screen's parts
+#   spark-shell on --yes --with NAMES --without NAMES
+#                                     parts by name: desktop,firefox
+#   spark-shell on --lang en|pt|es    the language, for setup and after it
+#   spark-shell on --yes --quiet      say only what goes wrong
 #   spark-shell on terminal           the terminal, no new part (asks first)
 #   spark-shell status                show what is set up
 #   spark-shell check                 test the setup, exit 0 when all is ok
 #   spark-shell firewall [status]     the firewall's state and rules
 #   spark-shell firewall --help       the firewall's commands
 #   spark-shell update                move to the newest signed release, then on
+#   spark-shell ver                   the version, one line in a pipe
 #   spark-shell theme NAME|none       set the colors and the look, or none
 #   spark-shell theme export NAME [FORMAT]  print a palette for a terminal
 #   spark-shell theme export NAME spark-theme  the theme as a file in Downloads
@@ -316,6 +321,8 @@ fi
 . "$REPO/src/setup.sh"
 # shellcheck source=src/plan.sh
 . "$REPO/src/plan.sh"
+# shellcheck source=src/wizard.sh
+. "$REPO/src/wizard.sh"
 # shellcheck source=src/bar.sh
 . "$REPO/src/bar.sh"
 # shellcheck source=src/media.sh
@@ -442,6 +449,12 @@ main() {
         a=$1; shift; n=$((n - 1))
         case $a in
             --dry-run) MODE=dry ;; --yes) YES=1 ;; --verbose|-v) VERBOSE=1 ;;
+            --lang|--with|--without|--quiet)   # setup's own; any other verb keeps the word
+                case $sub in
+                    on|apply) if [ "$a" = --quiet ]; then wiz_hush; continue; fi
+                        _mv=''; if [ "$n" -gt 0 ]; then _mv=$1; shift; n=$((n - 1)); fi; wiz_option "$a" "$_mv" ;;
+                    *) set -- "$@" "$a" ;;
+                esac ;;
             --desktop|--windows) LAYOUT_ON=desktop ;; --terminal|--rooms) LAYOUT_ON=terminal ;;
             *) set -- "$@" "$a" ;;
         esac
@@ -458,6 +471,7 @@ main() {
         follow) cmd_follow ;;
         check) cmd_check ;;
         update) cmd_update ;;
+        ver|version|--version) cmd_ver ;;
         bar) cmd_bar "$@" ;;
         home) cmd_home "$@" ;;
         panel) cmd_panel "$@" ;;

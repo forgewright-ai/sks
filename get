@@ -1,0 +1,89 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-only
+# get -- the one command: puts sks in ~/.spark-shell and runs its setup.
+#
+#   curl -fsSL https://github.com/forgewright-ai/sks/releases/latest/download/get | sh
+#   curl -fsSL https://github.com/forgewright-ai/sks/releases/latest/download/get | sh -s -- --yes
+#
+# What follows goes to setup as it is: --yes, --lang, --with, --without, --quiet.
+# It takes the published release only: the newest on main, signed by the release key in this file, with its
+# signed review line. It runs no sudo: setup asks for that. A copy that is here already moves forward by its
+# own update, then runs setup. The body is one function called on the last line, so a download cut short runs
+# nothing.
+set -eu
+
+# allowed-signers' release line, byte for byte (test/get_test.py holds the two equal)
+SIGNER='spark-shell-release namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPxyUnv3kjSao3vcdPBrkrKvt5HkEc1UPJmUHO3kuzRo'
+URL=https://github.com/forgewright-ai/sks
+
+refuse() { printf 'sks: %s\n' "$*" >&2; exit 1; }
+
+# tools -- what is missing here, and the line that installs it
+tools() {
+    missing=''
+    for t in git ssh-keygen curl; do command -v "$t" >/dev/null 2>&1 || missing="$missing $t"; done
+    [ -n "$missing" ] || return 0
+    if command -v apt-get >/dev/null 2>&1; then fix='sudo apt-get install -y git openssh-client curl'
+    elif command -v dnf >/dev/null 2>&1; then fix='sudo dnf install -y git openssh-clients curl'
+    elif command -v pacman >/dev/null 2>&1; then fix='sudo pacman -Syu --needed git openssh curl'
+    elif command -v zypper >/dev/null 2>&1; then fix='sudo zypper install -y git openssh-clients curl'
+    elif command -v xbps-install >/dev/null 2>&1; then fix='sudo xbps-install -Sy git openssh curl'
+    else refuse "missing:$missing"; fi
+    refuse "missing:$missing. Run this, then this command again: $fix"
+}
+
+g() { GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git --no-replace-objects -C "$stage/sks" "$@"; }
+
+# fetch -- main's newest release, checked and checked out in $stage/sks; $tag is its name
+fetch() {
+    # SKS_GET_FROM is a test's seam: a folder with sks.git and published (test/get_test.py)
+    from=$URL
+    [ -z "${SKS_GET_FROM:-}" ] || { from=$SKS_GET_FROM/sks.git; echo "sks: a test copy, from $from" >&2; }
+    GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -c http.followRedirects=false -c "http.$URL.followRedirects=false" \
+        clone -q --filter=blob:none --no-checkout -c http.followRedirects=false -c "http.$URL.followRedirects=false" \
+        "$from" "$stage/sks" || refuse "could not fetch $from"
+    [ "$(g remote get-url --all origin)" = "$from" ] || refuse 'git rewrote the address'
+    tag=$(g describe --abbrev=0 --match 'v[0-9]*.[0-9]*') || refuse 'no release found'
+    printf '%s\n' "$tag" | grep -qxE 'v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(\.[1-9][0-9]*)?' || refuse 'the newest release has no valid name'
+    obj=$(g rev-parse --verify -q "refs/tags/$tag^{tag}") || refuse "$tag is not signed"
+    commit=$(g rev-parse --verify -q "$obj^{commit}") || refuse "$tag is not signed"
+    printf '%s\n' "$SIGNER" > "$stage/key"
+    g -c gpg.format=ssh -c gpg.ssh.program=ssh-keygen -c gpg.program=false -c gpg.openpgp.program=false -c gpg.x509.program=false \
+        -c gpg.ssh.allowedSignersFile="$stage/key" verify-tag "$obj" >/dev/null 2>&1 || refuse "$tag is not signed by the release key"
+    g cat-file tag "$obj" > "$stage/tag"
+    [ "$(sed -n 1p "$stage/tag")" = "object $commit" ] && [ "$(sed -n '/^$/q; s/^tag //p' "$stage/tag")" = "$tag" ] || refuse "$tag carries another name"
+    [ "$(grep -ic '^release-review' "$stage/tag")" = 1 ] && grep -qE '^Release-Review: [0-9a-f]{64} [A-Za-z0-9+/=]+$' "$stage/tag" \
+        || refuse "$tag has no signed review"
+    if [ -n "${SKS_GET_FROM:-}" ]; then now=$(cat "$SKS_GET_FROM/published")
+    else now=$(curl -fsS --proto '=https' -o /dev/null -w '%{redirect_url}' "$URL/releases/latest") || refuse 'could not ask which release is published'; fi
+    [ "$now" = "$URL/releases/tag/$tag" ] || refuse "$tag is signed, but not published yet. Try again in a few minutes"
+    g checkout -q --detach "$commit" && [ "$(g rev-parse HEAD)" = "$commit" ] || refuse "could not check out $tag"
+}
+
+main() {
+    [ "$(uname -s)" = Linux ] || refuse 'Linux only'
+    [ -n "${HOME:-}" ] && [ -d "$HOME" ] || refuse 'HOME names no folder'
+    dir=$HOME/.spark-shell
+    tools
+    if [ -x "$dir/spark-shell" ] && [ -d "$dir/.git" ]; then
+        at=$(git -C "$dir" config --local --get remote.origin.url) || at=''
+        [ "$at" = "$URL" ] || [ "$at" = "${SKS_GET_FROM:-$URL}/sks.git" ] \
+            || refuse "$HOME/.spark-shell comes from ${at:-nowhere}, which cannot move to this release. Undo it (spark-shell off), move the folder away, then run this command again"
+        "$dir/spark-shell" update || exit
+    elif [ -L "$dir" ] || { [ -e "$dir" ] && [ -n "$(ls -A "$dir" 2>/dev/null)" ]; }; then
+        refuse "$HOME/.spark-shell is here and is not sks. Move it away, then run this command again"
+    else
+        # checked in a private folder beside its place: a failure leaves nothing there
+        stage=$(mktemp -d "$HOME/.sks-get.XXXXXXXX") || refuse 'cannot write in your home folder'
+        trap 'rm -rf "$stage"' EXIT; trap 'exit 1' HUP INT TERM
+        fetch
+        [ ! -d "$dir" ] || rmdir "$dir"
+        mv "$stage/sks" "$dir" || refuse 'cannot write ~/.spark-shell'
+        rm -rf "$stage"; trap - EXIT HUP INT TERM
+    fi
+    # through a pipe the input is this script: the keys come from the terminal, where there is one
+    if [ -t 1 ] && (: < /dev/tty) 2>/dev/null; then exec "$dir/spark-shell" on "$@" < /dev/tty; fi
+    exec "$dir/spark-shell" on "$@" < /dev/null
+}
+
+main "$@"

@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- setup: on, off, status and check
 # sets: APPS_WANTED LAYOUT_SEEN LETTERS_AWK SEEN
-# reads: APPS CONFIG CONFIG_DIR DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LANG_FN LAYOUTS_DIR LOGIN_ETC LOGIN_LOCALE MICRO_RENDERED MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PKG_GUARD PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO ROOT SCREENS_CONF SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VERBOSE WM_NAME YES
+# reads: APPS CONFIG CONFIG_DIR DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LANG_FN LAYOUTS_DIR LOGIN_ETC LOGIN_LOCALE MICRO_RENDERED MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PKG_GUARD PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO ROOT SCREENS_CONF SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VERBOSE WIZ WIZ_LANG WM_NAME YES
 # `on` is the terminal seat, `on desktop` the seat and the desktop; `off
 # desktop` takes the desktop back, `off` everything. The nouns are desktop
 # and login; any other word is refused before a thing is touched.
@@ -118,6 +118,11 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
         [ -z "$(desktop_na)" ] || return 0   # refused next, before anything
     fi
     ask_terminal
+    if wiz_here; then
+        _owc=$(config_load 2>&1 >/dev/null) || { printf '%s\n' "$_owc" >&2; exit 1; }
+        [ $# -gt 0 ] || on_move
+        wiz_screens "$@"; return 0
+    fi
     # a plain on: a signed release first, then the parts as rows (src/plan.sh). A config that cannot be read says its
     # own line here, before the move: the screen reads it with no voice
     if [ $# -eq 0 ]; then _owc=$(config_load 2>&1 >/dev/null) || { printf '%s\n' "$_owc" >&2; exit 1; }; on_move; plan_screen; ask_continue; apps_ask; return 0; fi
@@ -155,6 +160,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
 # A fresh install with the desktop offers a browser and a mail app, a question each, after Continue. Enter alone is
 # No. One already here is not asked about, --yes asks nothing and installs neither, and an update never asks
 APPS_WANTED=''
+apps_want() { APPS_WANTED=$1; }   # apps_want LIST -- the apps to install, picked on the screens or by --with
 app_here() {   # app_here firefox|thunderbird -- it is on this machine, as a package, a snap or a flatpak
     case $1 in firefox) set -- "$PKG_BROWSER" firefox firefox-esr org.mozilla.firefox ;; *) set -- "$PKG_MAIL" thunderbird org.mozilla.Thunderbird org.mozilla.thunderbird net.thunderbird.Thunderbird ;; esac
     ! pkg_installed "$1" || return 0; shift
@@ -228,6 +234,8 @@ boot_warning() {   # boot_warning SHAPE -- before quiet boot on: what it changes
 cmd_on() {   # cmd_on [desktop|login|terminal]
     on_warning "$@"
     noun_ok on "$@"
+    [ -z "$WIZ" ] || [ "${1:-}" = terminal ] || set --   # the screens' marks say it all, the part named among them
+    [ -z "$WIZ_LANG" ] || [ -n "$WIZ" ] || wiz_lang_use "$WIZ_LANG"
     config_bar_words   # config_load reads old codes. Write them and the undo journal only after consent.
     _ont=''; [ "${1:-}" != terminal ] || { _ont=1; shift; }   # the terminal, and only the parts the config already holds
     _onu=${SPARK_SHELL_UPDATING:-}; unset SPARK_SHELL_UPDATING   # update's on: nothing it starts inherits it
@@ -239,8 +247,10 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     [ $# -gt 0 ] || [ -n "$_ont" ] || [ -n "$PLAN_SHOWN" ] || plan_unseen   # a plain on with no screen: the screen's marks
     plan_take
     on_config "$@"
+    if [ "$YES" = 1 ] && wiz_here; then wiz_begin; [ -n "$_onu" ] || wiz_banner; fi
     sudo_upfront
     [ "$MODE" = dry ] || run_verb="on${1:+ $1}"   # from here on it acts: a stop at a failure says the ways on (run_closing)
+    on_march
     rows_quiet
     loud && printf '== packages\n'
     plan_step "$(tl 'the packages')"
@@ -249,9 +259,11 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     if [ "$MODE" != dry ]; then
         case ${1:-} in login) config_set LOGIN yes ;; desktop) config_set DESKTOP sway ;; esac
         plan_write
+        wiz_lang_keep
         first_desktop_pins
     fi
     config_renames; config_show_renames
+    march_step packages ok "$(tl installed)"; march_step settings go
     # why the desktop's packages are not in the row above
     if _dna=$(desktop_na) && [ -n "$_dna" ]; then
         [ "$DESKTOP" != sway ] || skip desktop "$_dna"
@@ -284,7 +296,13 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     old_greetd_off   # the login screen, handed back to getty
     if login_wanted; then login_screen_apply; elif config_chose LOGIN; then login_screen_off; fi   # never chosen here: the computer's login screen stays as it is
     # spark-shell on PATH, so the prompt can call it
-    link_one "$REPO/spark-shell" "$HOME/.local/bin/spark-shell"
+    for _onn in spark-shell sks fsks; do
+        # sks or fsks of another program stays: only a free name or a link of ours is taken
+        if [ "$_onn" != spark-shell ] && { [ -e "$HOME/.local/bin/$_onn" ] || [ -L "$HOME/.local/bin/$_onn" ]; } && ! link_ours "$HOME/.local/bin/$_onn"; then
+            row todo rc "$(tl '%s is another program here: spark-shell works the same' "$HOME/.local/bin/$_onn")"; continue
+        fi
+        link_one "$REPO/spark-shell" "$HOME/.local/bin/$_onn"
+    done
     loud && printf '\n== console\n'
     if [ "$THEME" = none ]; then palette_off on; fi
     console_apply
@@ -295,14 +313,19 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     fi
     if [ "$MODE" = dry ]; then
         dry_close
+    elif [ -n "$march_on" ]; then
+        theme_seen
+        on_marched
+        [ -z "$_onu" ] || on_update_builds
     else
         theme_seen
         console_now
         root_list
         if [ "$changes" -eq 0 ] && [ "$todo" -eq 0 ]; then echo "$(tl 'Nothing to do')"
+        elif [ -n "$PLAN_SHOWN" ] && [ "$YES" = 1 ]; then wiz_rows
         elif [ -n "$PLAN_SHOWN" ]; then plan_end
         else on_next "$@"; fi
-        [ -z "$_onu" ] || on_update_builds
+        [ -z "$_onu" ] || { news_said "$(update_from)" "$(wiz_version)"; on_update_builds; }
     fi
 }
 on_update_builds() {   # update's on, at its end: a build the release pins that is not in place fails the update, in one line
@@ -357,7 +380,7 @@ on_packages() {   # on_packages [desktop|login] -- the packages row: the lists i
             # nobody to type a password: on, on desktop and on login wait for
             # their packages, before the font, the renders and the large
             # downloads (#493); on terminal goes on, as update must
-            _why='sudo once'; [ "$PM" != pacman ] || _why='pacman asks before it upgrades'
+            _why='sudo once'; [ "$PM" != pacman ] || pkg_unasked || _why='pacman asks before it upgrades'
             if [ "$MODE" != dry ] && [ -z "$_ont" ]; then
                 row todo packages "still to install:$missing -- $_again at a terminal ($_why)"
                 echo "$(tl 'spark-shell: the packages are not in; setup stopped before changing shell or desktop files.')" >&2
@@ -366,7 +389,7 @@ on_packages() {   # on_packages [desktop|login] -- the packages row: the lists i
             row todo packages "still to install:$missing -- $_again at a terminal ($_why); the links and renders need no root, so they go on"
         else
             _install="install$missing ($PM, sudo)"
-            [ "$PM" != pacman ] || _install="full system upgrade and install$missing (pacman -Syu --needed, sudo; pacman asks first)"
+            [ "$PM" != pacman ] || _install="full system upgrade and install$missing (pacman -Syu --needed, sudo$(pkg_unasked || echo "; pacman asks first"))"
             case $PM in xbps|zypper) _install="$_install; where $PM says the system must be upgraded first, $(pkg_update_said) is offered, asking first" ;; esac
             if need packages "$_install"; then
                 # shellcheck disable=SC2086
@@ -395,10 +418,12 @@ packages_upgrade() {   # packages_upgrade AGAIN STATUS PACKAGE... -- the full up
     if [ "$YES" != 0 ] || [ ! -t 0 ]; then
         packages_stop "$PM could not install: $* -- $_puc brings this system up to its repository; $_pua at a terminal, without --yes, offers it"; return 1
     fi
+    march_ask
     printf '%s' "$(tl '%s could not install: %s. %s brings this system up to its repository; run it now? [y/N] ' "$PM" "$*" "$_puc")"
     IFS= read -r _pun || _pun=''
     answer_yes "$_pun" || { echo "$(tl 'spark-shell: nothing was changed.')"; return 1; }
-    pkg_upgrade "$_pus" && return 0
+    if pkg_upgrade "$_pus"; then march_back; return 0; fi
+    march_back
     _puf=$(pkg_said)
     packages_stop "$_puc did not finish${_puf:+ ($_puf)} -- nothing of spark-shell's was changed; once that is fixed, $_pua"
 }
@@ -473,7 +498,7 @@ cmd_off() {   # cmd_off [desktop|login]
         off_keeps
         return 0
     fi
-    for f in $(rc_files) .local/bin/spark-shell; do   # the rc files, and spark-shell on PATH
+    for f in $(rc_files) .local/bin/spark-shell .local/bin/sks .local/bin/fsks; do   # the rc files, and spark-shell on PATH
         p=$HOME/$f
         ! link_ours "$p" || restore_one "$p"
     done
@@ -580,7 +605,7 @@ off_would() {   # off_would [desktop|login]
         off_boot_keys LOGIN
         list=$(off_renders desktop)
     else
-        for f in $(rc_files) .local/bin/spark-shell; do
+        for f in $(rc_files) .local/bin/spark-shell .local/bin/sks .local/bin/fsks; do
             p=$HOME/$f
             ! link_ours "$p" || row would rc "$p"
         done

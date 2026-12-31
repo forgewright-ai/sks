@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """Installer transactions in an isolated HOME, with no native package manager."""
+import fcntl
 import os
 from pathlib import Path
 import pty
+import select
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
+import termios
+import time
 import unittest
 
 REPO = Path(__file__).resolve().parents[1]
@@ -371,15 +376,14 @@ fi
         self.assertTrue((self.root / ".bash_profile").exists(), "the links and renders went on")
         self.assert_rows_tidy(result.stdout)
 
-    def test_no_terminal_desktop_or_login_waits_for_its_packages(self):
+    def test_no_terminal_desktop_or_login_asks_nothing_under_yes(self):
         for args in (("on", "desktop"), ("on", "login")):
             with self.subTest(args=args):
+                self.setUp()
                 result = self.run_shell(*args, "--yes", terminal=False)
-                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-                self.assertFalse(self.transactions())
-                self.assertFalse(self.config.exists())
-                self.assertFalse((self.root / ".bash_profile").exists())
-                self.assertFalse((self.root / ".config/sway/config").exists())
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(self.transactions()[0].split()[:3], ["-Syu", "--needed", "--noconfirm"])
+                self.assertIn({"desktop": "DESKTOP=sway\n", "login": "LOGIN=yes\n"}[args[1]], self.config.read_text())
 
     def plain_on_over_ssh(self, *, sudo_once=False, config=None):
         """A plain on --yes over ssh (#493): no terminal, a screen connected, so the desktop and the login screen are
@@ -413,17 +417,78 @@ fi
         self.assertFalse((self.root / ".config/sway/config").exists())
 
     def test_no_terminal_plain_on_stops_at_its_packages_and_says_nothing_set_up(self):
-        self.assert_stopped_at_the_packages(self.plain_on_over_ssh(), "pacman asks before it upgrades")
+        self.assert_stopped_at_the_packages(self.plain_on_over_ssh(sudo_once=True), "sudo once")
 
-    DESKTOP_ENDING = "\nSet up: the terminal and the desktop.\nLog out and log in on the first console (tty1) to start the desktop.\n"
+    DESKTOP_ENDING = "\nnext   login        log in on the first console (tty1) to start the desktop\n"
+
+    def test_named_parts_language_and_quiet_for_a_script(self):
+        result = self.run_shell("on", "--yes", "--with", "desktop", "--without", "login", "--lang", "pt", terminal=False)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        text = self.config.read_text()
+        self.assertIn("DESKTOP=sway\n", text)
+        self.assertIn("LANG_UI=pt_BR\n", text)
+        self.assertNotIn("LOGIN=yes", text)
+        self.assertRegex(result.stdout, r"(?m)^ok +pacotes +instalado$")
+        for name in ("spark-shell", "sks", "fsks"):
+            self.assertTrue((self.root / ".local/bin" / name).is_symlink(), name)
+        quiet = self.run_shell("on", "terminal", "--yes", "--quiet", terminal=False)
+        self.assertEqual((quiet.returncode, quiet.stdout), (0, ""), quiet.stderr)
+
+    def test_a_wrong_word_changes_nothing(self):
+        for args in (("--with", "netscape"), ("--with",), ("--without", "terminal"), ("--lang", "fr"),
+                     ("--with", "firefox", "--without", "desktop")):
+            with self.subTest(args=args):
+                result = self.run_shell("on", "--yes", *args, terminal=False)
+                self.assertEqual((result.returncode, result.stdout), (2, ""), result.stderr)
+                self.assertRegex(result.stderr, r"^sks: \S")
+                self.assertFalse(self.transactions())
+                self.assertFalse(self.config.exists())
+
+    def test_the_screens_ask_the_language_and_the_parts_then_draw_each_step(self):
+        def keys(*args, typed):
+            """The screens at a real terminal: each key goes once the drawing rests."""
+            pid, fd = pty.fork()
+            if pid == 0:
+                os.execve("/bin/sh", ["sh", str(REPO / "spark-shell"), *args], {**self.env, "TERM": "xterm", "SPARK_SHELL_TEST_TTY": ""})
+            fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 90, 0, 0))
+            said, typed, end = b"", list(typed), time.monotonic() + 60
+            while time.monotonic() < end:
+                if select.select([fd], [], [], 1)[0]:
+                    try:
+                        part = os.read(fd, 65536)
+                    except OSError:
+                        break
+                    if not part:
+                        break
+                    said += part
+                elif typed:
+                    os.write(fd, typed.pop(0))
+            os.close(fd)
+            return os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), said.decode("utf-8", "replace")
+        for name in ("stty", "sleep", "dd", "seq", "kill"):
+            if (path := shutil.which(name)) and not (self.bins / name).exists():
+                (self.bins / name).symlink_to(path)
+        rc, said = keys("on", typed=[b"\r", b"q"])
+        self.assertEqual(rc, 1, said)
+        self.assertIn("What to install", said)
+        self.assertFalse(self.config.exists() or self.transactions(), "a cancel changed something")
+        # down to Portuguese; down past the desktop to the login screen, which goes out; install; no restart
+        (self.root / "installed").touch()
+        rc, said = keys("on", typed=[b"\x1b[B", b"\r", b"\x1b[B", b" ", b"\r", b"n"])
+        self.assertEqual(rc, 0, said)
+        for words in ("O que instalar", "Instalando sks", "sks est\u00e1 pronto."):
+            self.assertIn(words, said)
+        text = self.config.read_text()
+        self.assertIn("LANG_UI=pt_BR\n", text)
+        self.assertIn("DESKTOP=sway\n", text)
+        self.assertNotIn("LOGIN=yes", text)
 
     def test_the_ending_leaves_out_the_login_screen_when_greetd_is_not_installed(self):
         (self.root / "installed").touch()   # every package but greetd's own file: its row says what is left (#496)
         result = self.plain_on_over_ssh()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("todo   login        greetd is not installed -- spark-shell on login (the packages)\n", result.stdout)
-        self.assertNotIn("the login screen", result.stdout.split("\nSet up:")[-1])
-        self.assertNotIn("Restart", result.stdout)
+        self.assertNotIn("restart", result.stdout)
         self.assertTrue(result.stdout.endswith(self.DESKTOP_ENDING), result.stdout)
 
     def all_in(self):
@@ -658,7 +723,7 @@ printf '%s\\n' "$*" >> "$HOME/services"
                 result = self.plain_on_over_ssh(sudo_once=True)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertFalse(self.transactions())
-                self.assertRegex(result.stdout, r"\nSet up: the terminal[^\n]*\.\n")
+                self.assertRegex(result.stdout, r"\nok +packages +installed\n(?:.*\n)*next +(login|shell) ")
 
 
 for _name in [n for n in vars(Install) if n.startswith("test_")]:

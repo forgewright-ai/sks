@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # -------------------------------------------------------------- packages
 # sets: DISTRO FAMILIES FAMILIES_SAID PKG_GUARD PM
-# reads: REPO ROOT TMP
+# reads: REPO ROOT TMP YES
 PM=
 DISTRO=
 PKG_GUARD=   # before|after when the firewall check, not the package manager, ended an install (pkg_install_on): the packages row says so
@@ -69,9 +69,10 @@ pkg_install() {   # pkg_install NAME... -- as root, the manager's own way
         *) return 1 ;;
     esac
 }
+pkg_unasked() { [ "$YES" = 1 ] && [ -z "${_ont:-}${_onu:-}" ]; }   # a typed on --yes asks nothing, pacman's upgrade included (w, 2026-12-31); update's on terminal --yes leaves that question to the person
 pkg_nobody() {   # -> true when no one here can answer: no terminal, and sudo wants its password or pacman asks before its upgrade
     [ ! -t 0 ] || return 1
-    [ "$PM" != pacman ] || return 0   # its install is the upgrade, and it asks: with no terminal nobody answers, whatever stands in for one in a test
+    [ "$PM" != pacman ] || pkg_unasked || return 0   # its install is the upgrade, and it asks: with no terminal nobody answers, whatever stands in for one in a test
     [ "$(id -u)" -ne 0 ] && ! sudo -n true 2>/dev/null
 }
 pkg_run() {   # pkg_run CMD ARG... -- CMD run, its status the answer, what it says to its errors shown as it comes and kept for pkg_said. Its input and its output are its own: a question it asks is answered at the terminal
@@ -113,7 +114,10 @@ pkg_install_on() {
         done ;;
     esac
     # pacman refreshes with the full upgrade and asks before applying it
-    if [ "$PM" = pacman ]; then pkg_run as_root pacman -Syu --needed "$@" || return $?
+    if [ "$PM" = pacman ] && pkg_unasked; then pkg_run as_root pacman -Syu --needed --noconfirm "$@" || return $?
+    elif [ "$PM" = pacman ]; then
+        march_ask; _pio=0; pkg_run as_root pacman -Syu --needed "$@" || _pio=$?; march_back
+        [ "$_pio" = 0 ] || return "$_pio"
     else pkg_run pkg_install "$@" || return $?; fi
     [ -z "$_firewall_new" ] || pkg_firewall_inactive || { PKG_GUARD=after; return 1; }
 }

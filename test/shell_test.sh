@@ -1113,15 +1113,14 @@ out=$(sh "$SH" on terminal --dry-run)
 printf '%s\n' "$out" | grep -q '^ok     prompt       starship 0.0-stub draws the prompt$' && ok "on: the prompt row names the starship it found" || bad "prompt ok" "$out"
 # each download is fetch_to's (v0.236.1), the file named, and the next line checks its sha256 against the pin
 _dlok() { awk -v f="$1" -v c="$2" 'hit { if (index($0, c) == 1) found++; hit = 0 } index($0, f) == 1 { hit = 1 } END { exit found != 1 }' "$SRC"; }   # _dlok FETCH CHECK -- one line that starts with FETCH, the next with CHECK
-! grep -q 'STARSHIP_VERSION' "$SRC" && [ "$(grep -c 'curl -' "$SRC")" = 5 ] && grep -q '^    curl -fsIL --proto .=https,file. --proto-redir .=https. -o /dev/null "$DIALOG_URL/$1/spark-dialog.cdx.json"' "$SRC" \
-    && grep -qxF "    curl -fsSL --proto '=https,file' --proto-redir '=https' --connect-timeout 30 --speed-limit 1024 --speed-time 60 --retry 2 -o \"\$2\" \"\$1\" 2>/dev/null || { rm -f \"\$2\"; return 1; }" "$SRC" \
+! grep -q 'STARSHIP_VERSION' "$SRC" && [ "$(grep -c 'curl -' "$SRC")" = 3 ] && grep -q '^    curl -fsIL --proto .=https,file. --proto-redir .=https. -o /dev/null "$DIALOG_URL/$1/spark-dialog.cdx.json"' "$SRC" \
+    && grep -qxF "    curl -fsSL --proto '=https,file' --proto-redir '=https' --connect-timeout 30 --speed-limit 1024 --speed-time 60 --retry 2 -o \"\$2\" \"\$1\" 2>/dev/null || { rm -f \"\$2\"; [ -z \"\${march_on:-}\" ] || { march_file ''; : > \"\$TMP/march/missed\"; }; return 1; }" "$SRC" \
     && _dlok '    fetch_to "$DIALOG_URL/$_rt/spark-dialog-$_dt" "$_df" ' '    [ "$(sha256_of "$_df")" = "$_dw" ] ||' \
     && _dlok '    fetch_to "$DIALOG_URL/$_plr/spark-wallpaper-$_plt" "$_plf" ' '    [ "$(sha256_of "$_plf")" = "$_plw" ] ||' \
     && _dlok '    fetch_to "$DIALOG_URL/$_pdr/spark-winpad-$_pdt" "$_pdf" ' '    [ "$(sha256_of "$_pdf")" = "$_pdw" ] ||' \
     && _dlok '    fetch_to "$DIALOG_URL/$_sbr/spark-bar-$_sbt" "$_sbf" ' '    [ "$(sha256_of "$_sbf")" = "$_sbw" ] ||' \
     && _dlok '    fetch_to "$DIALOG_URL/$_mgr/spark-guard-$_mgt" "$_mgf" ' '    [ "$(sha256_of "$_mgf")" = "$_mgw" ] ||' \
-    && grep -q '^    if ! curl -fsSL --proto .=https,file. --proto-redir .=https. --connect-timeout 30 -o "$_nz" "$NEON_URL"' "$SRC" && grep -q '^NEON_SHA256=[0-9a-f]\{64\} ' "$SRC" \
-    && grep -q '^        if ! curl -fsSL --proto .=https,file. --proto-redir .=https. --connect-timeout 30 -o "$_nz" "$NEON_URL"' "$SRC" \
+    && [ "$(grep -c '^ *if ! fetch_to "$NEON_URL" "$_nz"; then$' "$SRC")" = 2 ] && grep -q '^NEON_SHA256=[0-9a-f]\{64\} ' "$SRC" \
     && _dlok '    fetch_to "$SEMANTIC_URL" "$SEMANTIC_MODEL.new" ' '    [ "$(sha256_of "$SEMANTIC_MODEL.new")" = "$SEMANTIC_SHA256" ] ||' && grep -q '^SEMANTIC_SHA256=[0-9a-f]\{64\}$' "$SRC" \
     && grep -q 'curl --unix-socket "$SEMANTIC_SOCK" -sf -m 2 -o /dev/null http://localhost/health' "$SRC" \
     && _dlok '    fetch_to "$2" "$4" ' '    [ "$(sha256_of "$4")" = "$3" ] ||' \
@@ -13199,7 +13198,7 @@ guarded|10|src/bar.sh README.md src/login.sh spark-shell
 CASES
 [ -z "$_lb" ] && ok "test/lane.sh: a small fix in the user's side of the shell, the tests or the words is fast, to 400 lines; a component, a template, a helper, a proof, the config's module and a path it does not name are standard; the workflows, the hooks, the signers, the gate and the tagging rule, the entry, on and off, the update, the gallery, what becomes root's file, what a build is made by and a module that acts as root are guarded, and guarded wins" || bad "lanes by path" "$_lb"
 # the modules the list guards, by name: one that joins them leaves the fast lane, so it is named here
-_lm='accounts console core devices dialog exhibition font gallery install login mcp memory packages palette plan power quiet render seat semantic setup sound sparkbar storage system terminal undo voice winpad'
+_lm='accounts console core devices dialog exhibition font gallery install login mcp memory packages palette plan power quiet render seat semantic setup sound sparkbar storage system terminal undo voice winpad wizard'
 _lb=''
 for _f in $_lm; do _lg=$(printf 'src/%s.sh\n' "$_f" | sh "$REPO/test/lane.sh" --paths | sed -n 's/^lane=//p'); [ "$_lg" = guarded ] || _lb="$_lb [src/$_f.sh: $_lg]"; done
 _lg=$(for _f in "$REPO"/src/*.sh; do _f=${_f##*/}; case " $_lm config " in (*" ${_f%.sh} "*) ;; (*) echo "src/$_f" ;; esac; done | sh "$REPO/test/lane.sh" --paths | grep -v '^jobs=' | tr '\n' ' ')

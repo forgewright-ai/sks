@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import release_legacy as legacy
 
 BINARIES = ("bar", "dialog", "ear", "guard", "wallpaper", "winpad")
-INPUTS = {"spark-dialog.cdx.json", "spark-dialog-x86_64-linux-musl"} | {
+INPUTS = {"get", "spark-dialog.cdx.json", "spark-dialog-x86_64-linux-musl"} | {
     f"spark-{part}-x86_64-linux-gnu{suffix}" for part in BINARIES for suffix in ("", ".sha256")}
 PRODUCTS = {"spark-shell-source.tar", "spark-shell-notices-and-crates.tar", "spark-shell-rights.json"} | {
     f"spark-shell-{part}.cdx.json" for part in (*BINARIES, "installer", "release")}
@@ -98,4 +98,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     verify_release(args.tag, args.out, args.evidence,
                    json.loads(args.published.read_bytes()) if args.published else None)
-    print("verified the signed source, 14 original assets and 12 evidence products")
+    print("verified the signed source, 15 original assets and 12 evidence products")

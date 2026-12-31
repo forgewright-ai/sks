@@ -285,14 +285,14 @@ A pushed tag can be discovered before a release is published.
 
 The read-only inventory job uses `--tag` after signature and chain
 verification. It binds the manifest to the SSH-signed tag object and
-commit. It checks the original fourteen assets and twelve new products,
+commit. It checks the original fourteen assets, the one command (`get`) and twelve new products,
 including eight inventories, two source and notice archives, the rights
 index and the manifest. Publish compares the entire download with the
-approved bytes, including the release notes. It attests all 26 assets.
+approved bytes, including the release notes. It attests all 27 assets.
 The original musl migration message and dialog inventory remain last.
 
 After publication, read fresh GitHub `releases/latest` metadata and
-download the actual assets. Put the fourteen legacy names in an empty
+download the actual assets. Put the fourteen legacy names and `get` in an empty
 directory called `out` and the twelve `spark-shell-*` files in a separate
 directory called `evidence`. Exclude the body text. From the verified
 tag's checkout verify the metadata, names, digests and attestations.

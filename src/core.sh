@@ -116,7 +116,9 @@ fetching() {   # fetching PART WHAT [BYTES] -- the row a fetch prints as it star
     row fetch "$1" "$2${3:+, $(size_mb "$3")}"
 }
 fetch_to() {   # fetch_to URL FILE -- a download over https alone: a stall under 1 KiB/s for a minute ends a try, two more follow; false with no FILE left
-    curl -fsSL --proto '=https,file' --proto-redir '=https' --connect-timeout 30 --speed-limit 1024 --speed-time 60 --retry 2 -o "$2" "$1" 2>/dev/null || { rm -f "$2"; return 1; }
+    [ -z "${march_on:-}" ] || march_file "$2"
+    curl -fsSL --proto '=https,file' --proto-redir '=https' --connect-timeout 30 --speed-limit 1024 --speed-time 60 --retry 2 -o "$2" "$1" 2>/dev/null || { rm -f "$2"; [ -z "${march_on:-}" ] || { march_file ''; : > "$TMP/march/missed"; }; return 1; }
+    [ -z "${march_on:-}" ] || march_file ''
 }
 notice_put() {   # notice_put SOURCE TARGET -- alongside the files installed from an upstream archive
     cmp -s "$1" "$2" && return 0
@@ -152,7 +154,8 @@ cmake ninja cargo rustc go gcc cc clang git npm npx pnpm yarn pip pipx uv uvx ki
 # Only update can continue after a refused password. Never prompt again in
 # that run, even if a cached permission expires while downloading files.
 update_sudo=''
-as_root() { case ${update_sudo:-} in denied) return 1 ;; cached) sudo -n "$@" ;; *) if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi ;; esac; }
+as_root() { [ -z "${march_on:-}" ] || root_visible; case ${update_sudo:-} in denied) return 1 ;; cached) sudo -n "$@" ;; *) if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi ;; esac; }
+root_visible() { [ "$(id -u)" -eq 0 ] || [ -n "${march_held:-}" ] || [ -n "$ROOT" ] || sudo -n true 2>/dev/null || { march_ask; sudo -v </dev/tty || :; march_back; }; }   # while the steps are drawn: a password asked again is asked on a clear line
 sudo_needed() { printf '%s (sudo)' "$(tl 'needs an administrator')"; }
 sudo_deferred() {   # sudo_deferred ROW COMMAND [WHAT] -- true if this step must wait
     [ "$update_sudo" = denied ] || return 1
@@ -269,7 +272,9 @@ spark_bin() {   # -> spark's path, or nothing: PATH, then ~/.local/bin (a non-lo
 }
 TMP=$(mktemp -d)
 PULSE=''
+march_on=''   # the drawn steps of an on (src/wizard.sh): what asks or stops gives the terminal back first
 core_stop_call() {   # command-owned workers and observers never outlive the CLI
+    [ -z "$march_on" ] || march_stopped
     [ -z "${CALL_WORKER:-}" ] || { provide_stop_worker "$CALL_WORKER"; provide_reap_worker "$CALL_WORKER"; }
     ! command -v wifi_session_stop >/dev/null 2>&1 || wifi_session_stop
     ! command -v vpn_session_stop >/dev/null 2>&1 || vpn_session_stop

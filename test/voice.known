@@ -36,6 +36,7 @@ A	%s changes · nothing done yet
 10	%s is kept, signed and its sha256s checked, the look as it was -- spark-shell theme let go %s lets it go
 10	%s is kept, the look as it was
 10	%s is not a bar command: on, off, top, bottom, left, right, size, show, motion, tray, workspaces, module, move, settings, keys, status, volume, panel, or words for what you want
+3	%s is off too: it needs Desktop.
 10	%s is part of the dialog: Esc closes it
 4	%s is saved again; %s
 4	%s is starting; a card shows until its window opens
@@ -72,40 +73,58 @@ A	1 change · nothing done yet
 4	; the connection changed again, so inspect it in the native manager
 4	; the feeder stopped there: put the sheets left back and add a page
 2,4	A number and Enter changes its row; Enter alone goes on: 
+2	A terminal and desktop for Linux
+2	AGPL-3.0-only, no warranty
 4	ALSA refused the file; recovery could not be confirmed
+2	After the restart:
+2	Always included
 2	Application request must be an object
+2	Asks for your password once. To undo it:
 2	Battery at %d%%
 2,7	Battery at %d%% -- plug in or save your work
 2	Battery at %d%% -- shutting down at %s
 2	CONSOLE_FONT unset: the console keeps its font
 4	CUPS still lists that printer; the removal is not confirmed
 2	Category no longer exists
+2	Check
 2	Continue? [y/N] 
 2	DESKTOP=none (the config)
 2	DESKTOP=none: Monaspace Neon is for $TERM_NAME, the desktop's terminal
+2	Desktop
+2,3	Desktop is on too: %s needs it.
+2	Downloads
 2	EmbeddingGemma 2 from Hugging Face
 2,10	EmbeddingGemma 2 from Hugging Face, $(size_mb "$SEMANTIC_SIZE"), sha256 checked, for the dialog's search by meaning
 2	EmbeddingGemma 2 installed ($SEMANTIC_MODEL), sha256 checked
 3	Enter reads every package and its license: apps, tools and parts, each a list, and an export as CycloneDX.
+2	Every change:
 2	FAIL	status
 2	FONT=$FONT is yours: $NEON is not fetched
 4	Flatpak installed metadata; application behavior is not inferred
 2,3	Hiding only changes the launcher. Confirm in Flatpak.
+2	In a terminal, type one of these, then press [ENTER]:
 2	Install Firefox for the web? [y/N] 
 2	Install Thunderbird for email? [y/N] 
+2	Installing %s
 2	Invalid native Apps response
 2,3	It adds a GRUB settings file and runs update-grub (sudo).
 2,3	It edits the GRUB settings and the runit boot files (sudo).
 2,3	It edits the kernel command line and runs mkinitcpio -P (sudo).
 2,3	It ended five times and was not started again. Nothing stops a program when memory runs out: spark-shell check says more.
+2	Language
+2	Left for you to do:
+2	Licenses
 2	Listening, a pause ends it
 2,3	Log out and log in on the first console (tty1) to start the desktop.
+2	Login screen
 2	Memory is running out
 2	Memory ran out
+2,3	Missing packages need a full system upgrade. pacman asks first.
 2	Monaspace $NEON_VERSION from GitHub
 2	Monaspace Argon, Xenon, Radon and Krypton are in $(dirname "$(face_dir argon)")
 2	Monaspace Argon, Xenon, Radon and Krypton installed in $(dirname "$(face_dir argon)"), the zip's sha256 checked
 2	Monaspace Neon $NEON_VERSION and its other faces from GitHub to your fonts, $(size_mb "$NEON_SIZE"), sha256 checked
+2	Monaspace font
 2	Monaspace's other faces from GitHub to your fonts, $(size_mb "$NEON_SIZE"), sha256 checked
 4	NetworkManager did not answer; check the native connection
 4	NetworkManager refused the change; check native permissions and connection settings
@@ -117,6 +136,7 @@ A	1 change · nothing done yet
 2	Nothing to do
 2	Other is the fallback category
 2	PROMPT=$PROMPT (the config): the shell's own
+2	Packages
 2	PipeWire cannot start $_p itself here (no /$_e): PipeWire starts with the desktop
 2	PipeWire does not answer
 2	PipeWire from boot: $SOUND_SV updated, in effect from its next start
@@ -141,12 +161,16 @@ A	1 change · nothing done yet
 2	PipeWire's links in $SOUND_PW_CONF removed, as spark-shell made them
 2	Plug in to keep it on, or select cancel
 2	Publishing %s to the Gallery means:
+2	Quiet boot
+2	Release
 2,3	Reminders need Python 3 to verify the local time before saving.
 2,3	Repainted %s open terminals.
 2,3	Repainted 1 open terminal.
+2	Restart now to open the desktop?   [ENTER] yes   [N] no 
 2,3	Restart to reach the login screen.
 2	Saved themes (folders in %s):
 2,3	Set up: %s.
+2	Settings
 2,3,4,10	Start a timer: length is like 10m, 1h30m or 90s (24 hours at most), then its words; five at once at most. It rings at its end where our bar runs.
 2,3	Stopped %s and %s more to keep the desktop running.
 2,3	Stopped %s to keep the desktop running.
@@ -172,6 +196,7 @@ A	1 change · nothing done yet
 2,3	There is no console-setup, vconsole.conf or rc.conf here.
 2,3	This Arch has no unified kernel image, so its kernel line is the boot loader's and stays as it is.
 2,3	To upgrade or uninstall, check ownership in your system software manager.
+2	Updating %s
 A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 4	VPN creation finished but its final private state is unconfirmed; inspect its recovery
 4	VPN creation was not verified; select its current native state before removing it
@@ -183,10 +208,13 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	VPN takes a provider session and one structured operation
 3,10	WSL has no boot of its own: Windows boots it.
 3	WSL has no console: the font is Windows Terminal's.
+2	What to install
+2	What's new
 2	Wi-Fi changed, but native readback was unavailable
 2	Wi-Fi disconnection recovery was not confirmed
 2,4	Wi-Fi is disconnected; the created profile was removed
 4	WireGuard needs manual addresses; OpenVPN accepts automatic or manual addressing
+3	[SUPER] is the Windows key. With sk installed, {?} and plain words put a command on your line. Nothing runs until you press [ENTER] again.
 6	a Wi-Fi network you join lasts until wpa_supplicant restarts: its file takes no changes (update_config)
 6	a Wi-Fi network you join lasts until wpa_supplicant restarts: saving it would open the file of keys to other accounts, and /$WIFI_KEYS_FOLDER takes no default ACL
 6	a full-screen window covers the bar: it takes no keys there
@@ -365,6 +393,7 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 10	let go: %s
 6	light takes up or down
 6	list takes no word
+10	lists the looks you can choose
 A	loading…
 10	lock, log out, restart and shut down from the dialog (this machine cannot suspend)
 10	lock, log out, suspend, restart and shut down from the dialog
@@ -543,6 +572,7 @@ A	loading…
 6	show takes no word
 3	shutting down.
 6	size takes auto, a size from 6 to 40, bigger or smaller
+3	sks is ready.
 4	some volumes were unmounted; drive ejection did not complete
 6	spacing takes none, groups or rows
 6	spacing takes none, groups, rows or theme

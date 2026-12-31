@@ -655,7 +655,7 @@ class Release(unittest.TestCase):
         with tempfile.TemporaryDirectory() as scratch:
             path = Path(scratch) / "inputs"
             shutil.copytree(args.artifacts, path)
-            for file in (release.filename("ear"), release.filename("guard") + ".sha256", release.MUSL):
+            for file in (release.filename("ear"), release.filename("guard") + ".sha256", release.MUSL, "get"):
                 (path / file).write_bytes(b"changed")
                 with self.assertRaises(ValueError):
                     release.check_inputs(path, None)

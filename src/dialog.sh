@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the dialog
 # sets: DIALOG_BIN DIALOG_URL PATCH_SIGNER PROGRAMS_SIZE SEMANTIC_LOG SEMANTIC_MODEL SEMANTIC_SHA256 SEMANTIC_SIZE SEMANTIC_URL WALLPAPER_BIN
-# reads: MODE OS REPO STATE_DIR TMP VERBOSE
+# reads: MODE OS REPO STATE_DIR TMP VERBOSE WIZ_LANG WIZ_WITH WIZ_WITHOUT
 DIALOG_BIN=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/spark-dialog
 DIALOG_URL=${SPARK_SHELL_DIALOG_URL:-https://github.com/forgewright-ai/sks/releases/download}   # the release assets; file:// or none in the tests
 case $DIALOG_URL in https://github.com/forgewright-ai/sks/releases/download|file:///*|none) ;; *) DIALOG_URL=none ;; esac
@@ -291,10 +291,11 @@ cmd_update() {   # the clone moves forward to the newest signed tag that holds i
         return 0
     fi
     release_change "$_to" "$_update" || return 1
-    echo "$(tl 'spark-shell update: %s, signed by %s (was %s)%s' "$_to" "${_by:-a key in allowed-signers}" "$_here" "$_note")"
+    [ "$_update" = on ] && [ -z "$_note" ] && YES=1 wiz_here || echo "$(tl 'spark-shell update: %s, signed by %s (was %s)%s' "$_to" "${_by:-a key in allowed-signers}" "$_here" "$_note")"
     if [ "$_update" = programs ] && desktop_wanted; then home_stale; fi
-    [ "$_update" = on ] && seat_on || return 0
+    [ "$_update" = on ] && seat_on || { news_said "${_here#v}" "${_to#v}"; return 0; }
     rm -rf "$TMP"; trap - EXIT   # an exec runs no trap
+    SPARK_SHELL_FROM=${_here#v}; export SPARK_SHELL_FROM   # its on ends with what is new since then
     SPARK_SHELL_UPDATING=1; export SPARK_SHELL_UPDATING   # its on ends in 1 and a line where a build the release pins is not in place
     exec "$REPO/spark-shell" on terminal --yes     # the new tree applies what the config holds, never a part it did not have
 }
@@ -337,7 +338,11 @@ on_move() {   # before the screen of a plain on: a clean clone moves to the newe
     echo "$(tl 'spark-shell: moved to %s, signed by %s' "$_mto" "$_mby")"
     rm -rf "$TMP"; trap - EXIT   # an exec runs no trap
     SPARK_SHELL_MOVED=$_mto; export SPARK_SHELL_MOVED
-    if [ "$VERBOSE" = 1 ]; then exec "$REPO/spark-shell" on --verbose; else exec "$REPO/spark-shell" on; fi
+    set -- on; [ "$VERBOSE" = 0 ] || set -- "$@" --verbose
+    [ -z "$WIZ_LANG" ] || set -- "$@" --lang "$WIZ_LANG"
+    [ -z "$WIZ_WITH" ] || set -- "$@" --with "$WIZ_WITH"
+    [ -z "$WIZ_WITHOUT" ] || set -- "$@" --without "$WIZ_WITHOUT"
+    exec "$REPO/spark-shell" "$@"
 }
 release_up() {   # release_up TAG -> 0 when TAG's release is published, or there is nothing to fetch here
     # its SBOM, uploaded last, a name no release changes: the dialog's build changed its own in v0.152, and a check by that

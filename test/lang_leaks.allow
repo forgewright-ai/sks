@@ -4,6 +4,7 @@ re:^[a-z0-9]+(-[a-z0-9]+)+$ -- a hyphenated name: a theme, a font, a device, a f
 re:^[A-Z][A-Za-z0-9]*( [A-Z0-9][A-Za-z0-9.]*)*$ -- a proper name or a model (Wi-Fi network, Monaspace Neon, DejaVu Sans)
 re:^[0-9.,:%/ -]+[A-Za-z]{1,3}$ -- a number with a unit (12 GB, 5 ms, 80%)
 re:^(/|~/|https?://) -- a path or a link
+=desktop login boot -- the parts' names on the command line (--with)
 =moon -- a theme's glyph family word
 =ripple -- a theme's glyph family word
 =sun -- a theme's glyph family word

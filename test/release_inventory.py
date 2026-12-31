@@ -40,6 +40,8 @@ def filename(name):
 
 def check_inputs(folder, published):
     expected = {MUSL, DIALOG}
+    if Path("get").exists():   # the one command, a copy of the tree's own; the releases before it have none
+        expected.add("get")
     for name in BINARIES:
         expected.update([filename(name), filename(name) + ".sha256"])
     entries = {p.name for p in folder.iterdir()}
@@ -58,6 +60,7 @@ def check_inputs(folder, published):
             actual = inputs[x["name"]]
             require(x["size"] == actual["size"] and x["digest"] == "sha256:" + actual["sha256"], x["name"])
     require((folder / MUSL).read_bytes() == MIGRATION, "review the musl asset")
+    require("get" not in expected or (folder / "get").read_bytes() == Path("get").read_bytes(), "get is not the tree's")
     for name in BINARIES:
         file = filename(name)
         checksum = inputs[file]["sha256"]
@@ -335,7 +338,9 @@ def aggregate(commit, project, graphs, inputs, source):
     root = component("release", "spark-shell", "application", commit, project)
     nodes = {"migration": component("migration", MUSL, "file", checksum=inputs[MUSL]["sha256"], role="migration text"),
              "source": component("source", SOURCE, "file", checksum=source, role="source archive")}
-    edges = {"release": set(nodes), "migration": set(), "source": set()}
+    if "get" in inputs:
+        nodes["get"] = component("get", "get", "file", license=project, checksum=inputs["get"]["sha256"], role="installer script")
+    edges = {"release": set(nodes), **{ref: set() for ref in nodes}}
     for name, graph in graphs.items():
         parent = graph["metadata"]["component"]
         prefix = name + "/"
