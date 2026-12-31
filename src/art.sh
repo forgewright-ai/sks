@@ -384,7 +384,7 @@ art_loops() {   # -> LOOP<tab>SCREEN for each screen whose still has its loop be
 }
 art_plan_file() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-screens.plan"; }   # -> the screens as last drawn
 art_view_file() {   # art_view_file drawn|drawing2 WxH -> a drawing's own view for a screen of that size: its portrait, or its second landscape
-    case $1 in drawn) _avk=portrait ;; *) _avk=2 ;; esac
+    case $1 in drawn) _avk=portrait ;; *) _avk=second ;; esac   # -second: a -2.png made before (a moon on each screen) is never read again
     printf '%s' "$WALL_CACHE/screens/${WALLPAPER:-none}-${THEME:-none}-$2-$_avk.png"
 }
 art_view_draw() {   # art_view_draw drawn|drawing2 WxH PALETTE_FILE OUT -> the drawing's view (NAME-portrait.svg, NAME-2.svg) in the palette, covering WxH, a PNG

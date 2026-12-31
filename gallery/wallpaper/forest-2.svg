@@ -22,7 +22,6 @@
 </pattern>
 </defs>
 <rect x="0" y="0" width="1920" height="1080" fill="#2d353b"></rect>
-<circle cx="560" cy="250" r="80" fill="#dbbc7f" opacity="0.85"></circle>
 <rect x="0" y="460" width="1920" height="120" fill="url(#far1)"></rect>
 <rect x="0" y="460" width="1920" height="120" fill="url(#far2)"></rect>
 <rect x="0" y="580" width="1920" height="80" fill="#3d484d"></rect>
@@ -32,15 +31,6 @@
 <rect x="0" y="660" width="1920" height="420" fill="#232a2e"></rect>
 <g opacity="0.45"><rect x="0" y="660" width="1920" height="130" fill="url(#low1)"></rect>
 <rect x="0" y="660" width="1920" height="130" fill="url(#low2)"></rect></g>
-<g fill="#dbbc7f" opacity="0.3">
-<rect x="513" y="806" width="70" height="5"></rect>
-<rect x="521" y="832" width="110" height="5"></rect>
-<rect x="503" y="862" width="90" height="5"></rect>
-<rect x="501" y="896" width="150" height="5"></rect>
-<rect x="493" y="934" width="110" height="5"></rect>
-<rect x="491" y="976" width="170" height="5"></rect>
-<rect x="483" y="1022" width="130" height="5"></rect>
-</g>
 <g fill="#a7c080" opacity="0.4">
 <rect x="300" y="700" width="4" height="4"></rect><rect x="1180" y="640" width="4" height="4"></rect>
 <rect x="1500" y="720" width="4" height="4"></rect><rect x="980" y="760" width="4" height="4"></rect>

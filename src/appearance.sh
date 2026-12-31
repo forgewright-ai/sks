@@ -554,7 +554,7 @@ appearance_preview_art() (
             else return 1; fi ;;
         *) return 1 ;;
     esac
-    _stamp=$({ printf '%s\n' "$_role" "$_art"; cat "$_pal"; } | cksum | cut -d' ' -f1)
+    _stamp=$({ printf '%s\n' "$_role" "$_art"; cat "$_pal"; [ "$_how" != second ] || cat "$REPO/gallery/wallpaper/$_wall-2.svg" 2>/dev/null || :; } | cksum | cut -d' ' -f1)
     _out=$THUMB_DIR/themes/$_key-$_role-$_stamp-$_h.png; _picture=''
     if [ -s "$_out" ]; then _picture=$_out
     else
