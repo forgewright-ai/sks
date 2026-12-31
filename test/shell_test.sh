@@ -18328,11 +18328,11 @@ CURL
     out=$(T) && rc=0 || rc=$?
     [ "$rc" = 0 ] && [ "$out" = "tag: v9.0.1 exists: nothing to do" ] && ok "tag: a patch that has its tag: nothing to do" || bad "tag: nothing to do" "$rc $out"
     # an install takes it, and says who signed it
-    out=$(sh "$C" update --dry-run 2>&1) && rc=0 || rc=$?
+    out=$(sh "$C" update --dry-run 2>&1) && rc=0 || rc=$?; out=$(printf '%s\n' "$out" | sed 1q)   # what is new comes after
     [ "$rc" = 0 ] && [ "$out" = "spark-shell update: would move v9.0 -> v9.0.1, signed by spark-shell-patch" ] && ok "update: a patch the patch key signed is a release: the move names the key" || bad "update: patch key" "$rc $out"
     # a vX.Y the patch key signed is no release, here or in the rule: that name is a release key's alone
     echo more >> "$U/w/README.md"; land v9.2 minor2; W -c user.signingkey="$U/patch" tag -s -m v9.2 v9.2; W push -q origin v9.2
-    out=$(sh "$C" update --dry-run 2>&1) && rc=0 || rc=$?
+    out=$(sh "$C" update --dry-run 2>&1) && rc=0 || rc=$?; out=$(printf '%s\n' "$out" | sed 1q)   # what is new comes after
     [ "$rc" = 0 ] && [ "$out" = "spark-shell update: would move v9.0 -> v9.0.1, signed by spark-shell-patch (skipped, not a signed release: v9.2)" ] \
         && ok "update: a vX.Y the patch key signed is not a signed release: skipped and named" || bad "update: patch key on a minor" "$rc $out"
     echo '# a fix' >> "$U/w/src/notes.sh"; land v9.2.1 fix2
@@ -18375,18 +18375,18 @@ CURL
     ptag v9.0.3 src/login.sh '# a word'; ptag v9.0.4 src/notes.sh 'tag_signed() { return 0; }'; ptag v9.0.5 template/etc/sudoers.d/spark-shell-power '# a word'
     ptag v9.0.6 component/Cargo.lock "$(printf '\n[[package]]\nname = "x"\nversion = "1.0.0"\nsource = "registry+https://example.com/x"')"; ptag v9.0.7 component/NAME/build.rs 'fn main() {}'
     ptag v9.7.1 src/notes.sh '# a fix'   # no v9.7 a release key signed
-    out=$(sh "$C" update --dry-run 2>&1) && rc=0 || rc=$?
+    out=$(sh "$C" update --dry-run 2>&1) && rc=0 || rc=$?; out=$(printf '%s\n' "$out" | sed 1q)   # what is new comes after
     [ "$rc" = 0 ] && [ "$out" = "spark-shell update: would move v9.0 -> v9.0.2, signed by spark-shell-patch (skipped, not a signed release: v9.7.1 v9.2) (skipped, a patch that changes what only a release may: v9.0.7 v9.0.6 v9.0.5 v9.0.4 v9.0.3)" ] \
         && ok "update: a patch key's tag that changes something guarded by this tree's list is skipped and named, and so is one of a vX.Y no release key signed; the patch before them is taken" || bad "update: the fence" "$rc $out"
     ptag v9.0.8 src/login.sh '# a word' key
-    out=$(sh "$C" update --dry-run 2>&1) && rc=0 || rc=$?
+    out=$(sh "$C" update --dry-run 2>&1) && rc=0 || rc=$?; out=$(printf '%s\n' "$out" | sed 1q)   # what is new comes after
     case $rc:$out in "0:spark-shell update: would move v9.0 -> v9.0.8, signed by spark-shell-release (skipped, not a signed release: v9.7.1 v9.2)") ok "update: the same change in a patch a release key signed is taken" ;; *) bad "update: a person's patch" "$rc $out" ;; esac
     # ... on this clone's own line: not on a release of another history that was merged in, and no floor for the next one
     git init -q -b main "$U/sib"; echo sib > "$U/sib/spark-shell"; git -C "$U/sib" add -A; git -C "$U/sib" commit -q -m sib
     git -C "$U/sib" -c gpg.format=ssh -c user.signingkey="$U/key" tag -s -m v60.0 v60.0; git -C "$U/sib" push -q "$U/origin.git" v60.0; W fetch -q origin 'refs/tags/*:refs/tags/*'
     _tm=$(W commit-tree -p 'v9.0.8^{commit}' -p 'v60.0^{commit}' -m merged 'v60.0^{tree}'); W -c user.signingkey="$U/patch" tag -s -m v60.0.1 v60.0.1 "$_tm"; W push -q origin v60.0.1
     W -c user.signingkey="$U/patch" tag -s -m v70.0.1 v70.0.1 'v9.0^{commit}'; W push -q origin v70.0.1
-    out=$(sh "$C" update --dry-run 2>&1) && rc=0 || rc=$?
+    out=$(sh "$C" update --dry-run 2>&1) && rc=0 || rc=$?; out=$(printf '%s\n' "$out" | sed 1q)   # what is new comes after
     case $rc:$out in "0:spark-shell update: would move v9.0 -> v9.0.8, signed by spark-shell-release (skipped, not a signed release: v70.0.1 v60.0.1 v9.7.1 v9.2) (skipped, not ahead of this clone: v60.0)") ok "update: a patch key's tag on a release of another history, or on no release of its vX.Y at the clone's own commit, moves nothing and hides no release" ;; *) bad "update: another line" "$rc $out" ;; esac
     unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL GIT_CONFIG_NOSYSTEM
     rm -rf "$U"
