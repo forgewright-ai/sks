@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.250
 
 - spark-shell runs on Linux, and in Windows under WSL 2. It no longer
   sets up the terminal on macOS: there it says so and changes nothing.
