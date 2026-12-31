@@ -3899,6 +3899,15 @@ msgstr "o pareamento não terminou"
 msgid "the native Bluetooth operation could not be confirmed"
 msgstr "não foi possível confirmar a operação de Bluetooth nativa"
 
+msgid "bluetooth is blocked on this computer"
+msgstr "o bluetooth está bloqueado neste computador"
+
+msgid "the bluetooth adapter reported an error"
+msgstr "o adaptador bluetooth informou um erro"
+
+msgid "bluetooth did not answer in time"
+msgstr "o bluetooth não respondeu a tempo"
+
 msgid "pairing finished without a confirmed device identity"
 msgstr "o pareamento terminou sem uma identidade de dispositivo confirmada"
 

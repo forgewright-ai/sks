@@ -54,10 +54,14 @@ class Devices:
             name = getattr(exc, "get_dbus_name", lambda: "")()
             if name.endswith(("NotAuthorized", "PermissionDenied", "AccessDenied")):
                 raise DeviceFailure("the native Bluetooth service denied permission") from exc
-            reason = str(exc).split(": ", 1)[-1].strip()
-            message = "the native Bluetooth operation could not be confirmed"
-            if reason:
-                message += ": " + reason
+            if name.endswith("Blocked"):
+                message = "bluetooth is blocked on this computer"
+            elif name.endswith("Failed"):
+                message = "the bluetooth adapter reported an error"
+            elif name.endswith(("NoReply", "Timeout", "TimedOut")) or isinstance(exc, TimeoutError):
+                message = "bluetooth did not answer in time"
+            else:
+                message = "the native Bluetooth operation could not be confirmed"
             raise DeviceFailure(message, "unconfirmed") from exc
 
     def snapshot(self):
