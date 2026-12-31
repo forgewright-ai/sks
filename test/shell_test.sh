@@ -13806,9 +13806,8 @@ fresh
 desktop_stubs
 theme_fixture '#ff5555'
 [ "$(sed -n 1p "$REPO/allowed-signers" | grep -c '^spark-shell-release namespaces="git" ssh-ed25519 [A-Za-z0-9+/=]*$')" = 1 ] \
-    && [ "$(sed -n 2p "$REPO/allowed-signers" | grep -c '^spark-shell-patch namespaces="git" ssh-ed25519 [A-Za-z0-9+/=]*$')" = 1 ] \
-    && [ "$(grep -c '' "$REPO/allowed-signers")" = 2 ] && [ "$(cut -d' ' -f4 "$REPO/allowed-signers" | sort -u | grep -c '')" = 2 ] \
-    && ok "allowed-signers: two keys, the release's and the patch key's, each principal a role and no address" || bad "allowed-signers" "$(cut -c1-60 "$REPO/allowed-signers")"
+    && [ "$(grep -c '' "$REPO/allowed-signers")" = 1 ] \
+    && ok "allowed-signers: the release key alone, its principal a role and no address" || bad "allowed-signers" "$(cut -c1-60 "$REPO/allowed-signers")"
 grep -q '^DIALOG_SHA256_X86_64_LINUX_GNU=[0-9a-f]\{64\}$' "$REPO/component/dialog/dialog.env" && ok "dialog.env: the x86_64 build pinned by its sha256" || bad "dialog.env" "$(cat "$REPO/component/dialog/dialog.env")"
 # the about provider: the template's key sentences, each combo a column, the splash's groups
 mcp_wire "$(rq 1 resources/read '{"uri":"spark-shell://about/rows"}')" | sh "$SH" provide about | jq -r 'select(.id == 1) | .result.contents[0].text' > "$H/about.json"

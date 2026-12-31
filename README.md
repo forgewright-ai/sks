@@ -128,11 +128,7 @@ To update, run `spark-shell update`: the clone moves forward to the
 newest release signed by a key in its `allowed-signers`, never to a
 commit nobody signed, and `on` runs again from it. A release that does
 not hold the commit the clone is at moves nothing. Nor does a tag whose
-release is not published yet: run it again a few minutes later. Two
-kinds of key sign: the release key any release, and a patch key, on a
-machine that tags fixes by the rule in `test/tag.sh`, a patch (vX.Y.Z)
-alone. The clone checks by its own copy of that rule's list,
-`test/lane.sh`, that the patch changes nothing the list guards.
+release is not published yet: run it again a few minutes later.
 
 To go back to an earlier release, replace X.Y with its number. Check
 the signature before checking out the tag. Stop if the signature is
