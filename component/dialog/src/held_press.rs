@@ -336,24 +336,44 @@ fn an_action_held_through_esc_acts_on_no_other_row() {
             }
         }
     }
-    // full screen, the actions stand beside the list with no panel, and the light goes to another row
-    let mut l = section();
-    let page = "spark-shell://output/page";
-    l.a.wide = true;
-    l.a.providers[0].rows.rows.iter_mut().for_each(|r| r.page = Some(page.into()));
-    l.a.files.peek = Some(Peek {
-        uri: page.into(),
-        page: Some(Default::default()),
-    });
-    l.event(|a| a.light(0));
-    let s = frame(&mut l.a, 1920.0, 1080.0);
-    let h = s.hits.iter().find(|h| matches!(h.target, Target::Act(_))).expect("an action beside the list");
-    l.at = (h.x + h.w / 2.0, h.y + h.h / 2.0);
-    let p = Press::begin(&l.a, &s, l.at, false).expect("a press here waits for its release");
-    l.keys(&[HintKey::Down]);
-    let s = frame(&mut l.a, 1920.0, 1080.0);
-    release(&mut l.a, p, &s, l.at);
-    assert_eq!(l.acted(), NONE, "beside the list");
+}
+
+/// Full screen, the actions stand beside the list with no panel: the first by its key, the others by their place.
+#[test]
+fn an_action_held_beside_the_list_acts_on_no_row_lit_after_it() {
+    let buttons: [fn(&Target) -> bool; 2] = [|t| *t == Target::Shown(HintKey::Enter), |t| matches!(t, Target::Act(_))];
+    for (button, does) in buttons.into_iter().zip(["one", "more"]) {
+        for finger in POINTERS {
+            for moves in [true, false] {
+                let mut l = Loop::new();
+                let page = "spark-shell://output/page";
+                let row = |name: &str| json!({"id": name, "sign": "blank", "text": name, "page": page, "tool": {"name": "output_show", "arguments": {"name": name}}, "more": [{"name": "output_show", "arguments": {"name": "more"}}]});
+                l.a.wide = true;
+                l.a.providers[0].rows = rows_of(&json!({"title": "output", "rows": [row("one"), row("two")]}));
+                l.a.files.peek = Some(Peek {
+                    uri: page.into(),
+                    page: Some(Default::default()),
+                });
+                l.event(|a| a.light(0));
+                let s = frame(&mut l.a, 1920.0, 1080.0);
+                let h = s
+                    .hits
+                    .iter()
+                    .find(|h| button(&h.target))
+                    .unwrap_or_else(|| panic!("{does}: an action beside the list"));
+                l.at = (h.x + h.w / 2.0, h.y + h.h / 2.0);
+                let on_pad = keypad_press(&mut l.a, Some(&h.target), true, finger);
+                let p = Press::begin(&l.a, &s, l.at, on_pad).expect("a press here waits for its release");
+                if moves {
+                    l.keys(&[HintKey::Down]);
+                }
+                let s = frame(&mut l.a, 1920.0, 1080.0);
+                release(&mut l.a, p, &s, l.at);
+                let want: &[&str] = if moves { &[] } else { &[does] };
+                assert_eq!(l.acted(), want, "{does}: a finger {finger}, the light moves {moves}");
+            }
+        }
+    }
 }
 
 #[test]

@@ -702,7 +702,7 @@ fn pressed(app: &App, target: &scene::Target) -> Option<String> {
         scene::Target::Pick(n) | scene::Target::Check(n) | scene::Target::Step(n, _) | scene::Target::Option(n, _) => app.pick_key(*n),
         scene::Target::OtherRow(n) | scene::Target::ListRow(n) => app.files_row_key(*n, matches!(target, scene::Target::OtherRow(_))),
         scene::Target::PaneRow(n) => app.details_row_key(*n),
-        scene::Target::Act(_) => app.pick_key(app.shown_pick()?),
+        scene::Target::Act(_) | scene::Target::Shown(_) => app.pick_key(app.shown_pick()?),
         _ => None,
     }
 }
