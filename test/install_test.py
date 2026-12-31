@@ -244,7 +244,8 @@ fi
     def assert_rows_tidy(self, said):
         """No row ends in a space or holds two in its words (past the two padded columns)."""
         for line in said.splitlines():
-            if line == "Continue? [y/N] ":   # the question alone: a person's answer ends its line, which a pipe does not echo
+            # the questions alone: a person's answer ends each one's line, which a pipe does not echo
+            if line in ("Continue? [y/N] ", "Continue? [y/N] Install Firefox for the web? [y/N] Install Thunderbird for email? [y/N] "):
                 continue
             self.assertEqual(line, line.rstrip(), "a line ends in a space: %r" % line)
             if line[:5] in ("todo ", "ok   ", "would", "skip "):
@@ -557,7 +558,7 @@ printf '%s\\n' "$*" >> "$HOME/services"
             with self.subTest(family=name, status=status):
                 self.setUp()
                 self.family(name, fail=status)
-                result = self.run_shell("on", "desktop", answer="y\ny\n")   # on desktop's own question, then the upgrade's
+                result = self.run_shell("on", "desktop", answer="y\nn\nn\ny\n")   # on desktop's own question, no to Firefox and to Thunderbird, then the upgrade's
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn("%s brings this system up to its repository; run it now? [y/N] " % said, result.stdout)
                 self.assertEqual(self.lines("upgrades"), upgrades)
@@ -580,7 +581,7 @@ printf '%s\\n' "$*" >> "$HOME/services"
 
     def test_a_no_to_the_upgrade_changes_nothing(self):
         for name, status, _, _ in self.BEHIND:
-            for answer in ("y\nn\n", "y\n\n"):   # no, and Enter alone: the default is no
+            for answer in ("y\nn\nn\nn\n", "y\n\n\n\n"):   # no, and Enter alone: the default is no
                 with self.subTest(family=name, status=status, answer=answer):
                     self.setUp()
                     self.family(name, fail=status)
@@ -596,7 +597,7 @@ printf '%s\\n' "$*" >> "$HOME/services"
                 self.setUp()
                 self.family(name, fail=status)
                 (self.root / "upgrade-fails").touch()
-                result = self.run_shell("on", "desktop", answer="y\ny\n")
+                result = self.run_shell("on", "desktop", answer="y\nn\nn\ny\n")
                 self.assert_nothing_done(result)
                 self.assertEqual(len(self.transactions()), 1)
                 self.assertIn("%s did not finish (the upgrade stopped: no room on the disk) -- nothing of spark-shell's was changed; once that is fixed, spark-shell on desktop" % said, result.stdout)
@@ -607,7 +608,7 @@ printf '%s\\n' "$*" >> "$HOME/services"
                 self.setUp()
                 self.family(name, fail=status)
                 (self.root / "still-behind").touch()
-                result = self.run_shell("on", "desktop", answer="y\ny\n")
+                result = self.run_shell("on", "desktop", answer="y\nn\nn\ny\n")
                 self.assert_nothing_done(result)
                 self.assertEqual(self.lines("upgrades"), upgrades, "one upgrade")
                 self.assertEqual(len(self.transactions()), 2, "one more install")
