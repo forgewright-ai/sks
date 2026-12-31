@@ -1,5 +1,5 @@
 # --- wizard: setup's screens at a terminal, the progress of a run, what a script reads instead, and ver
-# sets: WIZ WIZ_APPS WIZ_BAR WIZ_COLOR WIZ_COLS WIZ_LANG WIZ_PLAIN WIZ_QUIET WIZ_WITH WIZ_WITHOUT
+# sets: NEWS_MAX WIZ WIZ_APPS WIZ_BAR WIZ_COLOR WIZ_COLS WIZ_LANG WIZ_PLAIN WIZ_QUIET WIZ_WITH WIZ_WITHOUT
 # reads: APPS_WANTED LANG_FN LANG_NOW MODE NEON_SIZE NEON_URL NL PM PROGRAMS_SIZE REPO SEMANTIC_SIZE STATE_DIR TAB TMP TOOLS_SIZE VERBOSE YES
 # A plain on at a terminal: the banner, the language, the parts, then a line for each step while it runs. The marks, why a
 # part cannot be had and what is written are plan.sh's. A narrow or a plain terminal keeps plan.sh's numbered rows, and a
