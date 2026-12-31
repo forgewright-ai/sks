@@ -54,7 +54,11 @@ class Devices:
             name = getattr(exc, "get_dbus_name", lambda: "")()
             if name.endswith(("NotAuthorized", "PermissionDenied", "AccessDenied")):
                 raise DeviceFailure("the native Bluetooth service denied permission") from exc
-            raise DeviceFailure("the native Bluetooth operation could not be confirmed", "unconfirmed") from exc
+            reason = str(exc).split(": ", 1)[-1].strip()
+            message = "the native Bluetooth operation could not be confirmed"
+            if reason:
+                message += ": " + reason
+            raise DeviceFailure(message, "unconfirmed") from exc
 
     def snapshot(self):
         if str(self.bus.get_name_owner("org.bluez")) != self.owner:

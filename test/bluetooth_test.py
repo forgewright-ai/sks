@@ -109,6 +109,21 @@ for target in Speaker speaker 00:11:22:33:44:55; do bt_act connect "$target" || 
             self.native.act("pair", target["id"])
         self.assertEqual(error.exception.status, "partial")
 
+    def test_native_call_includes_the_real_dbus_reason(self):
+        class NativeError(Exception):
+            def get_dbus_name(self):
+                return "org.bluez.Error.Failed"
+        class Object:
+            def get_dbus_method(self, *_):
+                raise NativeError("org.bluez.Error.Failed: No adapters available")
+        native = agent.Devices.__new__(agent.Devices)
+        native.owner = ":1.7"
+        native.bus = SimpleNamespace(get_object=lambda *_args, **_kwargs: Object())
+        with self.assertRaises(agent.DeviceFailure) as error:
+            native.call("/org/bluez/hci0", "org.bluez.Adapter1", "Set")
+        self.assertEqual(str(error.exception),
+                         "the native Bluetooth operation could not be confirmed: No adapters available")
+
 
 class Pairing(unittest.TestCase):
     def test_codes_and_confirmation_require_explicit_valid_answers(self):
