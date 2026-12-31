@@ -388,10 +388,10 @@ art_view_file() {   # art_view_file drawn|drawn2|drawing2 WxH -> a drawing's own
     printf '%s' "$WALL_CACHE/screens/${WALLPAPER:-none}-${THEME:-none}-$2-$_avk.png"
 }
 art_view_draw() {   # art_view_draw drawn|drawn2|drawing2 WxH PALETTE_FILE OUT -> the drawing's view (NAME-portrait.svg, NAME-2.svg) in the palette, covering WxH, a PNG; drawn2 leaves out its sun or moon (between the marks one), which another screen shows, and draws what stands in its place (beside)
-    _avo=''; case $1 in drawn) _avk=portrait ;; drawn2) _avk=portrait; _avo='/^<!-- one -->$/,/^<!-- \/one -->$/d; /^<!-- beside$/d; /^\/beside -->$/d' ;; *) _avk=2 ;; esac
+    _avo=''; _avx=xMid; case $1 in drawn) _avk=portrait ;; drawn2) _avk=portrait; _avo='/^<!-- one -->$/,/^<!-- \/one -->$/d; /^<!-- beside$/d; /^\/beside -->$/d' ;; *) _avk=2; _avx=xMin ;; esac   # xMin: on a screen of another shape the edge it shares with the first stays in view
     _avs=$REPO/gallery/wallpaper/$WALLPAPER-$_avk.svg; [ -f "$_avs" ] && command -v rsvg-convert >/dev/null 2>&1 || return 1
     { if [ -n "$3" ]; then wall_recolor "$_avs" "$3"; else cat "$_avs"; fi; } \
-        | sed -e "$_avo" -e "/^<svg /{ s/ width=\"[0-9]*\"/ width=\"${2%x*}\"/; s/ height=\"[0-9]*\"/ height=\"${2#*x}\" preserveAspectRatio=\"xMidYMid slice\"/; }" > "$4.svg" \
+        | sed -e "$_avo" -e "/^<svg /{ s/ width=\"[0-9]*\"/ width=\"${2%x*}\"/; s/ height=\"[0-9]*\"/ height=\"${2#*x}\" preserveAspectRatio=\"${_avx}YMid slice\"/; }" > "$4.svg" \
         && rsvg-convert -w "${2%x*}" -h "${2#*x}" -o "$4.new" "$4.svg" 2>/dev/null && mv "$4.new" "$4"; _avr=$?
     rm -f "$4.svg" "$4.new"; return "$_avr"
 }

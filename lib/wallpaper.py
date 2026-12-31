@@ -3867,7 +3867,7 @@ class Watch(Pixel):
         if portrait:
             self.HZ, self.MOON, self.LX, self.BUOY, self.CLOUDS, self.SHIFT = 274, (168.0, 150.0), 40, (204, 283), (96, 236), -12
         elif self.view2:
-            self.HZ, self.MOON, self.LX, self.BUOY, self.CLOUDS, self.SHIFT = 150, None, 58, (338, 172), (64, 118), 0
+            self.HZ, self.MOON, self.LX, self.BUOY, self.CLOUDS, self.SHIFT = 152, None, 58, (338, 172), (64, 118), 0
         else:
             self.HZ, self.MOON, self.LX, self.BUOY, self.CLOUDS, self.SHIFT = 152, (140.0, 110.0), 52, (330, 161), (78, 135), 0
         z = 40.0 if self.view2 else 60.0  # the lamp in the world: across, up, away; on screen at LX, 29 over the horizon (104 here)
@@ -3958,7 +3958,7 @@ class Watch(Pixel):
             ln = 1 + int((y - HZ) / 10)
             x = rnd.randrange(gw)
             hline(a, x, x + ln, y, c["seahi"] if rnd.random() < 0.5 else c["deep"], 0.7)
-        land = [(0, 186), (0, 88), (22, 86), (44, 90), (74, 91), (96, 98), (112, 110), (124, 128), (136, 150), (150, 166), (164, 178), (168, 186)]
+        land = [(0, 186), (5, 168), (10, 146), (16, 124), (24, 104), (34, 92), (44, 90), (74, 91), (96, 98), (112, 110), (124, 128), (136, 150), (150, 166), (164, 178), (168, 186)]
         self.landm = Mask().poly(land).m()
         fill(a, self.landm, c["land"])
         for (x0, y0), (x1_, y1_) in zip(land[1:-2], land[2:-1]):

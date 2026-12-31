@@ -2,37 +2,41 @@
 <!-- roles: #3d484d bg+ansi_0:63; #343f44 bg+ansi_4:8; #232a2e bg+black:23; #2d353b bg; #dbbc7f ansi_11; #a7c080 accent -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
 <defs>
-<pattern id="far1" x="0" y="460" width="58" height="120" patternUnits="userSpaceOnUse">
+<pattern id="far1" x="0" y="599" width="58" height="120" patternUnits="userSpaceOnUse">
 <polygon points="29,10 52.2,120 5.8,120" fill="#3d484d"></polygon>
 </pattern>
-<pattern id="far2" x="17" y="460" width="41" height="120" patternUnits="userSpaceOnUse">
+<pattern id="far2" x="17" y="599" width="41" height="120" patternUnits="userSpaceOnUse">
 <polygon points="20.5,44 36.9,120 4.1,120" fill="#3d484d"></polygon>
 </pattern>
-<pattern id="mid1" x="30" y="520" width="86" height="130" patternUnits="userSpaceOnUse">
+<pattern id="mid1" x="30" y="756" width="86" height="130" patternUnits="userSpaceOnUse">
 <polygon points="43,0 77.4,130 8.6,130" fill="#343f44"></polygon>
 </pattern>
-<pattern id="mid2" x="0" y="520" width="61" height="130" patternUnits="userSpaceOnUse">
+<pattern id="mid2" x="0" y="756" width="61" height="130" patternUnits="userSpaceOnUse">
 <polygon points="30.5,50 54.9,130 6.1,130" fill="#343f44"></polygon>
 </pattern>
-<pattern id="low1" x="30" y="660" width="86" height="130" patternUnits="userSpaceOnUse">
+<pattern id="low1" x="30" y="850" width="86" height="130" patternUnits="userSpaceOnUse">
 <polygon points="43,130 77.4,0 8.6,0" fill="#343f44"></polygon>
 </pattern>
-<pattern id="low2" x="0" y="660" width="61" height="130" patternUnits="userSpaceOnUse">
+<pattern id="low2" x="0" y="850" width="61" height="130" patternUnits="userSpaceOnUse">
 <polygon points="30.5,80 54.9,0 6.1,0" fill="#343f44"></polygon>
 </pattern>
 </defs>
 <rect x="0" y="0" width="1920" height="1080" fill="#2d353b"></rect>
-<rect x="0" y="460" width="1920" height="120" fill="url(#far1)"></rect>
-<rect x="0" y="460" width="1920" height="120" fill="url(#far2)"></rect>
-<rect x="0" y="580" width="1920" height="80" fill="#3d484d"></rect>
-<rect x="0" y="520" width="1920" height="130" fill="url(#mid1)"></rect>
-<rect x="0" y="520" width="1920" height="130" fill="url(#mid2)"></rect>
-<rect x="0" y="646" width="1920" height="14" fill="#343f44"></rect>
-<rect x="0" y="660" width="1920" height="420" fill="#232a2e"></rect>
-<g opacity="0.45"><rect x="0" y="660" width="1920" height="130" fill="url(#low1)"></rect>
-<rect x="0" y="660" width="1920" height="130" fill="url(#low2)"></rect></g>
+<rect x="0" y="599" width="1920" height="120" fill="url(#far1)"></rect>
+<rect x="0" y="599" width="1920" height="120" fill="url(#far2)"></rect>
+<rect x="0" y="719" width="1920" height="140" fill="#3d484d"></rect>
+<rect x="0" y="756" width="1920" height="130" fill="url(#mid1)"></rect>
+<rect x="0" y="756" width="1920" height="130" fill="url(#mid2)"></rect>
+<rect x="0" y="838" width="1920" height="14" fill="#343f44"></rect>
+<rect x="0" y="850" width="1920" height="230" fill="#232a2e"></rect>
+<g opacity="0.45"><rect x="0" y="850" width="1920" height="130" fill="url(#low1)"></rect>
+<rect x="0" y="850" width="1920" height="130" fill="url(#low2)"></rect></g>
+<g fill="#232a2e">
+<polygon points="-20,780 42,1080 -82,1080"></polygon><polygon points="54,807 111,1080 -3,1080"></polygon><polygon points="108,834 160,1080 56,1080"></polygon><polygon points="170,861 217,1080 123,1080"></polygon><polygon points="214,888 256,1080 172,1080"></polygon><polygon points="264,915 301,1080 227,1080"></polygon><polygon points="299,942 331,1080 267,1080"></polygon><polygon points="337,969 364,1080 310,1080"></polygon><polygon points="362,996 384,1080 340,1080"></polygon>
+<polygon points="1940,780 2002,1080 1878,1080"></polygon><polygon points="1866,807 1923,1080 1809,1080"></polygon><polygon points="1812,834 1864,1080 1760,1080"></polygon><polygon points="1750,861 1797,1080 1703,1080"></polygon><polygon points="1706,888 1748,1080 1664,1080"></polygon><polygon points="1656,915 1693,1080 1619,1080"></polygon><polygon points="1621,942 1653,1080 1589,1080"></polygon><polygon points="1583,969 1610,1080 1556,1080"></polygon><polygon points="1558,996 1580,1080 1536,1080"></polygon>
+</g>
 <g fill="#a7c080" opacity="0.4">
-<rect x="300" y="700" width="4" height="4"></rect><rect x="1180" y="640" width="4" height="4"></rect>
-<rect x="1500" y="720" width="4" height="4"></rect><rect x="980" y="760" width="4" height="4"></rect>
+<rect x="300" y="900" width="4" height="4"></rect><rect x="1180" y="790" width="4" height="4"></rect>
+<rect x="1500" y="930" width="4" height="4"></rect><rect x="980" y="960" width="4" height="4"></rect>
 </g>
 </svg>

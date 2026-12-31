@@ -3,8 +3,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
 <rect x="0" y="0" width="1920" height="1080" fill="#282828"></rect>
 <path fill="#3c3836" opacity="0.45" d="M560 862 L820 660 L980 742 L1180 590 L1380 724 L1500 660 L1760 862 Z"></path>
-<path fill="#3c3836" d="M0 862 V700 L150 646 L300 730 L470 610 L700 790 L820 750 L1010 862 Z"></path>
-<path fill="#3c3836" d="M1090 862 L1240 742 L1330 790 L1480 640 L1610 742 L1700 690 L1920 800 V862 Z"></path>
+<path fill="#3c3836" d="M60 862 L230 740 L320 780 L480 610 L700 790 L820 750 L1010 862 Z"></path>
+<path fill="#3c3836" d="M1090 862 L1240 742 L1330 790 L1480 640 L1610 742 L1690 700 L1860 862 Z"></path>
 <rect x="0" y="860" width="1920" height="220" fill="#1d2021"></rect>
 <g stroke="#3c3836" style="stroke-width: 2">
 <line x1="1360" y1="860" x2="-1400" y2="1080"></line>
