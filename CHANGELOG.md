@@ -5,6 +5,8 @@
 - spark-shell runs on Linux, and in Windows under WSL 2. It no longer
   sets up the terminal on macOS: there it says so and changes nothing.
   On a Mac, run `spark-shell off` before updating.
+- An action held down while its list of actions closes no longer acts on
+  the next item.
 
 ## v0.249.1
 

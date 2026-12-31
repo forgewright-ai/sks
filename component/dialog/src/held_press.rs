@@ -5,7 +5,7 @@ use common::*;
 use ratatui::crossterm::event::MouseEventKind;
 use serde_json::{json, Value};
 use spark_dialog::app::{App, HintKey, Item, Mode, Picking, Staged, Step, View, Who};
-use spark_dialog::files::{Conflicts, Form, Page, Transfer, Verb};
+use spark_dialog::files::{Conflicts, Form, Page, Peek, Transfer, Verb};
 use spark_dialog::mcp::{Incoming, T_CALL};
 use spark_dialog::model;
 use spark_dialog::plan::Change;
@@ -285,6 +285,75 @@ fn a_press_on_a_row_or_in_its_actions_answers_no_question_that_opens() {
         assert_eq!(l.acted(), NONE, "an action, a finger {finger}");
         assert!(matches!(l.a.mode, Mode::Confirm(_)));
     }
+}
+
+/// Files' list, two files whose actions hold "move to trash", which acts at once.
+fn trashable() -> Loop {
+    let mut l = files();
+    let mut tool = l.a.providers[0].tools[1].clone();
+    tool.name = "files_trash".into();
+    l.a.providers[0].tools.push(tool);
+    let file = |n: &str| json!({"id": format!("files:/a/{n}"), "sign": "blank", "text": n, "object": true, "tool": {"name": "files_open", "arguments": {"name": "opened"}}, "more": [{"name": "files_trash", "arguments": {"path": format!("/a/{n}"), "name": n}, "said": "trash"}]});
+    let rows = json!({"title": "a", "here": "/a", "rows": [file("one"), file("two")]});
+    l.event(|a| a.folder.as_mut().unwrap().2 = rows_of(&rows));
+    l
+}
+
+#[test]
+fn an_action_held_through_esc_acts_on_no_other_row() {
+    let trash = |a: &App| pick_of(a, |it| matches!(it, Item::Files(l) if l.label == "move to trash"));
+    let act = |_: &App| Target::Act(0);
+    let show = |name: &str| json!({"id": name, "sign": "blank", "text": name, "tool": {"name": "output_show", "arguments": {"name": name}}, "more": [{"name": "output_show", "arguments": {"name": "more"}}]});
+    let section = || {
+        let mut l = Loop::new();
+        l.event(|a| a.providers[0].rows = rows_of(&json!({"title": "output", "rows": [show("one"), show("two")]})));
+        l
+    };
+    type Case<'a> = (&'a str, &'a dyn Fn() -> Loop, &'a dyn Fn(&App) -> Target);
+    let cases: [Case; 2] = [("files", &trashable, &trash), ("a section", &section, &act)];
+    for (what, page, button) in cases {
+        for finger in POINTERS {
+            // the other row's actions, and the same row's again
+            for next in [1, 0] {
+                let mut l = page();
+                l.event(|a| a.light(0));
+                l.keys(&[HintKey::Actions]);
+                let held = button(&l.a);
+                l.down(held.clone(), finger);
+                l.keys(&[HintKey::Escape]);
+                l.event(|a| a.light(next));
+                l.keys(&[HintKey::Actions]);
+                let at = l.at;
+                assert_eq!(l.frame().hit(at.0, at.1), Some(&held), "{what}: the same action is under the pointer");
+                l.up();
+                assert_eq!(l.acted(), NONE, "{what}: a finger {finger}, then row {next}");
+                // and the actions shown still take a click of their own, once
+                l.down(held, finger);
+                l.event(|a| a.tick(Instant::now()));
+                l.up();
+                l.up();
+                assert_eq!(l.acted(), [["one", "two"][next]], "{what}: a finger {finger}");
+            }
+        }
+    }
+    // full screen, the actions stand beside the list with no panel, and the light goes to another row
+    let mut l = section();
+    let page = "spark-shell://output/page";
+    l.a.wide = true;
+    l.a.providers[0].rows.rows.iter_mut().for_each(|r| r.page = Some(page.into()));
+    l.a.files.peek = Some(Peek {
+        uri: page.into(),
+        page: Some(Default::default()),
+    });
+    l.event(|a| a.light(0));
+    let s = frame(&mut l.a, 1920.0, 1080.0);
+    let h = s.hits.iter().find(|h| matches!(h.target, Target::Act(_))).expect("an action beside the list");
+    l.at = (h.x + h.w / 2.0, h.y + h.h / 2.0);
+    let p = Press::begin(&l.a, &s, l.at, false).expect("a press here waits for its release");
+    l.keys(&[HintKey::Down]);
+    let s = frame(&mut l.a, 1920.0, 1080.0);
+    release(&mut l.a, p, &s, l.at);
+    assert_eq!(l.acted(), NONE, "beside the list");
 }
 
 #[test]

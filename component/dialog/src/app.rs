@@ -1343,6 +1343,8 @@ pub struct App {
     /// The question asked now, by number: the same words asked again are another question.
     pub question: u64,
     asked: Asked,
+    /// Whose actions are open: "move to trash" has one name on every file.
+    acting: Option<String>,
     /// The draft; a newline in it is Shift+Enter's, never a send.
     pub input: String,
     /// The cursor in the draft, in characters.
@@ -1701,6 +1703,7 @@ impl App {
             mode: Mode::Normal,
             question: 0,
             asked: Asked::default(),
+            acting: None,
             input: String::new(),
             cursor: 0,
             name_lit: None,
@@ -5875,6 +5878,26 @@ impl App {
             self.asked = now;
             self.question += 1;
             self.map_cancel();
+        }
+        // the actions of a row, opened, closed or another's, end a press as a question does
+        let acting = self.acting_on();
+        if self.acting != acting {
+            self.acting = acting;
+            self.question += 1;
+        }
+    }
+
+    /// The row or the files whose actions are open, by id: read again, they are the same.
+    fn acting_on(&self) -> Option<String> {
+        if let Some(p) = self.panel() {
+            return Some(format!("{:?} {} {}", p.view, p.prov, p.row.id));
+        }
+        match &self.files.page {
+            crate::files::Page::Actions(a) if self.files_page_open() => {
+                let ids: Vec<&str> = a.row.iter().chain(&a.checked).map(|r| r.id.as_str()).collect();
+                Some(format!("{:?} {ids:?}", self.view))
+            }
+            _ => None,
         }
     }
 
