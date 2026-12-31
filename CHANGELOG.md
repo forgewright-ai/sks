@@ -16,6 +16,10 @@
 - `sks ver` shows the banner and the version. In a pipe it prints one
   line, `sks 0.252`.
 - `sks update` ends with what is new since the version you had.
+- Debian 13 and Ubuntu 26.04 now get starship, the prompt the other
+  systems have. Existing users get it at their next `sks on` or update.
+- The terminal alone installs less: jq comes with the desktop, and kbd
+  once you set a color theme or a console font.
 
 ## v0.251
 

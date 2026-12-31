@@ -2474,6 +2474,9 @@ msgstr "fuente  sin definir: la consola conserva su fuente (spark-shell font lis
 msgid "WSL has no console: the font is Windows Terminal's."
 msgstr "WSL no tiene consola: la fuente es la de Windows Terminal."
 
+msgid "no console fonts yet: setting one installs them (%s)"
+msgstr "aún no hay tipos de letra de la consola: al elegir uno se instalan (%s)"
+
 msgid "There is no console-setup, vconsole.conf or rc.conf here."
 msgstr "Aquí no hay console-setup, vconsole.conf ni rc.conf."
 
@@ -2618,8 +2621,8 @@ msgstr "  regla de ventana rechazada"
 msgid "  window rule skipped: no single new window"
 msgstr "  regla de ventana omitida: no hay una única ventana nueva"
 
-msgid "jq is not installed (spark-shell on)"
-msgstr "jq no está instalado (spark-shell on)"
+msgid "jq is not installed (spark-shell on desktop)"
+msgstr "jq no está instalado (spark-shell on desktop)"
 
 msgid "no apps found on this machine (no desktop entries, no chosen packages)"
 msgstr "no se encontraron aplicaciones en este equipo (sin entradas de escritorio ni paquetes elegidos)"
@@ -2969,8 +2972,8 @@ msgstr "no en macOS, que tiene su propia pantalla de inicio de sesión"
 msgid "expected is a file version from an undo receipt"
 msgstr "expected es una versión de archivo de un recibo de deshacer"
 
-msgid "spark-shell sbom: jq is not installed (spark-shell on)"
-msgstr "spark-shell sbom: jq no está instalado (spark-shell on)"
+msgid "spark-shell sbom: jq is not installed (spark-shell on desktop)"
+msgstr "spark-shell sbom: jq no está instalado (spark-shell on desktop)"
 
 msgid "spark-shell sbom: no package manager here that this repo knows (pacman, apt, xbps)"
 msgstr "spark-shell sbom: aquí no hay un administrador de paquetes que este repositorio conozca (pacman, apt, xbps)"

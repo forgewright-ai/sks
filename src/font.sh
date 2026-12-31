@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------- the console font
 # sets: FACES_OTHER FONT_FACES NEON NEON_DIR NEON_MOVED NEON_OLD NEON_SHA256 NEON_SIZE NEON_STYLES NEON_URL NEON_VERSION NEON_WOULD
-# reads: CONFIG MODE OS REPO ROOT STATE_DIR TERM_NAME TMP
+# reads: CONFIG MODE OS PM REPO ROOT STATE_DIR TERM_NAME TMP
 # console-setup (Debian), vconsole.conf (Arch), rc.conf (Void).
 console_shape() {   # -> setup | vconsole | rcconf
     console_linux || return 0
@@ -290,8 +290,9 @@ cmd_font() {   # font [FACE SIZE|list|none]
     face=$1; size=$2
     printf '%s' "$face" | grep -qE '^[A-Za-z0-9._-]+$' || refuse_in font "$face is not a font name (spark-shell font list shows them)"
     is_wsl && refuse_in font "WSL has no console: the font is Windows Terminal's."
-    [ -n "$(console_shape)" ] || refuse_in font "this Linux has no console-setup, vconsole.conf or rc.conf."
     printf '%s' "$size" | grep -qE '^[0-9]+x[0-9]+$' || refuse_in font "$size is not a size: WxH on the console (16x32)"
+    if [ -z "$(console_shape)" ] && console_bring font && [ "$MODE" = dry ]; then dry_close; return; fi   # Debian's console settings come with the console's package
+    [ -n "$(console_shape)" ] || refuse_in font "this Linux has no console-setup, vconsole.conf or rc.conf."
     console_fonts > "$TMP/fonts"
     if [ -s "$TMP/fonts" ]; then
         grep -q "^$face " "$TMP/fonts" || refuse_in font "no console font named $face here (spark-shell font list shows them)"
@@ -311,6 +312,7 @@ font_show() {
 font_list() {
     is_wsl && { echo "$(tl "WSL has no console: the font is Windows Terminal's.")"; return 0; }
     shape=$(console_shape)
+    [ -n "$shape" ] || [ "$PM" != apt ] || pkg_installed "$PKG_CONSOLE" || { echo "$(tl 'no console fonts yet: setting one installs them (%s)' 'spark-shell font Terminus 16x32')"; return 0; }
     [ -n "$shape" ] || { echo "$(tl 'There is no console-setup, vconsole.conf or rc.conf here.')"; return 0; }
     console_fonts > "$TMP/fonts"
     if [ ! -s "$TMP/fonts" ]; then echo "$(tl 'No console fonts under /usr/share/kbd/consolefonts or /usr/share/consolefonts.')"; return 0; fi

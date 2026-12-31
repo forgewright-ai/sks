@@ -3,7 +3,7 @@
 # Plain KEY=value, one per line. Every key is optional. A missing key
 # uses the default shown here.
 
-# The prompt: starship, or plain (the shell's own). Debian, Ubuntu and
+# The prompt: starship, or plain (the shell's own). Ubuntu 24.04 and
 # Fedora have no starship package, so there the prompt is the shell's own.
 PROMPT=starship
 

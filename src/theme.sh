@@ -511,7 +511,7 @@ theme_new_name() {   # theme_new_name WORDS... -- _tnn the name a new theme of y
 }
 theme_copy() {   # theme_copy DIR NEWDIR NEW -- a theme's plain files alone in NEWDIR, its own (DIR's name-*) named NEW-*, its look and family saying so; 1 when one cannot be
     _tco=${1##*/}
-    [ ! -f "$1/family.json" ] || command -v jq >/dev/null 2>&1 || { echo "$(tl "jq is not installed, and it reads a theme's family")" > "$TMP/store.why"; return 1; }
+    [ ! -f "$1/family.json" ] || jq_bring >&2 || { echo "$(tl "jq is not installed, and it reads a theme's family")" > "$TMP/store.why"; return 1; }
     for _tcf in "$1"/*; do
         [ -f "$_tcf" ] && [ ! -L "$_tcf" ] || continue
         _tcb=${_tcf##*/}; case $_tcb in "$_tco"-*) _tcb=$3-${_tcb#"$_tco"-} ;; esac

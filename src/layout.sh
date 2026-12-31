@@ -514,7 +514,7 @@ layout_play() {   # layout_play FILE -> the lines sent to sway
 }
 
 layout_make() {   # layout_make NEED -> the layout laid out
-    command -v jq >/dev/null 2>&1 || refuse "$(tl 'jq is not installed (spark-shell on)')"
+    command -v jq >/dev/null 2>&1 || refuse "$(tl 'jq is not installed (spark-shell on desktop)')"
     spark=$(spark_bin)
     [ -n "$spark" ] || refuse "spark is not installed -- spark picks the apps for a layout (github.com/forgewright-ai/sk)"
     layout_apps "$1" > "$TMP/apps"
@@ -692,7 +692,7 @@ layout_label() {   # layout_label FILE -> its words when the name is only those
     if [ -n "$_dw" ] && [ "$(layout_name_of "$_dw")" = "$_dn" ]; then printf '%s' "$_dw"; else printf '%s' "$_dn"; fi
 }
 layout_need() {   # layout_need WORDS... -- a saved layout first, else the model
-    command -v jq >/dev/null 2>&1 || refuse "$(tl 'jq is not installed (spark-shell on)')"
+    command -v jq >/dev/null 2>&1 || refuse "$(tl 'jq is not installed (spark-shell on desktop)')"
     case " $* " in *" -"*|" layout "*|" help "|" save "*|" delete "*|" rename "*|" back "*) refuse "\"$*\" is a command, not what a layout is for (spark-shell layout save|delete|rename|back)" ;; esac
     LAYOUT_ON=$(layout_on)
     if [ "$LAYOUT_ON" = desktop ] && ! wm_up; then layout_start "$*"; return; fi

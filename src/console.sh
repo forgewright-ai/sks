@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # ------------------------------------------------------------- the console
 # sets: CONSOLE_AGAIN CONSOLE_COLORS CONSOLE_RGB CONSOLE_UNIT CURSOR_ON PALETTE_MARK POINTER_SEEN QUIET_MARK QUIET_WORDS REBUILD SPLASH_MARK
-# reads: CONFIG_DIR MODE NOTES_DIR OS PALETTE_DIR ROOT STATE_DIR
+# reads: CONFIG_DIR MODE NOTES_DIR OS PALETTE_DIR PM ROOT STATE_DIR
 # Four config keys, each written by its verb and applied by `on`: THEME
 # (a palette name, or none), CONSOLE_FONT ("FACE SIZE", empty: the console
 # keeps its font), QUIET_LOGIN and QUIET_BOOT (yes|no). `off` hands every
@@ -56,6 +56,8 @@ init_shape() {   # -> systemd | runit | none: what boots this Linux
 }
 CONSOLE_AGAIN='spark-shell on (sudo once)'   # a check's remedy where root writes
 console_linux() { [ "$OS" != Darwin ] && ! is_wsl; }   # a Linux with a console of its own
+console_wanted() { console_linux && { [ -n "$CONSOLE_FONT" ] || { [ -n "$THEME" ] && [ "$THEME" != none ]; }; }; }   # a console font or a palette is set: the only two that need the console's package
+console_bring() { [ -n "$PM" ] || pm_detect; pkg_bring "$1" "$PKG_CONSOLE"; }   # console_bring ROW -- the console's package, for a setting made after on
 root_ready() {   # root_ready ROW -- a root to write with, asked once; else a todo row and false
     sudo_deferred "$1" "spark-shell on terminal" && return 1
     if ! root_can; then row todo "$1" "root is needed -- spark-shell on at a terminal (sudo once)"; acting=0; return 1; fi

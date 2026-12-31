@@ -1,6 +1,6 @@
 # --- plan: the screen of a plain on, its parts, their marks and the choice
 # sets: PLAN_SHOWN PLAN_STEP
-# reads: BAR_SYS CONFIG MODE NEON_SIZE OS PM PROGRAMS_SIZE SEMANTIC_SIZE TERM_NAME TMP WIZ_WITH WIZ_WITHOUT YES
+# reads: BAR_SYS CONFIG MODE NEON_SIZE OS PM PROGRAMS_SIZE SEMANTIC_SIZE TERM_NAME TMP TOOLS_SIZE WIZ_WITH WIZ_WITHOUT YES
 # A plain on at a terminal, with no --yes, shows the parts it can set up as
 # numbered rows, each kept or dropped. A number and Enter changes that row,
 # Enter alone goes to the question. A row's base is what the config says now;
@@ -51,8 +51,9 @@ plan_line() {   # plan_line N NAME WORDS -- one row, wrapped within 80 under its
     row_wrap "  $_pln $_plm $_plt" $((8 + ${PLAN_W:-16})) "$@"
 }
 plan_says() { _pls=$(plan_why "$1"); if [ -n "$_pls" ]; then printf '%s\n' "$_pls"; else shift; printf '%s\n' "$*"; fi; }   # plan_says N WORDS -> the row's reason when it cannot be had, else WORDS
+plan_font() { [ "$PLAN_D" = yes ] && [ -z "$(desktop_na)" ] || { [ "$PLAN_L" = yes ] && [ -z "$(plan_why 3)" ]; }; }   # the font comes with the desktop or the login screen, never with the terminal alone
 plan_bytes() {   # -> what the marks fetch, the packages aside
-    _pb=$NEON_SIZE
+    _pb=0; ! plan_font || _pb=$NEON_SIZE
     if [ "$PLAN_D" = yes ] && [ -z "$(desktop_na)" ]; then
         ! wallpaper_target >/dev/null 2>&1 || _pb=$((_pb + PROGRAMS_SIZE))
         ! ( config_load; semantic_fetches ) >/dev/null 2>&1 || _pb=$((_pb + SEMANTIC_SIZE))
@@ -67,7 +68,8 @@ plan_rows() {   # the screen: the seven rows, then the download, the password, t
     _plu=''; [ "$PLAN_D" != yes ] || [ -n "$(plan_why 2)" ] || _plu=$(tl utilities)
     _plg=''; [ "$PM" != pacman ] || _plg=$(tl upgrade)
     WARN_W=$(label_width 13 "$_plu" "$(tl 'in all')" "$(tl password)" "$(tl 'way back')" "$_plg")
-    plan_line 1 "$(tl terminal)" "$(tl 'your shell files and the prompt in your colors; the console colors; Monaspace, %s' "$(size_mb "$NEON_SIZE")")"
+    if plan_font; then plan_line 1 "$(tl terminal)" "$(tl 'your shell files and the prompt in your colors; the console colors; Monaspace, %s' "$(size_mb "$NEON_SIZE")")"
+    else plan_line 1 "$(tl terminal)" "$(tl 'prompt and command-line tools'), $(size_mb "$TOOLS_SIZE")"; fi
     _plp=''; ! wallpaper_target >/dev/null 2>&1 || _plp="; $(tl "spark-shell's own programs, about %s" "$(size_mb "$PROGRAMS_SIZE")")"
     ! ( config_load; semantic_fetches ) >/dev/null 2>&1 || _plp="$_plp; $(tl 'the search model, %s' "$(size_mb "$SEMANTIC_SIZE")")"
     plan_line 2 "$(tl desktop)" "$(plan_says 2 "$(tl 'sway and %s; logging in on tty1 starts it' "$TERM_NAME")$_plp")"
@@ -80,7 +82,7 @@ plan_rows() {   # the screen: the seven rows, then the download, the password, t
     plan_line 7 "$(tl "the AI's voice")" "$(plan_why 7)"
     [ -z "$_plu" ] || warn_wrap "$_plu" "$(tl '%s, mpv' "$TERM_NAME")"
     printf '\n'
-    warn_wrap "$(tl 'in all')" "$(tl 'about %s to fetch, the packages aside' "$(lang_num "$(LC_ALL=C awk -v b="$(plan_bytes)" 'BEGIN { if (b < 950000000) printf "%d MB", (b + 500000) / 1000000; else printf "%.1f GB", b / 1000000000 }')")")"
+    [ "$(plan_bytes)" = 0 ] || warn_wrap "$(tl 'in all')" "$(tl 'about %s to fetch, the packages aside' "$(lang_num "$(LC_ALL=C awk -v b="$(plan_bytes)" 'BEGIN { if (b < 950000000) printf "%d MB", (b + 500000) / 1000000; else printf "%.1f GB", b / 1000000000 }')")")"
     [ "$OS" = Darwin ] || warn_wrap "$(tl password)" "$(tl 'one password (sudo)')"
     warn_wrap "$(tl 'way back')" "$(tl 'spark-shell off puts back what this run sets up; packages stay')"
     [ -z "$_plg" ] || warn_wrap "$_plg" "$(tl 'missing packages require a full system upgrade; pacman asks first')"

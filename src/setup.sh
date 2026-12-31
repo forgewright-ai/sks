@@ -358,7 +358,8 @@ on_packages() {   # on_packages [desktop|login] -- the packages row: the lists i
         row todo packages "no package list for this Linux: spark-shell knows $FAMILIES_SAID"
     else
         missing=''
-        pkgs="$PKG_SHELL $PKG_CLI $PKG_CONSOLE"
+        pkgs="$PKG_SHELL $PKG_CLI"
+        ! console_wanted || pkgs="$pkgs $PKG_CONSOLE"
         if desktop_wanted || login_wanted; then pkgs="$pkgs $PKG_DESKTOP"; fi
         if desktop_wanted; then pkgs="$pkgs $PKG_SOUND"; fi
         # a sound server already here stays until the person chooses its replacement: pacman asks before it removes one
@@ -373,6 +374,7 @@ on_packages() {   # on_packages [desktop|login] -- the packages row: the lists i
         if login_wanted; then pkgs="$pkgs $PKG_LOGIN"; fi
         # shellcheck disable=SC2086
         for p in $pkgs; do pkg_installed "$p" || missing="$missing $p"; done
+        pkg_tried "$missing"
         _again="spark-shell on${*:+ $*}"
         if [ -z "$missing" ]; then ok packages "installed"
         elif sudo_deferred packages "$_again" "${missing# }"; then return 0

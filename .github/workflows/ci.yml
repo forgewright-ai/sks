@@ -282,11 +282,12 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/debian.env exists on Ubuntu, which says ID_LIKE=debian (nothing installed)
+        # but starship, which 24.04 does not have and pm_detect leaves out there
         # only Ubuntu's own sources are read. The runner's image also lists Microsoft's, which this needs nothing
         # from, and one 403 from it failed the touch row's update (2026-12-12, run 48944201894, green on the rerun)
         run: |
           sudo find /etc/apt/sources.list.d -type f ! -name ubuntu.sources -delete
-          sudo apt-get -o Acquire::Retries=3 update -qq >/dev/null && apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p; s/^PKG_BROWSER=firefox-esr/firefox/p; s/^PKG_MAIL=//p;' distro/debian.env) >/dev/null
+          sudo apt-get -o Acquire::Retries=3 update -qq >/dev/null && apt-cache show $(sed -n 's/ starship$//; s/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p; s/^PKG_BROWSER=firefox-esr/firefox/p; s/^PKG_MAIL=//p;' distro/debian.env) >/dev/null
       - name: the last release of v0.236, which the suite updates from
         # its tag alone, one commit deep, and held to its commit before a line of it runs: a tag that moved stops here.
         # This row alone has it; the others run the suite's stand-in of that update, and each case says which it was
@@ -792,6 +793,7 @@ jobs:
           ( trap 'kill "$s" 2>/dev/null; exit 0' TERM; sleep 600 & s=$!; wait "$s"; echo '== the packages, ten minutes in: what runs'; for q in /proc/[0-9]*; do printf '%s ' "${q#/proc/}"; tr '\000' ' ' < "$q/cmdline" 2>/dev/null | cut -c1-200; echo; done; for t in 1 2; do echo "== apt's partial downloads, look $t"; ls -l /var/cache/apt/archives/partial/ /var/lib/apt/lists/partial/ 2>/dev/null; [ "$t" = 2 ] || { sleep 30 & s=$!; wait "$s"; }; done ) & watcher=$!
           # the steps' packages too (home's set up wi-fi and set up printing), so each family's names install for real
           pkgs=$(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p' "distro/$DISTRO.env" | tr '\n' ' ')
+          [ "$FAMILY" != ubuntu ] || pkgs=$(printf '%s' "$pkgs" | sed 's/ starship / /')   # 24.04 has none
           # the download alone first, 240 s a try, a slow mirror dropped by name (#448): Ubuntu's rows, which have apt-bound
           # shellcheck disable=SC2086   # the packages, a word each
           # || : -- sh -e: a download that fails outright (not slow) leaves it to the install below, which fetches or says why
@@ -1023,7 +1025,7 @@ jobs:
       - name: the family's packages, the proof's own and seatd
         run: |
           set -eu
-          pkgs=$(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p' distro/debian.env | tr '\n' ' ')
+          pkgs=$(sed -n 's/ starship$//; s/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p' distro/debian.env | tr '\n' ' ')   # 24.04 has no starship
           sudo find /etc/apt/sources.list.d -type f ! -name ubuntu.sources -delete   # Ubuntu's own sources only, as the Ubuntu row above says
           sudo apt-get -o Acquire::Retries=3 update -qq
           sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq $pkgs dbus keepassxc qtwayland5 wtype seatd jq >/dev/null

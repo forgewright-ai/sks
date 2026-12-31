@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # -------------------------------------------------------------- packages
-# sets: DISTRO FAMILIES FAMILIES_SAID PKG_GUARD PM
-# reads: REPO ROOT TMP YES
+# sets: DISTRO FAMILIES FAMILIES_SAID PKG_GUARD PKG_TRIED PM TOOLS_SIZE
+# reads: MODE REPO ROOT TMP YES
 PM=
 DISTRO=
 PKG_GUARD=   # before|after when the firewall check, not the package manager, ended an install (pkg_install_on): the packages row says so
@@ -19,6 +19,8 @@ pm_detect() {
     : "${PM:=}" "${PKG_SHELL:=}" "${PKG_CLI:=}" "${PKG_CONSOLE:=}" "${PKG_DESKTOP:=}" "${PKG_SOUND:=}" "${PKG_LOGIN:=}" "${PKG_BOOT:=}" "${PKG_NO_RECOMMENDS:=}" "${LOGIN_ACCOUNT:=}" "${PKG_WIFI:=}" "${PKG_PRINTING:=}" "${PRINT_GROUP:=}" "${PRINT_SYSTEM_GROUP:=}" "${NAME_CHECK:=}" "${PKG_DISCOVERY:=}" "${PKG_BROWSER:=}" "${PKG_MAIL:=}"
     # Ubuntu takes the Debian file and has no firefox-esr
     case " $(sed -n 's/^ID=//p; s/^ID_LIKE=//p' "$_f" 2>/dev/null | tr -d '"' | tr '\n' ' ')" in *" ubuntu "*) [ "$PKG_BROWSER" != firefox-esr ] || PKG_BROWSER=firefox ;; esac
+    # Ubuntu 24.04, and what is built on it, has no starship
+    ! grep -Eqx 'UBUNTU_CODENAME="?noble"?' "$_f" 2>/dev/null || PKG_SHELL=${PKG_SHELL% starship}
 }
 # the families, one distro/NAME.env each: ID first, then each ID_LIKE
 # word; FAMILIES_SAID is what a todo row says of a Linux none match
@@ -120,6 +122,19 @@ pkg_install_on() {
         [ "$_pio" = 0 ] || return "$_pio"
     else pkg_run pkg_install "$@" || return $?; fi
     [ -z "$_firewall_new" ] || pkg_firewall_inactive || { PKG_GUARD=after; return 1; }
+}
+TOOLS_SIZE=24000000   # the terminal's packages on the disk: bat, eza, fzf, zoxide, fd and starship on Debian 13, 23.6 MB, a round figure for the setup screens
+PKG_TRIED=   # what on's packages row was asked for: that row says how it went
+pkg_tried() { PKG_TRIED=$1; }   # pkg_tried "NAME..." -- what on is about to install
+pkg_bring() {   # pkg_bring ROW PACKAGE -- a package one setting needs, installed as that setting is made. True when it is in, or a dry run said it would be; false, with no row, where nobody can install it here
+    [ -n "$PM" ] && [ -n "${2:-}" ] && ! pkg_installed "$2" || return 1
+    case " $PKG_TRIED " in *" $2 "*) [ "$MODE" = dry ]; return ;; esac
+    [ "$MODE" = dry ] || { root_can && ! pkg_nobody; } || return 1
+    need "$1" "$(tl 'install %s (%s, sudo)' "$2" "$PM")" || return 0
+    if pkg_install_on "$2"; then ok "$1" "$(tl '%s is installed' "$2")"; return 0; fi
+    _pbs=$(pkg_said); acting=0
+    row todo "$1" "$(tl '%s could not install %s -- fix that, then install it with %s' "$PM" "$2${_pbs:+ ($_pbs)}" "$PM")"
+    return 1
 }
 
 pkg_firewall_preset_safe() (

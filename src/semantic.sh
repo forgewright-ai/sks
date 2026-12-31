@@ -150,7 +150,7 @@ cmd_dialog() {   # cmd_dialog [SECTION|about|chat] -- home, its conversation, or
     config_load
     case ${1:-} in bat) refuse_in dialog "$(tl 'bat is not a section: the battery is on power')" ;; esac   # a bar block with no page: the battery is a group on power (group four)
     [ "$OS" != Darwin ] || refuse_in dialog "the dialog is the Linux desktop's; in a terminal here, spark-shell panel"
-    command -v jq >/dev/null 2>&1 || refuse_in dialog "jq is not installed (spark-shell on)"
+    command -v jq >/dev/null 2>&1 || refuse_in dialog "jq is not installed (spark-shell on desktop)"
     pm_detect; theme_load; SND=$(snd_tool)
     _first=${1:-}
     case $_first in ''|about|help|chat|files|clipboard) ;; *) panel_section_ok "$_first" || refuse_in dialog "$_first is not a section of the dialog" ;; esac

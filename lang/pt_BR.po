@@ -2463,6 +2463,9 @@ msgstr "fonte  não definida: o console mantém sua fonte (spark-shell font list
 msgid "WSL has no console: the font is Windows Terminal's."
 msgstr "O WSL não tem console: a fonte é a do Terminal do Windows."
 
+msgid "no console fonts yet: setting one installs them (%s)"
+msgstr "ainda não há fontes do console: escolher uma as instala (%s)"
+
 msgid "There is no console-setup, vconsole.conf or rc.conf here."
 msgstr "Não há console-setup, vconsole.conf nem rc.conf aqui."
 
@@ -2607,8 +2610,8 @@ msgstr "  regra de janela recusada"
 msgid "  window rule skipped: no single new window"
 msgstr "  regra de janela ignorada: não há uma única janela nova"
 
-msgid "jq is not installed (spark-shell on)"
-msgstr "o jq não está instalado (spark-shell on)"
+msgid "jq is not installed (spark-shell on desktop)"
+msgstr "o jq não está instalado (spark-shell on desktop)"
 
 msgid "no apps found on this machine (no desktop entries, no chosen packages)"
 msgstr "nenhum aplicativo encontrado nesta máquina (sem entradas de área de trabalho, sem pacotes escolhidos)"
@@ -2958,7 +2961,7 @@ msgstr "não no macOS, que tem sua própria tela de login"
 msgid "expected is a file version from an undo receipt"
 msgstr "expected é uma versão de arquivo de um recibo de desfazer"
 
-msgid "spark-shell sbom: jq is not installed (spark-shell on)"
+msgid "spark-shell sbom: jq is not installed (spark-shell on desktop)"
 msgstr "spark-shell sbom: jq não está instalado (spark-shell on)"
 
 msgid "spark-shell sbom: no package manager here that this repo knows (pacman, apt, xbps)"

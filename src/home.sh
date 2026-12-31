@@ -236,7 +236,7 @@ panel_about() {   # panel_about WIDTH -> the splash: the logo, the version, the 
 cmd_panel() {   # cmd_panel [SECTION] [--list | ACTION [ARG...]] | chat | "WORDS"
     case ${1:-} in theme|look|bar|home) config_mend ;; esac
     config_load
-    command -v jq >/dev/null 2>&1 || refuse_in panel "jq is not installed (spark-shell on)"
+    command -v jq >/dev/null 2>&1 || refuse_in panel "jq is not installed (spark-shell on desktop)"
     [ "$OS" = Darwin ] || pm_detect
     theme_load; SND=''; [ "$OS" = Darwin ] || SND=$(snd_tool)   # on macOS the panel holds the chat and the layouts only
     case ${1:-} in

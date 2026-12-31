@@ -1,6 +1,6 @@
 # --- wizard: setup's screens at a terminal, the progress of a run, what a script reads instead, and ver
 # sets: WIZ WIZ_APPS WIZ_BAR WIZ_COLOR WIZ_COLS WIZ_LANG WIZ_QUIET WIZ_WITH WIZ_WITHOUT
-# reads: APPS_WANTED LANG_FN LANG_NOW MODE NEON_SIZE NEON_URL NL PM PROGRAMS_SIZE REPO SEMANTIC_SIZE STATE_DIR TAB TMP VERBOSE YES
+# reads: APPS_WANTED LANG_FN LANG_NOW MODE NEON_SIZE NEON_URL NL PM PROGRAMS_SIZE REPO SEMANTIC_SIZE STATE_DIR TAB TMP TOOLS_SIZE VERBOSE YES
 # A plain on at a terminal: the banner, the language, the parts, then a line for each step while it runs. The marks, why a
 # part cannot be had and what is written are plan.sh's. A narrow or a plain terminal keeps plan.sh's numbered rows, and a
 # pipe gets rows. While the steps run, what they say goes to $TMP/march.log; whatever asks has the terminal back first
@@ -169,7 +169,7 @@ wiz_flip() {   # wiz_flip PART -- the other mark, and what depends on it, said i
 wiz_semantic() { wiz_has desktop && [ -n "$_wsem" ]; }
 wiz_parts_page() {
     printf '  '; wiz_c 1 "$(tl 'What to install')"; wiz_nl; wiz_nl
-    printf '    %s' "$(tl 'Always included')"; wiz_beside; wiz_under "$(tl 'prompt and command-line tools')"; wiz_nl
+    printf '    %s' "$(tl 'Always included')"; wiz_beside; wiz_under "$(tl 'prompt and command-line tools'), $(size_mb "$TOOLS_SIZE")"; wiz_nl
     for _wpn in $(wiz_names); do
         if [ "$_wpn" = "$_whr" ]; then printf '  '; wiz_c '1;33' "> $(wiz_label "$_wpn")"; else printf '    %s' "$(wiz_label "$_wpn")"; fi
         _wpr=$(wiz_na "$_wpn")

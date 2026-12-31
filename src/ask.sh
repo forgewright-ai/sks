@@ -50,7 +50,7 @@ want_plan() {   # want_plan WORDS -> $TMP/plan; exit 1 when the words could not 
     # account, no model is asked anything
     if [ "$(accounts_ai)" = off ]; then want_put no "the AI is off on this account (settings, accounts)"; return 1; fi
     WANT_Q=''; ! want_is_question "$1" || WANT_Q=1   # a question's steps are proposals
-    command -v jq >/dev/null 2>&1 || { want_put no "jq is not installed (spark-shell on)"; return 1; }
+    command -v jq >/dev/null 2>&1 || { want_put no "jq is not installed (spark-shell on desktop)"; return 1; }
     spark=$(spark_bin); [ -n "$spark" ] || { want_put no "spark is not installed -- spark reads what you want (github.com/forgewright-ai/sk)"; return 1; }
     SND=${SND:-$(snd_tool)}
     if [ -z "$WANT_Q" ] && ! want_says_close "$1" && _app=$(want_names_app "$1"); then   # an app named opens, or is a layout for the task

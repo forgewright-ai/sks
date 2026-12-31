@@ -604,6 +604,50 @@ printf '%s\\n' "$*" >> "$HOME/services"
                 self.assertIn("DESKTOP=sway\n", self.config.read_text())
                 self.assertTrue((self.root / ".config/sway/config").exists())
 
+    def test_a_terminal_alone_installs_no_jq_and_no_console_package_and_debian_brings_starship(self):
+        self.family("debian")
+        self.env["THEME"] = ""
+        result = self.run_shell("on", "terminal", "--yes")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        asked = self.transactions()
+        self.assertEqual(len(asked), 2, asked)
+        self.assertEqual(asked[0].split()[-5:], ["bat", "eza", "fzf", "zoxide", "fd-find"])
+        self.assertTrue(asked[1].endswith("--no-install-recommends starship"), asked[1])
+        self.assertNotRegex(" ".join(asked), r"\b(jq|kbd)\b")
+
+    def test_ubuntu_2404_is_asked_for_no_starship(self):
+        self.family("debian")
+        self.os_release.write_text("ID=ubuntu\nID_LIKE=debian\nUBUNTU_CODENAME=noble\n")
+        self.assertEqual(self.run_shell("on", "terminal", "--yes").returncode, 0)
+        self.assertNotIn("starship", " ".join(self.transactions()))
+
+    def test_the_desktop_brings_jq(self):
+        self.family("debian")
+        result = self.run_shell("on", "desktop", "--dry-run")
+        self.assertRegex(result.stdout, r"would  packages     install .*\bjq\b")
+
+    def test_a_theme_or_a_console_font_in_the_config_brings_the_console_package(self):
+        for setting in ({"THEME": "dracula"}, {"THEME": "none", "CONSOLE_FONT": "Terminus 16x32"}):
+            with self.subTest(**setting):
+                self.setUp()
+                self.family("debian")
+                result = self.run_shell("on", "terminal", "--dry-run", **setting)
+                self.assertRegex(result.stdout, r"would  packages     install .*\bkbd\b")
+                self.assertEqual(result.stdout.count("kbd"), 1, result.stdout)   # said once
+
+    def test_a_theme_or_a_console_font_set_later_brings_the_console_package_itself(self):
+        for args in (("theme", "dracula"), ("font", "Terminus", "16x32")):
+            with self.subTest(args=args):
+                self.setUp()
+                self.family("debian")
+                self.env["THEME"] = ""
+                said = self.run_shell(*args, "--dry-run")
+                self.assertFalse(self.transactions(), "a dry run installed")
+                if args[0] == "font":
+                    self.assertRegex(said.stdout, r"would  font +install kbd \(apt, sudo\)")
+                result = self.run_shell(*args)
+                self.assertEqual([t.split()[-1] for t in self.transactions()], ["kbd"], result.stdout + result.stderr)
+
     def test_the_firewall_check_stopping_the_install_is_said_as_its_own_stop_not_the_package_managers(self):
         for name in ("fedora", "opensuse"):
             with self.subTest(family=name):

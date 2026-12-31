@@ -416,7 +416,7 @@ palette_boot() {   # the boot palette, root's; the kernel's now
     fi
     shape=$(init_shape)
     if [ "$shape" = none ]; then skip palette "no systemd or runit here: nothing sets the palette at boot"; return 0; fi
-    command -v setvtrgb >/dev/null 2>&1 || { row todo palette "setvtrgb is missing: the kbd package has it (spark-shell on)"; return 0; }
+    command -v setvtrgb >/dev/null 2>&1 || console_bring palette || { row todo palette "setvtrgb is missing: the kbd package has it (spark-shell on)"; return 0; }
     root_path_ok "$CONSOLE_RGB" || { row todo palette "$CONSOLE_RGB holds a character a root file cannot carry: the palette at boot is left alone"; return 0; }
     if [ "$shape" = systemd ]; then
         unit_render
