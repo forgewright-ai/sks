@@ -91,6 +91,8 @@ A	1 change · nothing done yet
 2	FONT=$FONT is yours: $NEON is not fetched
 4	Flatpak installed metadata; application behavior is not inferred
 2,3	Hiding only changes the launcher. Confirm in Flatpak.
+2	Install Firefox for the web? [y/N] 
+2	Install Thunderbird for email? [y/N] 
 2	Invalid native Apps response
 2,3	It adds a GRUB settings file and runs update-grub (sudo).
 2,3	It edits the GRUB settings and the runit boot files (sudo).
