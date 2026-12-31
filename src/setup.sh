@@ -179,9 +179,9 @@ apps_ask() {
 on_apps() {   # the apps said yes to, after the packages. One that does not install is a todo row, and setup goes on
     for _oa in $APPS_WANTED; do
         case $_oa in firefox) _oap=$PKG_BROWSER ;; *) _oap=$PKG_MAIL ;; esac
-        need apps "install $_oap ($PM, sudo)" || continue
-        if pkg_run pkg_install "$_oap"; then ok apps "$_oap installed"
-        else _oas=$(pkg_said); row todo apps "$PM could not install $_oap${_oas:+ ($_oas)} -- once that is fixed, install it with $PM"; continue; fi
+        need apps "$(tl 'install %s (%s, sudo)' "$_oap" "$PM")" || continue
+        if pkg_run pkg_install "$_oap"; then ok apps "$(tl '%s is installed' "$_oap")"
+        else _oas=$(pkg_said); row todo apps "$(tl '%s could not install %s -- fix that, then install it with %s' "$PM" "$_oap${_oas:+ ($_oas)}" "$PM")"; continue; fi
         [ "$_oa" != thunderbird ] || mail_links
     done
 }
@@ -190,7 +190,7 @@ mail_links() {   # an email link opens Thunderbird, chosen just now, also where 
     case $(xdg-mime query default x-scheme-handler/mailto 2>/dev/null) in *[Tt]hunderbird*) return 0 ;; esac
     for _mle in "$ROOT"/usr/share/applications/*hunderbird*.desktop "$ROOT"/var/lib/snapd/desktop/applications/thunderbird*.desktop; do
         [ -f "$_mle" ] && grep -q 'x-scheme-handler/mailto' "$_mle" || continue
-        xdg-mime default "${_mle##*/}" x-scheme-handler/mailto || row todo apps "email links do not open Thunderbird yet -- xdg-mime default ${_mle##*/} x-scheme-handler/mailto"
+        xdg-mime default "${_mle##*/}" x-scheme-handler/mailto || row todo apps "$(tl 'email links do not open Thunderbird yet -- %s' "xdg-mime default ${_mle##*/} x-scheme-handler/mailto")"
         return 0
     done
 }

@@ -10958,6 +10958,15 @@ msgstr "¿Instalar Firefox para la web? [s/N] "
 msgid "Install Thunderbird for email? [y/N] "
 msgstr "¿Instalar Thunderbird para el correo? [s/N] "
 
+msgid "install %s (%s, sudo)"
+msgstr "instalar %s (%s, sudo)"
+
+msgid "%s could not install %s -- fix that, then install it with %s"
+msgstr "%s no pudo instalar %s -- resuélvelo y después instálalo con %s"
+
+msgid "email links do not open Thunderbird yet -- %s"
+msgstr "los enlaces de correo todavía no abren Thunderbird -- %s"
+
 msgid "restart now? [Y/n] "
 msgstr "¿reiniciar ahora? [S/n] "
 
