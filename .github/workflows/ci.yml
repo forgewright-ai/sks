@@ -286,7 +286,7 @@ jobs:
         # from, and one 403 from it failed the touch row's update (2026-12-12, run 48944201894, green on the rerun)
         run: |
           sudo find /etc/apt/sources.list.d -type f ! -name ubuntu.sources -delete
-          sudo apt-get -o Acquire::Retries=3 update -qq >/dev/null && apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p;' distro/debian.env) >/dev/null
+          sudo apt-get -o Acquire::Retries=3 update -qq >/dev/null && apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p; s/^PKG_BROWSER=firefox-esr/firefox/p; s/^PKG_MAIL=//p;' distro/debian.env) >/dev/null
       - name: the last release of v0.236, which the suite updates from
         # its tag alone, one commit deep, and held to its commit before a line of it runs: a tag that moved stops here.
         # This row alone has it; the others run the suite's stand-in of that update, and each case says which it was
@@ -431,7 +431,7 @@ jobs:
           test "$(fixture_git rev-parse --verify 'refs/tags/v0.246^{commit}')" = 037e8f104a908aad7cf63986c79e39dcf91a17a6
           test "$(fixture_git rev-parse --verify refs/tags/v0.246:gallery/core)" = f25f6c9e9fcf8d36efeb552c374b88e1c31b31eb
       - name: every package name of distro/debian.env exists on Debian (nothing installed)
-        run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p;' distro/debian.env) >/dev/null
+        run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p; s/^PKG_BROWSER=//p; s/^PKG_MAIL=//p;' distro/debian.env) >/dev/null
       - name: the suite in a throwaway HOME, its half of the parts
         env:
           PARTS: ${{ matrix.parts }}
@@ -481,7 +481,7 @@ jobs:
       - name: the signed v0.246 collection for offline legacy tests
         run: *legacy_collection
       - name: every package name of distro/debian.env exists on Ubuntu 26.04 (nothing installed)
-        run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p;' distro/debian.env) >/dev/null
+        run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p; s/^PKG_BROWSER=firefox-esr/firefox/p; s/^PKG_MAIL=//p;' distro/debian.env) >/dev/null
       - name: the suite in a throwaway HOME, its share of the parts
         env:
           PARTS: ${{ matrix.parts }}
@@ -524,7 +524,7 @@ jobs:
       - name: the signed v0.246 collection for offline legacy tests
         run: *legacy_collection
       - name: every package name of distro/arch.env exists on Arch (nothing installed)
-        run: pacman -Sp --needed $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p;' distro/arch.env) >/dev/null
+        run: pacman -Sp --needed $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p; s/^PKG_BROWSER=//p; s/^PKG_MAIL=//p;' distro/arch.env) >/dev/null
       - name: the suite in a throwaway HOME, its share of the parts
         env:
           PARTS: ${{ matrix.parts }}
@@ -578,7 +578,7 @@ jobs:
       - name: the signed v0.246 collection for offline legacy tests
         run: *legacy_collection
       - name: every package name of distro/void.env exists on Void (nothing installed)
-        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p;' distro/void.env); do xbps-query -R "$p" >/dev/null || { echo "no package $p"; exit 1; }; done
+        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p; s/^PKG_BROWSER=//p; s/^PKG_MAIL=//p;' distro/void.env); do xbps-query -R "$p" >/dev/null || { echo "no package $p"; exit 1; }; done
       - name: the suite in a throwaway HOME, its half of the parts
         env:
           PARTS: ${{ matrix.parts }}
@@ -625,7 +625,7 @@ jobs:
       - name: the signed v0.246 collection for offline legacy tests
         run: *legacy_collection
       - name: every package name of distro/fedora.env exists on Fedora (nothing installed)
-        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p;' distro/fedora.env); do dnf -q repoquery --whatprovides "$p" 2>/dev/null | grep -q . || { echo "no package $p"; exit 1; }; done
+        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p; s/^PKG_BROWSER=//p; s/^PKG_MAIL=//p;' distro/fedora.env); do dnf -q repoquery --whatprovides "$p" 2>/dev/null | grep -q . || { echo "no package $p"; exit 1; }; done
       - name: the suite in a throwaway HOME, its share of the parts
         env:
           PARTS: ${{ matrix.parts }}
@@ -687,7 +687,7 @@ jobs:
       - name: the signed v0.246 collection for offline legacy tests
         run: *legacy_collection
       - name: every package name of distro/opensuse.env exists on Tumbleweed (nothing installed)
-        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p;' distro/opensuse.env); do zypper --non-interactive --no-refresh search --match-exact --provides "$p" >/dev/null 2>&1 || { echo "no package $p"; exit 1; }; done
+        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p; s/^PKG_BROWSER=//p; s/^PKG_MAIL=//p;' distro/opensuse.env); do zypper --non-interactive --no-refresh search --match-exact --provides "$p" >/dev/null 2>&1 || { echo "no package $p"; exit 1; }; done
       - name: the suite in a throwaway HOME, its share of the parts
         env:
           PARTS: ${{ matrix.parts }}

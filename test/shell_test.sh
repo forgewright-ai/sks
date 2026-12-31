@@ -8598,6 +8598,39 @@ _rcw=$(sed -e "s|^$H/root||" -e 's/\.spark-shell-new$//' -e 's:^\(.*/spark-shell
 _rcs=$(root_listed "$out")
 [ "$rc" = 1 ] && [ "$(grep -c '' "$H/tee.ok" 2>/dev/null)" = 1 ] && [ "$(printf '%s\n' "$_rcs" | grep -c '')" = "$(printf '%s\n' "$_rcw" | grep -c '')" ] && [ "$_rcs" = "$_rcw" ] && printf '%s\n' "$out" | grep -q '^spark-shell on desktop: stopped there' \
     && ok "on desktop that stops after two writes as root: the closing list names those two and a service turned on before them, then the ways on (#514)" || bad "closing list after a stop (#514)" "rc=$rc listed: $_rcs | written: $_rcw | $(printf '%s\n' "$out" | tail -n 12)"
+# a fresh install with the desktop asks for Firefox and Thunderbird, each on its own, after Continue; a yes installs that
+# one, and one that fails leaves the setup whole. One already here, --yes, a dry run and a machine set up before ask nothing
+apps_debian() {   # apps_debian [ID...] -- a clean Debian with neither app; an apt that puts in what it is asked, but for the names in $H/apps.no
+    clean_debian
+    printf '#!/bin/sh\nfor a; do :; done\ncase $a in firefox*|thunderbird) grep -qx -- "$a" "%s/apps.in" 2>/dev/null || exit 1 ;; esac\necho "install ok installed"\n' "$H" > "$H/lx/dpkg-query"
+    printf '#!/bin/sh\necho "apt-get $*" >> "$HOME/log"\nfor a; do :; done\ncase $a in firefox*|thunderbird) ! grep -qx -- "$a" "%s/apps.no" 2>/dev/null || { echo "E: no $a" >&2; exit 100; }; echo "$a" >> "%s/apps.in" ;; esac\n' "$H" "$H" > "$H/lx/apt-get"
+    printf '#!/bin/sh\nexec "$@"\n' > "$H/lx/sudo"; chmod +x "$H/lx/dpkg-query" "$H/lx/apt-get" "$H/lx/sudo"
+    mkdir -p "$H/root/usr/share/applications"; printf 'MimeType=x-scheme-handler/mailto;\n' > "$H/root/usr/share/applications/thunderbird.desktop"
+    printf '#!/bin/sh\n[ "$1" != default ] || echo "xdg-mime $*" >> "$HOME/log"\n' > "$H/lx/xdg-mime"; chmod +x "$H/lx/xdg-mime"
+    without_tools "$H/noapps" firefox firefox-esr thunderbird xdg-mime
+}
+P() { SPARK_SHELL_TEST_TTY=1 PATH=$H/lx:$H/.local/bin:$H/noapps sh "$SH" "$@"; }
+_paf='Install Firefox for the web? [y/N] '; _pat='Install Thunderbird for email? [y/N] '
+apps_debian
+rc=0; out=$(printf 'y\ny\ny\n' | P on desktop 2>&1) || rc=$?
+[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qF "Continue? [y/N] $_paf$_pat" && [ "$(sort "$H/apps.in" | paste -sd' ' -)" = 'firefox-esr thunderbird' ] \
+    && grep -qx 'xdg-mime default thunderbird.desktop x-scheme-handler/mailto' "$H/log" \
+    && ok "on desktop, fresh: yes to both installs Firefox and Thunderbird, and email links open Thunderbird" || bad "apps both" "rc=$rc $out"
+rc=0; rm -f "$H/apps.in"; out=$(printf 'y\n' | P on desktop 2>&1) || rc=$?
+[ "$rc" = 0 ] && ! printf '%s\n' "$out" | grep -qF "$_paf" && [ ! -e "$H/apps.in" ] && ok "on desktop again: a machine set up before is not asked" || bad "apps set up before" "rc=$rc $out"
+apps_debian
+rc=0; out=$(printf 'y\nn\ny\n' | P on desktop 2>&1) || rc=$?
+[ "$rc" = 0 ] && [ "$(cat "$H/apps.in")" = thunderbird ] && ok "on desktop, fresh: no to Firefox and yes to Thunderbird installs Thunderbird alone" || bad "apps one" "rc=$rc $out"
+apps_debian; printf 'ID=ubuntu\nID_LIKE=debian\n' > "$H/os-release"
+rc=0; out=$(printf 'y\ny\n\n' | P on desktop 2>&1) || rc=$?
+[ "$rc" = 0 ] && [ "$(cat "$H/apps.in")" = firefox ] && ok "on desktop, fresh: Ubuntu's Firefox is firefox; Enter alone is No" || bad "apps ubuntu" "rc=$rc $out"
+apps_debian; echo firefox-esr > "$H/apps.in"; echo thunderbird > "$H/apps.no"
+rc=0; out=$(printf 'y\ny\n' | P on desktop 2>&1) || rc=$?
+[ "$rc" = 0 ] && ! printf '%s\n' "$out" | grep -qF "$_paf" && printf '%s\n' "$out" | grep -q 'apt could not install thunderbird (E: no thunderbird)' && grep -q '^DESKTOP=sway$' "$HOME/.config/spark-shell/config" \
+    && ok "on desktop, fresh: an app already here is not asked about; one that does not install is a todo row, and setup ends" || bad "apps here and failed" "rc=$rc $out"
+_pab=''
+for _pav in '--yes' '--dry-run'; do apps_debian; out=$(P on desktop $_pav </dev/null 2>&1) || _pab="$_pab $_pav failed"; ! printf '%s\n' "$out" | grep -qF "$_paf" && [ ! -e "$H/apps.in" ] || _pab="$_pab $_pav"; done
+[ -z "$_pab" ] && ok "on desktop --yes and --dry-run: neither app asked about nor installed" || bad "apps unattended" "$_pab $out"
 # a clean Debian with the packages not in yet: nftables, pkexec and bluez come with the run (apt-get is a stand-in that
 # puts their commands in place, as root through a sudo stand-in); a dry run names each step that waits on them
 clean_debian
@@ -15182,16 +15215,16 @@ fi
     && ok "distro/*.env: greetd and each package's account for the login screen, no swayidle anywhere" || bad "distro login keys"
 keys_bad=''
 for f in "$REPO"/distro/*.env; do
-    [ "$(grep -o '^[A-Z_]*=' "$f" | grep -vx 'PKG_NO_RECOMMENDS=' | sort | paste -sd' ' -)" = 'LOGIN_ACCOUNT= NAME_CHECK= PKG_BOOT= PKG_CLI= PKG_CONSOLE= PKG_DESKTOP= PKG_DISCOVERY= PKG_LOGIN= PKG_PRINTING= PKG_SHELL= PKG_SOUND= PKG_WIFI= PM= PRINT_GROUP= PRINT_SYSTEM_GROUP=' ] || keys_bad="$keys_bad ${f##*/}"
+    [ "$(grep -o '^[A-Z_]*=' "$f" | grep -vx 'PKG_NO_RECOMMENDS=' | sort | paste -sd' ' -)" = 'LOGIN_ACCOUNT= NAME_CHECK= PKG_BOOT= PKG_BROWSER= PKG_CLI= PKG_CONSOLE= PKG_DESKTOP= PKG_DISCOVERY= PKG_LOGIN= PKG_MAIL= PKG_PRINTING= PKG_SHELL= PKG_SOUND= PKG_WIFI= PM= PRINT_GROUP= PRINT_SYSTEM_GROUP=' ] || keys_bad="$keys_bad ${f##*/}"
     for _nr in $(sed -n 's/^PKG_NO_RECOMMENDS=//p' "$f"); do grep '^PKG_' "$f" | grep -v '^PKG_NO_RECOMMENDS=' | sed 's/^[A-Z_]*=//' | tr ' ' '\n' | grep -qx "$_nr" || keys_bad="$keys_bad ${f##*/}:$_nr"; done
     grep -q '^PKG_DESKTOP=.*\(librsvg\|rsvg-convert\)' "$f" || keys_bad="$keys_bad ${f##*/}:rsvg"
 done
-[ -z "$keys_bad" ] && [ "$(ls "$REPO"/distro/*.env | wc -l | tr -d ' ')" = 5 ] && ok "distro/*.env: five families, the same fifteen keys in each (PKG_NO_RECOMMENDS beside them names packages of the lists), every desktop list with rsvg-convert's package" || bad "distro keys" "$keys_bad"
+[ -z "$keys_bad" ] && [ "$(ls "$REPO"/distro/*.env | wc -l | tr -d ' ')" = 5 ] && ok "distro/*.env: five families, the same seventeen keys in each (PKG_NO_RECOMMENDS beside them names packages of the lists), every desktop list with rsvg-convert's package" || bad "distro keys" "$keys_bad"
 # no browser, mail app or editor is any family's own, nor their language packs and dictionaries: foot and mpv are
 # spark-shell's apps
-! grep -qi '^PKG_[A-Z]*=.*\(firefox\|thunderbird\|mousepad\|micro\|hunspell\|aspell\|myspell\|gspell\|dconf\)' "$REPO"/distro/*.env \
+! grep -v '^PKG_BROWSER=\|^PKG_MAIL=' "$REPO"/distro/*.env | grep -qi 'PKG_[A-Z]*=.*\(firefox\|thunderbird\|mousepad\|micro\|hunspell\|aspell\|myspell\|gspell\|dconf\)' \
     && grep -q '^PKG_DESKTOP=.* foot ' "$REPO/distro/arch.env" \
-    && ok "distro/*.env: no browser, mail app or editor, nor their languages; foot and mpv are spark-shell's" || bad "no other apps" "$(grep -il 'firefox\|thunderbird\|mousepad' "$REPO"/distro/* 2>&1)"
+    && ok "distro/*.env: no browser or mail app but the two a fresh install offers, no editor, nor their languages; foot and mpv are spark-shell's" || bad "no other apps" "$(grep -il 'firefox\|thunderbird\|mousepad' "$REPO"/distro/* 2>&1)"
 ! grep -v '^#' "$REPO/template/login/sway.conf" | grep -q fullscreen && grep -q '^gaps outer 0$' "$REPO/template/login/sway.conf" && grep -q '^alpha=0.0$' "$REPO/template/login/foot.ini" \
     && ok "template/login: the window fills the screen tiled, never fullscreen (foot draws a fullscreen background solid), clear over the wallpaper" || bad "login sway fullscreen"
 sw=$(grep ' idle ' "$REPO/template/login/sway.conf"); [ "$sw" = "exec /@LOGIN_LIB@/spark-dialog idle --timeout 300 'swaymsg \"output * power off\"' --resume 'swaymsg \"output * power on\"'" ] && ! grep -q swayidle "$REPO/template/login/sway.conf" \

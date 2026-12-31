@@ -426,7 +426,8 @@ desktop proof's namespace fence and does not change the running desktop.
 ## Your apps
 
 foot and mpv are spark-shell's own apps, in your theme's colors.
-spark-shell installs no browser, mail app or editor. Home opens a file,
+A fresh install asks if you want Firefox and Thunderbird; `--yes` and
+updates install neither. spark-shell installs no editor. Home opens a file,
 a note, a link or a web page with your system's default app
 (`xdg-open`). Where none opens that kind of file, one
 line says so. Home's apps show every app your machine has.

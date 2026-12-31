@@ -86,13 +86,14 @@ plan_rows() {   # the screen: the seven rows, then the download, the password, t
     [ -z "$_plg" ] || warn_wrap "$_plg" "$(tl 'missing packages require a full system upgrade; pacman asks first')"
     unset WARN_W
 }
+machine_fresh() { [ ! -f "$CONFIG" ] && [ "$OS" != Darwin ] && ! seat_on; }   # true where spark-shell was never set up
 plan_marks() {   # the rows' bases from the config, and their marks as the screen starts them
     PLAN_SHOWN=1
     if [ "$OS" = Darwin ]; then GPU_SAID=''; else pm_detect; gpu_ask; fi
     set -- $(plan_base)
     PLAN_BD=$1; PLAN_BL=$2; PLAN_BQ=$3; PLAN_BV=$4
     # a machine set up before (a config, or the seat on with none: an update execs on --yes there): what it has
-    if [ -f "$CONFIG" ] || [ "$OS" = Darwin ] || seat_on; then PLAN_D=$1; PLAN_L=$2; PLAN_Q=$3; PLAN_V=$4
+    if ! machine_fresh; then PLAN_D=$1; PLAN_L=$2; PLAN_Q=$3; PLAN_V=$4
     else PLAN_D=yes; PLAN_L=yes; PLAN_Q=yes; PLAN_V=yes; fi   # a fresh machine: every part it can have kept
 }
 plan_named() {   # plan_named desktop|login|terminal -- the marks of a named on's screen: what the config holds, and the part it names (#514)

@@ -10952,6 +10952,12 @@ msgstr "los programas ALSA suenan por PipeWire, cuando pipewire esté instalado 
 msgid "Restart to reach the login screen."
 msgstr "Reinicia para llegar a la pantalla de inicio."
 
+msgid "Install Firefox for the web? [y/N] "
+msgstr "¿Instalar Firefox para la web? [s/N] "
+
+msgid "Install Thunderbird for email? [y/N] "
+msgstr "¿Instalar Thunderbird para el correo? [s/N] "
+
 msgid "restart now? [Y/n] "
 msgstr "¿reiniciar ahora? [S/n] "
 

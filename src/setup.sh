@@ -120,7 +120,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
     ask_terminal
     # a plain on: a signed release first, then the parts as rows (src/plan.sh). A config that cannot be read says its
     # own line here, before the move: the screen reads it with no voice
-    if [ $# -eq 0 ]; then _owc=$(config_load 2>&1 >/dev/null) || { printf '%s\n' "$_owc" >&2; exit 1; }; on_move; plan_screen; ask_continue; return 0; fi
+    if [ $# -eq 0 ]; then _owc=$(config_load 2>&1 >/dev/null) || { printf '%s\n' "$_owc" >&2; exit 1; }; on_move; plan_screen; ask_continue; apps_ask; return 0; fi
     [ "$VERBOSE" = 1 ] || { on_screen "$1"; return 0; }   # the screen's rows; -v says the lists below as before (#514)
     if [ "${1:-}" = desktop ]; then
         printf '%s\n' 'spark-shell replaces your shell files, installs packages' \
@@ -149,12 +149,57 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
     on_warning_boot "${1:-}"
     [ "$PM" != pacman ] || printf '\n%s\n' 'On Arch, missing packages require a full system upgrade; pacman asks first.'
     ask_continue
+    PLAN_D=no; [ "${1:-}" != desktop ] || PLAN_D=yes
+    apps_ask
+}
+# A fresh install with the desktop offers a browser and a mail app, a question each, after Continue. Enter alone is
+# No. One already here is not asked about, --yes asks nothing and installs neither, and an update never asks
+APPS_WANTED=''
+app_here() {   # app_here firefox|thunderbird -- it is on this machine, as a package, a snap or a flatpak
+    case $1 in firefox) set -- "$PKG_BROWSER" firefox firefox-esr org.mozilla.firefox ;; *) set -- "$PKG_MAIL" thunderbird org.mozilla.Thunderbird org.mozilla.thunderbird net.thunderbird.Thunderbird ;; esac
+    ! pkg_installed "$1" || return 0; shift
+    for _ah in "$@"; do
+        ! command -v "$_ah" >/dev/null 2>&1 || return 0
+        for _ahd in "$ROOT/snap/bin" "$ROOT/var/lib/flatpak/exports/bin" "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/bin"; do [ ! -e "$_ahd/$_ah" ] || return 0; done
+    done
+    return 1
+}
+app_ask() {   # app_ask APP PACKAGE QUESTION
+    [ -n "$2" ] && ! app_here "$1" || return 0
+    printf '%s' "$3"
+    if ! IFS= read -r _aa; then echo; return 0; fi
+    ! answer_yes "$_aa" || APPS_WANTED="$APPS_WANTED $1"
+}
+apps_ask() {
+    APPS_WANTED=''
+    machine_fresh && [ "${PLAN_D:-no}" = yes ] && [ -z "$(desktop_na)" ] || return 0
+    app_ask firefox "$PKG_BROWSER" "$(tl 'Install Firefox for the web? [y/N] ')"
+    app_ask thunderbird "$PKG_MAIL" "$(tl 'Install Thunderbird for email? [y/N] ')"
+}
+on_apps() {   # the apps said yes to, after the packages. One that does not install is a todo row, and setup goes on
+    for _oa in $APPS_WANTED; do
+        case $_oa in firefox) _oap=$PKG_BROWSER ;; *) _oap=$PKG_MAIL ;; esac
+        need apps "install $_oap ($PM, sudo)" || continue
+        if pkg_run pkg_install "$_oap"; then ok apps "$_oap installed"
+        else _oas=$(pkg_said); row todo apps "$PM could not install $_oap${_oas:+ ($_oas)} -- once that is fixed, install it with $PM"; continue; fi
+        [ "$_oa" != thunderbird ] || mail_links
+    done
+}
+mail_links() {   # an email link opens Thunderbird, chosen just now, also where another mail app is here
+    command -v xdg-mime >/dev/null 2>&1 || return 0
+    case $(xdg-mime query default x-scheme-handler/mailto 2>/dev/null) in *[Tt]hunderbird*) return 0 ;; esac
+    for _mle in "$ROOT"/usr/share/applications/*hunderbird*.desktop "$ROOT"/var/lib/snapd/desktop/applications/thunderbird*.desktop; do
+        [ -f "$_mle" ] && grep -q 'x-scheme-handler/mailto' "$_mle" || continue
+        xdg-mime default "${_mle##*/}" x-scheme-handler/mailto || row todo apps "email links do not open Thunderbird yet -- xdg-mime default ${_mle##*/} x-scheme-handler/mailto"
+        return 0
+    done
 }
 on_screen() {   # on_screen desktop|login|terminal -- before a named on's question: the plain on's rows, as the config holds them, the part named kept (#514)
     _owc=$(config_load 2>&1 >/dev/null) || { printf '%s\n' "$_owc" >&2; exit 1; }
     plan_named "$1"
     plan_rows
     ask_continue
+    apps_ask
 }
 boot_warning() {   # boot_warning SHAPE -- before quiet boot on: what it changes, then the question
     asks || return 0
@@ -200,6 +245,7 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     loud && printf '== packages\n'
     plan_step "$(tl 'the packages')"
     on_packages "$@"
+    on_apps
     if [ "$MODE" != dry ]; then
         case ${1:-} in login) config_set LOGIN yes ;; desktop) config_set DESKTOP sway ;; esac
         plan_write
