@@ -46,7 +46,7 @@ class Devices:
             raise DeviceFailure("the native Bluetooth bus identity is unavailable")
         self.owner = str(self.bus.get_name_owner("org.bluez"))
 
-    def call(self, path, interface, method, *args):
+    def call(self, path, interface, method, *args, adapter_error=False):
         try:
             obj = self.bus.get_object(self.owner, path, introspect=False)
             return obj.get_dbus_method(method, interface)(*args, timeout=15)
@@ -54,7 +54,15 @@ class Devices:
             name = getattr(exc, "get_dbus_name", lambda: "")()
             if name.endswith(("NotAuthorized", "PermissionDenied", "AccessDenied")):
                 raise DeviceFailure("the native Bluetooth service denied permission") from exc
-            raise DeviceFailure("the native Bluetooth operation could not be confirmed", "unconfirmed") from exc
+            if name.endswith("Blocked"):
+                message = "bluetooth is blocked on this computer"
+            elif adapter_error and name.endswith("Failed"):
+                message = "the bluetooth adapter reported an error"
+            elif name.endswith(("NoReply", "Timeout", "TimedOut")) or isinstance(exc, TimeoutError):
+                message = "bluetooth did not answer in time"
+            else:
+                message = "the native Bluetooth operation could not be confirmed"
+            raise DeviceFailure(message, "unconfirmed") from exc
 
     def snapshot(self):
         if str(self.bus.get_name_owner("org.bluez")) != self.owner:
@@ -143,7 +151,8 @@ class Devices:
         elif action == "remove":
             self.call(item["adapter_path"], "org.bluez.Adapter1", "RemoveDevice", self.dbus.ObjectPath(item["path"]))
         elif action == "power":
-            self.call(item["path"], "org.freedesktop.DBus.Properties", "Set", "org.bluez.Adapter1", "Powered", self.dbus.Boolean(value == "on"))
+            self.call(item["path"], "org.freedesktop.DBus.Properties", "Set", "org.bluez.Adapter1", "Powered",
+                      self.dbus.Boolean(value == "on"), adapter_error=True)
         else:
             self.call(item["path"], "org.bluez.Device1", "Connect" if action == "connect" else "Disconnect")
         deadline = time.monotonic() + 3

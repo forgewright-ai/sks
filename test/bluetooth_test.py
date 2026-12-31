@@ -25,6 +25,7 @@ spec.loader.exec_module(agent)
 sys.path.insert(0, str(REPO / "test"))
 import provider_acceptance
 from display_test import Provider
+from spark_lang import parse
 
 
 class NativeDevices(unittest.TestCase):
@@ -108,6 +109,83 @@ for target in Speaker speaker 00:11:22:33:44:55; do bt_act connect "$target" || 
         with patch.object(agent, "pair", return_value=target), self.assertRaises(agent.DeviceFailure) as error:
             self.native.act("pair", target["id"])
         self.assertEqual(error.exception.status, "partial")
+
+    def test_native_call_has_friendly_reasons_without_raw_text(self):
+        class NativeError(Exception):
+            def __init__(self, name):
+                super().__init__(name + ": raw technical text")
+                self.name = name
+            def get_dbus_name(self):
+                return self.name
+        class Object:
+            def __init__(self, error):
+                self.error = error
+            def get_dbus_method(self, *_):
+                raise self.error
+        native = agent.Devices.__new__(agent.Devices)
+        native.owner = ":1.7"
+        cases = [
+            (NativeError("org.bluez.Error.Blocked"), "bluetooth is blocked on this computer"),
+            (NativeError("org.bluez.Error.Failed"), "the bluetooth adapter reported an error"),
+            (NativeError("org.freedesktop.DBus.Error.NoReply"), "bluetooth did not answer in time"),
+            (NativeError("org.example.Error.Unknown"), "the native Bluetooth operation could not be confirmed"),
+        ]
+        for error, expected in cases:
+            with self.subTest(name=error.name):
+                native.bus = SimpleNamespace(get_object=lambda *_args, _error=error, **_kwargs: Object(_error))
+                with self.assertRaises(agent.DeviceFailure) as caught:
+                    native.call("/org/bluez/hci0", "org.bluez.Adapter1", "Set",
+                                adapter_error=error.name.endswith("Failed"))
+                self.assertEqual(str(caught.exception), expected)
+                self.assertNotIn("raw technical text", str(caught.exception))
+
+    def test_connect_failed_keeps_old_message(self):
+        class NativeError(Exception):
+            def get_dbus_name(self):
+                return "org.bluez.Error.Failed"
+        class Object:
+            def __init__(self, objects):
+                self.objects = objects
+            def get_dbus_method(self, method, _):
+                if method == "GetManagedObjects":
+                    return lambda **_kwargs: copy.deepcopy(self.objects)
+                if method == "Connect":
+                    return lambda *_args, **_kwargs: (_ for _ in ()).throw(NativeError("org.bluez.Error.Failed: headphones are off"))
+                raise AssertionError(method)
+        native = agent.Devices.__new__(agent.Devices)
+        native.owner = ":1.7"
+        native.bus_id = "a" * 32
+        native.dbus = SimpleNamespace(ObjectPath=str, Boolean=bool)
+        objects = copy.deepcopy(self.objects)
+        native.bus = SimpleNamespace(
+            get_name_owner=lambda _: native.owner,
+            get_object=lambda *_args, **_kwargs: Object(objects),
+        )
+        target = native.snapshot()["devices"][0]["id"]
+        with self.assertRaises(agent.DeviceFailure) as error:
+            native.act("connect", target)
+        self.assertEqual(str(error.exception), "the native Bluetooth operation could not be confirmed")
+
+    def test_friendly_messages_have_all_translations(self):
+        messages = {
+            "bluetooth is blocked on this computer": {
+                "es": "el bluetooth está bloqueado en este equipo",
+                "pt_BR": "o bluetooth está bloqueado neste computador",
+            },
+            "the bluetooth adapter reported an error": {
+                "es": "el adaptador bluetooth informó de un error",
+                "pt_BR": "o adaptador bluetooth informou um erro",
+            },
+            "bluetooth did not answer in time": {
+                "es": "el bluetooth no respondió a tiempo",
+                "pt_BR": "o bluetooth não respondeu a tempo",
+            },
+        }
+        for language, translations in (("es", messages), ("pt_BR", messages)):
+            forms, _ = parse((REPO / "lang" / (language + ".po")).read_text(encoding="utf-8"))
+            for message, expected in ((m, t[language]) for m, t in translations.items()):
+                with self.subTest(language=language, message=message):
+                    self.assertEqual(forms.get(message), [expected])
 
 
 class Pairing(unittest.TestCase):
