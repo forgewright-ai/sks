@@ -8366,7 +8366,7 @@ spark-shell on desktop --dry-run shows every change.
 
 spark-shell changes how this machine works:
 
-  packages     sway swaybg foot foot-terminfo ttf-dejavu ttf-liberation curl
+  packages     sway jq swaybg foot foot-terminfo ttf-dejavu ttf-liberation curl
                openssh swaylock grim slurp wl-clipboard wl-mirror brightnessctl
                ddcutil librsvg poppler otf-monaspace libnotify udisks2 polkit
                gvfs-smb gvfs-nfs xdg-desktop-portal xdg-desktop-portal-wlr
