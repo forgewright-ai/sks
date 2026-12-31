@@ -20,8 +20,9 @@ GitHub runs the full test, once for each commit.
 - Work on a branch of your fork. Keep one change in one pull request.
 - Reproduce a bug before you fix it, and show how.
 - Never drop a feature unless the issue asks for it.
-- Never run `spark-shell on`, `off` or `update` to test a change. They
-  change the computer. The suite uses a throwaway home.
+- Never run `get`, or `on`, `off` or `update` of `sks` or `spark-shell`,
+  to test a change. They change the computer. The suite uses a throwaway
+  home.
 - Never suspend the computer, end its desktop session or use sudo.
 - Add a package only when the issue asks for it, and never add
   telemetry.

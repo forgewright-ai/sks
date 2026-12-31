@@ -1,4 +1,4 @@
-# spark-shell
+# sks
 
 A minimal desktop for Linux, and a terminal setup for Linux and
 Windows under WSL 2. One command sets up either. With a local AI
@@ -14,90 +14,60 @@ theme.
 
 ## Install
 
-`spark-shell on` changes your machine. It says what it will change and
-asks first. It replaces your shell files and keeps yours as `.bak`
-files. `--dry-run` shows every change and changes nothing.
-`spark-shell off` undoes it all; the packages stay installed.
-[The install guide](docs/INSTALL.md) lists every change.
+At a terminal, type this command and press Enter:
 
-The lines below use git with signature checks, ssh-keygen and Python 3.
-Where git is missing, install it as root.
-`apt install git` (Debian, Ubuntu), `dnf install git` (Fedora),
-`zypper install git` (openSUSE), `pacman -S git` (Arch) or
-`xbps-install git` (Void).
+```sh
+curl -fsSL https://github.com/forgewright-ai/sks/releases/latest/download/get | sh
+```
 
-Use an empty destination for a new installation. The commands check
-that the newest tag matches the published release and names the signed
-commit. They stop if a review line is missing or the signature fails
-against the release key from v0.246. They do not fetch old themes.
+It checks that the newest release is signed and published, puts it in
+`~/.spark-shell` and starts setup. Where git, ssh-keygen or curl is
+missing, it stops and prints the line that installs them.
 
-    (
-    set -eu
-    export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
-    url=https://github.com/forgewright-ai/sks
-    git -c http.followRedirects=false -c "http.$url.followRedirects=false" \
-        clone --filter=blob:none --no-checkout -c http.followRedirects=false \
-        -c "http.$url.followRedirects=false" "$url" ~/.spark-shell
-    cd ~/.spark-shell
-    test "$(git remote get-url --all origin)" = "$url"
-    tag=$(git describe --abbrev=0)
-    ref=refs/tags/$tag
-    obj=$(git rev-parse --verify "$ref^{tag}")
-    commit=$(git rev-parse --verify "$obj^{commit}")
-    git show "$commit:allowed-signers" | grep '^spark-shell-release ' \
-        > .git/release-key
-    key=22be2ad226feff8cc783091920142d1bd83e8859b3c2d3370ed4d0d093d17a3c
-    python3 -I - "$key" "$tag" <<'PYTHON'
-    import hashlib, http.client, json, pathlib, re, sys
-    key, tag = sys.argv[1:]
-    data = pathlib.Path(".git/release-key").read_bytes()
-    if hashlib.sha256(data).hexdigest() != key:
-        sys.exit("unexpected release key")
-    if not re.fullmatch(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)(\.[1-9]\d*)?", tag):
-        sys.exit("invalid release name")
-    if tuple(map(int, tag[1:].split(".")[:2])) <= (0, 246):
-        sys.exit("use the separate release source")
-    c = http.client.HTTPSConnection("api.github.com", timeout=20)
-    c.request("GET", "/repos/forgewright-ai/sks/releases/latest",
-              headers={"User-Agent": "spark-shell"})
-    r = c.getresponse()
-    if r.status != 200 or json.load(r)["tag_name"] != tag:
-        sys.exit("wait for the published release")
-    PYTHON
-    git -c gpg.openpgp.program=false -c gpg.x509.program=false \
-        -c gpg.format=ssh -c gpg.ssh.allowedSignersFile=.git/release-key \
-        verify-tag "$obj"
-    test "$(git cat-file tag "$obj" | sed -n '1p')" = "object $commit"
-    test "$(git cat-file tag "$obj" | sed -n '/^$/q; s/^tag //p')" = "$tag"
-    test "$(git cat-file tag "$obj" | grep -ic '^release-review')" = 1
-    git cat-file tag "$obj" | grep -Eq \
-        '^Release-Review: [0-9a-f]{64} [A-Za-z0-9+/=]+$'
-    git checkout -q --detach "$commit"
-    test "$(git rev-parse HEAD)" = "$commit"
-    unset GIT_CONFIG_NOSYSTEM GIT_CONFIG_GLOBAL
-    ./spark-shell on
-    )
+Setup asks for your language and the parts to install, with their size
+and license, before it changes anything. It replaces your shell files and
+keeps yours as `.bak` files. `sks off` undoes the setup; the packages
+stay installed. [The install guide](docs/INSTALL.md) lists every change.
+
+For a script, `--yes` asks nothing:
+
+```sh
+curl -fsSL https://github.com/forgewright-ai/sks/releases/latest/download/get | sh -s -- --yes
+```
+
+With a screen connected, `--yes` adds the desktop, the login screen and
+quiet boot. On Arch, it includes the full system upgrade.
+[The install guide](docs/INSTALL.md#install-from-a-script) shows how to
+choose the parts.
+
+To read the script before it runs, save it, read it, then start it:
+
+```sh
+curl -fsSLO https://github.com/forgewright-ai/sks/releases/latest/download/get
+cat get
+sh get
+```
 
 ## Use it
 
-    spark-shell status     what is set up
-    spark-shell check      test it
-    spark-shell update     move to the newest signed release
+    sks status     what is set up
+    sks check      test it
+    sks update     move to the newest signed release
 
-- `spark-shell on` shows the parts as numbered rows, each kept or
-  dropped: the terminal, the desktop, the login screen, quiet boot and
-  voice input.
-- `spark-shell theme NAME` changes the colors and the picture.
-- `spark-shell want "WORDS"` asks the local AI for a plan. In home, a
+`fsks` and `spark-shell` are the same command.
+
+- `sks on` opens setup again, to add or drop a part.
+- `sks theme NAME` changes the colors and the picture.
+- `sks want "WORDS"` asks the local AI for a plan. In home, a
   plan waits for Enter.
-- `spark-shell off` undoes the setup.
+- `sks off` undoes the setup.
 
-`spark-shell -h` lists every command.
+`sks -h` lists every command.
 [The cheatsheet](docs/CHEATSHEET.txt) has the keys on one page.
 
 ## A first hour
 
-1. Press Super+Return for a terminal, and run `spark-shell check`.
+1. Press Super+Return for a terminal, and run `sks check`.
 2. Press Super+Space for home. Type the name of an app and press Enter.
 3. Press Super+arrow to move between windows, and Super+q to close one.
 4. In home, open **settings**, then **theme** under **appearance**.
@@ -106,17 +76,17 @@ against the release key from v0.246. They do not fetch old themes.
 
 ## Apps
 
-foot and mpv are spark-shell's own apps, in your theme's colors.
-A fresh install asks if you want Firefox and Thunderbird; `--yes` and
-updates install neither. spark-shell installs no editor. Home opens a file,
+foot and mpv are the apps sks brings, in your theme's colors.
+Setup offers Firefox and Thunderbird; plain `--yes` and updates install
+neither. sks installs no editor. Home opens a file,
 a note, a link or a web page with your system's default app
 (`xdg-open`). Where none opens that kind of file, one
 line says so. Home's apps show every app your machine has.
 
 Releases v0.224 to v0.235.2 installed Firefox and Thunderbird and
-styled them. `spark-shell on` and `spark-shell off` now take that
-styling back where it is as spark-shell left it, and leave the apps,
-your profiles and your changes. `spark-shell notes` at a terminal
+styled them. `sks on` and `sks off` now take that
+styling back where it is as sks left it, and leave the apps,
+your profiles and your changes. `sks notes` at a terminal
 opens a note in `$EDITOR`, else your text app, nano or vi.
 
 ## Where it runs
@@ -143,14 +113,14 @@ first.
 
 - `want`, and words you say or type for the AI, go to the model that
   spark uses. It runs on this machine unless you chose another server.
-- `spark-shell update` reads the releases from github.com. Setup gets
-  packages from your distribution, and spark-shell's own programs and
-  fonts from github.com. With spark installed, it also gets a search
-  model from huggingface.co.
+- `sks update` reads the releases from github.com. Setup gets packages
+  from your distribution, and the sks programs and fonts from
+  github.com. With spark installed, it also gets a search model from
+  huggingface.co.
 - Home reads the online exhibitions from github.com, and asks you once
   before the first time.
 - Publishing a theme opens a page in your browser. You add the file
-  yourself, and spark-shell sends nothing.
+  yourself, and sks sends nothing.
 - No model sees your clipboard history or the name of a saved password.
 
 ## Documents

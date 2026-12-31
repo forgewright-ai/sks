@@ -1,25 +1,70 @@
-# Installing spark-shell
+# Installing sks
 
-The commands to install are in [README.md](../README.md#install).
+[README.md](../README.md#install) has the command. `sks`, `fsks` and
+`spark-shell` are the same command. If another program already has the
+name `sks` or `fsks`, setup leaves it alone.
+
+## Check the script yourself
+
+The one command downloads a short script, `get`, and runs it. The script
+holds the release key. It takes only the newest release that this key
+signed and GitHub has published. A failed check installs nothing.
+
+To check the script before it runs, save it and read it:
+
+```sh
+curl -fsSLO https://github.com/forgewright-ai/sks/releases/latest/download/get
+cat get
+```
+
+With `gh`, GitHub's command line, and a login, you can also check that this
+repository's release job made the file:
+
+```sh
+gh attestation verify get -R forgewright-ai/sks
+```
+
+Then run `sh get`.
+
+## Install from a script
+
+`--yes` asks nothing. These words change what it does:
+
+    --with NAMES       add parts, as in desktop,firefox
+    --without NAMES    leave parts out
+    --lang CODE        the language: en, pt or es
+    --quiet            say only what goes wrong
+
+The parts are terminal, desktop, login, boot, firefox and thunderbird.
+The terminal is always included. For the terminal alone:
+
+```sh
+curl -fsSL https://github.com/forgewright-ai/sks/releases/latest/download/get | sh -s -- --yes --without desktop,login,boot
+```
+
+With no terminal to ask at, sudo must work without a password. On Arch,
+`--yes` includes the full system upgrade.
 
 ## What changes
 
-spark-shell changes your machine. `spark-shell on` shows what it can
-set up as numbered rows, each kept or dropped: the terminal, the
-desktop, the login screen, quiet boot and voice input. A number and
-Enter changes a row. On a new machine, `spark-shell on` answered
-Enter and y sets up the desktop, the login screen and quiet boot, and
-so does `spark-shell on --yes`. `spark-shell on terminal` sets up the
-terminal and no part your config does not already hold. Before the
-rows, a clean clone moves to the newest signed release.
+sks changes your machine. At a terminal, `sks on` shows the parts it can
+set up: the desktop, the login screen, quiet boot, Firefox and
+Thunderbird. The arrow keys move, Space changes a part and Enter
+installs. A window under 56 columns shows numbered rows instead: a number
+and Enter change a row.
 
-`spark-shell on` replaces your shell
-files and the settings of the tools it sets up (yours are saved as
-`.bak` files), installs packages (sudo) and sets the console colors,
-also at boot.
-`spark-shell on desktop` makes a login on tty1 start the desktop.
-`spark-shell on login` puts a login screen on tty1 from the next boot.
-`spark-shell quiet boot on` changes how the machine boots: GRUB's two
+On a new machine, the desktop, the login screen and quiet boot start
+selected. `sks on --yes` takes them too where a screen is connected.
+`sks on terminal` sets up the terminal and no part your config does not
+already hold. Before the parts, a clean clone moves to the newest signed
+release.
+
+`sks on` replaces your shell files and the settings of the tools it sets
+up (yours are saved as `.bak` files) and installs packages (sudo). With
+a color theme, it also sets the console colors, at boot too.
+`sks on desktop` makes a login on tty1 start the desktop.
+`sks on login` puts a login screen on tty1 from the next boot.
+`sks quiet boot on` changes how the machine boots: GRUB's two
 lines, "loading operating system" in the system's language, for two
 seconds at the top left, then black until the login screen. It holds
 no name of the system or the machine. Press Esc on the black to see
@@ -28,10 +73,20 @@ can keep the screen black for minutes; leave the computer on. A computer
 with an encrypted disk or a serial console keeps the plain quiet boot.
 
 Each of these says what it will change and asks first. `--dry-run`
-shows every change and changes nothing. `spark-shell off` undoes it
+shows every change and changes nothing. `sks off` undoes it
 all; the packages stay installed. On Arch, installing the missing
-packages upgrades the whole system in the same transaction, and it
-asks first.
+packages upgrades the whole system in the same transaction. pacman asks
+first, but not with `--yes`.
+
+## Packages
+
+The terminal needs bat, eza, fzf, zoxide, fd and the prompt, starship:
+about 24 MB on Debian 13. Fedora and Ubuntu 24.04 have no starship
+package, so there the prompt is the shell's own.
+
+- jq comes with the desktop. With the terminal alone, it is installed
+  the first time a theme needs it.
+- kbd is installed once you set a color theme or a console font.
 
 ## Voice input
 
@@ -62,13 +117,16 @@ Stop if anything differs or would overwrite an existing file. Switch
 launchers only with explicit consent for that account. Recheck the
 selection and media. Keep the original launchers available for return.
 
+The one command does not move such a checkout: it stops and says so.
+
 ## Update
 
-To update, run `spark-shell update`: the clone moves forward to the
+To update, run `sks update`: the clone moves forward to the
 newest release signed by a key in its `allowed-signers`, never to a
 commit nobody signed, and `on` runs again from it. A release that does
 not hold the commit the clone is at moves nothing. Nor does a tag whose
-release is not published yet: run it again a few minutes later.
+release is not published yet: run it again a few minutes later. It ends
+with what is new. The install command updates an installation too.
 
 ## Go back to an earlier release
 
@@ -103,14 +161,15 @@ in the clone. An earlier release lacks the fixes
 made since it (CHANGELOG.md). `git tag --sort=-v:refname` lists the
 releases, newest first. Your settings stay as they are: one the
 earlier release does not know is left alone and counts again after the
-next update. `spark-shell update` moves forward again.
+next update. A release before v0.252 has no `sks` command, so use
+`spark-shell update` to move forward again.
 
 ## A very new Intel laptop on Debian stable
 
 A stable release keeps the kernel, Mesa and the firmware it came out
 with. On a laptop whose chip is newer, the desktop can end on a blank
 screen and the sound can have no card. Install newer ones, which Debian
-builds for its stable release too, before `spark-shell on`. On Debian 13,
+builds for its stable release too, before `sks on`. On Debian 13,
 as root:
 
     cat > /etc/apt/sources.list.d/backports.list <<'END'
@@ -122,24 +181,24 @@ as root:
         firmware-intel-graphics firmware-sof-signed
     reboot
 
-Then set up the parts one at a time: `spark-shell on desktop`, and once
-the desktop opens at a login on tty1, `spark-shell on login` and
-`spark-shell quiet boot on`. Both hold back where they find no working
-graphics driver, and `spark-shell check` says so. Neither sees every
+Then set up the parts one at a time: `sks on desktop`, and once
+the desktop opens at a login on tty1, `sks on login` and
+`sks quiet boot on`. Both hold back where they find no working
+graphics driver, and `sks check` says so. Neither sees every
 fault: a card can take a driver and still show nothing.
 
-No sound card after that: `spark-shell check` says when the chip is
+No sound card after that: `sks check` says when the chip is
 there and its firmware is the likely cause. Where Debian has none new
 enough yet, Intel publishes the files in the releases of
 github.com/thesofproject/sof-bin: the folders `sof-ipc4` and
 `sof-ipc4-tplg` go into `/lib/firmware/intel`, then restart.
-spark-shell never fetches or installs firmware itself.
+sks never fetches or installs firmware itself.
 
 If the screen stays blank, Ctrl+Alt+F2 opens the console login on tty2.
 Log in there and go back to a machine that starts in text:
 
-    spark-shell off login
-    spark-shell quiet boot off
+    sks off login
+    sks quiet boot off
     sudo reboot
 
 Where no console opens, press Esc in the first two seconds of the boot
@@ -160,5 +219,5 @@ If the start stops, press e at the boot menu, add `plymouth.enable=0`
 to the line that starts with `linux`, then press Ctrl+X to start.
 Where the menu is hidden, press Esc as soon as the first line shows.
 On Debian and Ubuntu, at the `(initramfs)` prompt, `echo "$REASON"`
-says why the start stopped. `spark-shell quiet boot off` leaves the
+says why the start stopped. `sks quiet boot off` leaves the
 plymouth packages installed.

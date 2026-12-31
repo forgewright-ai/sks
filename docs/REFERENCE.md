@@ -1,13 +1,13 @@
-# spark-shell reference
+# sks reference
 
 How each part works. [README.md](../README.md) says how to start.
 
 ## Commands
 
-`spark-shell -h` lists every command. `spark-shell status` says what is
-set up, and `spark-shell check` tests it.
+`sks -h` lists every command. `sks status` says what is
+set up, and `sks check` tests it.
 
-`spark-shell want "WORDS"` asks spark for a plan. An unresolved output
+`sks want "WORDS"` asks spark for a plan. An unresolved output
 device, microphone, app or window gets a choice from the current list. A model's
 guess does not settle a name shared by several current targets. If any
 proposed step fails a check, the whole plan is held. In home, a proposal
@@ -30,10 +30,10 @@ choices alone. Each screen has its own brightness, through its
 backlight or DDC/CI (ddcutil). A screen can
 show another's picture through wl-mirror. Resolution, refresh rate,
 variable refresh rate and HDR are set apart, the last two only where the
-screen has them. `spark-shell desktop screen` lists them. A touchscreen
+screen has them. `sks desktop screen` lists them. A touchscreen
 or pen goes on one screen and turns with it; left automatic, a built-in
 one stays on the built-in screen and any other spans them all.
-`spark-shell desktop touch` lists them.
+`sks desktop touch` lists them.
 
 The sound page lists every output device and microphone a sound card
 offers, each named by its device and port: a screen's speakers over HDMI
@@ -52,7 +52,7 @@ SMB share or an NFS export, by its address. The password goes to the
 keyring, never to a file. A saved share can connect at each login.
 An encrypted USB drive unlocks with its passphrase, typed by a person
 and passed only to UDisks, then mounts; lock and eject lock it again.
-The disks inside are shown, to look at only. `spark-shell desktop
+The disks inside are shown, to look at only. `sks desktop
 storage` lists them.
 
 **settings > power** warns at 15% and 5%, and near empty shuts down
@@ -64,7 +64,7 @@ driver, else an installed driver for its model. No printer is shared.
 Each printer has a page for a test page, printing on or off, its jobs,
 and paper, source, two-sided, color and quality, kept for your account
 alone. Adding and removing printers is for CUPS's administrators, the
-lpadmin group on most systems. `spark-shell panel printers` lists them.
+lpadmin group on most systems. `sks panel printers` lists them.
 
 Scanning works through SANE: a document in gray to a PDF in
 documents/scans, a photo in color to a JPEG or a PNG in pictures/scans.
@@ -74,20 +74,20 @@ scanner is found through sane-airscan, as GNOME's Document Scanner does,
 and a person allows each scan a model asks for. Network discovery is
 off on a new install. Turn it on from printing or network, or add a
 printer or scanner by its address without it.
-`spark-shell panel scanners` lists them.
+`sks panel scanners` lists them.
 
 ## Network and firewall
 
 On Linux, VPN is on Settings, Network, and the firewall is a row there that
 opens its own page. In a terminal,
-`spark-shell panel vpn` and `spark-shell panel firewall` open those same
-native forms; `spark-shell dialog vpn` and `spark-shell dialog firewall`
+`sks panel vpn` and `sks panel firewall` open those same
+native forms; `sks dialog vpn` and `sks dialog firewall`
 also open them directly. These workflows need no model. VPN profiles use
 NetworkManager's WireGuard and OpenVPN backends. Private credentials and
 imported profiles stay in the human interface, with a separate review
 before saving or connecting.
 
-`spark-shell firewall status` inspects the native state; `spark-shell firewall
+`sks firewall status` inspects the native state; `sks firewall
 --help` lists its exact authorized commands. Changes affect Spark's managed
 nftables policy and preserve other native policies. A trial restores the
 previous policy unless the person explicitly keeps it after checking
@@ -109,7 +109,7 @@ seconds, and no clipboard history keeps it. A model learns whether the
 keyring is locked and nothing else: no entry's name reaches it.
 
 Clipboard history is off until you turn it on in **settings > home dialog** or
-with `spark-shell home clipboard on`. It keeps the last 50 texts you
+with `sks home clipboard on`. It keeps the last 50 texts you
 copied in `$XDG_STATE_HOME/spark-shell/clipboard`, mode 600, as plain
 text, until you remove them. A password manager's copy is never kept,
 nor one over 64 KB; any other copy is, a password copied from a browser
@@ -117,7 +117,7 @@ or a token from a terminal too.
 Super+Shift+V opens it: type to filter, Enter copies an entry back,
 Delete removes one, and **clear history** empties it; undo puts them
 back while the dialog is open. No model sees it. Turning it off, and
-`spark-shell off desktop`, delete it.
+`sks off desktop`, delete it.
 
 **settings > accounts** lists the users of the computer, each with its
 role: administrator (the distribution's admin group, sudo or wheel) or
@@ -128,14 +128,14 @@ one root helper with fixed operations
 alone and asked the administrator's password for each change where sudo
 asks one. The last administrator, the caller, a signed-in account and the
 system's accounts and groups stay as they are. A new account starts with
-spark-shell at the release the administrator's install holds, and its
+sks at the release the administrator's install holds, and its
 desktop is set up once its password is set. `AI_ACCESS` in the config
 sets how far the AI acts for an account: `off`, `read`, or `act`, where
 each step waits for the person. Passwords and accounts are never a
 model's, whatever it says.
 
-The lock is spark-shell's own, on the compositor's session lock, once
-`spark-shell on desktop` wrote its PAM service
+The lock is part of sks, on the compositor's session lock, once
+`sks on desktop` wrote its PAM service
 (`/etc/pam.d/spark-shell-lock`, which includes the system's own stack);
 swaylock locks where it did not. The login screen asks every question an
 account's PAM stack has after the password. A touchscreen types a
@@ -160,7 +160,7 @@ pin. It takes your answer there and never uses the desktop's keyboard.
 
 ## Keys
 
-`spark-shell desktop keys` lists the desktop's keys as bound, and home's
+`sks desktop keys` lists the desktop's keys as bound, and home's
 help lists them by subject. The bindings are named actions in
 `~/.config/spark-shell/desktop-keys.json` and, for home,
 `~/.config/spark-shell/home-keys.json`. A key you give an action in
@@ -175,7 +175,7 @@ lists every key with its default, and the commands write them.
 ## Language
 
 Open **settings > time & language** to choose English, Spanish, Brazilian
-Portuguese or the system's language. Spark-shell reads `SPARK_LANG`, then
+Portuguese or the system's language. sks reads `SPARK_LANG`, then
 `LANG_UI` in the config, then the first of `LC_ALL`, `LC_MESSAGES`,
 `LANGUAGE` and `LANG` that names a language it has. A locale's region comes
 first: `pt_BR.UTF-8` reads Brazilian Portuguese, `es_MX.UTF-8` reads Spanish.
@@ -212,7 +212,7 @@ Lock and idle are each person's own: they wear your theme, its picture
 where it has one, else a plain ground in its colors. Changing your theme
 changes them at once and never the login screen.
 
-Upgrade a managed login screen with `spark-shell on login` at a
+Upgrade a managed login screen with `sks on login` at a
 terminal. An existing valid machine snapshot stays in use. Older
 installations copied a desktop without a separate machine choice, so
 they start with **none**. A damaged snapshot falls back to the built-in
@@ -231,22 +231,22 @@ Each work identifies its source palette. Press F4 on a work to inspect the
 The same palette is available from the command line:
 
 ```sh
-spark-shell theme export nord kitty > nord.conf
+sks theme export nord kitty > nord.conf
 ```
 
 Formats are `env` (all 20 colors), `foot`, `kitty`, `ghostty`, and
 `alacritty`. With no format, the command prints `env`.
 
 The sections are listed in `gallery/core/curation.json` and the theme
-names in `gallery/core/themes.tsv`. Both ship with spark-shell and work
+names in `gallery/core/themes.tsv`. Both ship with sks and work
 offline. Every theme keeps its name, settings and command. Wallpaper and
 motion, fonts and icons, and interface settings can also be changed on
 their own.
 
-`spark-shell theme variant dark|light` switches a theme that has both.
+`sks theme variant dark|light` switches a theme that has both.
 Every theme is three pictures: one for a portrait screen and two
 landscapes, so a portrait screen beside two others shows three different
-pictures. `spark-shell theme screens` says what each screen shows.
+pictures. `sks theme screens` says what each screen shows.
 
 Saved themes have their own entry. Personal themes take precedence when
 names match; they live in `$XDG_CONFIG_HOME/spark-shell/themes/` (default
@@ -269,15 +269,15 @@ until you save it.
 The Gallery shows exhibitions online. In Home, the gallery's exhibitions
 online shows the one that is open: each work's picture and size, and what
 keeps it. Home asks you once before it reads them from github.com, and
-`spark-shell theme online off` makes it ask again. In the terminal,
-`spark-shell theme exhibition` shows it, `spark-shell theme keep NAME` keeps
-it, or one of its works, and `spark-shell theme let go NAME` takes it off your
+`sks theme online off` makes it ask again. In the terminal,
+`sks theme exhibition` shows it, `sks theme keep NAME` keeps
+it, or one of its works, and `sks theme let go NAME` takes it off your
 computer again. Your look does not change, what you keep works with no
 network, and a work in use stays. An exhibition is taken only when the release
 key signed it, and every file is checked against the sha256 that release
 names.
 
-To share a theme, `spark-shell theme export NAME spark-theme` writes
+To share a theme, `sks theme export NAME spark-theme` writes
 `NAME.spark-theme` to the downloads folder: its colors, look and still
 pictures. The pointer and text size stay yours. Every picture loses its
 metadata: the place, camera, date, color profile, comments and small
@@ -290,21 +290,21 @@ answer says so. Moving pictures from a signed exhibition you kept can
 go to another computer that keeps that work too. Check the license and
 include the credits when you share a work.
 
-`spark-shell theme install FILE` reads one as data, checks it as the
-gallery's themes are, and saves it in your themes; `spark-shell theme
+`sks theme install FILE` reads one as data, checks it as the
+gallery's themes are, and saves it in your themes; `sks theme
 NAME` uses it. Only a person installs a theme file. A picture is a PNG,
-or a JPG of 64 scans at most. `spark-shell theme check FILE`
+or a JPG of 64 scans at most. `sks theme check FILE`
 judges a theme file the same way and changes nothing.
 
 To offer a theme of yours to everyone, choose "publish" on
-its page, or `spark-shell theme publish NAME`. It says first what that
+its page, or `sks theme publish NAME`. It says first what that
 means: the theme becomes public, your GitHub name is shown as its author,
 you state it is your own work, you give it to the public domain (CC0
 1.0), and it appears in the Gallery after a check and a review. Then it
 writes the theme file to the downloads folder, with moving pictures of
 your own left out, and opens the
 [Gallery's](https://github.com/forgewright-ai/spark-shell-gallery) page
-in your browser, where you add the file yourself. spark-shell sends
+in your browser, where you add the file yourself. sks sends
 nothing.
 
 ## How operations work

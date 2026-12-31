@@ -65,7 +65,7 @@ wiz_banner() {   # the letters in spark's colors, with the name, the version and
             esac
         fi
         wiz_nl
-    done < "$REPO/asset/banner.txt"
+    done < "$REPO/lib/banner.txt"
     if [ "$WIZ_COLS" -lt 72 ]; then
         wiz_nl; printf '  '; wiz_c 1 "sks $(wiz_version)"; wiz_nl
         printf '  %s' "$(tl 'A terminal and desktop for Linux')"; wiz_nl; printf '  %s' "$(tl 'AGPL-3.0-only, no warranty')"; wiz_nl

@@ -1,9 +1,9 @@
-# Contributing to spark-shell
+# Contributing to sks
 
 The dialog, bar and winpad share the Rust library in `component/theme`.
 It defines native palette colors, terminal slots and icon sets.
 The shell reads the palette files in `gallery/theme`, manages saved looks
-and applies them through `spark-shell theme`. From `component/theme`,
+and applies them through `sks theme`. From `component/theme`,
 `cargo test --locked` compares every shipped palette with the shell.
 
     git config core.hooksPath .githooks

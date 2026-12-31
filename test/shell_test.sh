@@ -10532,8 +10532,8 @@ fault|finish setup to install gnome-keyring|false" ] \
     printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"; sh "$SH" on terminal --yes >/dev/null 2>&1
     grep -q '^bar {$' "$sway" && grep -q "^    status_command $REPO/spark-shell bar status\$" "$sway" && ! grep -q 'bar start' "$sway" && ! grep -q 'spark-tray' "$sway" && ! grep -q '@BAR' "$sway" \
         && grep -q "^bindsym Mod4+equal exec $REPO/spark-shell bar keys\$" "$sway" && grep -qxF 'bindsym $mod+equal exec @REPO@/spark-shell bar keys' "$REPO/template/.config/sway/config" \
-        && sh "$SH" desktop keys | grep -qx 'Super+equal desktop.bar-keys.' && sh "$SH" -h | grep -qx '  spark-shell bar keys              the keyboard on the bar (Super+equal)' && _kl=$(sed -n 's/^# key: \(Super+equal .*\)$/\1/p' "$REPO/template/.config/sway/config") && [ -n "$_kl" ] && grep -qxF "    $_kl" "$REPO/README.md" \
-        && ok "sway's config with no spark-bar here: sway's bar draws the line as before, nothing starts spark-bar; Super+equal is bound, beside the pad's Super+minus, and the keys, the help and the README say so" || bad "render no spark-bar" "$(grep -n 'bar' "$sway" | head -20)"
+        && sh "$SH" desktop keys | grep -qx 'Super+equal desktop.bar-keys.' && sh "$SH" -h | grep -qx '  spark-shell bar keys              the keyboard on the bar (Super+equal)' && _kl=$(sed -n 's/^# key: \(Super+equal .*\)$/\1/p' "$REPO/template/.config/sway/config") && [ -n "$_kl" ] && grep -qxF "    $_kl" "$REPO/docs/CHEATSHEET.txt" \
+        && ok "sway's config with no spark-bar here: sway's bar draws the line as before, nothing starts spark-bar; Super+equal is bound, beside the pad's Super+minus, and the keys, the help and the cheatsheet say so" || bad "render no spark-bar" "$(grep -n 'bar' "$sway" | head -20)"
     mkdir -p "$H/barbin" "$H/run"
     cat > "$H/barbin/spark-bar" <<'SPARKBAR_STUB'
 #!/bin/sh
@@ -17654,15 +17654,6 @@ if command -v ssh-keygen >/dev/null 2>&1; then
     echo zero > "$U/w/zero"; git -C "$U/w" add -A; git -C "$U/w" commit -q -m zero; git -C "$U/w" push -q origin main
     git clone -q "$U/origin.git" "$U/p"; out=$(sh "$U/p/spark-shell" update 2>&1) && rc=0 || rc=$?
     [ "$rc" -eq 0 ] && [ "$out" = "spark-shell update: at v9.0, the newest release (this clone is past it)" ] && ok "update: a clone of main past its release: one line says so, exit 0" || bad "update: past the release" "$rc $out"
-    _rd=$(sed -n 's/^    tag=$(\(git describe [^)]*\))$/\1/p' "$REPO/README.md")
-    # shellcheck disable=SC2086   # the README's words are a command line
-    [ -n "$_rd" ] && [ "$(cd "$U/p" && $_rd)" = v9.0 ] \
-        && [ "$(grep -c 'git describe ' "$REPO/README.md")" = 1 ] \
-        && grep -qxF '    obj=$(git rev-parse --verify "$ref^{tag}")' "$REPO/README.md" \
-        && grep -qxF '    commit=$(git rev-parse --verify "$obj^{commit}")' "$REPO/README.md" \
-        && grep -qF 'verify-tag "$obj"' "$REPO/README.md" \
-        && grep -qxF '    git checkout -q --detach "$commit"' "$REPO/README.md" \
-        && ok "README: the install checks out main's newest release before it runs anything" || bad "README install" "$_rd"
     git clone -q --depth 1 "file://$U/origin.git" "$U/s"; out=$(sh "$U/s/spark-shell" update 2>&1) && rc=0 || rc=$?
     [ "$rc" -eq 1 ] && [ "$out" = "spark-shell update: the clone is shallow, and a release is checked against its history -- nothing moved; git -C $U/s fetch --unshallow gets it" ] && ok "update: a shallow clone is refused, and told how to get its history" || bad "update: shallow" "$rc $out"
     # Keep v0.245's order in this signed fixture even when the checkout has no historical tags.
@@ -20200,8 +20191,8 @@ done
 # (e) the widths: the help and README at most 80 columns a line
 wide=$(awk 'length > 80 {print FNR ": " length}' "$voice/help" | head -3 | paste -sd, -)
 [ -z "$wide" ] && ok "voice: every help line is 80 columns or fewer" || bad "voice: a help line is wider than 80 (line: width)" "$wide"
-wide=$(cd "$REPO" && awk 'length > 80 {print FILENAME " " FNR ": " length}' README.md AGENTS.md docs/* | head -3 | paste -sd, -)
-[ -z "$wide" ] && ok "voice: every line of README and docs is 80 columns or fewer" || bad "voice: a line of README or docs is wider than 80 (line: width)" "$wide"
+wide=$(cd "$REPO" && awk 'length > 80 && !/^curl .*\/releases\/latest\/download\/get/ {print FILENAME " " FNR ": " length}' README.md AGENTS.md docs/* | head -3 | paste -sd, -)
+[ -z "$wide" ] && ok "voice: every line of README and docs is 80 columns or fewer, the one command aside" || bad "voice: a line of README or docs is wider than 80 (line: width)" "$wide"
 # no test acts on this machine's own system files: each proof, and each test that runs spark-shell with a home of its
 # own, names a root of its own too. With none, a step that needs root goes to sudo, and where sudo asks no password it
 # writes the machine's own files: a proof turned a login screen off that way (v0.150)

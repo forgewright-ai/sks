@@ -22,7 +22,7 @@ NOTICE = "39eadfc7803c465d04fbe647923c94f8f3039b586811345363d8432d39910f64"
 FONT = "0e84e5f7dd6f05e74a00f2fb828ca43e489d954f5509ff0fa439ea18c0d35fe9"
 
 # Reviewed project files outside every rule by name: sorted path and digest pairs.
-PROJECT_FILES = "19e2a5cb3777e48f8c13dc333a6aaaa053ede58303f2997f432b2d52d6dd598c"
+PROJECT_FILES = "0be505d9e4d25ebfb3ae23d823dc755b9cfcf178e7f0e201bebfc185c2f39719"
 
 SHERPA = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
 ORT = "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c"
@@ -186,7 +186,7 @@ def declared_parts(files):
 CI_ADDITIONS = {
     ".github/workflows/ci.yml": (
         "72c34c7a53f94146715cbb833b1316e8d30cf895",
-        "00fb0f6519ff1b0c245cb4b147d7ac2e2a933b0ad44478bee5d654c599bd7499"),
+        "b2c19385e4909a32662b300c55413024bdc9a406f4bcd458fac1c540b1412bcc"),
     ".githooks/pre-commit": (
         "2e75b63ce79d0b5251d69f35d3bc2c19038ff323",
         "0ca3c821b6ad147700fbf81a8190a45d3b74754330ad3818ba27a25460fcba57"),

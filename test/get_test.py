@@ -79,6 +79,12 @@ class Get(unittest.TestCase):
         self.assertIn("\nURL=%s\n" % URL, text)
         self.assertTrue(text.endswith('\n}\n\nmain "$@"\n'), "a download cut short must run nothing")
 
+    def test_the_readme_gives_the_commands_the_script_names(self):
+        named = re.findall(r"(?m)^#   (curl .*)$", (REPO / "get").read_text())
+        self.assertEqual(len(named), 2)
+        lines = (REPO / "README.md").read_text().splitlines()
+        self.assertEqual([row for row in lines if row.startswith("curl ") and "| sh" in row], named)
+
     def test_a_signed_published_release_is_installed_and_the_words_go_on(self):
         self.release()
         result = self.run_get("--yes", "--with", "desktop,firefox")

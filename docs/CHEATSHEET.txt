@@ -1,21 +1,21 @@
-spark-shell on one page
+sks on one page
 
 Commands
 
-    spark-shell on              choose what to set up
-    spark-shell on terminal     set up the terminal
-    spark-shell on desktop      add the desktop
-    spark-shell on login        add the login screen
-    spark-shell quiet boot on   boot without messages
-    spark-shell off             undo it all
-    spark-shell status          what is set up
-    spark-shell check           test it
-    spark-shell update          move to the newest signed release
-    spark-shell theme           the theme in use
-    spark-shell theme NAME      change the theme
-    spark-shell want "WORDS"    ask the local AI for a plan
-    spark-shell desktop keys    the keys as bound on this machine
-    spark-shell -h              every command
+    sks on                  choose what to set up
+    sks on terminal         set up the terminal
+    sks on desktop          add the desktop
+    sks on login            add the login screen
+    sks quiet boot on       boot without messages
+    sks off                 undo it all
+    sks status              what is set up
+    sks check               test it
+    sks update              move to the newest signed release
+    sks theme               the theme in use
+    sks theme NAME          change the theme
+    sks want "WORDS"        ask the local AI for a plan
+    sks desktop keys        the keys as bound on this machine
+    sks -h                  every command
 
 Keys
 
@@ -63,7 +63,7 @@ Keys
     Drag a dotted grip to move a group or module. Escape cancels the move.
     Ctrl+Left moves earlier and Ctrl+Right later, including on a side bar.
     On a side bar Up and Down navigate. Left and Right adjust a level.
-    Choose the place in settings > bar or with spark-shell bar top, bottom,
+    Choose the place in settings > bar or with sks bar top, bottom,
     left or right. On a side the system tray stays at the last horizontal edge.
 
 Documents
