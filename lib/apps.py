@@ -50,7 +50,7 @@ HIDDEN_LIST = Path(__file__).resolve().parent.parent / "distro" / "apps-hidden"
 # Match whole launcher IDs, never a translated name, an Exec line or a window title: spark-shell's own two apps.
 # GIO still supplies the full name for search and the original ID for launch and preferences.
 UTILITIES = {"foot.desktop": "foot", "mpv.desktop": "mpv", "io.mpv.mpv.desktop": "mpv"}
-FIRST_APPS = ("foot", "mpv")
+FIRST_APPS = ("foot",)   # what a first desktop pins to the pad
 
 
 def first_pins(entries):
@@ -69,7 +69,8 @@ def first_pins(entries):
 def menu_entry(ident, name, categories):
     product = UTILITIES.get(ident.lower())
     if not product:
-        return name, categories
+        # Debian's browser package carries its channel in its name
+        return ("Firefox" if ident == "firefox-esr.desktop" and name == "Firefox ESR" else name), categories
     # The first mapped category wins. A saved per-app choice still takes precedence.
     return product, ["Utility", *(c for c in categories if c and c != "Utility")]
 

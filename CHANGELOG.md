@@ -7,6 +7,8 @@
   On a Mac, run `spark-shell off` before updating.
 - An action held down while its list of actions closes no longer acts on
   the next item.
+- A new desktop pins only foot to minimized windows. Pins you have stay.
+- Home shows Debian's Firefox ESR as Firefox.
 
 ## v0.249.1
 

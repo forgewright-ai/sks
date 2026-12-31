@@ -71,10 +71,10 @@ class Contracts(unittest.TestCase):
     def test_first_pins_and_utilities(self):
         entries = [{"id": name + ".desktop"} for name in
                    ("org.xfce.mousepad", "mpv", "foot", "firefox-esr", "net.thunderbird.Thunderbird", "footclient")]
-        self.assertEqual(apps.first_pins(entries), ["foot", "mpv"], "spark-shell's own two; no other app is pinned")
+        self.assertEqual(apps.first_pins(entries), ["foot"], "the terminal alone; no other app is pinned")
         for name in ("foot", "mpv"):
             self.assertEqual(apps.menu_entry(name + ".desktop", "Localized", ["System"]), (name, ["Utility", "System"]))
-        self.assertEqual(apps.FIRST_APPS, ("foot", "mpv"))
+        self.assertEqual(apps.menu_entry("firefox-esr.desktop", "Firefox ESR", ["Network"]), ("Firefox", ["Network"]))
 
     def test_invalid_requests_are_data_errors(self):
         for data in ([], "text", 3, None):
