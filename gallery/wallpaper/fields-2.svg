@@ -2,8 +2,6 @@
 <!-- roles: #f2e5bc bg+muted:11; #d79921 ansi_3; #e1d1ac ansi_11+white:65; #daccaa bg+muted:34; #dbcba6 bg+muted:35; #d2c4a3 muted+bg:60; #b57614 ansi_11 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
 <rect x="0" y="0" width="1920" height="1080" fill="#f2e5bc"></rect>
-<circle cx="1480" cy="250" r="170" fill="#d79921" opacity="0.12"></circle>
-<circle cx="1480" cy="250" r="110" fill="#d79921" opacity="0.30"></circle>
 <path fill="#e1d1ac" d="M0 605.6 C53.3 606.4 213.3 610.3 320 609.9 C426.7 609.5 533.3 605.9 640 603 C746.7 600.2 853.3 594.8 960 592.8 C1066.7 590.7 1173.3 589.6 1280 590.6 C1386.7 591.7 1493.3 596 1600 599 C1706.7 602 1866.7 606.9 1920 608.5 V1080 H0 Z"></path>
 <path fill="#daccaa" d="M0 667.3 C53.3 666.4 213.3 663.9 320 661.8 C426.7 659.7 533.3 656.6 640 654.9 C746.7 653.3 853.3 651.9 960 652 C1066.7 652.1 1173.3 653.6 1280 655.3 C1386.7 657 1493.3 660.2 1600 662.3 C1706.7 664.3 1866.7 666.6 1920 667.5 V1080 H0 Z"></path>
 <g fill="none" stroke="#b57614" opacity="0.10" style="stroke-width: 2">

@@ -22,7 +22,9 @@
 </pattern>
 </defs>
 <rect x="0" y="0" width="1080" height="1920" fill="#2d353b"></rect>
+<!-- one -->
 <circle cx="700" cy="560" r="92" fill="#dbbc7f" opacity="0.85"></circle>
+<!-- /one -->
 <rect x="0" y="1180" width="1080" height="150" fill="url(#far1)"></rect>
 <rect x="0" y="1180" width="1080" height="150" fill="url(#far2)"></rect>
 <rect x="0" y="1330" width="1080" height="590" fill="#3d484d"></rect>

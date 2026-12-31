@@ -17030,7 +17030,7 @@ if command -v rsvg-convert >/dev/null 2>&1 && command -v base64 >/dev/null 2>&1;
     f2=$(sed -n 's/^-- output "DP-3" bg "\(.*\)" fill$/\1/p' "$HOME/scr.log" | head -1); f3=$(sed -n 's/^-- output "DP-4" bg "\(.*\)" fill$/\1/p' "$HOME/scr.log" | head -1)
     f2c=$(grep -c '"HDMI-A-1" bg' "$HOME/scr.log" || :); echo 2 > "$HOME/screens"
     case ${f1##*/} in picture-*-one-picture-1200x1920-fitted.png) f1n=1 ;; *) f1n='' ;; esac
-    [ -n "$f1n" ] && [ "$(png_wh "$f1")" = '1200 1920' ] && [ "$(png_wh "$f2")" = '1200 1920' ] && [ "${f2##*/}" = ripples-rose-pine-1200x1920-portrait.png ] \
+    [ -n "$f1n" ] && [ "$(png_wh "$f1")" = '1200 1920' ] && [ "$(png_wh "$f2")" = '1200 1920' ] && [ "${f2##*/}" = ripples-rose-pine-1200x1920-portrait-second.png ] \
         && [ "$(png_wh "$f3")" = '2560 1440' ] && [ "${f3##*/}" = ripples-rose-pine-2560x1440-second.png ] && [ "$f2c" = 0 ] \
         && ok "a turned screen beside a theme's picture with no portrait: the picture fitted whole under a name of its own (a path in it made none, and the screen showed it cropped); a drawing's own portrait on a turned screen and its second landscape on the second landscape screen, each covering it, the first the art" \
         || bad "turned screen stills" "$f1 $(png_wh "$f1" 2>&1) | $f2 $(png_wh "$f2" 2>&1) | $f3 $(png_wh "$f3" 2>&1) $f2c | $(cat "$HOME/scr.log" 2>&1)"

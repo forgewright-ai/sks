@@ -1,19 +1,10 @@
 <!-- spark-shell wallpaper: sunset-2 (MIT, the repository's license) -->
 <!-- roles: #282828 ansi_0; #fabd2f ansi_11; #fe8019 accent; #fb4934 ansi_9; #d3869b ansi_13; #b16286 ansi_5; #1d2021 bg+black:23; #3c3836 bg+muted:19 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
-<defs>
-<clipPath id="sun"><circle cx="1360" cy="860" r="290"></circle></clipPath>
-</defs>
 <rect x="0" y="0" width="1920" height="1080" fill="#282828"></rect>
-<g style="clip-path: url(#sun)">
-<rect x="1040" y="570" width="640" height="96.7" fill="#fabd2f"></rect>
-<rect x="1040" y="675.5" width="640" height="61.5" fill="#fe8019"></rect>
-<rect x="1040" y="749.3" width="640" height="45.7" fill="#fb4934"></rect>
-<rect x="1040" y="810.8" width="640" height="29.9" fill="#d3869b"></rect>
-<rect x="1040" y="849.5" width="640" height="10.5" fill="#b16286"></rect>
-</g>
+<path fill="#3c3836" opacity="0.45" d="M560 862 L820 660 L980 742 L1180 590 L1380 724 L1500 660 L1760 862 Z"></path>
 <path fill="#3c3836" d="M0 862 V700 L150 646 L300 730 L470 610 L700 790 L820 750 L1010 862 Z"></path>
-<path fill="#3c3836" d="M1440 862 L1600 740 L1700 790 L1820 700 L1920 760 V862 Z"></path>
+<path fill="#3c3836" d="M1090 862 L1240 742 L1330 790 L1480 640 L1610 742 L1700 690 L1920 800 V862 Z"></path>
 <rect x="0" y="860" width="1920" height="220" fill="#1d2021"></rect>
 <g stroke="#3c3836" style="stroke-width: 2">
 <line x1="1360" y1="860" x2="-1400" y2="1080"></line>

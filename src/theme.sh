@@ -1053,7 +1053,7 @@ motion_follow_now() {
         _msum=$(cat "$REPO/lib/motion_$WALLPAPER.py" "$_mj/palette.sed" | cksum | cut -d' ' -f1)
         printf '%s\tdrawing\t*\n' "$MOTION_DIR/$WALLPAPER-$_msum.mp4" > "$_mj/plan"
         # the loop is the drawing's first landscape: a screen with a view of its own (a portrait, a second landscape) keeps that still
-        art_screens | awk -F '\t' '$8 == "drawn" || $8 == "drawing2" { own = 1; next } { keep[++n] = $1 } END { if (!own) exit 1; for (i = 1; i <= n; i++) print keep[i] }' > "$_mj/screens" \
+        art_screens | awk -F '\t' '$8 == "drawn" || $8 == "drawn2" || $8 == "drawing2" { own = 1; next } { keep[++n] = $1 } END { if (!own) exit 1; for (i = 1; i <= n; i++) print keep[i] }' > "$_mj/screens" \
             && { while IFS= read -r _mn; do printf -- '--screen\n%s=%s\n' "$_mn" "$MOTION_DIR/$WALLPAPER-$_msum.mp4"; done < "$_mj/screens"; } > "$_mj/args" \
             || printf -- '--all\n%s\n' "$MOTION_DIR/$WALLPAPER-$_msum.mp4" > "$_mj/args"
     fi

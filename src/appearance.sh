@@ -251,7 +251,7 @@ appearance_screens() {   # -> the rows of the screens and the loops, one JSON ar
         | ($kind == "ground" or $kind == "color") as $plain   # a color or the ground: one thing on every screen, and none takes a picture beside it
         | ($plain or $theirs != "") as $same   # as it stands, one thing on every screen: a picture of yours too, until a screen is given its own
         | def shows: if $same then $wall
-              elif .mode == "scene" or .mode == "drawn" then $wall + ", " + ("drawn for a portrait screen" | tr)
+              elif .mode == "scene" or .mode == "drawn" or .mode == "drawn2" then $wall + ", " + ("drawn for a portrait screen" | tr)
               elif .mode == "scene2" or .mode == "drawing2" then $wall + ", " + ("its second view" | tr)
               elif .mode == "fit" then $wall + ", " + ("fitted" | tr)
               elif .role == "landscape" or .role == "chosen" or .file == "" or .file == $chosen then $wall

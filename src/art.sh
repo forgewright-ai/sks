@@ -222,7 +222,7 @@ theme_screens() {   # theme_screens -- what each screen shows, from the left
                 landscape:*) _tsw="the art"; [ -z "$_tsd" ] || case ${WALLPAPER:-} in "$_tsd"/?*) _tsw="the wallpaper (${WALLPAPER##*/})" ;; esac ;;   # a theme's own picture by its name
                 panel*:scene2) _tsw="the scene's second view" ;;
                 panel*:drawing2) _tsw="the drawing's second view" ;;
-                portrait:drawn) _tsw="the illustration drawn for a portrait screen" ;;
+                portrait:drawn|portrait:drawn2) _tsw="the illustration drawn for a portrait screen" ;;
                 panel*) _tsw="$_tsr ($_tsf)" ;;
                 chosen:*) _tsw="the wallpaper ($_tsf)" ;;
                 portrait:fill) _tsw="its portrait ($_tsf)" ;;
@@ -290,11 +290,11 @@ def pick($p; $tall): if $p == null then null elif $tall then ($p.portrait // nul
    elif $wide then pick($wide[$w - 1]; false) else null end) as $file
 | (if $o.tall and $file then ["portrait", $file, "fill"]
    elif $o.tall and $art.portrait == "authored" then ["portrait", "-", "scene"]
-   elif $o.tall and $art.portrait == "drawn" then ["portrait", "-", "drawn"]
+   elif $o.tall and $art.portrait == "drawn" then ["portrait", "-", (if $k > 0 or ($all[0:$i] | any(.tall)) then "drawn2" else "drawn" end)]
    elif $o.tall then ["fitted", "-", "fit"]
    elif $file then ["panel \($w) of \($wide | length)", $file, "fill"]
    elif $w == 2 and $wide == null and $art.second == "scene" then ["panel 2 of 2", "-", "scene2"]
-   elif $w == 2 and $wide == null and $art.second == "drawing" then ["panel 2 of 2", "-", "drawing2"]
+   elif ($w == 2 or ($w > 2 and $art.motion == "still")) and $wide == null and $art.second == "drawing" then ["panel 2 of 2", "-", "drawing2"]
    else ["landscape", "-", "fill"] end) as $r
 | [$o.name, $o.id, ($at | tostring), (if $o.tall then "portrait" else "landscape" end), $o.size] + $r | @tsv'
 art_screens() {   # [OUTPUTS-JSON-FILE] -> NAME<tab>ID<tab>AT<tab>TURN<tab>WxH<tab>ROLE<tab>FILE<tab>MODE per screen on, from the left; FILE - for none (a tab is IFS white space: an empty field would vanish)
@@ -306,7 +306,7 @@ art_screens() {   # [OUTPUTS-JSON-FILE] -> NAME<tab>ID<tab>AT<tab>TURN<tab>WxH<t
         *) _asa='' ;;
     esac
     # another wallpaper than the theme's own: read from itself, no companion of the theme's; a scene or a drawing brings its own views
-    [ -n "$_asa" ] || { _asq=$(art_views "${WALLPAPER:-}"); _asa=$(printf '{"panels": {}, "portrait_file": null, "portrait": "%s", "second": "%s"}' "${_asq% *}" "${_asq#* }"); }
+    [ -n "$_asa" ] || { _asq=$(art_views "${WALLPAPER:-}"); _asa=$(printf '{"panels": {}, "portrait_file": null, "portrait": "%s", "second": "%s", "motion": "%s"}' "${_asq% *}" "${_asq#* }" "$(motion_has "${WALLPAPER:-}" && echo ambient || echo still)"); }
     _asc=''; case ${WALLPAPER:-} in "$_asd"/?*) [ -z "$_asd" ] || _asc=${WALLPAPER#"$_asd"/} ;; esac   # a picture of the theme's own, chosen
     # the chosen picture is on a screen: where the panels leave it out, the first landscape screen's panel gives way to it
     if [ -n "${1:-}" ]; then cat "$1"; else wm_outputs; fi 2>/dev/null | jq -r --argjson art "$_asa" "$ART_SCREENS" 2>/dev/null \
@@ -383,15 +383,15 @@ art_loops() {   # -> LOOP<tab>SCREEN for each screen whose still has its loop be
     done | grep .
 }
 art_plan_file() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-screens.plan"; }   # -> the screens as last drawn
-art_view_file() {   # art_view_file drawn|drawing2 WxH -> a drawing's own view for a screen of that size: its portrait, or its second landscape
-    case $1 in drawn) _avk=portrait ;; *) _avk=second ;; esac   # -second: a -2.png made before (a moon on each screen) is never read again
+art_view_file() {   # art_view_file drawn|drawn2|drawing2 WxH -> a drawing's own view for a screen of that size: its portrait, or its second landscape
+    case $1 in drawn) _avk=portrait ;; drawn2) _avk=portrait-second ;; *) _avk=second ;; esac   # -second: a -2.png made before (a moon on each screen) is never read again
     printf '%s' "$WALL_CACHE/screens/${WALLPAPER:-none}-${THEME:-none}-$2-$_avk.png"
 }
-art_view_draw() {   # art_view_draw drawn|drawing2 WxH PALETTE_FILE OUT -> the drawing's view (NAME-portrait.svg, NAME-2.svg) in the palette, covering WxH, a PNG
-    case $1 in drawn) _avk=portrait ;; *) _avk=2 ;; esac
+art_view_draw() {   # art_view_draw drawn|drawn2|drawing2 WxH PALETTE_FILE OUT -> the drawing's view (NAME-portrait.svg, NAME-2.svg) in the palette, covering WxH, a PNG; drawn2 leaves out its sun or moon (between the marks one), which another screen shows, and draws what stands in its place (beside)
+    _avo=''; case $1 in drawn) _avk=portrait ;; drawn2) _avk=portrait; _avo='/^<!-- one -->$/,/^<!-- \/one -->$/d; /^<!-- beside$/d; /^\/beside -->$/d' ;; *) _avk=2 ;; esac
     _avs=$REPO/gallery/wallpaper/$WALLPAPER-$_avk.svg; [ -f "$_avs" ] && command -v rsvg-convert >/dev/null 2>&1 || return 1
     { if [ -n "$3" ]; then wall_recolor "$_avs" "$3"; else cat "$_avs"; fi; } \
-        | sed "/^<svg /{ s/ width=\"[0-9]*\"/ width=\"${2%x*}\"/; s/ height=\"[0-9]*\"/ height=\"${2#*x}\" preserveAspectRatio=\"xMidYMid slice\"/; }" > "$4.svg" \
+        | sed -e "$_avo" -e "/^<svg /{ s/ width=\"[0-9]*\"/ width=\"${2%x*}\"/; s/ height=\"[0-9]*\"/ height=\"${2#*x}\" preserveAspectRatio=\"xMidYMid slice\"/; }" > "$4.svg" \
         && rsvg-convert -w "${2%x*}" -h "${2#*x}" -o "$4.new" "$4.svg" 2>/dev/null && mv "$4.new" "$4"; _avr=$?
     rm -f "$4.svg" "$4.new"; return "$_avr"
 }
@@ -404,7 +404,7 @@ art_screen_file() {   # art_screen_file FILE MODE WxH -> the still a screen of t
         fill) case $1 in ""|-) return 0 ;; esac; { _asd=$(theme_dir "${THEME:-}"); [ -f "$_asd/$1" ] && printf '%s' "$_asd/$1"; } ;;
         scene) [ ! -f "$WALL_CACHE/$WALLPAPER-$THEME-$3.png" ] || printf '%s' "$WALL_CACHE/$WALLPAPER-$THEME-$3.png" ;;
         scene2) [ ! -f "$WALL_CACHE/$WALLPAPER-$THEME-$3-2.png" ] || printf '%s' "$WALL_CACHE/$WALLPAPER-$THEME-$3-2.png" ;;
-        drawn|drawing2) _aqf=$(art_view_file "$2" "$3"); [ ! -f "$_aqf" ] || printf '%s' "$_aqf" ;;
+        drawn|drawn2|drawing2) _aqf=$(art_view_file "$2" "$3"); [ ! -f "$_aqf" ] || printf '%s' "$_aqf" ;;
         fit) _aqf=$(art_fit_file "$3"); [ ! -f "$_aqf" ] || printf '%s' "$_aqf" ;;
     esac
 }
@@ -459,7 +459,7 @@ art_screens_follow() {   # each screen output * does not suit gets its own still
                   _ssf=$WALL_CACHE/$WALLPAPER-$THEME-$_ass-2.png
                   [ -f "$_ssf" ] || { mkdir_state "$WALL_CACHE" && scene_still "$WALLPAPER" "$_asf" "$_ass" "$_ssf" 2; } >/dev/null 2>&1 || continue
                   printf 'output "%s" bg "%s" fill\n' "$_asn" "$_ssf" ;;
-              drawn|drawing2) _ssf=$(art_view_file "$_asm" "$_ass")
+              drawn|drawn2|drawing2) _ssf=$(art_view_file "$_asm" "$_ass")
                   [ -f "$_ssf" ] || { mkdir_state "$WALL_CACHE/screens" && art_view_draw "$_asm" "$_ass" "$_asf" "$_ssf"; } >/dev/null 2>&1 || continue
                   printf 'output "%s" bg "%s" fill\n' "$_asn" "$_ssf" ;;
               fit) [ -f "$_asw" ] || continue

@@ -2,8 +2,10 @@
 <!-- roles: #fdf6e3 ansi_15; #b58900 ansi_3; #657b83 ansi_11; #eee8d5 ansi_7; #93a1a1 ansi_14; #2aa198 ansi_6 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" width="1080" height="1920">
 <rect x="0" y="0" width="1080" height="1920" fill="#fdf6e3"></rect>
+<!-- one -->
 <circle cx="640" cy="760" r="230" fill="#b58900" opacity="0.12"></circle>
 <circle cx="640" cy="760" r="150" fill="#b58900" opacity="0.28"></circle>
+<!-- /one -->
 <g fill="#fdf6e3">
 <rect x="460" y="790" width="360" height="6"></rect><rect x="460" y="826" width="360" height="9"></rect><rect x="460" y="866" width="360" height="12"></rect>
 </g>

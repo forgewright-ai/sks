@@ -5,6 +5,7 @@
 <clipPath id="sun"><circle cx="540" cy="1260" r="380"></circle></clipPath>
 </defs>
 <rect x="0" y="0" width="1080" height="1920" fill="#282828"></rect>
+<!-- one -->
 <g style="clip-path: url(#sun)">
 <rect x="130" y="880" width="820" height="126.7" fill="#fabd2f"></rect>
 <rect x="130" y="1018.2" width="820" height="80.6" fill="#fe8019"></rect>
@@ -12,6 +13,12 @@
 <rect x="130" y="1195.5" width="820" height="39.2" fill="#d3869b"></rect>
 <rect x="130" y="1246.2" width="820" height="13.8" fill="#b16286"></rect>
 </g>
+<!-- /one -->
+<!-- beside
+<path fill="#3c3836" opacity="0.45" d="M0 1262 V1010 L190 1120 L470 890 L760 1090 L900 1000 L1080 1110 V1262 Z"></path>
+<path fill="#3c3836" d="M0 1262 V1130 L160 1040 L330 1160 L520 1262 Z"></path>
+<path fill="#3c3836" d="M560 1262 L800 1030 L930 1130 L1080 1050 V1262 Z"></path>
+/beside -->
 <rect x="0" y="1260" width="1080" height="660" fill="#1d2021"></rect>
 <g stroke="#3c3836" style="stroke-width: 2">
 <line x1="540" y1="1260" x2="-1500" y2="1920"></line>

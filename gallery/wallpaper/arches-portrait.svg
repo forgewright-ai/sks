@@ -8,5 +8,7 @@
 <path fill="#bfcdcf" d="M466 1780 V1026 A134 134 0 0 1 734 1026 V1780 Z"></path>
 <path fill="#f4d1a3" d="M508 1780 V1068 A92 92 0 0 1 692 1068 V1780 Z"></path>
 <rect x="0" y="1780" width="1080" height="140" fill="#f2e9e1"></rect>
+<!-- one -->
 <circle cx="250" cy="420" r="70" fill="#f4d6ac"></circle>
+<!-- /one -->
 </svg>
