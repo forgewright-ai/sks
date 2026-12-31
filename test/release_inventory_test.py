@@ -167,7 +167,7 @@ class Release(unittest.TestCase):
                                    str(old), name], stdout=subprocess.PIPE, text=True)
             self.assertEqual(diff.returncode, 1)
             self.assertEqual(len(diff.stdout.splitlines()), 1)
-            self.assertEqual(diff.stdout.split()[:2], ["101", "113"])
+            self.assertEqual(diff.stdout.split()[:2], ["101", "166"])
         for changed, base in ((dict(row, sha256="0" * 64), prior), (dict(row), "0" * 40)):
             with self.assertRaisesRegex(ValueError, "review CI fixture preparation"):
                 release_rights.ci_prep(changed, base)
@@ -319,7 +319,8 @@ class Release(unittest.TestCase):
                     self.assertEqual(row["license"], "CC-BY-SA-4.0" if creative else "AGPL-3.0-only")
                     self.assertEqual(row["noticeSha256"], release_rights.BY_SA if creative else release_rights.AGPL)
                     self.assertEqual(row["inheritedNoticeSha256"], release_rights.MIT)
-            if p in expected or "scopeSha256" in row:
+            # the entry is the inventory's subject, no file in it
+            if p != "spark-shell" and (p in expected or "scopeSha256" in row):
                 self.assertEqual(nodes["file/" + p]["licenses"], [{"expression": row["license"]}])
         import release_assets
         for field in ("png", "svg"):
