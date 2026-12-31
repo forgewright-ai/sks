@@ -25,7 +25,8 @@ its loop is made. Only numpy is needed for these; the MP4s of the last form,
 for a gallery, are encoded by ffmpeg. A landscape size that is not 16 by 9
 gets the scene's picture covering it, centered; a portrait one gets the
 scene's own portrait composition, never a crop (a pixel scene's on a 270 by
-480 grid). --view 2 is the scene's second landscape: another part of its
+480 grid), and with --view 2 that one without its sun, moon or planet, which
+another screen shows. --view 2 is the scene's second landscape: another part of its
 world with its own moment, for the screen beside the first (a theme is three
 pictures, a portrait and two landscapes, all different); --info lists a
 scene's views.
@@ -195,7 +196,8 @@ class Canvas:
         self.s, self.uw, self.uh, self.ox, self.oy = s, uw, uh, ox, oy
         self.w, self.h = round(uw * s), round(uh * s)
         self.portrait = uh > uw
-        self.second = second  # the scene's second landscape: things placed for it, as for a portrait
+        self.second = second and not self.portrait  # the scene's second landscape: things placed for it, as for a portrait
+        self.beside = second and self.portrait  # a portrait beside another screen, which has the sun, the moon or the planet
         self.key = (self.w, self.h, ox, oy, second)
 
     def box(self, x0, y0, x1, y1):
@@ -590,7 +592,8 @@ class Onsen(Scene):
         c = self.colors(p)
         out = []
         mx, my = (1360.0, -330.0) if cv.portrait else (1490.0, 250.0)
-        out += [D(cv, mx, my, 165, c["halo2"]), D(cv, mx, my, 112, c["halo1"]), D(cv, mx, my, 62, c["moon"])]
+        if not cv.beside:
+            out += [D(cv, mx, my, 165, c["halo2"]), D(cv, mx, my, 112, c["halo1"]), D(cv, mx, my, 62, c["moon"])]
         rnd = random.Random(4)
         flakes = [(rnd.uniform(0, W), rnd.uniform(40, 420)) for _ in range(46)]
         if cv.portrait:  # the tall sky has its own
@@ -615,7 +618,8 @@ class Onsen(Scene):
             out += self.rock(cv, c, px + (rx + 8) * math.cos(a), py + (ry + 6) * math.sin(a) - 4, s)
         out.append(L(cv, Shape().ellipse(px, py, rx, ry), c["water"], ss=2))
         out.append(L(cv, Shape().ellipse(px + 30, py + 18, rx * 0.7, ry * 0.56), c["deep"], 0.8, ss=1, soft=26, clip=self.pool(cv)))
-        out.append(L(cv, Shape().ellipse(1440, py - 30, 110, 16), c["moon"], 0.16, ss=1, soft=10, clip=self.pool(cv)))  # the moon on the water
+        if not cv.beside:
+            out.append(L(cv, Shape().ellipse(1440, py - 30, 110, 16), c["moon"], 0.16, ss=1, soft=10, clip=self.pool(cv)))  # the moon on the water
         return out
 
     def hills(self, cv, c, p, x0, ranges):
@@ -1112,9 +1116,9 @@ class Duck(Scene, Cached):
             return self.back2(cv, p)
         c = self.colors(p)
         sx, sy = (1240.0, -420.0) if cv.portrait else (400.0, 210.0)
-        out = [D(cv, sx, sy, 120, c["halo"]), D(cv, sx, sy, 58, c["sun"])]
+        out = [] if cv.beside else [D(cv, sx, sy, 120, c["halo"]), D(cv, sx, sy, 58, c["sun"])]
         if c["dark"]:  # a crescent: the sky's own color over the moon
-            out = [D(cv, sx, sy, 120, c["halo"]), D(cv, sx, sy, 58, c["sun"]), D(cv, sx + 26, sy - 12, 52, c["halo"])]
+            out += [] if cv.beside else [D(cv, sx + 26, sy - 12, 52, c["halo"])]
             out += stars(cv, c["wing"], 21, 140 if cv.portrait else 70, -800 if cv.portrait else 30, 520, alpha=0.4, avoid=(sx, sy, 150))
         out.append(L(cv, Shape().poly([(0, 640)] + spline([(0, 600), (300, 540), (640, 590), (980, 520), (1320, 580), (1640, 530), (1920, 590)], closed=False, per=16) + [(W, 640)]), c["hill"], ss=2))
         out.append(L(cv, Shape().poly([(0, 700)] + spline([(0, 640), (360, 600), (760, 650), (1160, 610), (1560, 655), (1920, 620)], closed=False, per=16) + [(W, 700)]), c["hill2"], ss=2))
@@ -1842,9 +1846,9 @@ class Campfire(Scene, Cached):
             return self.back2(cv, p)
         c = self.colors(p)
         mx, my = (1120.0, -420.0) if cv.portrait else (1540.0, 200.0)
-        out = [D(cv, mx, my, 110, c["halo"]), D(cv, mx, my, 50, c["moon"])]
+        out = [] if cv.beside else [D(cv, mx, my, 110, c["halo"]), D(cv, mx, my, 50, c["moon"])]
         if c["dark"]:
-            out.append(D(cv, mx + 22, my - 14, 44, c["halo"]))
+            out += [] if cv.beside else [D(cv, mx + 22, my - 14, 44, c["halo"])]
             out += stars(cv, c["star"], 17, 180 if cv.portrait else 90, -800 if cv.portrait else 20, 560, alpha=0.45, avoid=(mx, my, 140))
         rnd = random.Random(10)
         far = Shape()
@@ -2201,10 +2205,11 @@ class Ufo(Scene, Cached):
             return self.back2(cv, c)
         out = stars(cv, c["star"], 23, 240 if cv.portrait else 120, -800 if cv.portrait else 20, self.HZ - 40, alpha=0.5 if c["dark"] else 0.0)
         px, py = (900.0, -440.0) if cv.portrait else (380.0, 230.0)
-        out += [D(cv, px, py, 44, c["planet"])]
-        ring = ellipse_pts(px, py, 86, 18, -0.25, n=80)
-        out.append(L(cv, Shape().line(ring + [ring[0]], 7), c["ring"], ss=2, above=None))
-        out.append(L(cv, Shape().poly(ellipse_pts(px, py, 44, 44, n=60, a0=math.pi, a1=2 * math.pi)), c["planet"]))  # the planet over the ring's back
+        if not cv.beside:
+            out += [D(cv, px, py, 44, c["planet"])]
+            ring = ellipse_pts(px, py, 86, 18, -0.25, n=80)
+            out.append(L(cv, Shape().line(ring + [ring[0]], 7), c["ring"], ss=2, above=None))
+            out.append(L(cv, Shape().poly(ellipse_pts(px, py, 44, 44, n=60, a0=math.pi, a1=2 * math.pi)), c["planet"]))  # the planet over the ring's back
         out.append(L(cv, Shape().poly([(0, self.HZ), (120, self.HZ), (150, 610), (330, 600), (360, self.HZ), (1500, self.HZ), (1530, 640), (1690, 632), (1720, 676), (1820, 670), (1840, self.HZ), (W, self.HZ), (W, self.HZ + 40), (0, self.HZ + 40)]), c["mesa"], ss=2))
         for col, pts in ((c["dune"], [(0, 730), (400, 700), (900, 740), (1400, 705), (1920, 735)]), (c["dune2"], [(0, 800), (500, 770), (1100, 810), (1600, 780), (1920, 800)]), (c["dune3"], [(0, 920), (600, 890), (1200, 930), (1920, 900)])):
             out.append(L(cv, Shape().poly([(0, H)] + spline(pts, closed=False, per=16) + [(W, H)]), col, ss=2))
@@ -2506,7 +2511,7 @@ class Pigeons(Scene, Cached):
             return self.back2(cv, p)
         c = self.colors(p)
         sx, sy = (1300.0, -430.0) if cv.portrait else (1560.0, 190.0)
-        out = [D(cv, sx, sy, 110, c["halo"]), D(cv, sx, sy, 50, c["sun"])]
+        out = [] if cv.beside else [D(cv, sx, sy, 110, c["halo"]), D(cv, sx, sy, 50, c["sun"])]
         if c["dark"]:
             out += stars(cv, c["star"], 27, 140 if cv.portrait else 70, -800 if cv.portrait else 20, 520, alpha=0.4, avoid=(sx, sy, 140))
         rnd = random.Random(15)
@@ -3012,12 +3017,13 @@ class Pixel:
     portrait = False  # True once it has a portrait composition on a 270 by 480 grid
     second = False  # True once it has a second landscape composition: self.view2 is set while layout, back and draw run for it
     view2 = False
+    beside = False  # True for a portrait beside another screen, which has the sun or the moon
     gw, gh = PW, PH
 
     def orient(self, portrait, second=False):
         """Draw on the landscape grid or the portrait one, the first landscape or the second; a scene places its things in layout."""
         self.gw, self.gh = (PH, PW) if portrait else (PW, PH)
-        self.view2 = bool(second) and not portrait
+        self.view2, self.beside = bool(second) and not portrait, bool(second) and bool(portrait)
         GRID[:] = [self.gw, self.gh]
         self.layout(portrait)
 
@@ -3025,7 +3031,7 @@ class Pixel:
         pass
 
     def key(self, p):
-        return (self.gw > self.gh, self.view2) + tuple(sorted(p.hex.items()))
+        return (self.gw > self.gh, self.view2, self.beside) + tuple(sorted(p.hex.items()))
 
     def colors(self, p):
         raise NotImplementedError
@@ -3910,7 +3916,7 @@ class Watch(Pixel):
             for i in range(170 if self.gw > self.gh else 230):
                 x, y = rnd.randrange(self.gw), rnd.randrange(self.HZ - 30)
                 put(a, x, y, c["star"] if rnd.random() < 0.3 else c["stardim"])
-        if not self.view2:  # one moon across the screens: the first has it
+        if not (self.view2 or self.beside):  # one moon across the screens: the first has it
             mx, my = self.MOON
             pglow(a, mx, my, 44, c["moon"], 0.22 if dk else 0.35, add=False)
             fill(a, Mask().ell(mx, my, 9, 9), c["moon"])
@@ -4080,7 +4086,7 @@ class Watch(Pixel):
         dk = p.dark
         mx, my = self.MOON
         rnd = random.Random(5)
-        for i in range(80):  # the moon's road: strokes that come and go
+        for i in range(0 if self.beside else 80):  # the moon's road: strokes that come and go
             y = self.HZ + 2 + int((self.gh - self.HZ - 2) * rnd.random() ** 1.7)
             spread = 5 + (y - self.HZ) * 0.42
             x = mx + rnd.uniform(-1, 1) * spread
@@ -4104,7 +4110,7 @@ class Watch(Pixel):
         # the beam: it sweeps the water, three times a loop; once it looks up at the moon
         lx, ly = self.lamp
         ang = 2 * math.pi * t / 8.0
-        w = ease_io(window(t, 12.3, 13.3)) * (1 - ease_io(window(t, 14.9, 15.9)))
+        w = ease_io(window(t, 12.3, 13.3)) * (1 - ease_io(window(t, 14.9, 15.9))) * (not self.beside)
         X0, Y0, Z0 = self.LAMP
         dx, dz = math.cos(ang), -math.sin(ang)  # where it points, on the water; -z is toward us
         gx, gz = X0 + self.REACH * dx, Z0 + self.REACH * dz
@@ -5057,7 +5063,7 @@ class Crossing(Pixel):
     def back(self, a, p, c):
         dk = p.dark
         pgrad(a, 0, self.RAIL, [(y, c[k]) for y, k in self.SKY])
-        if not self.view2:  # one sun across the screens: the first has it
+        if not (self.view2 or self.beside):  # one sun across the screens: the first has it
             sx, sy = self.SUN
             pglow(a, sx, sy, 60, c["sun"], 0.35 if dk else 0.45, add=False)
             fill(a, Mask().ell(sx, sy, 11, 11), c["sun"])
@@ -5356,8 +5362,6 @@ def drawable(scene, w, h, second=False):
         return "%dx%d is not a size to draw at (16 to 8192 a side)" % (w, h)
     if h > w and not scene.portrait:
         return "%s has no portrait composition yet" % scene.name
-    if second and h > w:
-        return "the second view is a landscape one: %dx%d is taller than wide" % (w, h)
     if second and not scene.second:
         return "%s has no second landscape yet" % scene.name
     return None
@@ -5370,7 +5374,7 @@ def canvas_for(scene, w, h, second=False):
     s = max(w / uw, h / uh)
     while round(uw * s) < w or round(uh * s) < h:
         s += 0.5 / uw
-    cv = Canvas(s, uw, uh, ox, oy, bool(second) and h <= w)
+    cv = Canvas(s, uw, uh, ox, oy, bool(second))
     return cv, (cv.w - w) // 2, (cv.h - h) // 2
 
 

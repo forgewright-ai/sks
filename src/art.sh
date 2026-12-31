@@ -226,7 +226,7 @@ theme_screens() {   # theme_screens -- what each screen shows, from the left
                 panel*) _tsw="$_tsr ($_tsf)" ;;
                 chosen:*) _tsw="the wallpaper ($_tsf)" ;;
                 portrait:fill) _tsw="its portrait ($_tsf)" ;;
-                portrait:scene) _tsw="the scene drawn for a portrait screen" ;;
+                portrait:scene|portrait:scene2) _tsw="the scene drawn for a portrait screen" ;;
                 *) _tsw="the art fitted, never cropped" ;;
             esac
         fi
@@ -289,11 +289,10 @@ def pick($p; $tall): if $p == null then null elif $tall then ($p.portrait // nul
 | (if $o.tall then ((if $set then pick($set[$i]; true) else null end) // $art.portrait_file)
    elif $wide then pick($wide[$w - 1]; false) else null end) as $file
 | (if $o.tall and $file then ["portrait", $file, "fill"]
-   elif $o.tall and $art.portrait == "authored" then ["portrait", "-", "scene"]
-   elif $o.tall and $art.portrait == "drawn" then ["portrait", "-", (if $k > 0 or ($all[0:$i] | any(.tall)) then "drawn2" else "drawn" end)]
+   elif $o.tall and ($art.portrait == "authored" or $art.portrait == "drawn") then ["portrait", "-", ({authored: "scene", drawn: "drawn"}[$art.portrait] + (if $k > 0 or ($all[0:$i] | any(.tall)) then "2" else "" end))]
    elif $o.tall then ["fitted", "-", "fit"]
    elif $file then ["panel \($w) of \($wide | length)", $file, "fill"]
-   elif $w == 2 and $wide == null and $art.second == "scene" then ["panel 2 of 2", "-", "scene2"]
+   elif $w >= 2 and $wide == null and $art.second == "scene" then ["panel 2 of 2", "-", "scene2"]
    elif $w >= 2 and $wide == null and $art.second == "drawing" then ["panel 2 of 2", "-", "drawing2"]
    else ["landscape", "-", "fill"] end) as $r
 | [$o.name, $o.id, ($at | tostring), (if $o.tall then "portrait" else "landscape" end), $o.size] + $r | @tsv'
