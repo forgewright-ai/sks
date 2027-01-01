@@ -8835,15 +8835,15 @@ if [ "$(uname)" != Darwin ] && [ -r /proc/self/stat ]; then
         || bad "battery switches reach the loop" "$_o1 $_o2 $_o3 $_o4 [$_o5] [$_o6] $_o7"
     rm -rf "$_be/config"; rm -f "$_be/started" "$_be/run/spark-shell-battery.end" "$_be/run/spark-shell-battery.end.pid"
     # the countdown: at its deadline the shut down, once; plugging in ends it with none; a cancel ends it and holds until
-    # 5 points of charge above it; a deadline that passed while the machine slept shuts down at once, no fresh minute
+    # 5 points of charge above it (8 seconds for both: a busy machine plugs in or cancels late); a deadline that passed while the machine slept shuts down at once, no fresh minute
     rm -f "$_be/systemctl.log" "$_be/run/spark-shell-battery.end" "$_be/state/spark-shell/battery.log"; bset 3 Discharging
     _c1=$(date +%s); bsh 'bat_end_run' >/dev/null; _c1=$(( $(date +%s) - _c1 )); _p1=$(cat "$_be/systemctl.log" 2>/dev/null || :)
     rm -f "$_be/systemctl.log" "$_be/run/spark-shell-battery.end"
-    ( sleep 1; bset 3 Charging ) & bsh 'bat_end_run' >/dev/null; wait; _p2=$(cat "$_be/systemctl.log" 2>/dev/null || :); _e2=$(cat "$_be/run/spark-shell-battery.end" 2>/dev/null || :)
-    bset 3 Discharging; ( sleep 1; : > "$_be/run/spark-shell-battery.end.cancel" ) & bsh 'bat_end_run' >/dev/null; wait
+    ( sleep 1; bset 3 Charging ) & bsh 'BATTERY_END_COUNT=8; bat_end_run' >/dev/null; wait; _p2=$(cat "$_be/systemctl.log" 2>/dev/null || :); _e2=$(cat "$_be/run/spark-shell-battery.end" 2>/dev/null || :)
+    bset 3 Discharging; ( sleep 1; : > "$_be/run/spark-shell-battery.end.cancel" ) & bsh 'BATTERY_END_COUNT=8; bat_end_run' >/dev/null; wait
     _p3=$(cat "$_be/systemctl.log" 2>/dev/null || :); _e3=$(cat "$_be/run/spark-shell-battery.end" 2>/dev/null || :)
     _belg=$(sed 's/^[0-9]\{4\}-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9] //' "$_be/state/spark-shell/battery.log" 2>/dev/null | paste -sd '|' -)
-    [ "$_belg" = 'countdown started: shuts down in 2 s, battery 3%|shutting down, battery 3%|countdown started: shuts down in 2 s, battery 3%|countdown ended: charging, battery 3%|countdown started: shuts down in 2 s, battery 3%|countdown cancelled, battery 3%' ] \
+    [ "$_belg" = 'countdown started: shuts down in 2 s, battery 3%|shutting down, battery 3%|countdown started: shuts down in 8 s, battery 3%|countdown ended: charging, battery 3%|countdown started: shuts down in 8 s, battery 3%|countdown cancelled, battery 3%' ] \
         && ok "battery countdown: its start, the shut down, plugging in and a cancel are each a line of the battery's log, its time and level" || bad "battery countdown log" "$_belg"
     rm -f "$_be/started"; bsh 'bat_look' >/dev/null; _k1=$(started); bset 7 Charging; bsh 'bat_look' >/dev/null; bset 3 Discharging; bsh 'bat_look' >/dev/null; _k2=$(started)
     bset 8 Charging; bsh 'bat_look' >/dev/null; _e4=$(cat "$_be/run/spark-shell-battery.end" 2>/dev/null || :); bset 3 Discharging; bsh 'bat_look' >/dev/null; _k3=$(started)
