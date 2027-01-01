@@ -1,5 +1,5 @@
 # --- used: a computer somebody uses already, and its login screen
-# sets: DM_SESSION DM_START
+# sets: DM_DEFAULT DM_SESSION DM_START
 # reads: LOGIN_ETC MODE OS REPO ROOT STATE_DIR TMP
 # sks sets up a new computer whole. One in use has a login screen or another desktop: there it adds the desktop and the
 # tools, and the login screen, the boot, the shell files, the folders and the settings of the other programs stay as they
@@ -57,6 +57,28 @@ dm_off() {   # by the record only
 
 # --- the change of login screen: sks's in place of theirs on a yes alone. The link that starts theirs is kept in the
 # record dm, and off puts it back. Theirs stays installed and runs until the restart
+DM_DEFAULT=etc/X11/default-display-manager   # Debian's and Ubuntu's: the program of the login screen. Removing the one it names gives the boot link back to it, and nothing would start
+dm_debconf() {   # dm_debconf LINE... -- greetd in or out of debconf's list of login screens: an update of LightDM or SDDM puts its own name back over one that is not in it
+    ! command -v debconf-communicate >/dev/null 2>&1 || printf '%s\n' "$@" | root_do env DEBIAN_FRONTEND=noninteractive debconf-communicate greetd >/dev/null 2>&1 || :
+}
+dm_default_give() {   # the file names greetd, and the record dm.default keeps what it said
+    _ddo=$(cat "$ROOT/$DM_DEFAULT" 2>/dev/null) || return 0
+    for _ddg in /usr/sbin/greetd /usr/bin/greetd ''; do [ ! -x "$ROOT$_ddg" ] || break; done
+    [ -f "$ROOT$_ddg" ] && [ "$_ddo" != "$_ddg" ] || return 0
+    printf '%s\n' "$_ddo" > "$TMP/dm.default"; root_put "$TMP/dm.default" "$ROOT/$LOGIN_ETC/dm.default"
+    printf '%s\n' "$_ddg" > "$TMP/dm.default"; root_put "$TMP/dm.default" "$ROOT/$DM_DEFAULT"
+    dm_debconf 'REGISTER shared/default-x-display-manager shared/default-x-display-manager' "REGISTER ${_ddo##*/}/daemon_name greetd/daemon_name" "SET greetd/daemon_name $_ddg"
+}
+dm_default_back() {   # by the record, where the file still names greetd; the name of one removed since goes
+    login_rec dm.default || return 0
+    _ddo=$(cat "$ROOT/$LOGIN_ETC/dm.default")
+    case $(cat "$ROOT/$DM_DEFAULT" 2>/dev/null) in */greetd)
+        if [ -e "$ROOT$_ddo" ]; then printf '%s\n' "$_ddo" > "$TMP/dm.default"; root_put "$TMP/dm.default" "$ROOT/$DM_DEFAULT"
+        else root_do rm -f "$ROOT/$DM_DEFAULT"; fi ;;
+    esac
+    dm_debconf 'UNREGISTER shared/default-x-display-manager' 'UNREGISTER greetd/daemon_name'
+    login_unrecord dm.default
+}
 dm_give() {   # -> 0 when greetd takes the next boot; theirs back where it cannot
     _dgu=$(dm_unit); _dgl=$ROOT/etc/systemd/system/display-manager.service
     if [ -z "$_dgu" ]; then [ ! -L "$_dgl" ] || [ -e "$(dm_file "$(readlink "$_dgl")")" ] || root_do rm -f "$_dgl"; return 0; fi   # the link of one removed would stop greetd's
@@ -65,10 +87,11 @@ dm_give() {   # -> 0 when greetd takes the next boot; theirs back where it canno
         root_do touch "$ROOT/etc/sv/$_dgu/down"; return
     fi
     login_rec dm || { readlink "$_dgl" > "$TMP/dm"; root_put "$TMP/dm" "$ROOT/$LOGIN_ETC/dm"; }
-    if root_do rm -f "$_dgl"; then root_turned "$_dgu.service" off; return 0; fi
+    if root_do rm -f "$_dgl"; then dm_default_give; root_turned "$_dgu.service" off; return 0; fi
     login_unrecord dm; return 1
 }
 dm_back() {   # by the record: the login screen that was here starts again from the next boot
+    dm_default_back
     login_rec dm || return 0
     _dbt=$(cat "$ROOT/$LOGIN_ETC/dm")
     case $_dbt in

@@ -659,6 +659,35 @@ mkdir -p "$ROOT/$LOGIN_ETC"; echo /usr/lib/systemd/system/gdm.service > "$ROOT/$
         self.assertEqual(result.stdout, "free\nforgotten\n", result.stderr)
         self.assertFalse(self.link.is_symlink())
 
+    def test_debians_file_of_the_login_screen_names_greetd_until_off(self):
+        """Removing GDM gives the boot link back to the program this file names."""
+        script = '''REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null
+ROOT=$2; TMP=$3; MODE=apply; row() { :; }; root_do() { "$@"; }; root_put() { mkdir -p "${2%/*}"; cp "$1" "$2"; }; init_shape() { echo systemd; }
+f=$ROOT/etc/X11/default-display-manager; said() { cat "$f" 2>/dev/null || echo none; }
+dm_give; said; dm_back; said; dm_give; echo /usr/sbin/lightdm > "$f"; dm_back; said
+echo /usr/sbin/gdm3 > "$f"; dm_give; rm "$ROOT/usr/sbin/gdm3"; dm_back; said; dm_give; said'''
+        name = self.native / "etc/X11/default-display-manager"
+        name.parent.mkdir(parents=True)
+        name.write_text("/usr/sbin/gdm3\n")
+        for program in ("gdm3", "greetd"):
+            self.service("/usr/sbin/" + program)
+            (self.native / "usr/sbin" / program).chmod(0o755)
+        self.stub("debconf-communicate", 'cat >> "$HOME/debconf"')   # an update of LightDM keeps a name of this list alone
+        (self.root / "tmp").mkdir()
+        result = subprocess.run(["/bin/sh", "-c", script, "sh", str(REPO), str(self.native), str(self.root / "tmp")],
+                                env=self.env, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.stdout.split(), ["/usr/sbin/greetd", "/usr/sbin/gdm3", "/usr/sbin/lightdm", "none", "none"], result.stderr)
+        self.assertEqual((self.root / "debconf").read_text().splitlines()[:5], [
+            "REGISTER shared/default-x-display-manager shared/default-x-display-manager", "REGISTER gdm3/daemon_name greetd/daemon_name",
+            "SET greetd/daemon_name /usr/sbin/greetd", "UNREGISTER shared/default-x-display-manager", "UNREGISTER greetd/daemon_name"])
+
+    def test_only_a_whole_off_lists_the_packages_to_remove(self):
+        self.good("on", "--yes")
+        listed = self.root / ".local/state/spark-shell/packages"
+        listed.write_text("grim\n")
+        for args, said in (("off", "login"), False), (("off", "desktop"), False), (("off",), True):
+            self.assertEqual("to remove them: " in self.good(*args, "--yes").stdout, said, args)
+
     def test_a_text_login_with_their_shell_files_names_the_command(self):
         self.link.unlink()
         said = "log in on the first console (tty1) and type sks desktop"

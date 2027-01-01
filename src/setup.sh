@@ -559,12 +559,12 @@ cmd_off() {   # cmd_off [desktop|login]
         fi
     fi
     console_now
-    off_keeps
+    off_keeps whole
     echo "$(tl 'open a new shell (exec $SHELL)')"
 }
 
-off_keeps() {   # an off's last words: what it leaves on purpose, the packages and the person's own settings
-    _okl=$(pkg_added_here)
+off_keeps() {   # off_keeps [whole] -- an off's last words: what it leaves on purpose, the packages and the person's own settings. After a part of off the rest still uses the packages: no list to remove
+    _okl=''; [ "${1:-}" != whole ] || _okl=$(pkg_added_here)
     if [ -z "$_okl" ]; then echo "packages stay installed -- the package manager removes them if you want"
     else
         echo "$(tl 'the packages sks added stay installed:')"
