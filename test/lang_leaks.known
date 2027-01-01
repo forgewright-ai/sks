@@ -267,7 +267,7 @@ src/login.sh	sudo refused -- sks $1 login at a terminal (sudo once)
 src/login.sh	sudo refused -- sks on at a terminal (sudo once)
 src/login.sh	systemctl could not enable greetd -- another display manager may hold tty1
 src/login.sh	take the default out of it
-src/login.sh	the console login is back on tty1 from the next boot, the login screen's files are gone (its package stays)$_lsn
+src/login.sh	the console login is back on tty1 from the next boot, the login screen's files are gone (its package stays)$(login_text_names)
 src/login.sh	the console login on tty1 from the next boot, the login screen's files removed (sudo)$(login_text_names)
 src/login.sh	the desktop bus or settings tools are missing
 src/login.sh	the desktop has no session bus

@@ -355,7 +355,8 @@ login_files_put() {
     login_text_put
 }
 login_text_names() {   # -> the text login's files on this system, for the dry run and the closing row: ", with" and their paths
-    if [ "$(init_shape)" = systemd ]; then
+    if [ -n "${_lsn:-}" ]; then printf '%s' "$_lsn"   # read before the files went
+    elif [ "$(init_shape)" = systemd ]; then
         if [ -e "$ROOT/$TEXT_LOGIN_GETTY" ]; then printf ', with /%s, /%s and /%s' "$TEXT_LOGIN_UNIT" "$TEXT_LOGIN_DROPIN" "$TEXT_LOGIN_GETTY"
         else printf ', with /%s and /%s' "$TEXT_LOGIN_UNIT" "$TEXT_LOGIN_DROPIN"; fi
     elif [ "$DISTRO" = void ]; then printf ', with /%s' "$LOGIN_SV"; fi
@@ -789,7 +790,7 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
         return 0
     fi
     login_root off || return 0
-    _lsn=$(login_text_names)
+    _lsn=''; _lsn=$(login_text_names)
     if [ "$(init_shape)" = systemd ]; then
         # getty first: tty1 never loses its login
         login_getty_back
@@ -837,7 +838,7 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
     login_text_off
     root_removed
     if dm_here; then row ok login "$(tl 'the files of the login screen of sks are gone')"; return 0; fi
-    row ok login "the console login is back on tty1 from the next boot, the login screen's files are gone (its package stays)$_lsn"
+    row ok login "the console login is back on tty1 from the next boot, the login screen's files are gone (its package stays)$(login_text_names)"
 }
 
 render_all() {
