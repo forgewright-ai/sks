@@ -5,6 +5,17 @@
 - `sks do "WORDS"` asks for something in your own words, as
   `sks do "mute everything"`. It was `sks want`, which still works the
   same, with the same answers and exit codes.
+- The check page in Home starts a check only when you pick "check
+  system". It says when a check runs, and when one failed it keeps the
+  previous result. "fix and recheck" checks again after the fix.
+- `sks check --new` starts a check from now on. `sks check` shares one
+  that is already running.
+- A pinned app starts when its name differs only in capitals, such as
+  ChatGPT.
+- Moving a screen in Home no longer leaves a gap in the picture.
+- A video in Home plays exactly over its picture at every screen scale.
+- The about row in Home leads with the sks release, and a row whose
+  value takes two lines keeps its icon on the first.
 
 ## v0.254
 
