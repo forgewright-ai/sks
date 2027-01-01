@@ -11615,6 +11615,7 @@ REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null
 ROOT=$2/root; STATE_DIR=$2/state; TMP=$2/tmp; MODE=apply; VAULT_CODE=$2/argv.json
 mkdir -p "$ROOT/etc/systemd/system" "$STATE_DIR" "$TMP"; seat_root() { :; }; root_do() { "$@"; }; row() { :; }; ok() { :; }; code() { :; }; vault_state() { echo unlocked; }
 dm_apply; dm_lists && echo listed without a login screen
+mkdir -p "$ROOT/lib/systemd/system"; for _dm in gdm3 sddm lightdm; do : > "$ROOT/lib/systemd/system/$_dm.service"; done   # a link alone is a login screen removed since
 ln -s /lib/systemd/system/gdm3.service "$ROOT/etc/systemd/system/display-manager.service"
 for _dm in gdm3:GDM sddm:SDDM lightdm:LightDM; do
     ln -sfn "/lib/systemd/system/${_dm%%:*}.service" "$ROOT/etc/systemd/system/display-manager.service"; [ "$(dm_name)" = "${_dm#*:}" ] || echo "named $(dm_name)"
