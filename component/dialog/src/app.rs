@@ -1482,6 +1482,8 @@ pub struct App {
     /// The result the words name, as the person knows it: by their own typing, or as the last frame said it. Enter at
     /// the line runs no other: one a later answer put in its place takes the light first.
     hinted: Option<String>,
+    /// The words as last typed, where they named no row then.
+    unnamed: Option<String>,
     /// The row with the keys as the person last put them on it or saw it: its page and whether
     /// a file or a folder is picked there, its place and what it is.
     focused: Option<(ClickPage, bool, usize, String)>,
@@ -1789,6 +1791,7 @@ impl App {
             question_back: None,
             list_keys: false,
             hinted: None,
+            unnamed: None,
             focused: None,
             emptied: false,
             pixels: false,
@@ -5066,6 +5069,7 @@ impl App {
         self.scroll = 0;
         self.hint_words();
         self.hinted = self.hinted_now();
+        self.unnamed = (!self.in_list).then(|| self.input.clone());
     }
 
     /// Only searchable rows follow typing: the words name the row they match best; words that match no row name the
@@ -5114,7 +5118,9 @@ impl App {
         if self.mode != Mode::Normal || self.input.is_empty() || self.list_focus() {
             return;
         }
-        if self.hinted_now() != self.hinted {
+        // typed before the rows they name landed: these light it now. Never a draft that Home put back
+        let unlit = !self.in_list && self.chip_focus.is_none() && self.unnamed.as_ref() == Some(&self.input);
+        if unlit || self.hinted_now() != self.hinted {
             self.hint_words();
             self.hinted = self.hinted_now();
         }

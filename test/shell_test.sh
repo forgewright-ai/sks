@@ -8361,8 +8361,8 @@ case $(uname -m) in
     x86_64|amd64) _wfw="  font         Monaspace's other faces from GitHub to your fonts, 56 MB, sha256
                checked
   voice        speech model downloads are off, use a local engine
-  programs     sks's own from its release (the dialog, bar and four
-               more), 8 MB, sha256 checked
+  programs     sks's own from its release (the dialog, bar and four more), 8
+               MB, sha256 checked
   in all       about 64 MB to fetch, the packages aside" ;;
     *) _wfw="  font         Monaspace's other faces from GitHub to your fonts, 56 MB, sha256
                checked

@@ -11,6 +11,8 @@
   all its sections ready sooner. It now opens on a computer with 1 GB.
 - "fecha firefox" and "cierra firefox" no longer open Firefox: sks knows
   the words for closing in Portuguese and Spanish.
+- A word typed in Home before a page has its rows lights the row it
+  names once the rows are there, so Enter opens it.
 
 ## v0.253
 

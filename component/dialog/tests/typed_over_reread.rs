@@ -337,3 +337,37 @@ fn a_refused_pick_keeps_what_the_line_was_made_of() {
         "the line left as it stood changed hands"
     );
 }
+
+// Home opened straight at System and "processes" typed at once (the force quit proof on GitHub, v0.254): the words stood
+// on the line before the section's first rows did, the rows that then landed were narrowed by them and none was lit, so
+// Enter did nothing until another key was typed.
+#[test]
+fn words_typed_before_a_sections_first_rows_light_the_row_they_name() {
+    let (mut app, rx, tx) = app_with(&["system"]);
+    let rows = json!({"title": "system", "rows": [
+        {"id": "system:storage", "sign": "blank", "text": "storage", "tool": null, "more": [], "columns": [], "children": "spark-shell://system/rows/storage", "group": null},
+        {"id": "system:running", "sign": "blank", "text": "processes", "tool": null, "more": [], "columns": [], "children": "spark-shell://system/rows/running", "group": null}]});
+    app.servers.push(stub(
+        0,
+        "system",
+        Box::new(move |v, send| {
+            if let Some(r) = ordinary("system", v, &json!([]), &rows) {
+                send(r);
+            }
+        }),
+        tx,
+    ));
+    app.view = View::Section(0);
+    for c in "processes".chars() {
+        app.typed(c);
+    }
+    app.say_hint(); // the frame before the rows: nothing to light
+    assert!(!app.in_list);
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready));
+    app.say_hint(); // the frame that shows them
+    assert!(app.in_list, "the row the words name is not lit");
+    assert_eq!(app.picks().get(app.sel), Some(&Item::Row(0, 1)));
+    app.enter();
+    assert!(matches!(&app.view, View::Folder(0, uri) if uri.ends_with("/running")), "Enter did not open it");
+}
