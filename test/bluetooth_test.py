@@ -10,6 +10,7 @@ import signal
 import subprocess
 from pathlib import Path
 import socket
+import struct
 import sys
 import tempfile
 import threading
@@ -45,7 +46,7 @@ class NativeDevices(unittest.TestCase):
         self.calls, self.unreadable, self.noop, self.denied = [], False, False, False
         self.native.call = self.call
 
-    def call(self, path, interface, method, *args):
+    def call(self, path, interface, method, *args, **_):
         if method == "GetManagedObjects":
             if self.unreadable:
                 raise agent.DeviceFailure("readback failed", "unconfirmed")
@@ -61,6 +62,33 @@ class NativeDevices(unittest.TestCase):
             self.objects[path][args[0]][args[1]] = args[2]
         else:
             self.objects[path]["org.bluez.Device1"]["Connected"] = method == "Connect"
+
+    def test_a_property_is_set_as_a_variant(self):
+        # dbus-python guesses ssb from the bare value, and BlueZ has no such Set: the switch did nothing
+        sent = []
+        method = lambda *args, **options: sent.append((args, options["signature"]))
+        native = agent.Devices.__new__(agent.Devices)
+        native.owner = ":1.7"
+        native.bus = SimpleNamespace(get_object=lambda *_, **__: SimpleNamespace(get_dbus_method=lambda *_: method))
+        native.call("/org/bluez/hci0", "org.freedesktop.DBus.Properties", "Set", "org.bluez.Adapter1", "Powered", True)
+        native.call("/org/bluez/hci0", "org.bluez.Adapter1", "StartDiscovery")
+        self.assertEqual(sent, [(("org.bluez.Adapter1", "Powered", True), "ssv"), ((), None)])
+
+    def test_turning_on_lifts_the_software_block_of_the_chosen_adapter_alone(self):
+        with tempfile.TemporaryDirectory() as folder:
+            radios, control = Path(folder) / "radios", Path(folder) / "rfkill"
+            for index in range(2):
+                switch = radios / ("hci%d" % index) / ("rfkill%d" % (index + 4))
+                switch.mkdir(parents=True)
+                (switch / "index").write_text("%d\n" % (index + 4))
+                (switch / "soft").write_text("1\n")
+            target = self.native.snapshot()["adapters"][1]["id"]
+            with patch.object(agent, "RADIOS", radios), patch.object(agent, "RFKILL", control):
+                self.native.act("power", target, "off")
+                self.assertFalse(control.exists())
+                with patch.object(agent.time, "monotonic", side_effect=range(0, 100, 2)):   # no wait for a BlueZ that is not here
+                    self.native.act("power", target, "on")
+            self.assertEqual(control.read_bytes(), struct.pack("=IBBBB", 5, 2, 2, 0, 0))
 
     def test_labels_and_unscoped_addresses_cannot_mutate_devices(self):
         for target in ("Speaker", "speaker", "00:11:22:33:44:55"):

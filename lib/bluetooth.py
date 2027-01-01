@@ -14,12 +14,16 @@ import re
 import select
 import signal
 import socket
+import struct
 import sys
 import time
 import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))   # started isolated (python3 -I), this file's folder is not on the path: its neighbors are
 from spark_lang import tr  # noqa: E402
+
+RADIOS = Path("/sys/class/bluetooth")
+RFKILL = Path("/dev/rfkill")
 
 
 class Rejected(Exception):
@@ -49,7 +53,8 @@ class Devices:
     def call(self, path, interface, method, *args, adapter_error=False):
         try:
             obj = self.bus.get_object(self.owner, path, introspect=False)
-            return obj.get_dbus_method(method, interface)(*args, timeout=15)
+            # with no introspection the value would go bare (ssb), a Set that BlueZ does not have
+            return obj.get_dbus_method(method, interface)(*args, signature="ssv" if method == "Set" else None, timeout=15)
         except Exception as exc:
             name = getattr(exc, "get_dbus_name", lambda: "")()
             if name.endswith(("NotAuthorized", "PermissionDenied", "AccessDenied")):
@@ -123,6 +128,23 @@ class Devices:
                 except DeviceFailure:
                     pass  # loss of the D-Bus client also ends its discovery session
 
+    def unblock(self, adapter):
+        """Lift the adapter's software block (rfkill), which GNOME's own switch leaves: BlueZ powers on no blocked
+        adapter. A block this account may not lift stays, and BlueZ then refuses."""
+        lifted = False
+        for switch in (RADIOS / Path(adapter["path"]).name).glob("rfkill*"):
+            try:
+                if (switch / "soft").read_text().strip() == "1":
+                    # struct rfkill_event: index, type 2 (bluetooth), operation 2 (change this one), soft, hard
+                    RFKILL.write_bytes(struct.pack("=IBBBB", int((switch / "index").read_text()), 2, 2, 0, 0))
+                    lifted = True
+            except (OSError, ValueError):
+                pass
+        # BlueZ powers on an adapter whose block went, and refuses a request meanwhile: it has 3 seconds
+        deadline = time.monotonic() + 3
+        while lifted and time.monotonic() < deadline and not self.selected(adapter["id"], True)["powered"]:
+            time.sleep(.1)
+
     def act(self, action, target, value=None, folder=None):
         if action not in ("connect", "disconnect", "remove", "pair", "power"):
             raise DeviceFailure("choose a supported Bluetooth operation")
@@ -130,6 +152,8 @@ class Devices:
             raise DeviceFailure("bluetooth power is on or off")
         item = self.selected(target, action == "power")
         item = self.selected(target, action == "power")
+        if action == "power" and value == "on":
+            self.unblock(item)
         if action == "pair":
             item = pair(item["address"], folder, adapter=item["adapter_path"], owner=self.owner,
                         expected=item, bus_id=self.bus_id)
