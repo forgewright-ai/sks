@@ -5573,7 +5573,7 @@ _gds=''; mkdir -p "$H/nvsys/module" "$H/gdmrun"; chmod 700 "$H/gdmrun"
 for _gdt in tty wayland; do
     [ "$_gdt" = tty ] || mkdir "$H/nvsys/module/nvidia_drm"
     rc=0; TEST_TTY='not a tty' XDG_SESSION_TYPE=$_gdt XDG_RUNTIME_DIR=$H/gdmrun SPARK_SHELL_SYS=$H/nvsys env -u WAYLAND_DISPLAY PATH="$H/lx:$PATH" sh "$SH" desktop >/dev/null 2>&1 || rc=$?
-    _gds="$_gds$_gdt $rc $(grep '^sway' "$slog" 2>/dev/null);"
+    _gds="$_gds$_gdt $rc $(grep '^sway' "$slog" 2>/dev/null || :);"
 done
 [ "$_gds" = 'tty 1 ;wayland 0 sway --unsupported-gpu;' ] && ok "desktop: a session GDM starts runs sway, with the flag NVIDIA's driver needs; ssh, with no terminal either, is refused" || bad "desktop gdm" "$_gds"
 rc=0; out=$(TEST_TTY=/dev/tty2 env -u XDG_VTNR -u WAYLAND_DISPLAY -u XDG_RUNTIME_DIR -u MOZ_GTK_TITLEBAR_DECORATION TMPDIR="$H/tmp/" PATH="$H/lx:$PATH" sh "$SH" desktop 2>&1) || rc=$?
@@ -7788,6 +7788,7 @@ rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel display lock 
 [ "$(NL notes add 'groceries for the weekend: buy oat milk')" = 'added to groceries for the weekend.md: buy oat milk' ] && [ "$(sed -n 2p "$HOME/notes/groceries for the weekend.md")" = '- buy oat milk' ] \
     && ok "notes add NAME: TEXT: a line added to the note NAME, .md optional" || bad "notes add to" "$(cat "$HOME/notes/groceries for the weekend.md")"
 printf '# the jabra mic levels\ncapture at 60%%, an arm'"'"'s length away\n' > "$HOME/notes/jabra.md"; touch -t 202601010900 "$HOME/notes/jabra.md"
+_jbd='01 jan'; [ "$(date +%Y)" = 2026 ] || _jbd=2026   # a note of another year says the year
 [ "$(NL notes find 'arm')" = "1 note says arm $(printf '\302\267') jabra.md: capture at 60%, an arm's length away" ] && ok "notes find: which note says the words, and the line" || bad "notes find" "$(NL notes find arm)"
 rows=$(NL notes --list)
 [ "$(printf '%s\n' "$rows" | grep -n 'notes open' | head -1 | cut -d: -f2-)" = "$(printf '%s\n' "$rows" | grep 'notes open groceries' )" ] && printf '%s\n' "$rows" | grep -q 'new note	notes new$' \
@@ -7805,7 +7806,7 @@ out=$(NL notes open jabra.md) || :
 printf '%s\n' "$out" | grep -qx 'a note opens on the desktop: \(.*/\)\{0,1\}notes/jabra\.md is the file' && ok "notes open: with no desktop the line says where the note is" || bad "notes open no desktop" "$out"
 rm -rf "$H/xno" "$XDG_DATA_HOME/applications/viewer.desktop"
 j=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://notes/rows"}}' | SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" provide notes 2>/dev/null | jq -r 'select(.id == 2) | .result.contents[0].text')
-printf '%s' "$j" | jq -e '([.rows[] | select(.text == "jabra.md")][0] | .group == null and .columns == ["01 jan"] and .end == true and .tool.name == "notes_open")
+printf '%s' "$j" | jq -e --arg day "$_jbd" '([.rows[] | select(.text == "jabra.md")][0] | .group == null and .columns == [$day] and .end == true and .tool.name == "notes_open")
     and ([.rows[] | select(.id == "notes:new")][0] | .tool.name == "notes_new") and (.state | test("^[0-9]+ notes$"))' >/dev/null \
     && ok "provide notes: a note's row, its date at its end and no group over it, Enter opens it; the state counts the notes" || bad "provide notes" "$j"
 # the reminders read today and tomorrow off the clock: in a zone where it is about noon now, a run that crosses
@@ -8027,7 +8028,7 @@ c0=$(grep -c . "$HOME/chime.log" 2>/dev/null || :); SWAYSOCK=$H/sock PATH="$H/lx
 [ "${c0:-0}" = 0 ] && [ "${c1:-0}" = 1 ] && ok "a reminder due: check and bar look without ringing; the bar's own pass rings it once" || bad "look rings" "check/bar=$c0 then bar status=$c1"
 rm -f "$HOME/calendar/look.ics"
 # notes and reminders as commands of their own; the notes list in the machine's zone, as the note's Jan 1 was set in
-out=$(unset TZ; SWAYSOCK=$H/sock EDITOR=true PATH="$H/lx:$PATH" sh "$SH" notes 2>&1); printf '%s\n' "$out" | grep -q '^  [a-zA-Z].* *groceries for the weekend.md$' && printf '%s\n' "$out" | grep -q '^  01 jan  *jabra.md$' \
+out=$(unset TZ; SWAYSOCK=$H/sock EDITOR=true PATH="$H/lx:$PATH" sh "$SH" notes 2>&1); printf '%s\n' "$out" | grep -q '^  [a-zA-Z].* *groceries for the weekend.md$' && printf '%s\n' "$out" | grep -q "^  $_jbd  *jabra.md$" \
     && ok "spark-shell notes: each note with its date, the newest first" || bad "notes command" "$out"
 [ "$(sh "$SH" notes add 'groceries for the weekend: eggs' 2>&1)" = 'added to groceries for the weekend.md: eggs' ] && [ "$(sh "$SH" notes find eggs 2>&1)" = "1 note says eggs $(printf '\302\267') groceries for the weekend.md: eggs" ] \
     && ok "spark-shell notes add and find" || bad "notes add/find command" "$(sh "$SH" notes find eggs 2>&1)"
@@ -8467,7 +8468,7 @@ Restart to reach the login screen.
 restart now? [Y/n] rc=0" ] && ok "restart offer: a restart logind refuses ends the run as finished, its reason then the way to restart, 0; a no ends as before" || bad "restart refused" "$_rs | $_rsn"
 rm -f "$H/rs0/systemctl"
 # #504: the login screen took tty1 and a later step of it failed (a todo row under login): the restart line still, never tty1's login
-_rsl() { env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK REPO="$REPO" PATH="$H/rs0:$PATH" sh -c ". '$REPO/test/lang_fixture.sh'; . '$REPO/src/compositor.sh'; . '$REPO/src/setup.sh'; . '$REPO/src/plan.sh'; YES=1; plan_parts_said() { echo 'Set up: the terminal and the desktop.'; }; login_wanted() { :; }; desktop_wanted() { :; }; wm_session() { return 1; }; plan_part_in() { [ \"\$1\" != login ]; }; login_switched() { $1; }; plan_end" 2>&1; }
+_rsl() { env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK REPO="$REPO" PATH="$H/rs0:$PATH" sh -c ". '$REPO/test/lang_fixture.sh'; . '$REPO/src/compositor.sh'; . '$REPO/src/setup.sh'; . '$REPO/src/plan.sh'; YES=1; plan_parts_said() { echo 'Set up: the terminal and the desktop.'; }; login_wanted() { :; }; gdm_lists() { return 1; }; desktop_wanted() { :; }; wm_session() { return 1; }; plan_part_in() { [ \"\$1\" != login ]; }; login_switched() { $1; }; plan_end" 2>&1; }
 _rs=$(_rsl true); _rsn=$(_rsl false)
 [ "$_rs" = "
 Set up: the terminal and the desktop.
@@ -20198,7 +20199,7 @@ sh "$SH" -h > "$voice/help"
 grep '^ *#' "$REPO/template/.config/sway/config" > "$voice/sway-config-comments"
 out_words="colours?|desks?|rooms?|seat|login box|marks?|marked|player|this machine's cycles|the forge wallpaper|greeter|the box|stranger|newcomer|founder|inventory|the hands|shell layer|monitors?"
 contractions="[A-Za-z]*n't\b|\bit's\b|\byou'll\b|\bwe're\b|\bthat's\b|\bthere's\b|\blet's\b"
-caps_ok='COUNT|ACTION|ADDRESS|GATEWAY|SERVERS|CUPS|SANE|JPEG|DAY|TIME|YYYY|KEYBOARD|POINTER|VOICE|ASCII|ALSA|A2DP|POSIX|JSON|SGR|SBOM|PATH|NAME|FORMAT|NAMES|WORDS|PAGE|SECTION|KEY|VALUE|FILE|DIR|PLACE|WIDTH|SIDE|HEIGHT|HOME|EDITOR|FACE|SIZE|GRUB|FAIL|WARN|TODO|LICENSE|MIT|ISC|EUPL|GPL|LGPL|GNOME|CC|README|CHANGELOG|CREDITS|INSTALL|REFERENCE|CONTRIBUTING|CHEATSHEET|VGA|RGB|ANSI|CI|LAN|XDG|PPT|HDMI|URL|HTTP|THEME|SITE|SPARK|DESKTOP|LOGIN|WALLPAPER|ALPHA|WINDOWS|FONT|PROMPT|GIT|PM|PKG|CDX|CP437|UKI|macOS'
+caps_ok='COUNT|ACTION|ADDRESS|GATEWAY|SERVERS|CUPS|SANE|JPEG|DAY|TIME|YYYY|KEYBOARD|POINTER|VOICE|ASCII|ALSA|A2DP|POSIX|JSON|SGR|SBOM|PATH|NAME|FORMAT|NAMES|WORDS|PAGE|SECTION|KEY|VALUE|FILE|DIR|PLACE|WIDTH|SIDE|HEIGHT|HOME|EDITOR|FACE|SIZE|GRUB|FAIL|WARN|TODO|LICENSE|MIT|ISC|EUPL|GPL|LGPL|GNOME|NVIDIA|CC|README|CHANGELOG|CREDITS|INSTALL|REFERENCE|CONTRIBUTING|CHEATSHEET|VGA|RGB|ANSI|CI|LAN|XDG|PPT|HDMI|URL|HTTP|THEME|SITE|SPARK|DESKTOP|LOGIN|WALLPAPER|ALPHA|WINDOWS|FONT|PROMPT|GIT|PM|PKG|CDX|CP437|UKI|macOS'
 for n in README.md AGENTS.md INSTALL.md REFERENCE.md CONTRIBUTING.md CHEATSHEET.txt CHANGELOG.md CREDITS.md config.example help sway-config-comments; do
     f=$voice/$n
     # (a) the words that are out, as whole words in any case
