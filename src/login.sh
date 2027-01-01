@@ -760,6 +760,10 @@ login_pam_made_off() {   # by the record: the /etc/pam.d/greetd spark-shell made
     if [ -f "$ROOT/$GREETD_PAM" ] && [ "$(cksum < "$ROOT/$GREETD_PAM")" = "$(cat "$ROOT/$LOGIN_ETC/pam.made")" ]; then root_do rm -f "$ROOT/$GREETD_PAM"; fi   # changed since: the administrator's, kept
     login_unrecord pam.made
 }
+greetd_unused() {   # -> 0 when greetd is on by Debian's package alone, which turns itself on: its settings before sks are the ones it came with
+    [ -e "$ROOT/$GREETD_CONF.spark-shell-orig" ] && greetd_ours && unit_enabled greetd.service || return 1
+    _gum=$(md5sum < "$ROOT/$GREETD_CONF.spark-shell-orig" 2>/dev/null) && dpkg-query -W -f '${Conffiles}\n' greetd 2>/dev/null | grep -qF "/config.toml ${_gum%% *}"
+}
 login_screen_off() {   # by the records alone: the boot back to getty, the screen's files gone once greetd stopped
     [ "$OS" != Darwin ] && login_screen_traces || return 0
     row_part=login
@@ -773,7 +777,7 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
     if [ "$(init_shape)" = systemd ]; then
         # getty first: tty1 never loses its login
         if login_rec getty.off && root_do systemctl enable getty@tty1.service >/dev/null 2>&1; then login_unrecord getty.off; root_turned getty@tty1.service on; fi
-        if login_rec greetd.on && root_do systemctl disable greetd.service >/dev/null 2>&1; then login_unrecord greetd.on; root_turned greetd.service off; fi
+        if { login_rec greetd.on || greetd_unused; } && root_do systemctl disable greetd.service >/dev/null 2>&1; then login_unrecord greetd.on; root_turned greetd.service off; fi
         login_target_off
         dm_back || :
         _pending=0

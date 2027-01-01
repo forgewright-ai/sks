@@ -26,6 +26,8 @@
   `sks off login` brings yours back.
 - Beside another desktop, sks no longer changes its light or dark look,
   its picture viewer or its notifications.
+- On Debian and Ubuntu, `sks off` also turns off the login program it
+  brought, which kept running beside the text login.
 - `sks off` lists the packages sks added and the command that removes
   them.
 - The install guide starts with two pages: a new computer, and a computer
