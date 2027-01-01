@@ -543,6 +543,7 @@ provide_roots() {   # provide_roots RESULT -- the host's roots kept in PROOTS, e
         | [match("%[0-9A-Fa-f]{2}|[^%]+|%"; "g").string | if (startswith("%") and length == 3) then ([.[1:] | ascii_downcase | explode | map(if . >= 97 then . - 87 else . - 48 end) | .[0] * 16 + .[1]] | implode) else . end] | add // ""' 2>/dev/null \
         | while IFS= read -r _fr; do _fr=$(realpath "$_fr" 2>/dev/null) && [ "$_fr" != / ] && [ -d "$_fr" ] && printf '%s\n' "$_fr"; done > "$PROOTS.new" || :
     mv "$PROOTS.new" "$PROOTS"
-    rpc_note notifications/resources/updated '{"uri":"spark-shell://files/rows"}'   # a read that came before the roots answered with none: the host reads again now
+    # files alone lists the roots: its read that came before them answered with none, and the host reads again now
+    [ "$sec" != files ] || rpc_note notifications/resources/updated '{"uri":"spark-shell://files/rows"}'
 }
 

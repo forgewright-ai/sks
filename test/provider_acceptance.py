@@ -1081,6 +1081,17 @@ wait $!
         self.assertEqual(result.returncode, 0, result.stderr)
         return {p["id"]: p for p in map(json.loads, result.stdout.splitlines()) if "id" in p and p["id"] != "roots"}
 
+    def test_the_folders_given_are_news_to_files_alone(self):
+        """Every section sent files' notice when it got the folders, so home read each of them twice at its start."""
+        packets = [rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={"roots": {}}, clientInfo={"name": "test", "version": "0"}),
+                   {"jsonrpc": "2.0", "method": "notifications/initialized"},
+                   {"jsonrpc": "2.0", "id": "roots", "result": {"roots": [{"uri": "file://" + str(self.home.resolve())}]}}]
+        for section, notices in (("files", 1), ("notes", 0)):
+            result = subprocess.run(["sh", str(PROGRAM), "provide", section], env=self.env, text=True, capture_output=True, timeout=90,
+                                    input="".join(json.dumps(p) + "\n" for p in packets))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.count("notifications/resources/updated"), notices, section)
+
     def files_rows(self, uri):
         reply = self.files_session(rpc(1, "resources/read", uri=uri))[1]
         return json.loads(reply["result"]["contents"][0]["text"])
