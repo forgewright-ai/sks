@@ -4412,7 +4412,7 @@ def live(d):
     settled()
     said = verb("off", "--desktop")
     good, saw = hidden()
-    ok(said.returncode == 0 and good and any(line == "    mode invisible" for line in d.take()) and said.said.endswith("bar: hidden (spark-shell bar on --desktop shows it)"),
+    ok(said.returncode == 0 and good and any(line == "    mode invisible" for line in d.take()) and said.said.endswith("bar: hidden (sks bar on --desktop shows it)"),
        "spark-shell bar off --desktop: spark's bar ends on both screens and its room goes to the windows; the config has sway's own bar, unseen, and the running sway has made it: it runs the status loop, which is not stopped", (said.said[-200:], saw))
     untouched("the bar hidden")
     said = verb("on", "--desktop")
