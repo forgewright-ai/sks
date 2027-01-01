@@ -22,7 +22,7 @@
   of the last three has its own part, and starts at no.
 - sks is a choice on the login screens of KDE, Xfce and others, not only
   on GDM.
-- `sks on login` can take the place of GDM, SDDM and other login screens.
+- `sks on login` can take the place of GDM, KDE's login screen and others.
   `sks off login` brings yours back.
 - Beside another desktop, sks no longer changes its light or dark look,
   its picture viewer or its notifications.

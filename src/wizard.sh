@@ -36,7 +36,7 @@ wiz_flat() { WIZ_PLAIN=1; SPARK_SHELL_PLAIN=1; export SPARK_SHELL_PLAIN; }   # -
 
 # --- drawing
 wiz_c() { if [ -n "$WIZ_COLOR" ]; then printf '%s[%sm%s%s[0m' "$_we" "$1" "$2" "$_we"; else printf '%s' "$2"; fi; }   # wiz_c CODE TEXT
-wiz_at() { printf '%s[%sG' "$_we" "$1"; }   # to a column: letters with accents need no counting
+wiz_at() { printf '%s[K%s[%sG' "$_we" "$_we" "$1"; }   # to a column, the page before this one cleared on the way: letters with accents need no counting
 wiz_nl() { printf '%s[K\r\n' "$_we"; }   # its own return: sudo holds the terminal raw while the package manager works
 wiz_t() {   # wiz_t TEXT -- [KEYS] bold, {these words} gold
     if [ -n "$WIZ_COLOR" ]; then printf '%s' "$1" | sed "s/\\(\\[[^]a-z/]*\\]\\)/$_we[1m\\1$_we[0m/g; s/{\\([^}]*\\)}/$_we[1;33m\\1$_we[0m/g"

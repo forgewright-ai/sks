@@ -111,9 +111,10 @@ selected. `sks on --yes` takes them too where a screen is connected. On
 already hold. Before the parts, a clean clone moves to the newest signed
 release.
 
-On a new computer, `sks on` replaces your shell files and the settings of the tools it sets
-up (yours are saved as `.bak` files) and installs packages (sudo). With
-a color theme, it also sets the console colors, at boot too.
+On a new computer, `sks on` replaces your shell files and the settings
+of the tools it sets up (yours are saved as `.bak` files) and installs
+packages (sudo). With a color theme, it also sets the console colors, at
+boot too.
 `sks on desktop` makes a login on tty1 start the desktop. Where you
 have another login screen, log out and choose sks there instead. On GDM,
 as on Ubuntu, click your name first, then the gear icon at the bottom

@@ -762,7 +762,7 @@ login_pam_made_off() {   # by the record: the /etc/pam.d/greetd spark-shell made
 }
 greetd_unused() {   # -> 0 when greetd is on by Debian's package alone, which turns itself on: its settings before sks are the ones it came with
     [ -e "$ROOT/$GREETD_CONF.spark-shell-orig" ] && greetd_ours && unit_enabled greetd.service || return 1
-    _gum=$(md5sum < "$ROOT/$GREETD_CONF.spark-shell-orig" 2>/dev/null) && dpkg-query -W -f '${Conffiles}\n' greetd 2>/dev/null | grep -qF "/config.toml ${_gum%% *}"
+    _gum=$(md5sum 2>/dev/null < "$ROOT/$GREETD_CONF.spark-shell-orig") && dpkg-query -W -f '${Conffiles}\n' greetd 2>/dev/null | grep -qF "/config.toml ${_gum%% *}"
 }
 login_screen_off() {   # by the records alone: the boot back to getty, the screen's files gone once greetd stopped
     [ "$OS" != Darwin ] && login_screen_traces || return 0
