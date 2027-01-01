@@ -9,6 +9,8 @@
 - Settings, system shows the version of sk v1.135 and later.
 - Home takes about a quarter of the memory it took as it opens, and has
   every section ready sooner. It now opens on a computer with 1 GB.
+- "fecha firefox" and "cierra firefox" no longer open Firefox: sks knows
+  the words for closing in Portuguese and Spanish.
 
 ## v0.253
 

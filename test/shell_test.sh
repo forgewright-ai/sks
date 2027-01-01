@@ -10399,6 +10399,9 @@ EOF
     st=0; out=$(echo yes | SPARK_SHELL_TEST_TTY=1 SWAYSOCK=/tmp/x sh "$SH" panel close the window with firefox 2>&1) || st=$?
     [ "$st" -eq 0 ] && printf '%s\n' "$out" | grep -q "type yes to window close firefox: $TICK firefox closed$" && grep -qxF '[con_id=77] kill' "$H/.local/state/swaymsg.log" && ! grep -q '^exec firefox' "$H/.local/state/swaymsg.log" && grep -q 'close 77' "$HOME/spark.argv" \
         && ok "panel WORDS about closing an app: never the app opened or a layout; spark picks window close firefox from the list; with no yes it is kept, and after a typed yes the window is told to close" || bad "want close" "st=$st $out $(cat "$H/.local/state/swaymsg.log" 2>&1)"
+    _wcl=''; for _wcw in fecha feche cierra; do   # the same in Portuguese and Spanish: the words were English alone, and the app opened
+        rm -f "$H/.local/state/swaymsg.log"; SWAYSOCK=/tmp/x sh "$SH" panel "$_wcw" firefox </dev/null >/dev/null 2>&1 || :; [ ! -s "$H/.local/state/swaymsg.log" ] || _wcl="$_wcl $_wcw"
+    done; [ -z "$_wcl" ] && ok "panel fecha, feche and cierra firefox: the app is not opened" || bad "want close in another language" "opened by:$_wcl"
     printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$HOME/spark.argv"\nprintf "{\\"why\\": \\"no\\", \\"steps\\": []}\\n"\n' > "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"; rm -f "$H/.local/state/swaymsg.log"
     st=0; out=$(SWAYSOCK=/tmp/x sh "$SH" panel quit firefox 2>&1) || st=$?
     printf '%s\n' "$out" | grep -q "^  $CROSS no step on the panel does that$" && ! grep -q '^exec firefox' "$H/.local/state/swaymsg.log" 2>/dev/null \

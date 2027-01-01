@@ -33,7 +33,7 @@ want_names_app() {   # want_names_app WORDS -> the first word that names an app 
     done
     return 1
 }
-want_says_close() { printf '%s\n' "$1" | grep -qiwE 'close|quit|kill|exit|stop|hide|minimi[sz]e'; }   # want_says_close WORDS -> 0 when the words end something
+want_says_close() { printf '%s\n' "$1" | grep -qiwE 'close|quit|kill|exit|stop|hide|minimi[sz]e|fech(a|e|ar)|encerr(a|e|ar)|cierr(a|e)|cerrar|minimi[sz]ar?|escond(a|e|er)|ocult(a|e|ar)'; }   # want_says_close WORDS -> 0 when the words end something, in the languages sks speaks
 want_is_question() {   # want_is_question WORDS -> 0 when the words ask something (a question mark, or a question's first word)
     case $1 in *'?') return 0 ;; esac
     case " $(printf '%s' "$1" | tr 'A-Z' 'a-z' | cut -d' ' -f1) " in ' what '|' how '|' why '|' when '|' where '|' who '|' which '|' is '|' are '|' can '|' could '|' do '|' does '|' did '|' will '|' should '|' was '|' were ') return 0 ;; *) return 1 ;; esac
