@@ -10,10 +10,13 @@ for it (4 seconds at most). A lock that did not come up is owed: OWED is run (1
 second at most), which records it and turns the screens off, and the delay is let
 go either way: logind lets a delay stand 5 seconds in all, and the machine sleeps
 as asked. On waking it takes the delay again and runs WAKE, which locks first
-when no lock is up. It ends with the session's bus. runit has no logind: zzz's
-own hooks do the same there (spark-shell on desktop writes them).
+when no lock is up. It ends with the desktop: with its compositor, or with the
+session's bus, which outlives a logout while the account is logged in elsewhere.
+runit has no logind: zzz's own hooks do the same there (spark-shell on desktop
+writes them).
 """
 import os
+import socket
 import subprocess
 import sys
 
@@ -79,6 +82,12 @@ def main(argv):
         session = dbus.SessionBus()
         session.call_on_disconnection(lambda *_: loop.quit())
     except dbus.exceptions.DBusException:
+        pass
+    desktop = socket.socket(socket.AF_UNIX)   # a connection to the compositor, which closes as it ends or crashes
+    try:
+        desktop.connect(os.path.join(os.environ.get("XDG_RUNTIME_DIR", ""), os.environ.get("WAYLAND_DISPLAY", "")))
+        GLib.io_add_watch(desktop.fileno(), GLib.IO_HUP | GLib.IO_ERR, lambda *_: loop.quit())
+    except OSError:
         pass
     loop.run()
     return 0

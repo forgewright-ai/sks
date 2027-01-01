@@ -7,6 +7,7 @@ fails there, and is skipped elsewhere)."""
 import os
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -146,6 +147,19 @@ class LockBeforeSleep(unittest.TestCase):
         self.assertEqual(self.lines(), ["delay taken: sleep delay"])
         self.assertFalse(self.locked.exists(), "the lock ran with no sleep said")
         self.assertEqual(self.stepped(), [])
+
+    def test_it_ends_with_the_compositor_while_the_session_bus_stays(self):
+        self.env["WAYLAND_DISPLAY"] = str(self.dir / "wayland")
+        with socket.socket(socket.AF_UNIX) as compositor:
+            compositor.bind(self.env["WAYLAND_DISPLAY"])
+            compositor.listen()
+            compositor.settimeout(10)
+            self.watch("true")
+            client, _ = compositor.accept()
+            self.assertIsNone(self.watcher.poll())
+            client.close()
+        self.assertEqual(self.watcher.wait(10), 0)
+        self.until(lambda: "let go" in self.lines(), "the delay let go")
 
 
 if __name__ == "__main__":
