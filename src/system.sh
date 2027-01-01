@@ -125,18 +125,22 @@ system_set_aside() {   # VRAM_KB -> 0 when the graphics' memory is a share the f
     _tsr=$(system_memmap_kb largest Reserved); [ -n "$_tsr" ] || return 1
     [ "$_tsr" -ge "$1" ] && [ "$_tsr" -lt $(( $1 + 2097152 )) ]
 }
-system_details_state() {   # -> "Void Linux, 16 GB memory"; where the firmware sets a share of the machine's memory aside for an
-    # integrated GPU, the machine's total first and the share after (the owner's laptop: "128 GB memory, 32 GB of it set
-    # aside for the GPU", where MemTotal read 94): the kernel's memory blocks and the share, or "about" where the blocks
-    # cannot be read. A card with memory of its own leaves the row as it was
-    _tsn=$(system_os NAME); _tsm=$(system_mem_kb MemTotal); _tsv=$(system_vram_kb); _tsk=$(system_blocks_kb)
-    _gb() { awk -v k="$1" 'BEGIN { printf "%d", k / 1048576 + 0.5 }'; }
-    _tsg=''
-    if [ -n "$_tsm" ] && [ -n "$_tsv" ] && system_set_aside "$_tsv"; then
-        if [ -n "$_tsk" ]; then _tsg=$(tl '%s gb memory, %s gb of it set aside for the gpu' "$(_gb $((_tsk + _tsv)))" "$(_gb "$_tsv")")
-        else _tsg=$(tl 'about %s gb memory, %s gb of it set aside for the gpu' "$(_gb $((_tsm + _tsv)))" "$(_gb "$_tsv")"); fi
-    elif [ -n "$_tsm" ]; then _tsg=$(tl '%s gb memory' "$(_gb "$_tsm")"); fi
-    printf '%s\n' "${_tsn:-Linux}${_tsg:+, $_tsg}"
+system_memory() {   # -> TOTAL SHARE ABOUT: the machine's memory in gb; SHARE, what its firmware sets aside of it for an
+    # integrated GPU, else 0 (the owner's laptop: 128 with 32 set aside, where MemTotal read 94): the kernel's memory
+    # blocks and the share, ABOUT 1 where the blocks cannot be read. A card with memory of its own is no share
+    _tsm=$(system_mem_kb MemTotal); [ -n "$_tsm" ] || return 0
+    _tsv=$(system_vram_kb); _tsa=0
+    if [ -n "$_tsv" ] && system_set_aside "$_tsv"; then
+        _tsk=$(system_blocks_kb); [ -n "$_tsk" ] || { _tsk=$_tsm; _tsa=1; }
+    else _tsk=$_tsm; _tsv=0; fi
+    awk -v k="$_tsk" -v v="$_tsv" -v a="$_tsa" 'BEGIN { printf "%d %d %d\n", (k + v) / 1048576 + 0.5, v / 1048576 + 0.5, a }'
+}
+system_details_state() {   # -> "sks 0.254, Debian 13", short enough for the row's one line: the system's name without "GNU/Linux" or
+    # "Linux", its version where it has one that is no date. The memory is on the about page
+    _tsn=$(system_os NAME); _tsn=${_tsn#openSUSE }; _tsn=${_tsn% GNU/Linux}; _tsn=${_tsn% Linux}
+    _tsr=$(system_os VERSION_ID); case $_tsr in ??????*) _tsr='' ;; esac
+    _tsp=$(panel_version)
+    printf '%s\n' "sks${_tsp:+ $_tsp}, ${_tsn:-Linux}${_tsr:+ $_tsr}"
 }
 system_package_count() {   # -> how many packages the package manager has installed, or nothing
     case $PM in
@@ -292,8 +296,11 @@ system_details_facts() {   # -> GROUP<tab>LABEL<tab>VALUE: the machine, the oper
     _tsco=$(awk -F ': *' '$1 ~ /^cpu cores/ { print $2; exit }' "$BAR_PROC/cpuinfo" 2>/dev/null || :); _tsth=$(grep -c '^processor' "$BAR_PROC/cpuinfo" 2>/dev/null || :)   # cores where the processor says them, else its threads
     [ -n "$_tsc" ] || _tsc=$(uname -m)
     [ -n "$_tsco" ] || _tsco=$_tsth; [ -z "$_tsco" ] || [ "$_tsco" = 0 ] || _tsc="$_tsc, $(tl '%s cores' "$_tsco")"
-    _tst=$(system_mem_kb MemTotal); _tsm=''
-    [ -z "$_tst" ] || _tsm=$(tl '%s gb' "$(awk -v k="$_tst" 'BEGIN { printf "%d", k / 1048576 + 0.5 }')")   # the total processes says too
+    _tsm=$(system_memory)   # before the graphics below: both use _tsv
+    case $_tsm in '') ;; *' 0 '?) _tsm=$(tl '%s gb' "${_tsm%% *}") ;;
+        *) _tst=${_tsm#* }; _tst=${_tst% *}
+            case $_tsm in *' 1') _tsm=$(tl 'about %s gb, %s gb of it for the gpu' "${_tsm%% *}" "$_tst") ;; *) _tsm=$(tl '%s gb, %s gb of it for the gpu' "${_tsm%% *}" "$_tst") ;; esac ;;
+    esac
     _tsg=$(for _d in "$BAR_SYS"/class/drm/card[0-9]*; do [ -L "$_d/device/driver" ] && basename "$(readlink "$_d/device/driver")"; done 2>/dev/null | sort -u | paste -sd, - | sed 's/,/, /g')
     _tsv=$(system_vram_kb); [ -z "$_tsv" ] || _tsg="${_tsg:+$_tsg, }$(tl '%s memory' "$(storage_gb "$_tsv")")"
     _tsb=''; for _b in "$BAR_SYS"/class/power_supply/BAT*; do

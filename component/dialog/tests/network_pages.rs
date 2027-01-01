@@ -390,3 +390,26 @@ fn a_long_value_in_the_pane_is_whole() {
         assert!(!joined.contains('\u{2026}'), "{pane:?}");
     }
 }
+
+/// A value on more lines than one: the row's icon and chevron stay on its name's line (the system section's about,
+/// w's photo of v0.254: the icon centered on three lines).
+#[test]
+fn a_wrapped_value_keeps_the_icon_and_the_chevron_on_the_first_line() {
+    let about = |value: &str| {
+        let rows = json!({"title": "system", "rows": [
+            {"id": "system:about", "sign": "blank", "text": "about", "columns": [value], "tool": null, "more": [], "children": "spark-shell://system/rows/details"}]});
+        let mut a = settings(&[("system", rows)]);
+        let p = a.providers.iter().position(|p| p.label == "system").unwrap();
+        a.view = spark_dialog::app::View::Section(p);
+        let s = scene_of(&mut a);
+        let name = word(&s, "about").1;
+        (words(&s).len(), drawn(&s, "info")[0].1 - name, drawn(&s, "opens")[0].1 - name)
+    };
+    let (one, icon, chevron) = about("Debian 13");
+    let (more, icon_more, chevron_more) = about("Debian GNU/Linux, 32 gb memory, 8 gb of it set aside for the gpu, and more words still");
+    assert!(more > one, "the value did not wrap");
+    assert!(
+        (icon_more - icon).abs() <= 1.0 && (chevron_more - chevron).abs() <= 1.0,
+        "icon {icon} {icon_more}, chevron {chevron} {chevron_more}"
+    );
+}

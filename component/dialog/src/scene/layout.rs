@@ -36,16 +36,17 @@ impl Pen<'_> {
     /// a picture from the margin line, the name at the picture's edge. How far past `x` the name starts. A list whose
     /// names start nearer its margin line than a list's pad (a page beside home's list) keeps the drawing that far
     /// left of its names, in the margin before the line (the owner's photo of v0.236.1: icons over the names).
-    fn margin_icon(&mut self, icon: &Icon, c: &Placed, side: f64) -> f64 {
+    /// `mid` is the middle of the name's line: the row's own, or its first line's where the value takes more.
+    fn margin_icon(&mut self, icon: &Icon, c: &Placed, mid: f64, side: f64) -> f64 {
         let m = *self.m;
         match icon {
             Icon::Drawn(_) => {
                 let at = c.area.left.min(c.x - m.px(Shape::LIST.pad)).max(c.area.from);
-                self.row_icon(icon, at, c.mid, 0.0, 0.0, c.on);
+                self.row_icon(icon, at, mid, 0.0, 0.0, c.on);
                 0.0
             }
             _ => {
-                self.row_icon(icon, c.area.left, c.mid, side, 0.0, c.on);
+                self.row_icon(icon, c.area.left, mid, side, 0.0, c.on);
                 (c.area.left + m.px(PICTURE_NAME) - c.x).max(0.0)
             }
         }
@@ -662,7 +663,12 @@ fn head(pen: &mut Pen, c: &Placed, text: &str, group: Option<&(String, bool)>) {
 fn dest(pen: &mut Pen, c: &Placed, name: &str, words: &str, icon: &'static str) {
     let (m, t, on) = (*pen.m, pen.t, c.on);
     let base = c.mid + m.px(BASELINE);
-    let x = c.x + if icon.is_empty() { 0.0 } else { pen.margin_icon(&Icon::Drawn(icon), c, 0.0) };
+    let x = c.x
+        + if icon.is_empty() {
+            0.0
+        } else {
+            pen.margin_icon(&Icon::Drawn(icon), c, c.mid, 0.0)
+        };
     pen.text(x, base, name, Size::Main, t.ink, c.bold);
     // every place opens a page: the chevron at the row's end, the words before it
     let end = c.end - pen.opens_at(c.end, c.mid, t.muted) - m.air(END_AIR);
@@ -686,7 +692,7 @@ fn app_row(pen: &mut Pen, c: &Placed, name: &str, role: &str, icon: Option<&Icon
         c.end
     };
     if let Some(icon) = icon {
-        nx += pen.margin_icon(icon, c, side);
+        nx += pen.margin_icon(icon, c, mid, side);
     }
     let (nb, rb) = if role.is_empty() {
         (mid + m.px(6.0), 0.0)
@@ -749,7 +755,7 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
         Some(pic @ (Icon::Picture(..) | Icon::Letter(..))) => {
             pen.row_icon(pic, x - m.px(8.0 + 28.0), mid, m.px(28.0), 0.0, on);
         }
-        Some(icon) => nx += pen.margin_icon(icon, c, m.px(24.0)),
+        Some(icon) => nx += pen.margin_icon(icon, c, mid, m.px(24.0)),
         None => {}
     }
     pen.margin_sign(sign, c, base);

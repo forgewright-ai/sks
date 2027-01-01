@@ -10766,11 +10766,11 @@ msgstr "desligar com bateria fraca desativado"
 msgid "%s memory"
 msgstr "%s de memória"
 
-msgid "%s gb memory, %s gb of it set aside for the gpu"
-msgstr "%s gb de memória, %s gb reservados para a gpu"
+msgid "%s gb, %s gb of it for the gpu"
+msgstr "%s gb, %s gb são para a gpu"
 
-msgid "about %s gb memory, %s gb of it set aside for the gpu"
-msgstr "cerca de %s gb de memória, %s gb reservados para a gpu"
+msgid "about %s gb, %s gb of it for the gpu"
+msgstr "uns %s gb, %s gb são para a gpu"
 
 msgid "%s is the system itself and is never ended here"
 msgstr "%s é o próprio sistema e nunca é encerrado aqui"

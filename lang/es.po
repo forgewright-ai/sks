@@ -10764,11 +10764,11 @@ msgstr "apagar con batería baja desactivado"
 msgid "%s memory"
 msgstr "%s de memoria"
 
-msgid "%s gb memory, %s gb of it set aside for the gpu"
-msgstr "%s gb de memoria, %s gb reservados para la gpu"
+msgid "%s gb, %s gb of it for the gpu"
+msgstr "%s gb, %s gb son para la gpu"
 
-msgid "about %s gb memory, %s gb of it set aside for the gpu"
-msgstr "unos %s gb de memoria, %s gb reservados para la gpu"
+msgid "about %s gb, %s gb of it for the gpu"
+msgstr "unos %s gb, %s gb son para la gpu"
 
 msgid "%s is the system itself and is never ended here"
 msgstr "%s es el propio sistema y nunca se termina aquí"

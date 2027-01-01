@@ -11784,7 +11784,7 @@ vfix() {   # vfix BLOCKS(of 2048 MiB, 0 for none) VRAM_GIB RESERVED_GIB
     if [ "$1" != 0 ]; then mkdir -p "$_vd/sys/devices/system/memory"; printf '80000000\n' > "$_vd/sys/devices/system/memory/block_size_bytes"
         _vb=0; while [ "$_vb" -lt "$1" ]; do mkdir -p "$_vd/sys/devices/system/memory/memory$_vb"; echo 1 > "$_vd/sys/devices/system/memory/memory$_vb/online"; _vb=$((_vb + 1)); done; fi
 }
-vsay() { SPARK_SHELL_SYS=$_vd/sys SPARK_SHELL_PROC=$_vd/proc SPARK_OS_RELEASE=/nonexistent sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; system_details_state' sh "$REPO"; }
+vsay() { SPARK_SHELL_SYS=$_vd/sys SPARK_SHELL_PROC=$_vd/proc SPARK_OS_RELEASE=/nonexistent sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; system_details_facts | sed -n "s/^hardware.memory.//p"' sh "$REPO"; }
 vfix 48 32 32; _v1=$(vsay); vfix 0 32 32; _v2=$(vsay); vfix 48 24 0; _v3=$(vsay); vfix 48 0 0; _v4=$(vsay)
 # an integrated GPU with 32 GiB set aside of 128, its firmware's map as such a machine has it (21 regions read there, purple):
 # the share is one reserved region of 33553 MiB for 32768, 48 blocks of 2048 MiB the kernel manages
@@ -11796,9 +11796,13 @@ for _vr in 'ACPI Non-volatile Storage:0' 'ACPI Non-volatile Storage:16' 'ACPI Ta
 done; _v6=$(vsay)
 # a card of its own beside a large reserved region for another reason (40 GB): not the card's size, so no share (red on #241)
 vfix 48 24 40; _v5=$(vsay); rm -rf "${_vd:?}"
-[ "$_v1" = 'Linux, 128 gb memory, 32 gb of it set aside for the gpu' ] && [ "$_v2" = 'Linux, about 126 gb memory, 32 gb of it set aside for the gpu' ] \
-    && [ "$_v3" = 'Linux, 94 gb memory' ] && [ "$_v4" = 'Linux, 94 gb memory' ] && [ "$_v5" = 'Linux, 94 gb memory' ] && [ "$_v6" = 'Linux, 128 gb memory, 32 gb of it set aside for the gpu' ] \
-    && ok "system details: an integrated GPU's share is said after the machine's total (the kernel's blocks and the share: 128 where MemTotal read 94), about where the blocks cannot be read; a card with memory of its own, or none, as it was" || bad "system details memory" "$_v1 | $_v2 | $_v3 | $_v4 | $_v5 | $_v6"
+[ "$_v1" = '128 gb, 32 gb of it for the gpu' ] && [ "$_v2" = 'about 126 gb, 32 gb of it for the gpu' ] \
+    && [ "$_v3" = '94 gb' ] && [ "$_v4" = "$_v3" ] && [ "$_v5" = "$_v3" ] && [ "$_v6" = "$_v1" ] \
+    && ok "system details: the about page says the machine's total (the kernel's blocks and the GPU's share: 128 where MemTotal read 94) and the share, about where the blocks cannot be read; a card with memory of its own, or none, is no share" || bad "system details memory" "$_v1 | $_v2 | $_v3 | $_v4 | $_v5 | $_v6"
+# about's row: the release and the system, its name short and a rolling system's date left out (w, 2027-01-01)
+osay() { printf 'NAME="%s"\nVERSION_ID="%s"\n' "$1" "$2" > "$H/os.about"; SPARK_OS_RELEASE=$H/os.about sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; panel_version() { echo 0.254; }; system_details_state' sh "$REPO"; }
+_v1="$(osay 'Debian GNU/Linux' 13) | $(osay 'Arch Linux' '') | $(osay 'openSUSE Tumbleweed' 20261230) | $(osay Ubuntu 26.04)"; rm -f "$H/os.about"
+[ "$_v1" = 'sks 0.254, Debian 13 | sks 0.254, Arch | sks 0.254, Tumbleweed | sks 0.254, Ubuntu 26.04' ] && ok "system: about's row leads with the release, then the system in short" || bad "system about row" "$_v1"
     _mgf=$(sh "$SH" panel system memory-guard off 2>&1) || :; _mgk=$(grep '^MEMORY_GUARD=' "$HOME/.config/spark-shell/config" || :)
     _mgt=$(SPARK_SHELL_PROC=$MG/proc SPARK_SHELL_GUARD=$MG/bin/spark-guard sh "$SH" panel system memory-guard on 2>&1) || :
     st=0; _mgb=$(sh "$SH" panel system memory-guard maybe 2>&1) || st=$?
