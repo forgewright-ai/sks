@@ -96,7 +96,6 @@ panel_alarms() {   # -> the alarms the bar shows in red, on one line with the wa
     _a=''
     for p in $(panel_blocks_here); do
         case $p in
-            wired) case $(bar_lan) in down) _a="${_a:+$_a $PANEL_SEP }$PANEL_WARN $(tl 'lan down')" ;; esac ;;
             bat) _b=$(bar_power); [ "${_b%% *}" -ge 15 ] 2>/dev/null || [ "$(panel_lower "${_b#* }")" = charging ] || _a="${_a:+$_a $PANEL_SEP }$PANEL_WARN $(tl 'battery %s%%' "${_b%% *}")" ;;
             microphone) [ "$(snd_mic | sed -n 2p)" != 1 ] || _a="${_a:+$_a $PANEL_SEP }$PANEL_DOT $(tl 'mic recording')" ;;
         esac
@@ -311,7 +310,8 @@ panel_rows_bluetooth() {   # the switch first, then the devices, then find new d
     if ! bt_targets > "$TMP/bt.targets"; then
         printf -- '-\t%s\tshow\n' "$(jq -r '.receipt // empty' "$TMP/bt.targets" 2>/dev/null | scrub_text | grep . || tl 'bluetooth devices could not be read')"; return 0
     fi
-    [ "$(jq '.adapters | length' "$TMP/bt.targets")" -gt 0 ] || { net_fact bluetooth 'no adapter' adapter; return 0; }
+    [ "$(jq '.adapters | length' "$TMP/bt.targets")" -gt 0 ] || {   # the kernel has a chip that bluetooth lists nowhere: it hung, and only a loss of power starts it again
+        if bar_here_bt; then _brw=$(tl 'bluetooth not answering -- shut down, then start'); printf -- '-\t%s\tshow\t||||fault\n' "$_brw"; else net_fact bluetooth 'no adapter' adapter; fi; return 0; }
     # one adapter: no heading; two or more: each under its name and address, the machine's own words
     jq -r --arg dot "$PANEL_DOT" --arg ring "$PANEL_RING" --arg on "$(tl 'turn off')" --arg off "$(tl 'turn on')" --arg paired "$(tl 'paired')" '
         def c: gsub("[\u0000-\u001f\u007f|]"; " ");   # a name keeps out of the line'"'"'s fields

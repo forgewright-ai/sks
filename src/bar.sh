@@ -441,11 +441,11 @@ bar_fact_pad() {   # the windows that wait on the pad, and how many; off while t
     if winpad_hidden; then bar_fact pad "$_bg" "$_pdn" "$_pdw" off "$(tln "$_pdn" '%s minimized window, hidden' '%s minimized windows, hidden')"
     else bar_fact pad "$_bg" "$_pdn" "$_pdw" ok "$(tln "$_pdn" '%s minimized window' '%s minimized windows')"; fi
 }
-bar_fact_lan() {   # the wire: wrong when it is down
+bar_fact_lan() {   # the wire: off with no cable, which is no fault
     bar_sign "$BAR_LAN" wired lan
     case $(bar_lan) in
         up*) bar_fact wired "$_bg" '' 0 ok "$(tl 'lan connected')" ;;
-        down) bar_fact wired "$_bg" '' 0 wrong "$(tl 'lan not connected')" ;;
+        down) bar_fact wired "$_bg" '' 0 off "$(tl 'lan not connected')" ;;
     esac
 }
 # bluetooth: ok with a device connected, its icon with a dot at each side; on with none, the same sign and the icon with
@@ -632,7 +632,7 @@ bar_line() {   # -> a refresh's JSON array: the facts for spark's bar, the block
     lan=$(bar_lan); bar_kw "$k_lan"
     case $lan in
         up*) bar_add "$(bar_block wired '' "$(bar_span "$HEX_ACCENT" "$k_lan")" "$((_kw + 2))" "$(tl 'lan connected')")" ;;
-        down) bar_add "$(bar_block wired '' "$(bar_span "$HEX_ANSI_1" "$k_lan $PANEL_WARN")" "$((_kw + 2))" "$(tl 'lan not connected')")" ;;
+        down) bar_add "$(bar_block wired '' "$(bar_span "$HEX_MUTED" "$k_lan")" "$((_kw + 2))" "$(tl 'lan not connected')")" ;;
     esac
     bt=$(bar_bt); bar_kw "$k_bt_off"
     case $bt in

@@ -17,7 +17,7 @@ import threading
 import time
 import unittest
 from types import ModuleType, SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 REPO = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("bluetooth", REPO / "lib/bluetooth.py")
@@ -193,6 +193,31 @@ for target in Speaker speaker 00:11:22:33:44:55; do bt_act connect "$target" || 
         with self.assertRaises(agent.DeviceFailure) as error:
             native.act("connect", target)
         self.assertEqual(str(error.exception), "the native Bluetooth operation could not be confirmed")
+
+    def test_the_switch_says_the_adapter_reported_an_error(self):
+        class Failed(Exception):
+            def get_dbus_name(self):
+                return "org.bluez.Error.Failed"
+        def method(name, _):
+            if name == "GetManagedObjects":
+                return lambda **_: copy.deepcopy(self.objects)
+            return Mock(side_effect=Failed("raw technical text"))
+        del self.native.call   # the real one
+        self.native.bus.get_object = lambda *_, **__: SimpleNamespace(get_dbus_method=method)
+        for value in ("off", "on"):
+            with self.subTest(value), self.assertRaises(agent.DeviceFailure) as error:
+                self.native.act("power", self.native.snapshot()["adapters"][0]["id"], value)
+            self.assertEqual(str(error.exception), "the bluetooth adapter reported an error")
+
+    def test_a_chip_bluetooth_does_not_list_is_not_answering_and_no_chip_is_no_adapter(self):
+        script = '''. "$1/src/lang.sh"; . "$1/src/bar.sh"; . "$1/src/sections.sh"
+TMP=$2; BAR_SYS=$2; bt_running() { :; }; bt_targets() { echo '{"adapters": [], "devices": []}'; }
+panel_rows_bluetooth; mkdir -p "$2/class/bluetooth/hci0"; panel_rows_bluetooth
+'''
+        with tempfile.TemporaryDirectory() as folder:
+            result = subprocess.run(["sh", "-c", script, "bt", str(REPO), folder], capture_output=True, text=True, timeout=10)
+        self.assertEqual([row.split("\t")[1] for row in result.stdout.splitlines()],
+                         ["no adapter", "bluetooth not answering -- shut down, then start"], result.stderr)
 
     def test_friendly_messages_have_all_translations(self):
         messages = {

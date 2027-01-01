@@ -51,7 +51,7 @@ def bluetooth():
             result[path] = {"org.bluez.Device1": {"Address": addr, "AddressType": "public", "Adapter": adapter,
                 "Alias": name, "Paired": addr in paired, "Trusted": addr in paired, "Connected": addr in connected}}
         return result
-    def call(self, path, interface, method, *args):
+    def call(self, path, interface, method, *args, **_):
         if method == "GetManagedObjects":
             return objects()
         if method == "Set":

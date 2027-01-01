@@ -2639,7 +2639,7 @@ def states(d):
     d.flag("bt-off", True)
     d.flag("pw-dump", True, RECORDING)
     d.notes(2)
-    want = {"pad.name": "off", "pad.text": "off", "wired.name": "wrong", "bluetooth.name": "off", "wifi.name": "off", "volume.name": "muted", "volume.gauge": "muted", "microphone.name": "records",
+    want = {"pad.name": "off", "pad.text": "off", "wired.name": "off", "bluetooth.name": "off", "wifi.name": "off", "volume.name": "muted", "volume.gauge": "muted", "microphone.name": "records",
             "keyboard.name": "ok", "keyboard.text": "ok", "battery.name": "wrong", "battery.text": "wrong", "time.text": "ok", "notifications.name": "ok", "notifications.text": "ok"}
     hard = d.told(lambda s: {t.id: t.state for t in s.parts()} == want, "the bar to say what is not well")
     words = {i: hard.named(i) for i in ("pad.name", "wired.name", "bluetooth.name", "wifi.name", "volume.name", "microphone.name", "battery.text", "notifications.name")}
@@ -2647,7 +2647,7 @@ def states(d):
                  "wifi.name": tl("wifi not connected"), "volume.name": tl("output muted"), "microphone.name": tl("microphone %s%%", "50") + tl(", recording"),
                  "battery.text": tl("battery %s%% low", "9"), "notifications.name": tl("notifications, %s not seen", "2")}
        and dict(hard.levels) == {"volume": 40, "microphone": 50} and not stays(base, hard.rects()) and hard.find("pad.name").kind == "toggle",
-       "the state file: out muted with its level and no number, the wire and the low battery wrong, bluetooth, wifi and the pad off, the mic records, the notifications counted; each says so in words, and no target that was there has moved",
+       "the state file: out muted with its level and no number, the low battery wrong, the wire, bluetooth, wifi and the pad off, the mic records, the notifications counted; each says so in words, and no target that was there has moved",
        (words, hard.brief(), stays(base, hard.rects())))
     d.line()   # its signs, the hollow ones too, for the fonts to be asked for
     x0 = MARK   # past the menu, read on its own
@@ -2662,20 +2662,20 @@ def states(d):
         blank = strip.part(gauge.x + gauge.w + cell, 0, 3 * cell, high).colors() == {ground}
         solid = [i for i in ("volume.name", "bluetooth.name", "microphone.name") if place(strip, hard.find(i)).data == calm[i].data]
         only, stray = census(strip.part(x0, 0, strip.w - x0, high), ground, tones)
-        red = inside(only["alert"], [(hard.find(i).x - cell // 2 - x0, 0, hard.find(i).w + cell, high) for i in ("wired.name", "microphone.name", "battery.name")])
+        red = inside(only["alert"], [(hard.find(i).x - cell // 2 - x0, 0, hard.find(i).w + cell, high) for i in ("microphone.name", "battery.name")])
         blue = inside(only["accent"], [(box[0] - x0, box[1], box[2], box[3])])
         saw = {"tones": got, "gauge": (dims, shape, rest_), "number": blank, "not hollow": solid, "red": red[:4], "accent": blue[:4], "attention": only["attention"][:4], "stray": stray[:4]}
-        tones_ok = got == dict({i: ["text"] for i in got}, **{"pad.name": ["dim"], "pad.text": ["dim"], "bluetooth.name": ["dim"], "wifi.name": ["dim"], "volume.name": ["dim"],
-                                                               "wired.name": ["alert"], "microphone.name": ["alert"], "battery.name": ["alert"]})
+        tones_ok = got == dict({i: ["text"] for i in got}, **{"pad.name": ["dim"], "pad.text": ["dim"], "bluetooth.name": ["dim"], "wifi.name": ["dim"], "volume.name": ["dim"], "wired.name": ["dim"],
+                                                               "microphone.name": ["alert"], "battery.name": ["alert"]})
         return tones_ok and dims == [["dim"]] * 2 and all(shape) and all(rest_) and blank and not solid and not red and not blue and not only["attention"] and not stray, saw
     _, saw = seen(hard_look)
     ok(saw["tones"]["volume.name"] == ["dim"] and "volume.name" not in saw["not hollow"] and saw["gauge"] == ([["dim"]] * 2, [True] * 2, [True] * 3) and saw["number"],
        "muted, on the screen: the icon is the hollow one, dim as its gauge is; the gauge keeps its level with every cell dim, two the full glyph's shape and three the light one, and the number's cells are empty", saw)
-    ok(all(saw["tones"][i] == ["dim"] for i in ("bluetooth.name", "wifi.name", "pad.name", "pad.text")) and "bluetooth.name" not in saw["not hollow"],
-       "off, on the screen: bluetooth's icon, another than with a device, wifi's, and the hidden pad's and its count are dim", saw)
-    ok(all(saw["tones"][i] == ["alert"] for i in ("wired.name", "microphone.name", "battery.name")) and "microphone.name" not in saw["not hollow"] and not saw["red"] and not saw["attention"] and not saw["accent"]
+    ok(all(saw["tones"][i] == ["dim"] for i in ("wired.name", "bluetooth.name", "wifi.name", "pad.name", "pad.text")) and "bluetooth.name" not in saw["not hollow"],
+       "off, on the screen: the wire's icon, bluetooth's, another than with a device, wifi's, and the hidden pad's and its count are dim", saw)
+    ok(all(saw["tones"][i] == ["alert"] for i in ("microphone.name", "battery.name")) and "microphone.name" not in saw["not hollow"] and not saw["red"] and not saw["attention"] and not saw["accent"]
        and not saw["stray"] and all(saw["tones"][i] == ["text"] for i in ("keyboard.name", "keyboard.text", "battery.text", "time.text", "notifications.name", "notifications.text")),
-       "wrong and recording, on the screen: the wire's icon, the mic's and the low battery's are red, and the battery's number stays the text's color beside it; red is nowhere else on the bar; no attention color; the accent on the plate alone; the count and the rest in the text's color",
+       "wrong and recording, on the screen: the mic's icon and the low battery's are red, and the battery's number stays the text's color beside it; red is nowhere else on the bar; no attention color; the accent on the plate alone; the count and the rest in the text's color",
        saw)
     d.shot("states-not-well")
     waits.terminate()
@@ -3139,7 +3139,7 @@ def geometry(d):
     kept["no device"] = d.told(lambda s: s.find("volume.name").state == "missing", "out to say missing").rects()
     d.flag("down", False)
     d.machine("class/net/eth0/carrier", "0\n")
-    kept["the wire down"] = d.told(lambda s: s.find("wired.name").state == "wrong" and s.find("volume.name").state == "muted", "the wire to say wrong").rects()
+    kept["the wire down"] = d.told(lambda s: s.find("wired.name").state == "off" and s.find("volume.name").state == "muted", "the wire to say off").rects()
     s = d.rest()
     moves = {k: stays(base, r) for k, r in kept.items()}
     ok(not any(moves.values()) and len(kept) == 6,
