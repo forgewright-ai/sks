@@ -2865,6 +2865,11 @@ impl App {
                                 self.offer_undo(idx, &line, sc, &privacy);
                                 self.undo_next();
                             }
+                            // the answer places every screen: the place asked for, counted from the old corner, is not
+                            // laid over it, unless the screen was moved again meanwhile
+                            if !self.set_next.iter().any(|(p, h, _)| *p == idx && *h == id) {
+                                self.held.retain(|(p, h, held, _)| !(*p == idx && *h == id && matches!(held, Held::Placed(..))));
+                            }
                         }
                         self.wear_theme(idx, sc);
                         fresh = self.setting.as_ref().is_some_and(|(q, p, _, _)| *q == n && *p == idx) && self.take_rows(idx, sc);

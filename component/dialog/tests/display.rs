@@ -428,6 +428,23 @@ fn control_and_an_arrow_move_the_lit_screen_beside_its_neighbor() {
 }
 
 #[test]
+fn a_moved_screen_stands_where_the_answer_says_with_no_gap_beside_it() {
+    let pair = |built_in: i32, upright: i32| {
+        json!([
+            {"name": "HDMI-A-1", "x": built_in, "y": 0, "w": 1280, "h": 800, "on": true, "main": true},
+            {"name": "DP-3", "x": upright, "y": 0, "w": 1200, "h": 1920, "on": true, "main": false}
+        ])
+    };
+    // the compositor starts the pair at 0 again: both moved, not the one alone
+    let (mut a, rx, _) = served(Box::new(move |_, _| json!({"receipt": "done", "rows": rows_of(pair(1200, 0))})));
+    a.providers[0].rows = spark_dialog::model::rows(&rows_of(pair(0, 1280)).to_string()).unwrap();
+    a.hint_key(HintKey::Place(Side::Right));
+    assert_eq!(rect(&a, "HDMI-A-1"), (2480, 0), "shown there at once");
+    assert!(pump(&mut a, &rx, |a| rect(a, "DP-3") == (0, 0)));
+    assert_eq!(rect(&a, "HDMI-A-1"), (1200, 0), "the edges touch, as on the desk");
+}
+
+#[test]
 fn one_screen_alone_is_drawn_and_moves_nowhere() {
     let mut a = display();
     let only = json!([screens()[0].clone()]);
