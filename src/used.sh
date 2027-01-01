@@ -76,7 +76,7 @@ dm_back() {   # by the record: the login screen that was here starts again from 
         *) root_do rm -f "$ROOT/etc/sv/$_dbt/down" || return 1; root_turned "$_dbt" on ;;
     esac
     login_unrecord dm
-    ok login "$(tl '%s is the login screen again from the next boot' "$(dm_name)")"
+    row ok login "$(tl '%s is the login screen again from the next boot' "$(dm_name)")"
 }
 
 # --- in use or new

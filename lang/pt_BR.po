@@ -15384,6 +15384,12 @@ msgstr "%s foi removido"
 msgid "your shell files stay yours"
 msgstr "seus arquivos do shell continuam seus"
 
+msgid "restart, then sks off login again removes the rest"
+msgstr "reinicie, e outro sks off login remove o resto"
+
+msgid "the files of the login screen of sks are gone"
+msgstr "os arquivos da tela de login do sks foram removidos"
+
 msgid "to start sks, choose it on the login screen"
 msgstr "para abrir o sks, escolha sks na tela de login"
 

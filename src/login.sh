@@ -512,6 +512,7 @@ sudoers_same() {
 }
 status_login() {   # the login row of status
     if _s=$(login_na) && [ -n "$_s" ]; then _w=na
+    elif dm_here; then _w=yours; _s="$(tl '%s is the login screen -- sks on login replaces it' "$(dm_name)")"
     elif [ "$LOGIN" != yes ]; then _w=console; _s="the console login on tty1 (sks on login shows the login screen)"
     elif ! greetd_here; then _w=screen; _s="greetd is not installed (sks on login)"
     elif ! login_switched; then _w=screen; _s="not set up yet (sks on login)"
@@ -793,6 +794,7 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
     login_pam_made_off
     login_greeter_pam_off
     if greetd_live || [ "$_pending" = 1 ]; then
+        if dm_here; then row todo login "$(tl 'restart, then sks off login again removes the rest')"; acting=0; return 0; fi
         row todo login "the login screen runs until the next boot, then tty1 has the console login -- sks off login again after it removes the rest"; acting=0
         return 0
     fi
@@ -813,6 +815,7 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
     for d in "$LOGIN_ETC" etc/spark-shell "$LOGIN_LIB" "$LOGIN_STATE"; do [ ! -d "$ROOT/$d" ] || root_do rmdir "$ROOT/$d" 2>/dev/null || true; done
     login_text_off
     root_removed
+    if dm_here; then row ok login "$(tl 'the files of the login screen of sks are gone')"; return 0; fi
     row ok login "the console login is back on tty1 from the next boot, the login screen's files are gone (its package stays)$(login_text_names)"
 }
 
