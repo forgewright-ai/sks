@@ -157,6 +157,15 @@ jobs:
           fi
           cat "$RUNNER_TEMP/lane"
           grep -e '^lane=' -e '^jobs=' "$RUNNER_TEMP/lane" >> "$GITHUB_OUTPUT"
+      - name: a release to be has the license of every file recorded (test/release_rights.py)
+        # a release to be is a commit whose changelog starts with a version that has no tag yet. Here, beside lint,
+        # so a file no one recorded stops the run before its rows, and never the release's review after them
+        if: steps.lane.outputs.lane != 'already'
+        run: |
+          top=$(sed -n 's/^## \(v[0-9.]*\)$/\1/p' CHANGELOG.md | head -n 1)
+          if git rev-parse --verify --quiet "refs/tags/$top" >/dev/null; then echo "ci: $top is out, and no newer version is named"; exit 0; fi
+          python3 -I -B test/release_legacy.py --archive
+          python3 -I -B test/release_rights.py --check
   lint:
     # the cheap checks first, on one runner, and every other job needs it:
     # a privacy, ASCII, shellcheck or workflow finding costs this minute,

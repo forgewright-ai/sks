@@ -3,9 +3,12 @@ import hashlib
 import json
 import re
 import subprocess
+import sys
 import tarfile
+import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import release_assets
 import release_legacy as legacy
 
@@ -135,6 +138,10 @@ def origins(candidate, current):
     return commits, releases
 
 
+def pairs(files):
+    return sha(json.dumps(files, separators=(",", ":"), sort_keys=True).encode())
+
+
 def declared_parts(files):
     """Scope current grants to the exact contributions in NOTICE, keeping earlier permissions."""
     paths = {path for path, row in files.items() if row["kind"] == "documentation"}
@@ -170,13 +177,13 @@ def declared_parts(files):
     for group, expected, license, notice in [
             (media, "4d01abbec363eafdedf96554de70bf01503c5d71b487aab3214a9be81c02ecd5", "CC-BY-SA-4.0", BY_SA),
             (config, "5dfab585d38721c91c8e18a109c500be8a94e95dcce6fa4aff2e3121f36d2f3d", "AGPL-3.0-only", AGPL)]:
-        require(sha(json.dumps(group, separators=(",", ":"), sort_keys=True).encode()) == expected,
+        require(pairs(group) == expected,
                 "review declared files: " + license)
         for path in group:
             files[path].update(license=license, noticeSha256=notice, evidence="project contributions in NOTICE",
                                scopeSha256=expected, inheritedNoticeSha256=MIT)
     # The pins, distro names and test data with no terms yet. Any other set stays unresolved.
-    if sha(json.dumps(project, separators=(",", ":"), sort_keys=True).encode()) == PROJECT_FILES:
+    if pairs(project) == PROJECT_FILES:
         for path in project:
             files[path].update(license="AGPL-3.0-only", noticeSha256=AGPL, evidence="project contributions in NOTICE",
                                scopeSha256=PROJECT_FILES, inheritedNoticeSha256=MIT)
@@ -186,7 +193,7 @@ def declared_parts(files):
 CI_ADDITIONS = {
     ".github/workflows/ci.yml": (
         "72c34c7a53f94146715cbb833b1316e8d30cf895",
-        "b2c19385e4909a32662b300c55413024bdc9a406f4bcd458fac1c540b1412bcc"),
+        "5b3e4117cf454fd61930f7b8c52ba37439dc4da5a1c1c7da090835794fb804f5"),
     ".githooks/pre-commit": (
         "2e75b63ce79d0b5251d69f35d3bc2c19038ff323",
         "0ca3c821b6ad147700fbf81a8190a45d3b74754330ad3818ba27a25460fcba57"),
@@ -197,6 +204,20 @@ CI_ADDITIONS = {
         "d5c6d981351e201cef2e54036da75342ce7e21b1",
         "bb85e42b458b21f9a9feff808d8fbf8bbc0797026874388cd56a869a6fa166f7"),
 }
+
+# Lines added to and removed from ci.yml since v0.246.
+CI_LINES = "121 174"
+
+
+def ci_lines():
+    name = ".github/workflows/ci.yml"
+    with tempfile.TemporaryDirectory() as tmp:
+        old = Path(tmp) / "ci.yml"
+        old.write_bytes(legacy.raw(legacy.ARCHIVE, "show", legacy.LAST + ":" + name))
+        diff = subprocess.run(["git", "diff", "--no-index", "--no-ext-diff", "--numstat", "--", str(old), name],
+                              stdout=subprocess.PIPE, text=True)
+    require(diff.returncode == 1 and len(diff.stdout.splitlines()) == 1, "compare ci.yml with v0.246")
+    return " ".join(diff.stdout.split()[:2])
 
 
 def short_names(line):
@@ -442,3 +463,30 @@ def downloads():
         expected.add("VOICE_NOTICE")
     require(set(result) == expected, "review the installer downloads")
     return result
+
+
+def check():
+    """The license questions that need no build. The full test asks them, so a release never meets one first."""
+    for path, (_, digest) in CI_ADDITIONS.items():
+        found = sha(Path(path).read_bytes())
+        require(found == digest, f"review {path}, then record it in CI_ADDITIONS: {found}")
+    found = ci_lines()
+    require(found == CI_LINES, "review ci.yml, then record its lines in CI_LINES: " + found)
+    top = re.search(r"^## (v[0-9.]+)$", Path("CHANGELOG.md").read_text(), re.M)[1]
+    candidate = None if run("git", "tag", "-l", top) else top
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = Path(tmp) / "source.tar"
+        run("git", "-c", "tar.umask=0002", "archive", "--format=tar", "--output=" + str(archive), "HEAD")
+        files, _ = source_inventory(archive, candidate)
+    terms()
+    downloads()
+    unresolved = {path: row for path, row in files.items() if row["license"] == UNKNOWN and row["kind"] != "notice"}
+    new = [path for path, row in sorted(unresolved.items()) if not row["firstRelease"]]
+    require(not unresolved, "review the files changed since the last release (" + (", ".join(new) or "one is gone") +
+            "), then record them in PROJECT_FILES: " + pairs({path: row["sha256"] for path, row in unresolved.items()}))
+    print(f"ok    a license is recorded for all {len(files)} files")
+
+
+if __name__ == "__main__":
+    require(sys.argv[1:] == ["--check"], "usage: python3 -I -B test/release_rights.py --check")
+    check()

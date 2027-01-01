@@ -4,7 +4,6 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
-import subprocess
 import sys
 import tarfile
 import tempfile
@@ -159,15 +158,7 @@ class Release(unittest.TestCase):
         self.assertEqual(row["inheritedLicense"], "MIT")
         self.assertEqual(row["noticeSha256"], release.sha(Path("LICENSES/MIT.txt").read_bytes()))
         self.assertEqual(row["license"], "AGPL-3.0-only")
-        with tempfile.TemporaryDirectory() as tmp:
-            old = Path(tmp) / "ci.yml"
-            old.write_bytes(legacy.raw(legacy.ARCHIVE, "show", "v0.246:" + name))
-            self.assertEqual(release.run("git", "hash-object", str(old)), prior)
-            diff = subprocess.run(["git", "diff", "--no-index", "--no-ext-diff", "--numstat", "--",
-                                   str(old), name], stdout=subprocess.PIPE, text=True)
-            self.assertEqual(diff.returncode, 1)
-            self.assertEqual(len(diff.stdout.splitlines()), 1)
-            self.assertEqual(diff.stdout.split()[:2], ["112", "174"])
+        self.assertEqual(release_rights.ci_lines(), release_rights.CI_LINES)
         for changed, base in ((dict(row, sha256="0" * 64), prior), (dict(row), "0" * 40)):
             with self.assertRaisesRegex(ValueError, "review CI fixture preparation"):
                 release_rights.ci_prep(changed, base)
