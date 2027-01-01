@@ -265,6 +265,19 @@ class Desktop:
             raise RuntimeError(tr("this application is no longer available; refresh Apps"))
         return info
 
+    def launcher(self, ident):
+        """The desktop ID that starts a pin: its own, else the one app shown whose ID or window class is the pin's name in
+        other capitals, else the one whose ID ends in it. None or several: the ID as it was, which entry() refuses.
+        """
+        try:
+            self.gobject.g_object_unref(self.entry(ident))
+            return ident
+        except RuntimeError:
+            name = ident.removesuffix(".desktop").casefold()
+        shown = [(a["id"], a["id"].removesuffix(".desktop").casefold(), a["wm_class"].casefold()) for a in self.catalog()["apps"]]
+        found = [i for i, stem, window in shown if name in (stem, window)] or [i for i, stem, _ in shown if stem.endswith("." + name)]
+        return found[0] if len(found) == 1 else ident
+
     def details(self, ident):
         info = self.entry(ident)
         try:
@@ -622,7 +635,7 @@ def request(data):
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         return {"message": tr("review the Flatpak target in the terminal, then refresh Apps")}
     if op == "launch":
-        return desktop.launch(data.get("id"), data.get("mode", "default"))
+        return desktop.launch(desktop.launcher(data.get("id")), data.get("mode", "default"))
     raise ValueError(tr("unknown application operation"))
 
 

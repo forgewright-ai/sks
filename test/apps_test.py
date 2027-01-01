@@ -277,6 +277,15 @@ class DesktopEntries(unittest.TestCase):
             time.sleep(.02)
         self.assertEqual(json.loads(output.read_text()), ["new-window"])
 
+    def test_a_pin_named_by_its_window_opens_the_one_app_it_can_be(self):
+        # minimized windows pin an app by its window's name: Chatgpt for chatgpt.desktop
+        for ident, more in (("chatgpt", ""), ("editor", "StartupWMClass=Writer\n"), ("org.example.Paint", ""), ("twin", ""), ("TWIN", "")):
+            self.desktop(ident + ".desktop", "Name=" + ident + "\nExec=true\n" + more)
+        for pin, app in (("Chatgpt", "chatgpt"), ("writer", "editor"), ("paint", "org.example.paint"), ("twin", "twin")):
+            self.assertIn(app, self.call(op="launch", id=pin + ".desktop", mode="default").get("message", "").split(), pin)
+        for pin in ("Twin", "chat"):   # two apps, or none
+            self.assertIn("no longer available", self.call(op="launch", id=pin + ".desktop", mode="default").get("error", ""), pin)
+
     def test_missing_app_unsupported_mode_and_launch_failures_are_diagnostics(self):
         self.desktop("broken.desktop", "Name=Broken\nExec=/this-does-not-exist/apps-test\n")
         self.assertIn("error", self.call(op="launch", id="broken.desktop", mode="default"))
