@@ -3,6 +3,9 @@
 //! list, every line it writes is capped, and every request it is sent
 //! has a deadline. Its lines are queued and written by a thread of its
 //! own, so a provider that stops reading never blocks the dialog.
+//!
+//! A provider with nothing to do rests: its process ends, and a request starts a new one. Each process has a
+//! number, and what it says carries it, so a late line of an old one is never taken for the new one's.
 
 use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
@@ -72,6 +75,32 @@ pub fn env_kept(name: &str) -> bool {
 pub enum Incoming {
     Msg(usize, Value),
     Gone(usize, String),
+    /// What process number N of a provider says: App drops it once that process is not the one in use.
+    Of(u64, Box<Incoming>),
+}
+
+impl Incoming {
+    /// The provider it comes from.
+    pub fn idx(&self) -> usize {
+        match self {
+            Incoming::Msg(idx, _) | Incoming::Gone(idx, _) => *idx,
+            Incoming::Of(_, said) => said.idx(),
+        }
+    }
+}
+
+/// Where a process's threads say what came: with its number, or as it is for pipes already open.
+#[derive(Clone)]
+struct Say {
+    tx: SyncSender<Incoming>,
+    start: u64,
+}
+
+impl Say {
+    fn send(&self, m: Incoming) -> bool {
+        let m = if self.start == 0 { m } else { Incoming::Of(self.start, Box::new(m)) };
+        self.tx.send(m).is_ok()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -95,6 +124,13 @@ pub enum Kind {
     Watch,
     Subscribe,
     Call(u64),
+}
+
+impl Kind {
+    /// What the person asked to be done, not read.
+    fn is_step(&self) -> bool {
+        matches!(self, Kind::Call(_) | Kind::Set)
+    }
 }
 
 /// A tool result has its own envelope even when its tool declares no output
@@ -210,15 +246,32 @@ impl Outbox {
     }
 }
 
+type Agent = Option<std::sync::mpsc::Sender<crate::agent::Handover>>;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Stage {
+    /// No process: the next request starts one.
+    Rest,
+    /// Its process starts. What it is asked waits until it has the roots, so files answers with them.
+    Starting,
+    Up,
+}
+
 pub struct Server {
     pub argv: Vec<String>,
     pub idx: usize,
     pub label: String,
     outbox: Arc<Outbox>,
-    tx: SyncSender<Incoming>,
+    say: Say,
     next: u64,
     pub pending: HashMap<u64, Pending>,
     pub alive: bool,
+    stage: Stage,
+    agent: Agent,
+    /// Requests asked while it starts: the id, the request, and whether the person approved it. None was sent.
+    held: Vec<(u64, Value, bool)>,
+    /// Asked for more than its tools and rows. It may keep what an undo needs, so it never rests again.
+    used: bool,
 }
 
 /// Dropping a server closes its provider's input, as `close_stdin` does: the writer thread holds the pipe.
@@ -239,17 +292,161 @@ pub fn argv_ok(argv: &[String]) -> Result<(), String> {
 }
 
 impl Server {
+    /// A provider started at once; its initialize is the caller's.
+    pub fn spawn(idx: usize, label: &str, argv: &[String], tx: SyncSender<Incoming>, agent: Agent) -> Result<Server, String> {
+        let mut server = Server::resting(idx, label, argv, tx, agent)?;
+        server.launch()?;
+        server.stage = Stage::Up;
+        Ok(server)
+    }
+
+    /// A provider with no process yet: the first request starts it.
     /// `agent`: where a privileged change asks for the terminal, when the dialog may hand it over (agent.rs).
-    pub fn spawn(
-        idx: usize,
-        label: &str,
-        argv: &[String],
-        tx: SyncSender<Incoming>,
-        agent: Option<std::sync::mpsc::Sender<crate::agent::Handover>>,
-    ) -> Result<Server, String> {
+    pub fn resting(idx: usize, label: &str, argv: &[String], tx: SyncSender<Incoming>, agent: Agent) -> Result<Server, String> {
         argv_ok(argv)?;
-        let mut cmd = Command::new(&argv[0]);
-        cmd.args(&argv[1..])
+        let mut server = Server::idle(idx, label, tx);
+        server.argv = argv.to_vec();
+        server.agent = agent;
+        Ok(server)
+    }
+
+    fn idle(idx: usize, label: &str, tx: SyncSender<Incoming>) -> Server {
+        Server {
+            argv: vec![],
+            idx,
+            label: label.to_string(),
+            outbox: Arc::new(Outbox::default()),
+            say: Say { tx, start: 0 },
+            next: 1,
+            pending: HashMap::new(),
+            alive: true,
+            stage: Stage::Rest,
+            agent: None,
+            held: vec![],
+            used: false,
+        }
+    }
+
+    /// Its process started and asked to initialize. False when it cannot start: it is reported gone.
+    pub fn wake(&mut self) -> bool {
+        if !self.alive || self.stage != Stage::Rest {
+            return self.alive;
+        }
+        let started = self.launch();
+        self.stage = Stage::Starting;
+        if let Err(why) = started {
+            self.gone(why);
+            return false;
+        }
+        self.request("initialize", init_params(), Kind::Init, T_INIT).is_some()
+    }
+
+    /// It has the roots, or needs none: what waited for its start is sent.
+    pub fn started(&mut self) {
+        if self.stage != Stage::Starting {
+            return;
+        }
+        self.stage = Stage::Up;
+        for (id, v, approved) in std::mem::take(&mut self.held) {
+            // its time is counted from now: a slow start takes none of it
+            if let Some(p) = self.pending.get_mut(&id) {
+                p.deadline += p.since.elapsed();
+            }
+            if !self.write_with_approval(Some(id), &v, approved) {
+                self.alive = false;
+            }
+        }
+    }
+
+    /// Its process ends, and the next request starts another. What was asked and not answered is dropped.
+    pub fn rest(&mut self) {
+        self.outbox.close();
+        self.stage = Stage::Rest;
+        self.pending.clear();
+        self.held.clear();
+    }
+
+    pub fn resting_now(&self) -> bool {
+        self.stage == Stage::Rest
+    }
+
+    /// Whether its process answered all it was asked and keeps nothing for later. Never for pipes already open:
+    /// nothing starts those again.
+    pub fn may_rest(&self) -> bool {
+        self.say.start > 0 && self.alive && self.stage == Stage::Up && !self.used && self.pending.is_empty()
+    }
+
+    /// At work on its tools or rows alone: one of the few that do so at once.
+    pub fn reading(&self) -> bool {
+        self.alive && self.stage != Stage::Rest && !self.used && !self.pending.is_empty()
+    }
+
+    /// The number of its process: 0 before the first, and for pipes already open.
+    pub fn start(&self) -> u64 {
+        self.say.start
+    }
+
+    /// Whether process number `start` is the one in use.
+    pub fn is_now(&self, start: u64) -> bool {
+        self.stage != Stage::Rest && self.say.start == start
+    }
+
+    /// Whether a request still waits for the process to start: it was not sent, so it did not happen.
+    pub fn unsent(&self, id: u64) -> bool {
+        self.held.iter().any(|(h, _, _)| *h == id)
+    }
+
+    /// Whether a step or a value set in place waits for the process to start.
+    pub fn step_waits(&self) -> bool {
+        self.pending.iter().any(|(id, p)| p.kind.is_step() && self.unsent(*id))
+    }
+
+    /// Home closes: what waits for the start and is no step is let go, as nobody will see its answer.
+    pub fn keep_steps(&mut self) {
+        let pending = &mut self.pending;
+        self.held.retain(|(id, _, _)| {
+            let keep = pending.get(id).is_some_and(|p| p.kind.is_step());
+            if !keep {
+                pending.remove(id);
+            }
+            keep
+        });
+    }
+
+    /// Whether closing it now could lose a step: one is not written yet, or the process still has an answer to write
+    /// before it comes to the last one. An answer written to a pipe nobody reads would end it there.
+    pub fn on_its_way(&self) -> bool {
+        let last = self.pending.iter().filter(|(_, p)| p.kind.is_step()).map(|(id, _)| *id).max();
+        self.alive
+            && self.stage != Stage::Rest
+            && (self.stage == Stage::Starting
+                || self.outbox.state().bytes > 0
+                || self
+                    .pending
+                    .iter()
+                    .any(|(id, p)| matches!(p.kind, Kind::Init | Kind::Tools) || Some(*id) < last))
+    }
+
+    /// A request let go: never sent when it still waits for the process to start, else its provider is told.
+    pub fn cancel(&mut self, id: u64, why: &str) {
+        let waited = self.held.len();
+        self.held.retain(|(h, _, _)| *h != id);
+        if self.held.len() == waited {
+            self.notify("notifications/cancelled", json!({"requestId": id, "reason": why}));
+        }
+    }
+
+    /// Reported from a thread of its own: the channel is bounded, and the dialog's thread never waits on it.
+    fn gone(&self, why: String) {
+        let (say, idx) = (self.say.clone(), self.idx);
+        std::thread::spawn(move || say.send(Incoming::Gone(idx, why)));
+    }
+
+    fn launch(&mut self) -> Result<(), String> {
+        self.say.start += 1;
+        let (label, agent) = (self.label.clone(), self.agent.clone());
+        let mut cmd = Command::new(&self.argv[0]);
+        cmd.args(&self.argv[1..])
             .env_clear()
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -305,15 +502,14 @@ impl Server {
         #[cfg(target_os = "linux")]
         if let Some(((local, remote), hand)) = channel {
             drop(remote);
-            crate::agent::serve(local, child.id(), label.to_string(), granted.clone(), hand);
+            crate::agent::serve(local, child.id(), label, granted.clone(), hand);
         }
-        let mut server = Server::on_pipes_with_approval(idx, label, out, to, tx, Some(approval), granted);
+        self.pipes(out, to, Some(approval), granted);
         // Reap the child without blocking the UI thread.
         std::thread::spawn(move || {
             let _ = child.wait();
         });
-        server.argv = argv.to_vec();
-        Ok(server)
+        Ok(())
     }
 
     /// A provider on a pair of pipes already open (the tests' stub servers).
@@ -330,25 +526,24 @@ impl Server {
         approval: Option<UnixStream>,
         granted: Arc<Mutex<Option<Instant>>>,
     ) -> Server {
-        let outbox = Arc::new(Outbox::default());
+        let mut server = Server::idle(idx, label, tx);
+        server.pipes(from, to, approval, granted);
+        server.stage = Stage::Up;
+        server
+    }
+
+    /// The threads that read and write one process, with a queue of its own.
+    fn pipes(&mut self, from: impl Read + Send + 'static, to: impl Write + Send + 'static, approval: Option<UnixStream>, granted: Arc<Mutex<Option<Instant>>>) {
+        self.outbox = Arc::new(Outbox::default());
+        let idx = self.idx;
         std::thread::spawn({
-            let tx = tx.clone();
-            move || read_lines(idx, from, tx)
+            let say = self.say.clone();
+            move || read_lines(idx, from, say)
         });
         std::thread::spawn({
-            let (outbox, tx) = (outbox.clone(), tx.clone());
-            move || write_lines(idx, to, outbox, tx, approval, granted)
+            let (outbox, say) = (self.outbox.clone(), self.say.clone());
+            move || write_lines(idx, to, outbox, say, approval, granted)
         });
-        Server {
-            argv: vec![],
-            idx,
-            label: label.to_string(),
-            outbox,
-            tx,
-            next: 1,
-            pending: HashMap::new(),
-            alive: true,
-        }
     }
 
     /// Queues a line for the provider and never waits. False when the line is not queued: it is over LINE_MAX,
@@ -378,9 +573,7 @@ impl Server {
             Err(Refused::Closed) => false,
             Err(Refused::Full) => {
                 self.outbox.close();
-                // reported from a thread of its own: the channel is bounded, and the dialog's thread never waits on it
-                let (tx, idx) = (self.tx.clone(), self.idx);
-                std::thread::spawn(move || tx.send(Incoming::Gone(idx, DEAF.into())));
+                self.gone(DEAF.into());
                 false
             }
         }
@@ -399,9 +592,11 @@ impl Server {
     }
 
     fn request_with_approval(&mut self, method: &str, params: Value, kind: Kind, timeout: Duration, approved: bool) -> Option<u64> {
-        if !self.alive {
+        if !self.wake() {
             return None;
         }
+        let first = matches!(kind, Kind::Init | Kind::Tools);
+        self.used |= !first && kind != Kind::Read;
         let id = self.next;
         self.next += 1;
         let mut params = params;
@@ -415,7 +610,13 @@ impl Server {
         }
         let since = Instant::now();
         let deadline = since + timeout;
-        let ok = self.write_with_approval(Some(id), &json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}), approved);
+        let v = json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params});
+        let ok = if self.stage == Stage::Starting && !first {
+            self.held.push((id, v, approved));
+            true
+        } else {
+            self.write_with_approval(Some(id), &v, approved)
+        };
         if !ok {
             self.alive = false;
             return None;
@@ -456,10 +657,15 @@ impl Server {
         let _ = self.write(None, &json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}}));
     }
 
-    /// The requests whose deadline passed: each is dead. One still queued is never sent; one sent, or partly
+    /// The requests whose deadline passed: each is dead. One that waits for the start has none yet. One still queued is never sent; one sent, or partly
     /// sent, gets a cancellation.
     pub fn expired(&mut self, now: Instant) -> Vec<(u64, Pending)> {
-        let late: Vec<u64> = self.pending.iter().filter(|(_, p)| p.deadline <= now).map(|(k, _)| *k).collect();
+        let late: Vec<u64> = self
+            .pending
+            .iter()
+            .filter(|(k, p)| p.deadline <= now && !self.unsent(**k))
+            .map(|(k, _)| *k)
+            .collect();
         let mut out = Vec::new();
         for id in late {
             // initialize waited for once more, on the same request: a provider slow to start at a cold login
@@ -471,7 +677,7 @@ impl Server {
             }
             if let Some(p) = self.pending.remove(&id) {
                 if !self.outbox.withdraw(id) {
-                    self.notify("notifications/cancelled", json!({"requestId": id, "reason": "the dialog stopped waiting"}));
+                    self.cancel(id, "the dialog stopped waiting");
                 }
                 out.push((id, p));
             }
@@ -507,14 +713,7 @@ impl Server {
 /// A provider's writer thread: it writes the queued lines in order, a piece at a time. It ends when the queue
 /// closes or a write fails, and the provider's input closes with it. A failed write reports the provider gone.
 /// `granted`: when the person's last grant went out, the only window in which its provider may ask for a password.
-fn write_lines(
-    idx: usize,
-    mut to: impl Write,
-    outbox: Arc<Outbox>,
-    tx: SyncSender<Incoming>,
-    mut approval: Option<UnixStream>,
-    granted: Arc<Mutex<Option<Instant>>>,
-) {
+fn write_lines(idx: usize, mut to: impl Write, outbox: Arc<Outbox>, say: Say, mut approval: Option<UnixStream>, granted: Arc<Mutex<Option<Instant>>>) {
     loop {
         let line = {
             let mut q = outbox.state();
@@ -553,30 +752,30 @@ fn write_lines(
         outbox.state().bytes -= bytes;
         if sent.and_then(|_| to.flush()).is_err() {
             if outbox.close() {
-                let _ = tx.send(Incoming::Gone(idx, DEAF.into()));
+                say.send(Incoming::Gone(idx, DEAF.into()));
             }
             return;
         }
     }
 }
 
-fn read_lines(idx: usize, out: impl Read, tx: SyncSender<Incoming>) {
+fn read_lines(idx: usize, out: impl Read, say: Say) {
     let mut r = BufReader::new(out);
     loop {
         let mut buf = Vec::new();
         let n = match (&mut r).take(LINE_MAX as u64 + 1).read_until(b'\n', &mut buf) {
             Ok(n) => n,
             Err(e) => {
-                let _ = tx.send(Incoming::Gone(idx, e.to_string()));
+                say.send(Incoming::Gone(idx, e.to_string()));
                 return;
             }
         };
         if n == 0 {
-            let _ = tx.send(Incoming::Gone(idx, "it ended".into()));
+            say.send(Incoming::Gone(idx, "it ended".into()));
             return;
         }
         if buf.last() != Some(&b'\n') && buf.len() > LINE_MAX {
-            let _ = tx.send(Incoming::Gone(idx, "a line over 1 MB".into()));
+            say.send(Incoming::Gone(idx, "a line over 1 MB".into()));
             return;
         }
         if buf.iter().all(|b| b.is_ascii_whitespace()) {
@@ -584,12 +783,12 @@ fn read_lines(idx: usize, out: impl Read, tx: SyncSender<Incoming>) {
         }
         match serde_json::from_slice::<Value>(&buf) {
             Ok(v) if v.get("jsonrpc") == Some(&json!("2.0")) => {
-                if tx.send(Incoming::Msg(idx, v)).is_err() {
+                if !say.send(Incoming::Msg(idx, v)) {
                     return;
                 }
             }
             _ => {
-                let _ = tx.send(Incoming::Gone(idx, "a line that is not MCP".into()));
+                say.send(Incoming::Gone(idx, "a line that is not MCP".into()));
                 return;
             }
         }

@@ -547,6 +547,23 @@ pub const HOME_STATES: [&str; 6] = ["window", "layout", "notes", "reminders", "w
 /// The other sections whose state the home's lines say (dest_state): files, power, the screens beside the look, the
 /// last check. Read again at once when the person chooses another language, so the home's first screen says it.
 pub const HOME_LINES: [&str; 4] = ["files", "power", "display", "system"];
+/// How many providers read their rows at once, out of sight. Each is a process that loads all of the shell's code:
+/// 31 at once took 650 MiB. Three take as long as four, and less memory. One whose page is open starts at once.
+pub const READ_AT_ONCE: usize = 3;
+/// What the person asked for as home closes: its provider and its request, none while it waits for the value before it.
+struct Owed {
+    prov: usize,
+    id: Option<u64>,
+    unsent: bool,
+    name: String,
+}
+
+/// How long home, its window closed, goes on for a step that waits for its section: a start takes 10 s at most, and
+/// its tools 5 more.
+const LEAVE_WAIT: Duration = Duration::from_secs(30);
+/// The providers that stay once they have read: their rows name the session of the process that listed them, and
+/// another process refuses them.
+const STAY: [&str; 2] = ["wifi", "vpn"];
 
 /// What Enter does to a row, in a word, from its tool's name: the hint says it (Use dracula, Connect a
 /// network). A row that opens more is Open.
@@ -1436,6 +1453,8 @@ pub struct App {
     pub wait: Option<Work>,
     pub jobs: Vec<Job>,
     pub quit: Option<i32>,
+    /// Home closes, and waits only for what `leave` says.
+    leaving: bool,
     pub opened: bool,
     asks_this_call: usize,
     asks: VecDeque<Instant>,
@@ -1755,6 +1774,7 @@ impl App {
             wait: None,
             jobs: vec![],
             quit: None,
+            leaving: false,
             opened: false,
             asks_this_call: 0,
             asks: VecDeque::new(),
@@ -2024,7 +2044,7 @@ impl App {
                 if let Some(id) = self.providers[i].read_id.take() {
                     if let Some(s) = self.server(i) {
                         if s.pending.remove(&id).is_some() {
-                            s.notify("notifications/cancelled", json!({"requestId": id, "reason": "the firewall view closed"}));
+                            s.cancel(id, "the firewall view closed");
                         }
                     }
                 }
@@ -2061,14 +2081,15 @@ impl App {
 
     // ---- the providers
 
-    /// After each server is attached: initialize it.
+    /// After each server is attached: initialize it, READ_AT_ONCE at a time where each has a process of its own.
     pub fn start(&mut self) {
-        for s in self.servers.iter_mut() {
+        for s in self.servers.iter_mut().filter(|s| !s.resting_now()) {
             s.request("initialize", mcp::init_params(), Kind::Init, mcp::T_INIT);
         }
         for i in 0..self.providers.len() {
             self.providers[i].reading = true;
         }
+        self.take_turns();
         if self.cfg.model {
             self.jobs.push(Job::Run(
                 Helper::Models,
@@ -2083,6 +2104,98 @@ impl App {
         }
     }
 
+    /// A provider that has read its rows, and whose page is not open, rests: its rows and tools stay here, and its
+    /// process ends. Then the next ones not started yet start, the home's own first.
+    fn take_turns(&mut self) {
+        if self.leaving {
+            return;
+        }
+        let shown = self.shown();
+        let providers = &self.providers;
+        for s in self.servers.iter_mut().filter(|s| !shown.contains(&s.idx) && s.may_rest()) {
+            let p = &providers[s.idx];
+            if p.dead.is_none() && !p.dirty && !p.reading && !STAY.contains(&p.label.as_str()) {
+                s.rest();
+            }
+        }
+        let home = |l: &str| HOME_STATES.contains(&l) || HOME_LINES.contains(&l);
+        let mut next: Vec<usize> = (0..self.servers.len())
+            .filter(|&k| {
+                let s = &self.servers[k];
+                s.alive && s.resting_now() && s.start() == 0 && providers[s.idx].dead.is_none()
+            })
+            .collect();
+        next.sort_by_key(|&k| (!shown.contains(&self.servers[k].idx), !home(&providers[self.servers[k].idx].label)));
+        for k in next {
+            if shown.contains(&self.servers[k].idx) || self.reading_now() < READ_AT_ONCE {
+                self.servers[k].wake();
+            }
+        }
+    }
+
+    /// Home closes, its window gone already. A step or a value that still waits for its section to start is sent
+    /// first: closed with the rest, it was lost and nothing said so. `next` gives what the providers say. Returns
+    /// what was not done, by name, and why.
+    pub fn leave(&mut self, mut next: impl FnMut(Duration) -> Option<Incoming>) -> Vec<(String, String)> {
+        let mut not_done = vec![];
+        let mut ours: Vec<usize> = self.servers.iter().filter(|s| s.alive && s.step_waits()).map(|s| s.idx).collect();
+        if ours.is_empty() {
+            return not_done;
+        }
+        ours.extend(self.setting.iter().map(|(_, p, _, _)| *p).chain(self.set_next.iter().map(|(p, _, _)| *p)));
+        self.leaving = true;
+        self.queue.clear(); // the steps after the one that runs end with home, as they always did
+        self.reply = None;
+        for s in self.servers.iter_mut() {
+            s.keep_steps();
+        }
+        let until = Instant::now() + LEAVE_WAIT;
+        let stopped = spark_theme::lang::tr("not done: the part of the desktop that does it stopped");
+        while !self.set_next.is_empty() || self.servers.iter().any(|s| ours.contains(&s.idx) && s.on_its_way()) {
+            let was = self.owed_steps();
+            if Instant::now() >= until {
+                not_done.extend(was.into_iter().filter(|s| s.unsent).map(|s| (s.name, stopped.clone())));
+                break;
+            }
+            if let Some(m) = next(Duration::from_millis(50)).filter(|m| ours.contains(&m.idx())) {
+                self.incoming(m);
+            }
+            self.out_of_time(Instant::now());
+            // one that ended was refused when it was never sent, else when the reply says so
+            let refused = self.reply.take().filter(|r| r.mark == Mark::Refused).map(|r| r.text);
+            let mut left = self.owed_steps();
+            for w in was {
+                // one that waited for the value before it is still there, or is the one being set now
+                let same = |l: &Owed| l.prov == w.prov && (l.id == w.id || w.id.is_none()) && l.name == w.name;
+                let on = left.iter().position(same).map(|i| left.remove(i)).is_some();
+                if !on && (w.unsent || refused.is_some()) {
+                    not_done.push((w.name, refused.clone().unwrap_or_else(|| stopped.clone())));
+                }
+            }
+        }
+        not_done
+    }
+
+    /// The step that runs, the value being set, and those after it.
+    fn owed_steps(&self) -> Vec<Owed> {
+        let asked = |prov: usize, id: Option<u64>, call: &Call| {
+            let tool = self.providers[prov].tools.iter().find(|t| t.name == call.name);
+            Owed {
+                prov,
+                id,
+                unsent: id.is_none_or(|id| self.servers.iter().any(|s| s.idx == prov && s.unsent(id))),
+                name: tool.map(|t| t.title.clone()).filter(|t| !t.is_empty()).unwrap_or_else(|| call.name.clone()),
+            }
+        };
+        let running = self.running.iter().map(|(p, id, s)| asked(*p, Some(*id), &s.call));
+        let setting = self.setting.iter().map(|(id, p, _, c)| asked(*p, Some(*id), c));
+        running.chain(setting).chain(self.set_next.iter().map(|(p, _, c)| asked(*p, None, c))).collect()
+    }
+
+    fn reading_now(&self) -> usize {
+        self.servers.iter().filter(|s| s.reading()).count()
+    }
+
     pub(crate) fn server(&mut self, idx: usize) -> Option<&mut Server> {
         self.servers.iter_mut().find(|s| s.idx == idx && s.alive)
     }
@@ -2092,6 +2205,11 @@ impl App {
         // native authentication; late notifications cannot reopen that scope.
         if self.providers[idx].label == "firewall" && (!self.shown().contains(&idx) || self.providers[idx].subscribed.is_none()) {
             self.providers[idx].dirty = false;
+            return;
+        }
+        // out of sight and at rest: it starts again in its turn, when the next tick finds room
+        if self.reading_now() >= READ_AT_ONCE && !self.shown().contains(&idx) && self.server(idx).is_some_and(|s| s.resting_now()) {
+            self.providers[idx].dirty = true;
             return;
         }
         let uri = format!("spark-shell://{}/rows", self.providers[idx].label);
@@ -2136,10 +2254,19 @@ impl App {
 
     /// A provider lost; `say` false keeps its stop off the message line, where its own page is not shown: its
     /// section's place says it stopped (a start that did not answer, #a5-wifi-start).
-    fn lose_said(&mut self, idx: usize, why: &str, say: bool) {
+    fn lose_said(&mut self, idx: usize, why: &str, mut say: bool) {
         self.clear_pair(idx);
         if self.providers[idx].dead.is_some() {
             return;
+        }
+        // a step still waiting for the provider's start was never sent: it did not happen
+        if let Some((_, _, step)) = self
+            .running
+            .take_if(|(p, id, _)| *p == idx && self.servers.iter().any(|s| s.idx == idx && s.unsent(*id)))
+        {
+            self.hidden = false;
+            self.step_refused_early(&step, &spark_theme::lang::tr("not done: the part of the desktop that does it stopped"));
+            say = false;
         }
         let label = self.providers[idx].label.clone();
         let was_shown = self.shown().contains(&idx);
@@ -2192,18 +2319,62 @@ impl App {
         }
     }
 
+    /// Another release answered where a provider started again: the one this home opened with is gone, so nothing it
+    /// was asked is sent. Its rows stay, and what the person asked for is refused with the reason.
+    fn updated(&mut self, idx: usize) {
+        let why = spark_theme::lang::tr("sks was updated -- close home and open it again");
+        let Some(s) = self.servers.iter_mut().find(|s| s.idx == idx) else { return };
+        let asked = s.pending.values().any(|p| !matches!(p.kind, Kind::Init | Kind::Tools | Kind::Read));
+        s.rest();
+        self.providers[idx].reading = false;
+        self.providers[idx].dirty = false;
+        self.files.folder_reads.retain(|(p, _, _)| *p != idx);
+        self.files.peek_asked.take_if(|(p, _, _)| *p == idx);
+        self.watching.take_if(|(_, p)| *p == idx);
+        self.quiet.retain(|(_, p, _)| *p != idx);
+        if let Some(pv) = self.preview.as_mut().filter(|pv| pv.prov == idx) {
+            pv.failed = true;
+        }
+        self.set_next.retain(|(p, _, _)| *p != idx);
+        if let Some(n) = self.setting.as_ref().filter(|(_, p, _, _)| *p == idx).map(|(n, ..)| *n) {
+            self.set_done(idx, n, true, &why, true);
+        }
+        if let Some((_, _, step)) = self.running.take_if(|(p, _, _)| *p == idx) {
+            self.hidden = false;
+            return self.step_refused_early(&step, &why);
+        }
+        if asked {
+            self.refuse(&why);
+        }
+    }
+
     /// A provider's message. True when it may change what is drawn: a notice that the rows changed only marks
     /// them to be read again, and a progress note only moves a march the header may not show, so neither asks for
     /// a frame (#196).
     pub fn incoming(&mut self, m: Incoming) -> bool {
+        let m = match m {
+            Incoming::Of(start, said) => {
+                let (Incoming::Msg(idx, _) | Incoming::Gone(idx, _)) = *said else {
+                    return false;
+                };
+                if !self.servers.iter().any(|s| s.idx == idx && s.is_now(start)) {
+                    return false; // a process that rested, or the one before this
+                }
+                *said
+            }
+            m => m,
+        };
         let shows = match &m {
+            Incoming::Of(..) => false,
             Incoming::Msg(_, v) => v.get("id").is_some() || v.get("method").and_then(Value::as_str) == Some("notifications/tools/list_changed"),
             Incoming::Gone(..) => true,
         };
         match m {
             Incoming::Gone(idx, why) => self.lose(idx, &why),
             Incoming::Msg(idx, v) => self.message(idx, v),
+            Incoming::Of(..) => {}
         }
+        self.take_turns();
         self.follow_lit();
         shows
     }
@@ -2275,6 +2446,7 @@ impl App {
                 let roots: Vec<Value> = home().map(|h| json!({"uri": format!("file://{}", h), "name": "home"})).into_iter().collect();
                 if let Some(s) = self.server(idx) {
                     s.answer(&id, json!({"roots": roots}));
+                    s.started();
                 }
                 // the answer is on its way ahead of any read sent from now: a file handed to home can be read
                 self.providers[idx].rooted = true;
@@ -2376,6 +2548,11 @@ impl App {
         } else {
             Some(spark_theme::lang::tr("the provider returned an invalid protocol reply"))
         };
+        if p.kind == Kind::Tools {
+            if let Some(s) = self.server(idx) {
+                s.started(); // a provider that asked for no roots
+            }
+        }
         match p.kind {
             Kind::Init => match result {
                 Some(r) => {
@@ -2388,13 +2565,22 @@ impl App {
                     if name != label {
                         return self.lose(idx, &spark_theme::lang::tr("it gave another name than the one it was started as"));
                     }
-                    self.providers[idx].title = scrub(r.pointer("/serverInfo/title").and_then(Value::as_str).unwrap_or(""));
-                    self.providers[idx].version = scrub(r.pointer("/serverInfo/version").and_then(Value::as_str).unwrap_or(""));
+                    let version = scrub(r.pointer("/serverInfo/version").and_then(Value::as_str).unwrap_or(""));
+                    let again = self.server(idx).is_some_and(|s| s.start() > 1);
+                    if again && version != self.providers[idx].version {
+                        return self.updated(idx);
+                    }
+                    if !again {
+                        self.providers[idx].title = scrub(r.pointer("/serverInfo/title").and_then(Value::as_str).unwrap_or(""));
+                        self.providers[idx].version = version;
+                    }
                     if let Some(s) = self.server(idx) {
                         s.notify("notifications/initialized", json!({}));
                         s.request("tools/list", json!({}), Kind::Tools, mcp::T_LIST);
                     }
-                    if label == "firewall" {
+                    if again {
+                        // started for what it was asked: that is sent once it has the roots
+                    } else if label == "firewall" {
                         self.providers[idx].ready = true;
                         self.providers[idx].reading = false;
                         // follow_view subscribes before the first status read.
@@ -2727,6 +2913,20 @@ impl App {
         self.watch_rows(now);
         self.search_now(now);
         self.rank_warm();
+        self.out_of_time(now);
+        for i in 0..self.providers.len() {
+            let p = &self.providers[i];
+            if p.dirty && !p.reading && p.last_read.map(|t| now.duration_since(t) >= READ_GAP).unwrap_or(true) {
+                self.read(i);
+                // the folder on screen is this provider's too (the wallpaper list, a files folder): read again, kept up meanwhile, so a check moves to the row chosen (#29); the other pane with it
+                self.refresh_panes(i);
+            }
+        }
+        self.take_turns();
+    }
+
+    /// What ran out of time, at every provider: each ended as its kind ends.
+    fn out_of_time(&mut self, now: Instant) {
         let mut late = vec![];
         for s in self.servers.iter_mut() {
             for (id, p) in s.expired(now) {
@@ -2775,6 +2975,7 @@ impl App {
                     // its tools asked for again too: without them every step there said it is not offered
                     if let Some(s) = self.server(idx) {
                         s.request("tools/list", json!({}), Kind::Tools, mcp::T_LIST);
+                        s.started(); // what waits for its start waits no longer
                     }
                 }
                 Kind::Folder => {
@@ -2842,14 +3043,6 @@ impl App {
                 }
                 Kind::Watch => self.watching = None,
                 _ => {}
-            }
-        }
-        for i in 0..self.providers.len() {
-            let p = &self.providers[i];
-            if p.dirty && !p.reading && p.last_read.map(|t| now.duration_since(t) >= READ_GAP).unwrap_or(true) {
-                self.read(i);
-                // the folder on screen is this provider's too (the wallpaper list, a files folder): read again, kept up meanwhile, so a check moves to the row chosen (#29); the other pane with it
-                self.refresh_panes(i);
             }
         }
     }
@@ -7950,7 +8143,8 @@ impl App {
         let loading = self.providers.iter().enumerate().any(|(idx, provider)| {
             provider.dead.is_none()
                 && (visible.contains(&idx) || provider.label.eq_ignore_ascii_case(first))
-                && ((!provider.ready && provider.reading) || self.servers.iter().any(|s| s.idx == idx && s.pending.values().any(|p| p.kind == Kind::Tools)))
+                && ((!provider.ready && provider.reading)
+                    || (provider.tools.is_empty() && self.servers.iter().any(|s| s.idx == idx && s.pending.values().any(|p| p.kind == Kind::Tools))))
         });
         if loading {
             self.set_input(words.into());

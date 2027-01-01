@@ -984,7 +984,7 @@ fn main() {
     #[cfg(not(target_os = "linux"))]
     let agent: Option<mpsc::Sender<spark_dialog::agent::Handover>> = None;
     for (i, (label, argv)) in a.providers.iter().enumerate() {
-        match Server::spawn(i, label, argv, mtx.clone(), agent.clone()) {
+        match Server::resting(i, label, argv, mtx.clone(), agent.clone()) {
             Ok(s) => app.servers.push(s),
             Err(e) => app.providers[i].dead = Some(e),
         }
@@ -2339,11 +2339,25 @@ fn main() {
     // reads the end of its input and leaves through its own EXIT trap; its process group of its own keeps
     // the window's closing from cutting one short. Waiting here held the window open as a bare terminal,
     // the cursor blinking and keys echoed, for as long as the slowest took: 1.5 s once on the box (#60)
+    // A step that waits for its section to start goes out first, the window gone meanwhile
+    if let Some(w) = window.take() {
+        w.close();
+    }
+    let not_done = app.leave(|wait| match rx.recv_timeout(wait) {
+        Ok(Ev::Mcp(m)) => Some(m),
+        _ => None,
+    });
     for s in app.servers.iter_mut() {
         s.close_stdin();
     }
-    if let Some(w) = window.take() {
-        w.close();
+    for (what, why) in not_done {
+        // home is gone, so the desktop says it, as sks's other notices (src/notifications.sh)
+        let _ = std::process::Command::new("notify-send")
+            .args(["-a", "spark-shell", "-c", "x-spark-shell.home", "--", &what, &why])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn();
     }
     std::process::exit(code);
 }

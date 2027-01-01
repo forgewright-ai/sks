@@ -7,6 +7,8 @@
   Portuguese and Spanish. `spark-shell` still works as a command, and
   every folder, setting and service keeps its name.
 - Settings, system shows the version of sk v1.135 and later.
+- Home takes about a quarter of the memory it took as it opens, and has
+  every section ready sooner. It now opens on a computer with 1 GB.
 
 ## v0.253
 

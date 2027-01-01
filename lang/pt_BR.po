@@ -10537,6 +10537,9 @@ msgstr "ciano"
 msgid "dock-home takes the pixels home needs"
 msgstr "dock-home recebe os pixels de que o início precisa"
 
+msgid "sks was updated -- close home and open it again"
+msgstr "o sks foi atualizado -- feche o início e abra de novo"
+
 msgid "home is not open"
 msgstr "o início não está aberto"
 
