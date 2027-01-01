@@ -5,7 +5,7 @@ hold the screen (Inhibit), and lets go when the video stops (UnInhibit).
 While any hold stands, HELPER runs: it holds the compositor's own idle inhibitor for as long as its input stays open,
 so the idle screen's timer and the lock's do not fire, and both start again from zero when the last hold goes. This
 program decides nothing about idle itself. If it ends, the helper's input closes with it and the timers run again:
-a hold never outlives what keeps it.
+a hold never outlives what keeps it. It ends with the desktop.
 
 A hold ends at UnInhibit by the connection that took it, when that connection leaves the bus, or after MOST_SECONDS,
 whichever comes first. The limit is counted on the clock since boot: setting the time back does not stretch a hold, and
@@ -20,6 +20,9 @@ import secrets
 import subprocess
 import sys
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # python3 -I has no lib on its path
+import compositor  # noqa: E402
 
 NAME = "org.freedesktop.ScreenSaver"
 PATHS = ("/ScreenSaver", "/org/freedesktop/ScreenSaver")   # browsers ask the first, the specification names the second
@@ -205,6 +208,7 @@ def serve(state_path, helper_command):
     GLib.timeout_add_seconds(5, tick)
     for stop in (15, 2, 1):   # TERM, INT, HUP: the loop ends, so the helper's input closes and the state file goes
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, stop, lambda: loop.quit() or False)
+    compositor.when_it_ends(GLib, loop.quit)
     write_state(state_path, holds, helper)
     try:
         loop.run()

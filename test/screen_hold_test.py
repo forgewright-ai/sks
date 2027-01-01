@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -240,6 +241,22 @@ class ServiceOnABus(unittest.TestCase):
         self.service.wait(timeout=5)
         self.until(lambda: self.helped.read_text() == "up\ndown\n", "the helper to end with the service")
         self.assertFalse(self.state.exists(), "the state file outlived the service")
+
+    def test_it_ends_with_the_compositor_while_the_session_bus_stays(self):
+        self.service.terminate()
+        self.service.wait(timeout=5)
+        with socket.socket(socket.AF_UNIX) as desktop:
+            desktop.bind(str(self.root / "wayland"))
+            desktop.listen()
+            desktop.settimeout(10)
+            self.service = subprocess.Popen([sys.executable, "-I", str(REPO / "lib/screen_hold.py"), str(self.state), "true"],
+                                            env={**self.env, "WAYLAND_DISPLAY": str(self.root / "wayland")}, stdout=self.log, stderr=self.log)
+            self.addCleanup(self.end, self.service)
+            client, _ = desktop.accept()
+            self.until(self.state.exists, "the service to write its state")
+            client.close()
+        self.assertEqual(self.service.wait(10), 0)
+        self.assertFalse(self.state.exists())
 
     def test_a_second_service_leaves_the_name_to_the_first(self):
         second = subprocess.run([sys.executable, "-I", str(REPO / "lib/screen_hold.py"), str(self.root / "second.json"), "true"], env=self.env, capture_output=True, text=True, timeout=20)

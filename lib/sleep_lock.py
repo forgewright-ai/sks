@@ -16,9 +16,11 @@ runit has no logind: zzz's own hooks do the same there (spark-shell on desktop
 writes them).
 """
 import os
-import socket
 import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # python3 -I has no lib on its path
+import compositor  # noqa: E402
 
 WAIT = 4
 OWED = 1
@@ -83,12 +85,7 @@ def main(argv):
         session.call_on_disconnection(lambda *_: loop.quit())
     except dbus.exceptions.DBusException:
         pass
-    desktop = socket.socket(socket.AF_UNIX)   # a connection to the compositor, which closes as it ends or crashes
-    try:
-        desktop.connect(os.path.join(os.environ.get("XDG_RUNTIME_DIR", ""), os.environ.get("WAYLAND_DISPLAY", "")))
-        GLib.io_add_watch(desktop.fileno(), GLib.IO_HUP | GLib.IO_ERR, lambda *_: loop.quit())
-    except OSError:
-        pass
+    compositor.when_it_ends(GLib, loop.quit)
     loop.run()
     return 0
 

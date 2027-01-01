@@ -2,6 +2,7 @@
 import json
 import os
 import shutil
+import socket
 import subprocess
 from pathlib import Path
 
@@ -12,6 +13,18 @@ COPY_MISSING = "copying needs wl-copy in a Wayland session"
 
 def session():
     return bool(os.environ.get("SWAYSOCK"))
+
+
+def when_it_ends(glib, step):
+    """STEP once, as the compositor this was started under ends or crashes: a connection to it closes then, while the
+    session's bus outlives a logout of an account logged in elsewhere. Never under none."""
+    desktop = socket.socket(socket.AF_UNIX)
+    try:
+        desktop.connect(os.path.join(os.environ.get("XDG_RUNTIME_DIR", ""), os.environ.get("WAYLAND_DISPLAY", "")))
+    except OSError:
+        desktop.close()
+        return
+    glib.io_add_watch(desktop, glib.IO_HUP | glib.IO_ERR, lambda *_: step() and False)
 
 
 def here():
