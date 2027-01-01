@@ -513,18 +513,19 @@ want_attach() {   # want_attach FILE WORDS -> spark's answer about the file; exi
     scrub_text < "$TMP/attach.out"
 }
 WANT_ATTACH_MAX=16000   # what spark edit reads whole (forge.FILE_MAX characters); a longer file goes to spark read
-cmd_want() {   # cmd_want [--attach FILE] [--json] WORDS -- the one entry to the want path
+cmd_want() {   # cmd_want do|want [--attach FILE] [--json] WORDS -- the one entry to the want path; a refusal names the command as typed
+    _as=$1; shift
     _file=''; _json=''
     while [ $# -gt 0 ]; do
         case $1 in
-            --attach) [ $# -ge 2 ] || refuse_in want "--attach takes a file"; _file=$2; shift 2 ;;
+            --attach) [ $# -ge 2 ] || refuse_in "$_as" "--attach takes a file"; _file=$2; shift 2 ;;
             --json) _json=1; shift ;;
             --) shift; break ;;
-            -*) refuse_in want "$1 is not an option here: --attach FILE, --json, then the words" ;;
+            -*) refuse_in "$_as" "$1 is not an option here: --attach FILE, --json, then the words" ;;
             *) break ;;
         esac
     done
-    [ $# -gt 0 ] && [ -n "$*" ] || refuse_in want "say what you would like, as sks want \"mute everything\""
+    [ $# -gt 0 ] && [ -n "$*" ] || refuse_in "$_as" "say what you would like, as sks $_as \"mute everything\""
     config_load; [ "$OS" = Darwin ] || pm_detect; theme_load
     if [ "$(accounts_ai)" = off ]; then   # the AI is off on this account: no model is asked anything
         if [ -n "$_json" ]; then jq -cn '{answer: "", steps: [], refused: ["the AI is off on this account (settings, accounts)"]}'; else echo "the AI is off on this account (settings, accounts)"; fi

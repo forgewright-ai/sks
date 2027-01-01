@@ -13664,6 +13664,37 @@ printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 st=0; out=$(sh "$SH" want 2>&1) || st=$?; st2=0; out2=$(sh "$SH" want --loud x 2>&1) || st2=$?
 [ "$st" -eq 1 ] && [ "$out" = 'sks want: say what you would like, as sks want "mute everything"' ] && [ "$st2" -eq 1 ] && [ "$out2" = 'sks want: --loud is not an option here: --attach FILE, --json, then the words' ] \
     && ok "want: no words, or an option it lacks, refused in one line" || bad "want usage" "$st $out | $st2 $out2"
+st=0; out=$(sh "$SH" "do" 2>&1) || st=$?; st2=0; out2=$(sh "$SH" "do" --loud x 2>&1) || st2=$?
+[ "$st" -eq 1 ] && [ "$out" = 'sks do: say what you would like, as sks do "mute everything"' ] && [ "$st2" -eq 1 ] && [ "$out2" = 'sks do: --loud is not an option here: --attach FILE, --json, then the words' ] \
+    && ok "do: no words, or an option it lacks, refused in one line under its own name" || bad "do usage" "$st $out | $st2 $out2"
+# do and want: one command, the same request to sk, the same bytes, exit code and change back
+same=yes; cp "$H/.local/bin/spark" "$H/spark.keep"
+cat > "$H/.local/bin/spark" <<'STUB'
+#!/bin/sh
+[ "$1" != help ] || { echo ' spark steps <words> < TOOLS  the tool calls that do what you say (-h)'; exit 0; }
+printf '%s\n' "$@" > "$HOME/spark.argv"; cat > "$HOME/spark.stdin"
+case "$*" in
+    *--source*) echo 'the notes say to buy bread.' ;;
+    *nonsense*) exit 1 ;;
+    *) printf '{"answer": "", "steps": [{"name": "theme_palette", "arguments": {"name": "dracula"}}], "refused": []}\n' ;;
+esac
+STUB
+chmod +x "$H/.local/bin/spark"
+for _wa in 'go dracula' '--json go dracula' 'nonsense' '--json nonsense' "--attach $H/notes.md what" "--json --attach $H/none.md what"; do
+    for _wv in want 'do'; do
+        rm -f "$HOME/spark.argv" "$HOME/spark.stdin"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"; st=0
+        # shellcheck disable=SC2086 # the words apart, as typed
+        sh "$SH" $_wv $_wa > "$H/$_wv.out" 2> "$H/$_wv.err" </dev/null || st=$?
+        { echo "rc $st"; cat "$H/$_wv.out" "$H/$_wv.err" "$HOME/.config/spark-shell/config"; cat "$HOME/spark.argv" "$HOME/spark.stdin" 2>/dev/null || :; } > "$H/$_wv.all"
+    done
+    cmp -s "$H/want.all" "$H/do.all" || same="$_wa: $(diff "$H/want.all" "$H/do.all" | head -3)"
+    case $_wa in
+        'go dracula') grep -qx 'rc 0' "$H/do.all" && grep -q '^THEME=dracula$' "$H/do.all" || same="$_wa: $(head -3 "$H/do.all")" ;;
+        *nonsense|*none.md*) grep -qx 'rc 1' "$H/do.all" || same="$_wa: $(head -3 "$H/do.all")" ;;
+    esac
+done
+mv "$H/spark.keep" "$H/.local/bin/spark"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
+[ "$same" = yes ] && ok "do and want are one command: words, --json, --attach and a refusal give the same bytes, exit code, request and change" || bad "do as want" "$same"
 # the account's AI setting (A2): off, want asks no model and says so; read, the planner is handed the tools that read alone
 cp "$H/.local/bin/spark" "$H/spark.keep"
 cat > "$H/.local/bin/spark" <<'STUB'

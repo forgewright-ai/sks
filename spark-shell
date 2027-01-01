@@ -196,12 +196,13 @@
 #   sks dialog about          the version, license and credits
 #   sks semantic start|stop|status
 #                             the server of home's search by meaning
-#   sks want "WORDS"          ask for it, "mute everything": steps run;
+#   sks do "WORDS"            ask for it, "mute everything": steps run;
 #                             a question's are shown, not run
 #                             a rejected step holds the whole plan
-#   sks want --json "WORDS"   the steps sk picks, as JSON; none run
-#   sks want --attach FILE "WORDS"
+#   sks do --json "WORDS"     the steps sk picks, as JSON; none run
+#   sks do --attach FILE "WORDS"
 #                             ask about a text file (txt md)
+#   sks want                  the older name of sks do, the same command
 #   sks panel [SECTION]       home's list as text, for scripts
 #   sks panel output volume N|mute|unmute|use NAME
 #                             output volume, mute, device
@@ -480,7 +481,7 @@ main() {
         home) cmd_home "$@" ;;
         panel) cmd_panel "$@" ;;
         dialog) cmd_dialog "$@" ;;
-        want) cmd_want "$@" ;;
+        do|want) cmd_want "$sub" "$@" ;;
         provide) cmd_provide "$@" ;;
         semantic) cmd_semantic "$@" ;;
         theme) cmd_theme "$@" ;;

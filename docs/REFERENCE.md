@@ -7,12 +7,13 @@ How each part works. [README.md](../README.md) says how to start.
 `sks -h` lists every command. `sks status` says what is
 set up, and `sks check` tests it.
 
-`sks want "WORDS"` asks sk for a plan. An unresolved output
-device, microphone, app or window gets a choice from the current list. A model's
-guess does not settle a name shared by several current targets. If any
-proposed step fails a check, the whole plan is held. In home, a proposal
-waits for Enter; `want --json` returns it without running it. A failure
-while running stops the remaining steps; earlier changes are not undone.
+`sks do "WORDS"` asks sk for a plan; `sks want`, its older name, does
+the same. An unresolved output device, microphone, app or window gets a
+choice from the current list. A model's guess does not settle a name
+shared by several current targets. If any proposed step fails a check,
+the whole plan is held. In home, a proposal waits for Enter;
+`sks do --json` returns it without running it. A failure while running
+stops the remaining steps; earlier changes are not undone.
 
 The CLI keeps a plan's validated JSON arguments through execution. Note
 append preserves spaces, tabs and line breaks; note rename keeps the title

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.255
+
+- `sks do "WORDS"` asks for something in your own words, as
+  `sks do "mute everything"`. It was `sks want`, which still works the
+  same, with the same answers and exit codes.
+
 ## v0.254
 
 - Every screen, message and document says `sks` where it said

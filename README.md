@@ -58,7 +58,7 @@ sh get
 
 - `sks on` opens setup again, to add or drop a part.
 - `sks theme NAME` changes the colors and the picture.
-- `sks want "WORDS"` asks the local AI for a plan. In home, a
+- `sks do "WORDS"` asks the local AI for a plan. In home, a
   plan waits for Enter.
 - `sks off` undoes the setup.
 
@@ -111,7 +111,7 @@ first.
 
 ## What leaves this machine
 
-- `want`, and words you say or type for the AI, go to the model that
+- `sks do`, and words you say or type for the AI, go to the model that
   sk uses. It runs on this machine unless you chose another server.
 - `sks update` reads the releases from github.com. Setup gets packages
   from your distribution, and the sks programs and fonts from

@@ -13,7 +13,7 @@ Commands
     sks update              move to the newest signed release
     sks theme               the theme in use
     sks theme NAME          change the theme
-    sks want "WORDS"        ask the local AI for a plan
+    sks do "WORDS"          ask the local AI for a plan
     sks desktop keys        the keys as bound on this machine
     sks -h                  every command
 
