@@ -15158,6 +15158,9 @@ msgstr "Comprobación"
 msgid "Release"
 msgstr "Versión"
 
+msgid "already installed"
+msgstr "ya instalado"
+
 msgid "windows, bar, apps and font"
 msgstr "ventanas, barra, apps y fuente"
 

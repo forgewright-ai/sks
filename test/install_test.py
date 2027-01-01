@@ -474,6 +474,11 @@ fi
         self.assertEqual(rc, 1, said)
         self.assertIn("What to install", said)
         self.assertFalse(self.config.exists() or self.transactions(), "a cancel changed something")
+        self.stub("firefox", "exit 0")   # one that is here has a row that says so, and the cursor passes it: up from the first is the last
+        rc, said = keys("on", typed=[b"\r", b"\x1b[A", b"q"])
+        self.assertRegex(said, r"Firefox\x1b\[K\x1b\[26Galready installed")
+        self.assertIn("> Thunderbird", said)
+        (self.bins / "firefox").unlink()
         rc, said = keys("on", typed=[b"\x03"])
         self.assertEqual(rc, 130, said)
         rc, said = keys("ver", "--plain", typed=[])

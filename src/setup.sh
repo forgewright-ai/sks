@@ -163,7 +163,7 @@ APPS_WANTED=''
 apps_want() { APPS_WANTED=$1; }   # apps_want LIST -- the apps to install, picked on the screens or by --with
 app_here() {   # app_here firefox|thunderbird -- it is on this machine, as a package, a snap or a flatpak
     case $1 in firefox) set -- "$PKG_BROWSER" firefox firefox-esr org.mozilla.firefox ;; *) set -- "$PKG_MAIL" thunderbird org.mozilla.Thunderbird org.mozilla.thunderbird net.thunderbird.Thunderbird ;; esac
-    ! pkg_installed "$1" || return 0; shift
+    [ -z "$1" ] || ! pkg_installed "$1" || return 0; shift
     for _ah in "$@"; do
         ! command -v "$_ah" >/dev/null 2>&1 || return 0
         for _ahd in "$ROOT/snap/bin" "$ROOT/var/lib/flatpak/exports/bin" "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/bin"; do [ ! -e "$_ahd/$_ah" ] || return 0; done

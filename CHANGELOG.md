@@ -30,6 +30,7 @@
   brought, which kept running beside the text login.
 - `sks off` lists the packages sks added and the command that removes
   them.
+- Setup says when Firefox or Thunderbird is already installed.
 - The install guide starts with two pages: a new computer, and a computer
   in use.
 

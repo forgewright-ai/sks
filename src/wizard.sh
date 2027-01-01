@@ -1,5 +1,5 @@
 # --- wizard: setup's screens at a terminal, the progress of a run, what a script reads instead, and ver
-# sets: NEWS_MAX WIZ WIZ_APPS WIZ_BAR WIZ_COLOR WIZ_COLS WIZ_LANG WIZ_PLAIN WIZ_QUIET WIZ_WITH WIZ_WITHOUT
+# sets: NEWS_MAX WIZ WIZ_APPS WIZ_BAR WIZ_COLOR WIZ_COLS WIZ_HERE WIZ_LANG WIZ_PLAIN WIZ_QUIET WIZ_WITH WIZ_WITHOUT
 # reads: APPS_WANTED LANG_FN LANG_NOW MODE NEON_SIZE NEON_URL NL PM PROGRAMS_SIZE REPO SEMANTIC_SIZE STATE_DIR TAB TMP TOOLS_SIZE VERBOSE YES
 # A plain on at a terminal: the banner, the language, the parts, then a line for each step while it runs. The marks, why a
 # part cannot be had and what is written are plan.sh's. A narrow or a plain terminal keeps plan.sh's numbered rows, and a
@@ -12,6 +12,7 @@ WIZ_WITHOUT=''
 WIZ_QUIET=''
 WIZ_PLAIN=${SPARK_SHELL_PLAIN:-}   # update's word to its on
 WIZ_APPS=''
+WIZ_HERE=''
 WIZ_COLS=80
 WIZ_BAR=20
 WIZ_COLOR=''
@@ -150,10 +151,15 @@ wiz_names() {   # -> the parts to choose from: an app already here is not one
     [ -z "${_wsh:-}" ] || printf ' shell'
     [ -n "${_wna_desktop:-}" ] || printf '%s' "$WIZ_APPS"
 }
+wiz_shown() {   # -> the page's rows: an app already here has one too, that says so and is passed over
+    printf 'desktop login boot'; [ -z "${_wsh:-}" ] || printf ' shell'
+    [ -z "${_wna_desktop:-}" ] || return 0
+    for _wsw in firefox thunderbird; do case "$WIZ_APPS $WIZ_HERE " in *" $_wsw "*) printf ' %s' "$_wsw" ;; esac; done
+}
 wiz_apps_find() {
-    WIZ_APPS=''
-    [ -z "$PKG_BROWSER" ] || app_here firefox || WIZ_APPS=' firefox'
-    [ -z "$PKG_MAIL" ] || app_here thunderbird || WIZ_APPS="$WIZ_APPS thunderbird"
+    WIZ_APPS=''; WIZ_HERE=''
+    if app_here firefox; then WIZ_HERE=' firefox'; elif [ -n "$PKG_BROWSER" ]; then WIZ_APPS=' firefox'; fi
+    if app_here thunderbird; then WIZ_HERE="$WIZ_HERE thunderbird"; elif [ -n "$PKG_MAIL" ]; then WIZ_APPS="$WIZ_APPS thunderbird"; fi
 }
 wiz_set() {   # wiz_set PART yes|no
     if wiz_app "$1"; then
@@ -178,9 +184,9 @@ wiz_parts_page() {
     printf '  '; wiz_c 1 "$(tl 'What to install')"; wiz_nl; wiz_nl
     ! machine_first_used || { wiz_para "$(plan_used_said)"; wiz_nl; }
     printf '    %s' "$(tl 'Always included')"; wiz_beside; wiz_under "$(if wiz_has shell; then tl 'prompt and command-line tools'; else tl 'command-line tools'; fi), $(size_mb "$TOOLS_SIZE")"; wiz_nl
-    for _wpn in $(wiz_names); do
+    for _wpn in $(wiz_shown); do
         if [ "$_wpn" = "$_whr" ]; then printf '  '; wiz_c '1;33' "> $(wiz_label "$_wpn")"; else printf '    %s' "$(wiz_label "$_wpn")"; fi
-        _wpr=$(wiz_na "$_wpn")
+        case "$WIZ_HERE " in *" $_wpn "*) _wpr=$(tl 'already installed') ;; *) _wpr=$(wiz_na "$_wpn") ;; esac
         if [ -n "$_wpr" ]; then wiz_beside; wiz_under "$_wpr"; continue; fi
         wiz_at 26
         if wiz_has "$_wpn"; then wiz_c 32 '[x]'; else printf '[ ]'; fi
