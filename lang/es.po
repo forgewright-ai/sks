@@ -3450,6 +3450,9 @@ msgstr "las comprobaciones sin problemas"
 msgid "check system"
 msgstr "comprobar sistema"
 
+msgid "system check"
+msgstr "comprobar sistema"
+
 msgid "runs every test"
 msgstr "ejecuta todas las pruebas"
 

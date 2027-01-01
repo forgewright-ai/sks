@@ -958,7 +958,11 @@ fn reply_row(app: &App, pen: &mut Pen, y: u16, drawn: &mut Drawn) {
         4,
         y,
         &words,
-        if matches!(r.mark, Mark::Note | Mark::Answer) { pal.muted } else { pal.fg },
+        if matches!(r.mark, Mark::Note | Mark::Going | Mark::Answer) {
+            pal.muted
+        } else {
+            pal.fg
+        },
         false,
         false,
     );

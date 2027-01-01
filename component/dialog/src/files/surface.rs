@@ -1101,6 +1101,9 @@ impl App {
             let keep: Vec<String> = ids.iter().map(|s| s.to_string()).collect();
             self.files.checks.retain(|c| keep.contains(c));
         }
+        if self.reply.as_ref().is_some_and(|r| r.mark == Mark::Going) && !ids.contains(&"system:row:running") {
+            self.reply = None; // the check it spoke of has ended
+        }
         self.folder = Some((idx, uri, rows));
         self.hold_rows(idx);
         if named.is_some() && named_before.as_ref() != Some(&named) && self.files() != Some(idx) {

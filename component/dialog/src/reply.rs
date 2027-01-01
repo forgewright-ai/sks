@@ -10,6 +10,8 @@ pub enum Mark {
     Done,
     Refused,
     Note,
+    /// The step's work goes on apart from it: said until its page shows the result.
+    Going,
     /// The full answer is in Conversation; its summary is only for other views.
     Answer,
 }

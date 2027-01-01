@@ -615,3 +615,34 @@ fn the_focus_on_the_line_is_seen_over_the_keypad_in_portuguese() {
     portuguese();
     common::the_focus_on_the_line_is_seen(true);
 }
+
+/// The name beside the progress bar is in the language: a check's was "system check" in every one.
+#[test]
+fn a_running_check_is_named_in_portuguese() {
+    use common::{app_with, ordinary, pump, stub};
+    portuguese();
+    let again = json!({"id": "system:check-again", "text": "check system", "tool": {"name": "system_check", "arguments": {}}});
+    let rows = json!({"title": "system", "rows": [again]});
+    let tools = json!([{"name": "system_check", "title": "system check", "annotations": {"readOnlyHint": true, "destructiveHint": false}}]);
+    let (mut app, rx, tx) = app_with(&["system"]);
+    app.servers.push(stub(
+        0,
+        "system",
+        Box::new(move |v, send| {
+            if let Some(r) = ordinary("system", v, &tools, &rows) {
+                send(r);
+            }
+        }),
+        tx,
+    ));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    app.view = View::Section(0);
+    app.in_list = true;
+    app.sel = 0;
+    app.enter();
+    let id = app.running.as_ref().expect("the check runs").1;
+    let asked = std::time::Instant::now() - std::time::Duration::from_secs(1);
+    app.servers[0].pending.get_mut(&id).unwrap().since = asked;
+    assert_eq!(app.progress().map(|(_, name)| name).as_deref(), Some("verificar sistema"));
+}

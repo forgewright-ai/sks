@@ -1558,7 +1558,7 @@ fn message(app: &App, k: Kind) -> Option<Message> {
             _ => Sign::None,
         },
         text: r.text.clone(),
-        muted: matches!(r.mark, Mark::Note | Mark::Answer),
+        muted: matches!(r.mark, Mark::Note | Mark::Going | Mark::Answer),
         undo: r.undo && (app.undo.is_some() || app.apps.undo.is_some()),
     })
 }

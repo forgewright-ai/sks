@@ -1954,7 +1954,7 @@ impl App {
                 let words = if step.line.trim().is_empty() {
                     self.step_words(&step.call)
                 } else {
-                    step.line.clone()
+                    spark_theme::lang::tr(&step.line)
                 };
                 return Some((Work::Steps, words));
             }
@@ -9700,6 +9700,10 @@ impl App {
         let batch_step = self.files_batch_owns(&step.call);
         // a step its provider cancelled did nothing: a selection counts it as skipped (#a4-trash-select)
         let cancelled = refused && result.as_ref().and_then(|r| r.pointer("/structuredContent/status")).and_then(Value::as_str) == Some("cancelled");
+        // a check that takes longer than its page waits runs on: neither done nor refused
+        let goes_on = output_error.is_none()
+            && step.call.name == "system_check"
+            && result.as_ref().and_then(|r| r.pointer("/structuredContent/status")).and_then(Value::as_str) == Some("unconfirmed");
         let mut outcome: Result<(), String> = Ok(());
         let mut fresh = false;
         if let Some(e) = output_error {
@@ -9845,7 +9849,7 @@ impl App {
                 self.undo = Some(step.clone());
             }
             if !batch_step && !self.trial_told(&step.call, e) {
-                self.refuse(e);
+                self.reply(if goes_on { Mark::Going } else { Mark::Refused }, e);
                 self.stop_queue();
             }
         }

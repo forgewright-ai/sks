@@ -591,3 +591,60 @@ fn enter_with_words_typed_views_the_package_they_found() {
         "not the first of the list"
     );
 }
+
+/// A check over its page's eight seconds goes on apart from it: that is no refusal, and the word goes when the page
+/// shows the result.
+#[test]
+fn still_checking_is_no_refusal_and_goes_when_the_result_is_in() {
+    use common::{app_with, ordinary, pump, result, stub};
+    use spark_dialog::reply::Mark;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let ended = std::sync::Arc::new(AtomicBool::new(false));
+    let (now, page) = (ended.clone(), "spark-shell://system/rows/check");
+    let tools = json!([{"name": "system_check", "title": "system check", "annotations": {"readOnlyHint": true, "destructiveHint": false}}]);
+    let (mut app, rx, tx) = app_with(&["system"]);
+    app.servers.push(stub(
+        0,
+        "system",
+        Box::new(move |v, send| {
+            let mut rows = menu();
+            if v["params"]["uri"] == page {
+                rows = check_page();
+                if !now.load(Ordering::SeqCst) {
+                    rows["rows"] = json!([rows["rows"][8], row("system:row:running", "checking this computer, started at 09:14")]);
+                }
+            }
+            if let Some(mut r) = ordinary("system", v, &tools, &rows) {
+                if r["result"]["contents"].is_array() {
+                    r["result"]["contents"][0]["uri"] = v["params"]["uri"].clone();
+                }
+                return send(r);
+            }
+            if v["method"] == "tools/call" {
+                let said = "still checking, started at 09:14";
+                send(result(
+                    &v["id"],
+                    json!({"content": [{"type": "text", "text": said}], "structuredContent": {"status": "unconfirmed", "receipt": said}, "isError": true}),
+                ));
+            }
+        }),
+        tx,
+    ));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    let mut before = check_page();
+    before["rows"] = json!([before["rows"][8]]);
+    at_page(&mut app, "check", before);
+    app.enter();
+    assert!(pump(&mut app, &rx, |a| a.running.is_none() && a.reply.is_some()));
+    let reply = app.reply.clone().unwrap();
+    assert_eq!(reply.text, "still checking, started at 09:14");
+    assert_ne!(reply.mark, Mark::Refused, "a check that goes on was refused nothing");
+    let runs = |a: &App| a.folder.as_ref().is_some_and(|(_, _, r)| r.rows.iter().any(|r| r.id == "system:row:running"));
+    assert!(pump(&mut app, &rx, runs), "the page is read again");
+    assert!(app.reply.is_some(), "it stays while the check runs");
+    ended.store(true, Ordering::SeqCst);
+    app.providers[0].dirty = true;
+    assert!(pump(&mut app, &rx, |a| !runs(a)), "the result comes");
+    assert_eq!(app.reply, None, "and the word goes with it");
+}
