@@ -91,19 +91,27 @@ opens a note in `$EDITOR`, else your text app, nano or vi.
 
 ## Where it runs
 
-| system                   | terminal | desktop              | login screen    |
-| ------------------------ | -------- | -------------------- | --------------- |
-| Debian 13                | yes      | yes                  | yes             |
-| Ubuntu 24.04 or newer    | yes      | yes, proven headless | yes, not proven |
-| Arch                     | yes      | yes                  | yes             |
-| Void (glibc)             | yes      | yes                  | yes             |
-| Fedora                   | yes      | yes, proven headless | yes, not proven |
-| openSUSE Tumbleweed      | yes      | yes, proven headless | yes, not proven |
-| Windows, Ubuntu on WSL 2 | yes      | no                   | no              |
+| system                   | terminal | desktop         | login screen    |
+| ------------------------ | -------- | --------------- | --------------- |
+| Debian 13                | yes      | real machine    | real machine    |
+| Ubuntu 26.04             | yes      | real machine    | virtual machine |
+| Ubuntu 24.04             | yes      | virtual machine | virtual machine |
+| Arch                     | yes      | real machine    | real machine    |
+| Void (glibc)             | yes      | real machine    | real machine    |
+| Fedora 45                | yes      | virtual machine | virtual machine |
+| openSUSE Tumbleweed      | yes      | virtual machine | virtual machine |
+| Windows, Ubuntu on WSL 2 | yes      | no              | no              |
 
-"Proven headless" means CI ran the desktop in a container of that
-family and no more: a screen, a keyboard and sound are a machine's
-proof. The desktop's own programs are built for x86_64 alone today.
+The desktop and the login screen say where they were proven:
+
+- Real machine: a computer, with a screen, a keyboard and sound.
+- Virtual machine: a whole system with a screen, from power on to a
+  password login and the desktop. It says nothing about a real graphics
+  card, sound, Wi-Fi or Bluetooth.
+
+GitHub also tests each change in containers, which have no
+screen. The table does not count them. The desktop's own programs are
+built for x86_64 alone today.
 
 On a very new Intel laptop, read
 [the install guide](docs/INSTALL.md#a-very-new-intel-laptop-on-debian-stable)
