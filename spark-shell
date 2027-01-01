@@ -17,6 +17,7 @@
 #   sks on terminal           the terminal, no new part (asks first)
 #   sks status                show what is set up
 #   sks check                 test the setup, exit 0 when all is ok
+#   sks check --new           the same, never a check already running
 #   sks firewall [status]     the firewall's state and rules
 #   sks firewall --help       the firewall's commands
 #   sks update                move to the newest signed release, then on
@@ -474,7 +475,7 @@ main() {
         off) cmd_off "$@" ;;
         apply) cmd_on "$@" ;;
         follow) cmd_follow ;;
-        check) cmd_check ;;
+        check) cmd_check "$@" ;;
         update) cmd_update ;;
         ver|version|--version) cmd_ver ;;
         bar) cmd_bar "$@" ;;

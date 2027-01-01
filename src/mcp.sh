@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the wire: the MCP server on stdio, one process on fd 3
 # sets: PROVIDE_POLL PROVIDE_WATCHED WANT_UNDO
-# reads: ANIMATION_NAMES CONFIG FONT_FACES GLYPH_FAMILIES LOGIN_ETC NL OS PROVIDE_DIALOG_SECTIONS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS REPO ROOT ROW_KINDS ROW_SAID SYSTEM_CHECK TAB THEME_ENV THEME_KEYS THUMB_DIR TMP US
+# reads: ANIMATION_NAMES CONFIG FONT_FACES GLYPH_FAMILIES LOGIN_ETC NL OS PROVIDE_DIALOG_SECTIONS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS REPO ROOT ROW_KINDS ROW_SAID TAB THEME_ENV THEME_KEYS THUMB_DIR TMP US
 # only MCP on the wire: fd 1 goes to stderr; the loop alone writes fd 3
 rpc_send() { ( printf '%s\n' "$1" >&3 ) 2>/dev/null || :; }   # a subshell: a closed wire ends it, never the provider
 rpc_result_file() {   # ID [FILE] -- a result from a file or stdin, without copying it through a shell argument
@@ -98,7 +98,7 @@ provide_watch() {   # SECTION PAGE CHECKSUM DELIVERY THUMB_REVISION THUMB_DELIVE
             _thumb_now=$(provide_thumb_revision)
             [ "$_thumb_now" = "$_thumb_last" ] || { fifo_put "poke ${WATCH_URI:-spark-shell://$sec/rows}" && _thumb_last=$_thumb_now; }
         fi
-        if [ -n "$_wpage" ]; then _now=$(SYSTEM_CHECK_WATCHING=1 provide_system_page "$_wpage" 2>/dev/null | cksum)
+        if [ -n "$_wpage" ]; then _now=$(provide_system_page "$_wpage" 2>/dev/null | cksum)
         else config_load; theme_load; _now=$(provide_rows "$1" 2>/dev/null | cksum); fi
         # No delivered baseline means one conservative refresh on the first
         # poll. Sampling after the acknowledgement cannot establish a baseline.
@@ -119,13 +119,13 @@ provide_wait_devices() {   # SECONDS -- the pause, ended within half a second wh
         [ "$_pwd_now" = "$_pwd_seen" ] || { _pwd_seen=$_pwd_now; return 0; }
     done
 }
-provide_watch_check() {   # provide_watch_check SUM -- polls the check's record; SUM predates the answer so a quick end is not missed
+provide_watch_check() {   # provide_watch_check SUM -- polls the check's record and its run; SUM predates the answer so a quick end is not missed
     provide_close_authority
     _every=${PROVIDE_POLL:-3}; _last=$1
     while :; do
         sleep "$_every"
         ! proc_ended "$READER" || return 0
-        _now=$({ cksum < "$SYSTEM_CHECK"; } 2>/dev/null) || _now=''   # no record before the first check: under set -e this ended the watcher
+        _now=$(system_check_sum)
         [ "$_now" = "$_last" ] || { fifo_put "poke ${WATCH_URI:-spark-shell://$sec/rows}" && _last=$_now; }
     done
 }
@@ -927,8 +927,7 @@ provide_subscription() {   # one watcher per URI; duplicate subscribe is idempot
         if [ "$3" = spark-shell://system/rows/running ]; then
             provide_watch system running "$_subsum" "$_subdelivery" 5>"$TMP/in" 3>&- 4<&- & _subpid=$!
         elif [ "$sec" = system ]; then
-            _sum=$({ cksum < "$SYSTEM_CHECK"; } 2>/dev/null) || _sum=''
-            provide_watch_check "$_sum" 5>"$TMP/in" 3>&- 4<&- & _subpid=$!
+            provide_watch_check "$(system_check_sum)" 5>"$TMP/in" 3>&- 4<&- & _subpid=$!
         else
             case " $PROVIDE_WATCHED " in *" $sec "*) provide_watch "$sec" '' "$_subsum" "$_subdelivery" "$_subthumb" "$_subthumb_delivery" 5>"$TMP/in" 3>&- 4<&- & _subpid=$! ;; esac
         fi

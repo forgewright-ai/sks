@@ -831,7 +831,7 @@ def busy(binary, env, home):
 
 
 def tools_walk(binary, env, home):
-    """Home, system, check (it runs, and the page shows), Esc back to its rows; running: the walk's own program found by
+    """Home, system, check (its page opens and starts nothing; its first row runs the check, and the result shows), Esc back to its rows; running: the walk's own program found by
     words, F9, end asks, keep working keeps it and comes back to it, end ends it; Esc home, Esc closes (v0.129)."""
     sleeper = os.path.join(home, "spark-pty-sleeper")   # a program of its own name: no other process is ever ended
     with open(sleeper, "w") as f:   # a script, named by its own name; a copy of sleep is a uutils multicall on some systems
@@ -875,8 +875,17 @@ def tools_walk(binary, env, home):
     ok(wait_for(lambda: "check" in tail()), "Down lights check", tail()[-600:])
     seen.clear()
     os.write(fd, b"\r")
+    ok(wait_for(lambda: "check system" in tail() and "not checked yet" in tail()), "Enter on check opens its page, not checked yet", tail()[-600:])
+    kept = [os.path.join(env["XDG_STATE_HOME"], "spark-shell", n) for n in ("check.run", "check.last")]
+    wait_for(lambda: any(map(os.path.exists, kept)), 3)   # one started by the opening has left its mark by then
+    ok(not any(map(os.path.exists, kept)) and "not checked yet" in tail(), "opening the page starts no check", tail()[-600:])
+    os.write(fd, b"\x1b[B")   # nothing is lit as a page opens: an arrow lights its first row
+    ok(wait_for(lambda: "check system \u00b7 runs every test" in tail()), "Down lights its first row, which runs the check", tail()[-600:])
+    seen.clear()
+    os.write(fd, b"\r")
     ok(wait_for(lambda: any(w in tail() for w in ("check again", "passed", "missing:", "out of date:", "not applicable")), 30),
-       "Enter on check runs the check and shows its page", tail()[-600:])
+       "Enter on its first row runs the check and shows its page", tail()[-600:])
+    ok(wait_for(lambda: "checked at" in tail() and "not checked yet" not in tail()) and os.path.exists(kept[1]), "the page shows the new result with its time", tail()[-600:])
     seen.clear()
     os.write(fd, b"\x1b")
     ok(wait_for(lambda: "software" in tail() and "check again" not in tail()), "Esc goes back to the six", tail()[-600:])

@@ -183,11 +183,11 @@ firewall_last() {   # STATE_FILE -- keep what the page just read as one word and
         && mv -f "$STATE_DIR/firewall.last.$$" "$STATE_DIR/firewall.last" 2>/dev/null || rm -f "$STATE_DIR/firewall.last.$$"
 }
 firewall_unavailable() {   # A failed call cannot trigger another native authentication prompt.
-    # What spark-shell on desktop still has to set up is said whole, with the way there: system's check runs the fix
-    # in a terminal window. Any other reason is the row's own words, never a column cut short.
+    # What spark-shell on desktop still has to set up is said whole, with the way there: system's check, which offers
+    # the fix; going there starts no check and changes nothing. Any other reason is the row's own words, never a column cut short.
     case $(jq -r '.status // empty' "$1" 2>/dev/null) in
         pending|unconfirmed) _fun='' ;;   # its helper answered: what it waits for is the page
-        *) _fun=$(firewall_setup_need) ;;   # the row above it, set up the firewall, is the fix
+        *) _fun=$(firewall_setup_need) ;;   # the row above it opens system's check, which offers the fix
     esac
     _fua=false; [ ! -f "${FIREWALL_TMP:-$TMP}/firewall.asked" ] || _fua=true
     jq -c --arg need "$_fun" --argjson asked "$_fua" --slurpfile T "$(lang_json)" 'def clean: '"$SCRUB_JQ"'; def tr: ($T[0][.] // .);
@@ -195,7 +195,7 @@ firewall_unavailable() {   # A failed call cannot trigger another native authent
         (if $asked then "waiting for authorization" else "loading\u2026" end) as $wait |
         {title:("firewall"|tr),state:((if $need!="" then "not set up" elif .status=="pending" then $wait elif .status=="unconfirmed" then "going back not confirmed" else "not available" end)|tr),
          rows:(if $need!="" then
-                [{id:"firewall:setup",sign:"opens",text:("set up the firewall"|tr),columns:[],tool:null,more:[],children:"spark-shell://system/rows/check",group:null},
+                [{id:"firewall:setup",sign:"opens",text:("open system check"|tr),columns:[],tool:null,more:[],children:"spark-shell://system/rows/check",group:null},
                  {id:"firewall:unavailable",text:$need,columns:[],tool:null,more:[],muted:true}]
                else [{id:"firewall:unavailable",text:(if .status=="pending" then ($wait|tr) else $why end),columns:[],tool:null,more:[],muted:true}] end)} |
         .short=[.rows[].id]' "$1" 2>/dev/null ||

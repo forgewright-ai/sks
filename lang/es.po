@@ -737,8 +737,8 @@ msgstr "mañana"
 msgid "not set up"
 msgstr "sin configurar"
 
-msgid "set up the firewall"
-msgstr "configurar el cortafuegos"
+msgid "open system check"
+msgstr "abrir comprobación"
 
 msgid "the native print service refused the request; check its service and permissions"
 msgstr "el servicio de impresión rechazó la solicitud; revisa servicio y permisos"
@@ -3107,9 +3107,6 @@ msgstr "no hay un administrador de paquetes compatible aquí"
 msgid "sway is the desktop: use log out in power"
 msgstr "sway es el escritorio: usa cerrar sesión en energía"
 
-msgid "the check printed nothing"
-msgstr "la comprobación no imprimió nada"
-
 msgid "cannot copy: the clipboard did not take it"
 msgstr "no se puede copiar: el portapapeles no lo tomó"
 
@@ -3441,14 +3438,20 @@ msgstr "copiar detalles"
 msgid "license and credits"
 msgstr "licencia y créditos"
 
-msgid "fix"
-msgstr "arreglar"
+msgid "fix and recheck"
+msgstr "corregir y probar"
 
 msgid "in a terminal: %s"
 msgstr "en una terminal: %s"
 
 msgid "the checks with no problem"
 msgstr "las comprobaciones sin problemas"
+
+msgid "check system"
+msgstr "comprobar sistema"
+
+msgid "runs every test"
+msgstr "ejecuta todas las pruebas"
 
 msgid "check again"
 msgstr "comprobar de nuevo"
@@ -7309,9 +7312,6 @@ msgstr "%s, %s%% de cpu"
 
 msgid "Enter reads every package and its license: apps, tools and parts, each a list, and an export as CycloneDX."
 msgstr "Intro lee cada paquete y su licencia: apps, herramientas y piezas, cada una en una lista, y una exportación como CycloneDX."
-
-msgid "Enter tests the shell, the config files, the desktop and the login"
-msgstr "Enter prueba la shell, los archivos de configuración, el escritorio y el inicio de sesión"
 
 msgid "by memory"
 msgstr "por memoria"
@@ -11909,8 +11909,41 @@ msgstr "categorías"
 msgid "mappings"
 msgstr "asignaciones"
 
-msgid "checking this computer"
-msgstr "comprobando este equipo"
+msgid "checking this computer, started at %s"
+msgstr "comprobando este equipo, inicio: %s"
+
+msgid "still checking, started at %s"
+msgstr "aún comprobando, inicio: %s"
+
+msgid "a check is running, started at %s: its result follows"
+msgstr "hay una comprobación en curso, inicio: %s: el resultado viene a continuación"
+
+msgid "cannot write to %s, nothing ran"
+msgstr "no se puede escribir en %s, no se ejecutó nada"
+
+msgid "a newer check answered, started at %s"
+msgstr "respondió una comprobación más reciente, inicio: %s"
+
+msgid "an earlier check is running, started at %s: a new one follows"
+msgstr "hay una comprobación anterior en curso, inicio: %s: después empieza una nueva"
+
+msgid "check failed"
+msgstr "la comprobación falló"
+
+msgid "check failed: %s"
+msgstr "la comprobación falló: %s"
+
+msgid "stopped before the last test"
+msgstr "no llegó a la última prueba"
+
+msgid "could not save the result"
+msgstr "error al guardar el resultado"
+
+msgid "previous result"
+msgstr "resultado anterior"
+
+msgid "check system tests the shell, the config files, the desktop and the login"
+msgstr "comprobar sistema prueba la shell, los archivos de configuración, el escritorio y el inicio de sesión"
 
 msgid "checking"
 msgstr "comprobando"
