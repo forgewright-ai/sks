@@ -15389,8 +15389,17 @@ msgstr "los archivos de la pantalla de inicio de sesión de sks ya no están"
 msgid "to start sks, choose it on the login screen"
 msgstr "para abrir sks, elígelo en la pantalla de inicio de sesión"
 
+msgid "log in on the first console (tty1) and type sks desktop"
+msgstr "inicia sesión en la primera consola (tty1) y escribe sks desktop"
+
+msgid "to start sks, log in on tty1 and type sks desktop"
+msgstr "para abrir sks, inicia sesión en tty1 y escribe sks desktop"
+
 msgid "to start sks, log in on tty1"
 msgstr "para abrir sks, inicia sesión en tty1"
+
+msgid "sks is ready: log in on tty1 and type sks desktop"
+msgstr "sks está listo: inicia sesión en tty1 y escribe sks desktop"
 
 msgid "sks is ready: choose it on the login screen"
 msgstr "sks está listo: elígelo en la pantalla de inicio de sesión"

@@ -6,14 +6,17 @@
 # are unless the person says yes to each.
 DM_SESSION=usr/share/wayland-sessions/sks.desktop   # sks in the list of sessions: GDM, SDDM and LightDM all read this folder
 DM_START=usr/local/lib/spark-shell/session          # what it starts: one path with no quotes, since SDDM splits the line at each space
+dm_file() { case $1 in /*) printf '%s' "$ROOT$1" ;; *) printf '%s' "$ROOT/etc/systemd/system/$1" ;; esac; }   # dm_file TARGET -> the service the link display-manager.service names
 dm_unit() {   # -> the login screen that is not sks's, by its service: gdm3, sddm; nothing with none, or with greetd
     _dmu=$(readlink "$ROOT/etc/systemd/system/display-manager.service" 2>/dev/null) || _dmu=''
+    [ -z "$_dmu" ] || [ -e "$(dm_file "$_dmu")" ] || _dmu=''   # removed: Ubuntu leaves its link
     _dmu=${_dmu##*/}; _dmu=${_dmu%.service}
     case $_dmu in
         display-manager*|xdm)   # openSUSE starts the one its alternatives name
             _dma=$(readlink "$ROOT/etc/alternatives/default-displaymanager" 2>/dev/null) || _dma=''
+            [ -z "$_dma" ] || [ -e "$ROOT$_dma" ] || _dma=''
             [ -z "$_dma" ] || _dmu=${_dma##*/} ;;
-        '') for _dma in gdm sddm lightdm lxdm slim xdm ly emptty; do [ ! -L "$ROOT/var/service/$_dma" ] || [ -e "$ROOT/etc/sv/$_dma/down" ] || { _dmu=$_dma; break; }; done ;;   # Void
+        '') for _dma in gdm sddm lightdm lxdm slim xdm ly emptty; do [ ! -L "$ROOT/var/service/$_dma" ] || [ ! -e "$ROOT/etc/sv/$_dma/run" ] || [ -e "$ROOT/etc/sv/$_dma/down" ] || { _dmu=$_dma; break; }; done ;;   # Void
     esac
     case $_dmu in greetd|null) ;; *) printf '%s' "$_dmu" ;; esac
 }
@@ -21,7 +24,9 @@ dm_here() { [ -n "$(dm_unit)" ]; }
 dm_name() {   # -> the name its people know
     case $(dm_unit) in gdm|gdm3) echo GDM ;; sddm) echo SDDM ;; lightdm) echo LightDM ;; plasmalogin) echo 'Plasma Login Manager' ;; *) dm_unit ;; esac
 }
-login_where() { if dm_lists; then echo "$(tl 'to start sks, choose it on the login screen')"; else echo "$(tl 'to start sks, log in on tty1')"; fi; }
+login_where() { if dm_lists; then echo "$(tl 'to start sks, choose it on the login screen')"; elif tty_typed; then echo "$(tl 'to start sks, log in on tty1 and type sks desktop')"; else echo "$(tl 'to start sks, log in on tty1')"; fi; }
+tty_typed() { ! rc_wanted && ! { login_wanted && login_switched; }; }   # a text login with the person's own shell files: nothing there starts the desktop
+tty_how() { tl 'log in on the first console (tty1) and type sks desktop'; }
 dm_lists() { dm_here && [ -f "$ROOT/$DM_SESSION" ]; }
 dm_how() {   # the whole way in, a line each. GDM shows its gear only after the name, and remembers the choice
     case $(dm_unit) in
@@ -53,12 +58,12 @@ dm_off() {   # by the record only
 # --- the change of login screen: sks's in place of theirs on a yes alone. The link that starts theirs is kept in the
 # record dm, and off puts it back. Theirs stays installed and runs until the restart
 dm_give() {   # -> 0 when greetd takes the next boot; theirs back where it cannot
-    _dgu=$(dm_unit); [ -n "$_dgu" ] || return 0
+    _dgu=$(dm_unit); _dgl=$ROOT/etc/systemd/system/display-manager.service
+    if [ -z "$_dgu" ]; then [ ! -L "$_dgl" ] || [ -e "$(dm_file "$(readlink "$_dgl")")" ] || root_do rm -f "$_dgl"; return 0; fi   # the link of one removed would stop greetd's
     if [ "$(init_shape)" != systemd ]; then   # Void: a down file holds it from the next boot, and this session goes on
         login_rec dm || { printf '%s\n' "$_dgu" > "$TMP/dm"; root_put "$TMP/dm" "$ROOT/$LOGIN_ETC/dm"; }
         root_do touch "$ROOT/etc/sv/$_dgu/down"; return
     fi
-    _dgl=$ROOT/etc/systemd/system/display-manager.service
     login_rec dm || { readlink "$_dgl" > "$TMP/dm"; root_put "$TMP/dm" "$ROOT/$LOGIN_ETC/dm"; }
     if root_do rm -f "$_dgl"; then root_turned "$_dgu.service" off; return 0; fi
     login_unrecord dm; return 1
@@ -70,10 +75,12 @@ dm_back() {   # by the record: the login screen that was here starts again from 
         ''|*[!A-Za-z0-9@._/-]*) ;;
         /*|../*)
             _dbl=$ROOT/etc/systemd/system/display-manager.service
+            [ -e "$(dm_file "$_dbt")" ] || { login_unrecord dm; return 0; }   # removed since: tty1 has the text login
             if [ -L "$_dbl" ] && case $(readlink "$_dbl") in */greetd.service) false ;; esac; then login_unrecord dm; return 0; fi   # another one since: theirs to keep
             root_do ln -sfn "$_dbt" "$_dbl" || { row todo login "/${_dbl#"$ROOT"/} -- sks off login"; acting=0; return 1; }
             _dbu=${_dbt##*/}; root_turned "$_dbu" on ;;
-        *) root_do rm -f "$ROOT/etc/sv/$_dbt/down" || return 1; root_turned "$_dbt" on ;;
+        *) [ -e "$ROOT/etc/sv/$_dbt/run" ] || { login_unrecord dm; return 0; }
+            root_do rm -f "$ROOT/etc/sv/$_dbt/down" || return 1; root_turned "$_dbt" on ;;
     esac
     login_unrecord dm
     row ok login "$(tl '%s is the login screen again from the next boot' "$(dm_name)")"

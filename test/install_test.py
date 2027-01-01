@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Installer transactions in an isolated HOME, with no native package manager."""
 import fcntl
+import hashlib
 import os
 from pathlib import Path
 import pty
@@ -552,12 +553,18 @@ class Used(unittest.TestCase):
         self.units.mkdir(parents=True)
         self.link = self.units / "display-manager.service"
         self.link.symlink_to("/usr/lib/systemd/system/gdm.service")
+        self.service(self.link.readlink())
         sessions = self.native / "usr/share/wayland-sessions"
         sessions.mkdir(parents=True)
         (sessions / "gnome.desktop").write_text("[Desktop Entry]\nName=GNOME\n")
         (self.root / ".bashrc").write_text(self.BASHRC)
         self.entry = sessions / "sks.desktop"
         self.start = self.native / "usr/local/lib/spark-shell/session"
+
+    def service(self, target):
+        path = self.native / str(target).lstrip("/")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
 
     def good(self, *args, **env):
         result = self.run_shell(*args, **env)
@@ -613,7 +620,7 @@ init_shape() { echo systemd; }
 dm_give; said; ln -s /usr/lib/systemd/system/greetd.service "$ROOT/etc/systemd/system/display-manager.service"; said; machine_used && printf 'used '
 rm "$ROOT/etc/systemd/system/display-manager.service"; dm_back; said
 dm_give; ln -s /x/other.service "$ROOT/etc/systemd/system/display-manager.service"; dm_back; said
-rm "$ROOT/etc/systemd/system/display-manager.service"; init_shape() { echo runit; }; mkdir -p "$ROOT/var/service" "$ROOT/etc/sv/sddm"; ln -s /etc/sv/sddm "$ROOT/var/service/sddm"
+rm "$ROOT/etc/systemd/system/display-manager.service"; init_shape() { echo runit; }; mkdir -p "$ROOT/var/service" "$ROOT/etc/sv/sddm"; : > "$ROOT/etc/sv/sddm/run"; ln -s /etc/sv/sddm "$ROOT/var/service/sddm"
 dm_give; said; dm_back; said
 '''
         for target in ("/usr/lib/systemd/system/gdm.service", "/lib/systemd/system/gdm3.service", "/usr/lib/systemd/system/sddm.service"):
@@ -621,12 +628,62 @@ dm_give; said; dm_back; said
                 self.setUp()
                 self.link.unlink()
                 self.link.symlink_to(target)
+                self.service(target)
+                self.service("/x/other.service")
                 (self.root / "tmp").mkdir()
                 result = subprocess.run(["/bin/sh", "-c", script, "sh", str(REPO), str(self.native), str(self.root / "tmp")],
                                         env=self.env, capture_output=True, text=True, timeout=30)
                 unit = Path(target).stem
                 self.assertEqual(result.stdout, "||kept /usr/lib/systemd/system/greetd.service||kept used %s|%s| "
                                  "/x/other.service|other| ||kept |sddm| " % (target, unit), result.stderr)
+
+    def test_a_removed_login_screen_is_not_one(self):
+        """Ubuntu leaves GDM's link behind: no name of it, and its link neither stops greetd nor comes back."""
+        (self.native / "usr/lib/systemd/system/gdm.service").unlink()
+        result = self.good("on", "--yes")
+        self.assertFalse(self.entry.exists())
+        for text in (result.stdout, self.good("status").stdout):
+            self.assertNotIn("GDM", text)
+        script = '''REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null
+ROOT=$2; TMP=$3; MODE=apply; row() { echo "$*"; }; root_do() { "$@"; }; root_put() { mkdir -p "${2%/*}"; cp "$1" "$2"; }; init_shape() { echo systemd; }
+dm_give; [ -L "$ROOT/etc/systemd/system/display-manager.service" ] || echo free
+mkdir -p "$ROOT/$LOGIN_ETC"; echo /usr/lib/systemd/system/gdm.service > "$ROOT/$LOGIN_ETC/dm"; dm_back; login_rec dm || echo forgotten'''
+        (self.root / "tmp").mkdir()
+        result = subprocess.run(["/bin/sh", "-c", script, "sh", str(REPO), str(self.native), str(self.root / "tmp")],
+                                env=self.env, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.stdout, "free\nforgotten\n", result.stderr)
+        self.assertFalse(self.link.is_symlink())
+
+    def test_a_text_login_with_their_shell_files_names_the_command(self):
+        self.link.unlink()
+        said = "log in on the first console (tty1) and type sks desktop"
+        for name in ("sway", "swaymsg", "foot"):
+            self.stub(name, "exit 0")
+        self.assertIn(said, self.good("on", "--yes").stdout)
+        self.assertEqual((self.root / ".bashrc").read_text(), self.BASHRC)
+        self.assertIn("to start sks, log in on tty1 and type sks desktop", self.good("status").stdout)
+        self.assertIn("sks is ready: log in on tty1 and type sks desktop", self.run_shell("check").stdout)
+        self.assertNotIn(said, self.good("on", "--yes", "--with", "shell").stdout)
+
+    def test_off_turns_off_a_greetd_that_its_package_alone_turned_on(self):
+        shipped, changed = "[terminal]\nvt = 7\n", "[terminal]\nvt = 2\n"
+        script = '''REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null
+ROOT=$2; TMP=$3; MODE=apply; OS=Linux; row() { :; }; ok() { :; }; root_do() { echo "$*" >> "$TMP/log"; "$@"; }; init_shape() { echo systemd; }
+systemctl() { :; }; unit_enabled() { [ "$1" = greetd.service ]; }; greetd_live() { return 1; }; login_root() { :; }
+: > "$TMP/log"; login_screen_off; grep -c '^systemctl disable greetd.service$' "$TMP/log"; cat "$ROOT/etc/greetd/config.toml"'''
+        digest = hashlib.md5(shipped.encode()).hexdigest()
+        (self.bins / "md5sum").symlink_to(shutil.which("md5sum"))
+        self.stub("dpkg-query", "printf ' /etc/greetd/config.toml %s\\n'\n" % digest)
+        greetd = self.native / "etc/greetd"
+        greetd.mkdir(parents=True)
+        for before, disabled in ((shipped, "1"), (changed, "0")):
+            with self.subTest(before=before):
+                (self.root / "tmp").mkdir(exist_ok=True)
+                (greetd / "config.toml").write_text("# rendered by spark-shell from templates/login/config.toml\n")
+                (greetd / "config.toml.spark-shell-orig").write_text(before)
+                result = subprocess.run(["/bin/sh", "-c", script, "sh", str(REPO), str(self.native), str(self.root / "tmp")],
+                                        env=self.env, capture_output=True, text=True, timeout=30)
+                self.assertEqual(result.stdout, disabled + "\n" + before, result.stderr)
 
     def test_a_new_computer_gets_the_whole(self):
         self.link.unlink()

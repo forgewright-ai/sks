@@ -229,7 +229,7 @@ plan_end() {   # after the screen: one line of what was set up, then the one nex
         # a restart refused (polkit over ssh) or failed leaves a finished setup: its line, then the way to restart (#498)
         if [ -z "$_per" ] || answer_yes "$_per"; then power_now restart || echo "$(tl 'Restart to reach the login screen.')"; fi
     elif desktop_wanted && plan_part_in desktop && ! wm_session; then
-        if dm_lists; then dm_how; else echo "$(tl 'Log out and log in on the first console (tty1) to start the desktop.')"; fi
+        if dm_lists; then dm_how; elif tty_typed; then echo "$(tty_how)"; else echo "$(tl 'Log out and log in on the first console (tty1) to start the desktop.')"; fi
     elif rc_wanted; then echo "$(tl 'open a new shell (exec $SHELL): it reads your new shell files')"
     else echo "$(tl 'open a new terminal')"; fi
 }

@@ -385,8 +385,8 @@ wiz_finish() {   # the last screen: what is left, what to try, the licenses, the
     wiz_nl; printf '  '; wiz_c 1 "$(tl 'sks is ready.')"; wiz_nl; wiz_nl
     wiz_left
     if desktop_wanted && ! wm_session; then
-        if dm_lists; then
-            dm_how | while IFS= read -r _wfh; do printf '  - %s' "$_wfh"; wiz_nl; done
+        if dm_lists || tty_typed; then
+            if dm_lists; then dm_how; else tty_how; echo; fi | while IFS= read -r _wfh; do printf '  - %s' "$_wfh"; wiz_nl; done
             wiz_nl; printf '  %s' "$(tl 'In sks:')"
         else printf '  %s' "$(tl 'After the restart:')"; fi
         wiz_nl; wiz_nl
@@ -405,7 +405,7 @@ wiz_finish() {   # the last screen: what is left, what to try, the licenses, the
         wiz_nl
     fi
     printf '  %s %s' "$(tl 'Every change:')" "$(files_home "$STATE_DIR/setup.log")"; wiz_nl; wiz_nl
-    desktop_wanted && ! dm_lists && [ "$YES" = 0 ] && plan_restart_can || return 0
+    desktop_wanted && ! dm_lists && ! tty_typed && [ "$YES" = 0 ] && plan_restart_can || return 0
     printf '  '; wiz_t "$(tl 'Restart now to open the desktop?   [ENTER] yes   [N] no ')"
     IFS= read -r _wfr || { echo; return 0; }
     if [ -z "$_wfr" ] || answer_yes "$_wfr"; then power_now restart || echo "$(tl 'Restart to reach the login screen.')"; fi
@@ -467,7 +467,7 @@ wiz_rows() {   # the end of on --yes in a pipe: a row for each thing a script ma
     if desktop_wanted; then for _wrx in $WIZ_APPS; do row_always skip "$_wrx" "$(tl 'add it with: %s' "sks on --yes --with $_wrx")"; done; fi
     if login_wanted && { plan_part_in login || login_switched; }; then row_always next restart "$(tl 'it opens the login screen')"
     elif desktop_wanted && plan_part_in desktop && ! wm_session; then
-        if dm_lists; then dm_how | while IFS= read -r _wrg; do row_always next login "$_wrg"; done; else row_always next login "$(tl 'log in on the first console (tty1) to start the desktop')"; fi
+        if dm_lists; then dm_how | while IFS= read -r _wrg; do row_always next login "$_wrg"; done; elif tty_typed; then row_always next login "$(tty_how)"; else row_always next login "$(tl 'log in on the first console (tty1) to start the desktop')"; fi
     else row_always next shell "$(tl 'open a new terminal')"; fi
 }
 

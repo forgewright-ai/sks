@@ -341,7 +341,7 @@ on_update_builds() {   # update's on, at its end: a build the release pins that 
 on_next() {   # on_next [desktop|login] -- on's last words, apart from what ran above: the next step, said whole
     if rc_wanted; then printf '\n%s\n' "$(tl 'open a new shell (exec $SHELL): it reads your new shell files')"; else echo; fi
     [ "${1:-}" = desktop ] && [ "$OS" != Darwin ] && ! wm_session || return 0
-    if dm_lists; then dm_how; else echo "$(tl 'then log out and log in on the first console (tty1) to start the desktop')"; fi
+    if dm_lists; then dm_how; elif tty_typed; then echo "$(tty_how)"; else echo "$(tl 'then log out and log in on the first console (tty1) to start the desktop')"; fi
 }
 on_config() {   # on_config [desktop|login] -- LOGIN=yes or DESKTOP=sway for this run; the config is written after the packages install
     if [ "${1:-}" = login ]; then
@@ -890,6 +890,7 @@ check_compositor() {   # the compositor answers
     if [ "$OS" = Darwin ] || [ "$DESKTOP" = none ]; then chk compositor ok "na (no desktop)"
     elif ! wm_here; then chk compositor fail "$WM_NAME is not installed" "sks on desktop"
     elif ! wm_session && dm_lists; then chk -t compositor ok 'sks is ready: choose it on the login screen'
+    elif ! wm_session && tty_typed; then chk -t compositor ok 'sks is ready: log in on tty1 and type sks desktop'
     elif ! wm_session; then chk compositor ok "$WM_NAME: no session here (log in on tty1)"
     elif _wv=$(wm_version | jq -r '.human_readable // empty' 2>/dev/null) && [ -n "$_wv" ]; then chk compositor ok "$WM_NAME $_wv answers"
     else chk compositor warn "$WM_NAME does not answer" "log in again"; fi
