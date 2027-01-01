@@ -660,12 +660,14 @@ mkdir -p "$ROOT/$LOGIN_ETC"; echo /usr/lib/systemd/system/gdm.service > "$ROOT/$
         self.assertFalse(self.link.is_symlink())
 
     def test_debians_file_of_the_login_screen_names_greetd_until_off(self):
-        """Removing GDM gives the boot link back to the program this file names."""
+        """Removing GDM gives the boot link back to the program this file names. A switch that stopped halfway writes it at the next on."""
         script = '''REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null
 ROOT=$2; TMP=$3; MODE=apply; row() { :; }; root_do() { "$@"; }; root_put() { mkdir -p "${2%/*}"; cp "$1" "$2"; }; init_shape() { echo systemd; }
 f=$ROOT/etc/X11/default-display-manager; said() { cat "$f" 2>/dev/null || echo none; }
 dm_give; said; dm_back; said; dm_give; echo /usr/sbin/lightdm > "$f"; dm_back; said
-echo /usr/sbin/gdm3 > "$f"; dm_give; rm "$ROOT/usr/sbin/gdm3"; dm_back; said; dm_give; said'''
+echo /usr/sbin/gdm3 > "$f"; dm_give; rm "$ROOT/usr/sbin/gdm3"; dm_back; said; dm_give; said
+touch "$ROOT/usr/sbin/gdm3"; echo /usr/sbin/gdm3 > "$f"; mkdir -p "$ROOT/$LOGIN_ETC"; echo /lib/systemd/system/gdm3.service > "$ROOT/$LOGIN_ETC/dm"
+rm -f "$ROOT/etc/systemd/system/display-manager.service"; dm_give; said; dm_back; said'''
         name = self.native / "etc/X11/default-display-manager"
         name.parent.mkdir(parents=True)
         name.write_text("/usr/sbin/gdm3\n")
@@ -676,7 +678,8 @@ echo /usr/sbin/gdm3 > "$f"; dm_give; rm "$ROOT/usr/sbin/gdm3"; dm_back; said; dm
         (self.root / "tmp").mkdir()
         result = subprocess.run(["/bin/sh", "-c", script, "sh", str(REPO), str(self.native), str(self.root / "tmp")],
                                 env=self.env, capture_output=True, text=True, timeout=30)
-        self.assertEqual(result.stdout.split(), ["/usr/sbin/greetd", "/usr/sbin/gdm3", "/usr/sbin/lightdm", "none", "none"], result.stderr)
+        self.assertEqual(result.stdout.split(), ["/usr/sbin/greetd", "/usr/sbin/gdm3", "/usr/sbin/lightdm", "none", "none",
+                         "/usr/sbin/greetd", "/usr/sbin/gdm3"], result.stderr)
         self.assertEqual((self.root / "debconf").read_text().splitlines()[:5], [
             "REGISTER shared/default-x-display-manager shared/default-x-display-manager", "REGISTER gdm3/daemon_name greetd/daemon_name",
             "SET greetd/daemon_name /usr/sbin/greetd", "UNREGISTER shared/default-x-display-manager", "UNREGISTER greetd/daemon_name"])

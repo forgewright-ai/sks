@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # the gsettings color-scheme is yours: put back only while spark-shell's
-# sets: DEVICE_REFRESH GREETD_CONF GREETD_GREETER_PAM GREETD_PAM LOGIN_ETC LOGIN_FILES LOGIN_FONTS LOGIN_ICONS LOGIN_KEYRING_MARK LOGIN_LANGS LOGIN_LIB LOGIN_LOCALE LOGIN_LOCALE_MARK LOGIN_MARK LOGIN_SCREEN_LINES LOGIN_STATE LOGIN_SUDOERS LOGIN_SV OLD_GREETD_CONF OLD_GREETD_DIRS OLD_GREETD_FILES TEXT_LOGIN_DROPIN TEXT_LOGIN_UNIT
+# sets: DEVICE_REFRESH GREETD_CONF GREETD_GREETER_PAM GREETD_PAM LOGIN_ETC LOGIN_FILES LOGIN_FONTS LOGIN_ICONS LOGIN_KEYRING_MARK LOGIN_LANGS LOGIN_LIB LOGIN_LOCALE LOGIN_LOCALE_MARK LOGIN_MARK LOGIN_SCREEN_LINES LOGIN_STATE LOGIN_SUDOERS LOGIN_SV OLD_GREETD_CONF OLD_GREETD_DIRS OLD_GREETD_FILES TEXT_LOGIN_DROPIN TEXT_LOGIN_GETTY TEXT_LOGIN_UNIT
 # reads: DIALOG_BIN DISTRO FACES_OTHER FAMILIES_SAID MODE NEON_DIR NEON_STYLES NL OS POINTER_DIR POINTER_THEMES QUIET_MARK RENDERED REPO ROOT SCREENS_CONF SOUND_CONF SOUND_SV SPARK_CONFIG_DIR STATE_DIR TERM_LOGIN_CONF THUMB_DIR TMP WM_LOGIN_CONF WM_NAME
 # last value still holds; an outside change takes it back
 portal_ready() {
@@ -156,9 +156,11 @@ GREETD_CONF=etc/greetd/config.toml
 # a login screen that fails for good leaves a text login on tty1, never a black screen: on systemd a unit of ours that greetd's
 # OnFailure= starts (a drop-in of ours: 5 starts in 120 s, then failed); on Void a service folder of ours that login-boot links
 # in place of the package's greetd, whose run starts greetd and after 5 short ends agetty. Never getty@tty1 (a person's drop-in
-# there may log in without a password), never the distro's greetd.service or /etc/sv/greetd
+# there may log in without a password), never the distro's greetd.service or /etc/sv/greetd. getty@tty1 itself stays enabled
+# with a drop-in of ours: it runs only where no login screen is left (the purge of SDDM or GDM deletes greetd's link)
 TEXT_LOGIN_UNIT=etc/systemd/system/spark-shell-text-login.service
 TEXT_LOGIN_DROPIN=etc/systemd/system/greetd.service.d/spark-shell-text-login.conf
+TEXT_LOGIN_GETTY=etc/systemd/system/getty@tty1.service.d/spark-shell-login.conf
 LOGIN_SV=etc/sv/spark-shell-login
 LOGIN_SUDOERS=etc/sudoers.d/spark-shell-login
 LOGIN_MARK=' #spark-shell-login#'
@@ -205,8 +207,19 @@ greetd_ours() { grep -q 'rendered by spark-shell from templates/login/config.tom
 login_account_here() { awk -F: -v u="$LOGIN_ACCOUNT" '$1 == u { f = 1 } END { exit !f }' "$ROOT/etc/passwd" 2>/dev/null; }
 login_screen_traces() { [ -d "$ROOT/$LOGIN_ETC" ] || greetd_ours || [ -e "$ROOT/$GREETD_CONF.spark-shell-orig" ] || [ -n "$(marked "$ROOT/etc/rc.local" "$LOGIN_MARK")" ]; }
 login_switched() {   # does the login screen take tty1 at boot?
-    if [ "$(init_shape)" = systemd ]; then unit_enabled greetd.service && ! unit_enabled getty@tty1.service
+    if [ "$(init_shape)" = systemd ]; then unit_enabled greetd.service && ! login_getty_due
     else [ "$(cat "$ROOT/$LOGIN_ETC/boot" 2>/dev/null)" = on ] && [ "$(marked "$ROOT/etc/rc.local" "$LOGIN_MARK")" = "$(login_line)" ]; fi
+}
+login_getty_due() { unit_enabled getty@tty1.service && [ ! -e "$ROOT/$TEXT_LOGIN_GETTY" ]; }   # the text login does not step aside yet; v0.254 disabled it, and there it stays so
+login_getty_aside() {   # the one in use goes on: systemd asks for the condition at a start, never when it starts the prompt again after a logout
+    root_put "$REPO/template/login/getty.conf" "$ROOT/$TEXT_LOGIN_GETTY"
+    root_do systemctl daemon-reload >/dev/null 2>&1 || :
+}
+login_getty_back() {
+    [ -e "$ROOT/$TEXT_LOGIN_GETTY" ] || return 0
+    root_do rm -f "$ROOT/$TEXT_LOGIN_GETTY"; root_do rmdir "$ROOT/${TEXT_LOGIN_GETTY%/*}" 2>/dev/null || :   # a folder with a file of someone else's stays
+    root_do systemctl daemon-reload >/dev/null 2>&1 || :
+    root_turned getty@tty1.service on
 }
 login_port() {   # -> spark's port for the screen's spark row, or nothing without spark
     [ -n "$(spark_bin)" ] || return 0
@@ -342,7 +355,9 @@ login_files_put() {
     login_text_put
 }
 login_text_names() {   # -> the text login's files on this system, for the dry run and the closing row: ", with" and their paths
-    if [ "$(init_shape)" = systemd ]; then printf ', with /%s and /%s' "$TEXT_LOGIN_UNIT" "$TEXT_LOGIN_DROPIN"
+    if [ "$(init_shape)" = systemd ]; then
+        if [ -e "$ROOT/$TEXT_LOGIN_GETTY" ]; then printf ', with /%s, /%s and /%s' "$TEXT_LOGIN_UNIT" "$TEXT_LOGIN_DROPIN" "$TEXT_LOGIN_GETTY"
+        else printf ', with /%s and /%s' "$TEXT_LOGIN_UNIT" "$TEXT_LOGIN_DROPIN"; fi
     elif [ "$DISTRO" = void ]; then printf ', with /%s' "$LOGIN_SV"; fi
 }
 login_text_put() {   # the text login a failed login screen leaves: systemd's unit and greetd's drop-in, or Void's service folder
@@ -544,7 +559,7 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
     login_render
     _f=$(login_files_differ)
     if [ -n "$_f" ] && [ "$MODE" = dry ]; then
-        if [ "$(init_shape)" = systemd ]; then _lfiles="$TEXT_LOGIN_UNIT $TEXT_LOGIN_DROPIN"
+        if [ "$(init_shape)" = systemd ]; then _lfiles="$TEXT_LOGIN_UNIT $TEXT_LOGIN_DROPIN"; ! login_getty_due || _lfiles="$_lfiles $TEXT_LOGIN_GETTY"
         elif [ "$DISTRO" = void ]; then
             _lfiles="$LOGIN_SV/run $LOGIN_SV/finish"
             [ -L "$ROOT/$LOGIN_SV/supervise" ] || _lfiles="$_lfiles $LOGIN_SV/supervise"
@@ -597,7 +612,7 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
             root_do systemctl enable greetd.service >/dev/null 2>&1 || { dm_back; row todo login "systemctl could not enable greetd -- another display manager may hold tty1"; acting=0; return 0; }
             login_record greetd.on; root_turned greetd.service on
         fi
-        if unit_enabled getty@tty1.service && root_do systemctl disable getty@tty1.service >/dev/null 2>&1; then login_record getty.off; root_turned getty@tty1.service off; fi
+        ! login_getty_due || login_getty_aside   # last: login_switched reads it, so a run stopped before it is finished by the next
     else
         dm_give || { row todo login "$(tl '%s keeps the login -- sks on login tries again' "$_dmn")"; acting=0; return 0; }
         printf 'on\n' > "$TMP/login/boot"
@@ -774,8 +789,10 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
         return 0
     fi
     login_root off || return 0
+    _lsn=$(login_text_names)
     if [ "$(init_shape)" = systemd ]; then
         # getty first: tty1 never loses its login
+        login_getty_back
         if login_rec getty.off && root_do systemctl enable getty@tty1.service >/dev/null 2>&1; then login_unrecord getty.off; root_turned getty@tty1.service on; fi
         if { login_rec greetd.on || greetd_unused; } && root_do systemctl disable greetd.service >/dev/null 2>&1; then login_unrecord greetd.on; root_turned greetd.service off; fi
         login_target_off
@@ -820,7 +837,7 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
     login_text_off
     root_removed
     if dm_here; then row ok login "$(tl 'the files of the login screen of sks are gone')"; return 0; fi
-    row ok login "the console login is back on tty1 from the next boot, the login screen's files are gone (its package stays)$(login_text_names)"
+    row ok login "the console login is back on tty1 from the next boot, the login screen's files are gone (its package stays)$_lsn"
 }
 
 render_all() {

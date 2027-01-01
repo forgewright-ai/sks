@@ -64,9 +64,12 @@ dm_debconf() {   # dm_debconf LINE... -- greetd in or out of debconf's list of l
 dm_default_give() {   # the file names greetd, and the record dm.default keeps what it said
     _ddo=$(cat "$ROOT/$DM_DEFAULT" 2>/dev/null) || return 0
     for _ddg in /usr/sbin/greetd /usr/bin/greetd ''; do [ ! -x "$ROOT$_ddg" ] || break; done
-    [ -f "$ROOT$_ddg" ] && [ "$_ddo" != "$_ddg" ] || return 0
-    printf '%s\n' "$_ddo" > "$TMP/dm.default"; root_put "$TMP/dm.default" "$ROOT/$LOGIN_ETC/dm.default"
-    printf '%s\n' "$_ddg" > "$TMP/dm.default"; root_put "$TMP/dm.default" "$ROOT/$DM_DEFAULT"
+    [ -f "$ROOT$_ddg" ] || return 0
+    if [ "$_ddo" != "$_ddg" ]; then
+        printf '%s\n' "$_ddo" > "$TMP/dm.default"; root_put "$TMP/dm.default" "$ROOT/$LOGIN_ETC/dm.default"
+        printf '%s\n' "$_ddg" > "$TMP/dm.default"; root_put "$TMP/dm.default" "$ROOT/$DM_DEFAULT"
+    fi
+    login_rec dm.default && _ddo=$(cat "$ROOT/$LOGIN_ETC/dm.default") || return 0
     dm_debconf 'REGISTER shared/default-x-display-manager shared/default-x-display-manager' "REGISTER ${_ddo##*/}/daemon_name greetd/daemon_name" "SET greetd/daemon_name $_ddg"
 }
 dm_default_back() {   # by the record, where the file still names greetd; the name of one removed since goes
@@ -81,7 +84,10 @@ dm_default_back() {   # by the record, where the file still names greetd; the na
 }
 dm_give() {   # -> 0 when greetd takes the next boot; theirs back where it cannot
     _dgu=$(dm_unit); _dgl=$ROOT/etc/systemd/system/display-manager.service
-    if [ -z "$_dgu" ]; then [ ! -L "$_dgl" ] || [ -e "$(dm_file "$(readlink "$_dgl")")" ] || root_do rm -f "$_dgl"; return 0; fi   # the link of one removed would stop greetd's
+    if [ -z "$_dgu" ]; then
+        [ ! -L "$_dgl" ] || [ -e "$(dm_file "$(readlink "$_dgl")")" ] || root_do rm -f "$_dgl"   # the link of one removed would stop greetd's
+        ! login_rec dm || dm_default_give; return 0   # a switch that stopped halfway: theirs is out already
+    fi
     if [ "$(init_shape)" != systemd ]; then   # Void: a down file holds it from the next boot, and this session goes on
         login_rec dm || { printf '%s\n' "$_dgu" > "$TMP/dm"; root_put "$TMP/dm" "$ROOT/$LOGIN_ETC/dm"; }
         root_do touch "$ROOT/etc/sv/$_dgu/down"; return

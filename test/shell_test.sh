@@ -14818,16 +14818,16 @@ EOF
     mkdir -p "$H/root/etc/default"; printf 'XKBMODEL="pc105"\nXKBLAYOUT="br"\nXKBVARIANT=""\n' > "$H/root/etc/default/keyboard"   # the system's layout, br
     printf '! layout\n  us  English (US)\n  br  Portuguese (Brazil)\n' > "$H/kb.lst"; export SPARK_SHELL_XKB_LST="$H/kb.lst"   # the list the layout is checked against
     st=0; out=$(LC on login --yes 2>&1) || st=$?; _lnout=$out; unset SPARK_SHELL_XKB_LST
-    [ "$st" -eq 0 ] && grep -q '^user = "_greetd"$' "$H/root/etc/greetd/config.toml" && [ -e "$H/root/units/greetd.service" ] && [ ! -e "$H/root/units/getty@tty1.service" ] \
-        && [ "$(grep -n 'enable greetd' "$H/log" | cut -d: -f1)" -lt "$(grep -n 'disable getty@tty1' "$H/log" | cut -d: -f1)" ] && ! grep -Eq '^systemctl (start|stop|restart|kill)' "$H/log" \
-        && ok "Debian: greetd enabled before getty@tty1 is disabled, nothing started or stopped" || bad "debian login" "st=$st $out $(cat "$H/log")"
+    [ "$st" -eq 0 ] && grep -q '^user = "_greetd"$' "$H/root/etc/greetd/config.toml" && [ -e "$H/root/units/greetd.service" ] && [ -e "$H/root/units/getty@tty1.service" ] && [ -e "$H/root/etc/systemd/system/getty@tty1.service.d/spark-shell-login.conf" ] \
+        && cmp -s "$H/root/etc/systemd/system/getty@tty1.service.d/spark-shell-login.conf" "$REPO/template/login/getty.conf" && ! grep -Eq '^systemctl (start|stop|restart|kill|disable)' "$H/log" \
+        && ok "Debian: greetd enabled, getty@tty1 enabled too and aside only while a login screen has the boot's link; nothing started or stopped" || bad "debian login" "st=$st $out $(cat "$H/log")"
     lf=$H/root/usr/share/fonts/spark-shell
     cmp -s "$lf/Monaspace.txt" "$REPO/LICENSES/Monaspace.txt" \
         && cmp -s "$lf/MonaspaceNeon-Regular.otf" "$nf/MonaspaceNeon-Regular.otf" && cmp -s "$lf/MonaspaceNeon-BoldItalic.otf" "$nf/MonaspaceNeon-BoldItalic.otf" && [ "$(ls "$lf" | wc -l | tr -d ' ')" = 5 ] \
         && grep -qxF "fc-cache -f $lf" "$H/fc.log" && grep -qx 'font=Monaspace Neon:size=11,DejaVu Sans Mono:size=11' "$le/foot.ini" \
         && ok "Debian: the login screen's account gets Monaspace Neon and its notice under /usr/share/fonts (it cannot read your fonts), and its foot the same font" || bad "login font copy" "$(ls -la "$lf" 2>&1; cat "$H/fc.log" 2>&1; grep -n '^font' "$le/foot.ini")"
     out=$(LC check 2>&1 || :); printf '%s\n' "$out" | grep -q '^ok     login ' && ok "Debian: check's login row is ok with the copy in place" || bad "login font check" "$(printf '%s\n' "$out" | grep login)"
-    [ -e "$le/greetd.on" ] && [ -e "$le/getty.off" ] && [ ! -e "$H/root/etc/sudoers.d/spark-shell-login" ] && [ ! -e "$ll/login-boot" ] && ! grep -q usermod "$H/log" \
+    [ -e "$le/greetd.on" ] && [ ! -e "$le/getty.off" ] && [ ! -e "$H/root/etc/sudoers.d/spark-shell-login" ] && [ ! -e "$ll/login-boot" ] && ! grep -q usermod "$H/log" \
         && grep -q -- '--desktop on --shown "/etc/spark-shell/login/window --shown" --last /var/lib/spark-shell-login/last --restart "/usr/bin/systemctl reboot" --shutdown "/usr/bin/systemctl poweroff"\( --spark-port [0-9]*\)\{0,1\}$' "$le/run" \
         && ok "Debian: no sudoers, no boot hook, no group; the power keys are systemctl's; the desktop offered" || bad "debian extras" "$(cat "$le/run"; ls "$le")"
     # the login screen's session reads the system's keyboard file at every start, as text, and gives its sway the layout
@@ -14870,6 +14870,12 @@ EOF
         || bad "login layout kept" "$_lr1:$_lr2:$_lr3:$_lr4 | $(printf '%s\n' "$_lu1$_lu2$_lu3$_lu4" | grep -i 'keyboard\|todo')"
     printf 'system\n' > "$le/layout"
     rm -rf "$kl" "$HOME/login.kb"
+    # v0.254 disabled getty@tty1 and had no drop-in there: an update leaves that as it is, and off enables it again
+    _gd=$H/root/etc/systemd/system/getty@tty1.service.d/spark-shell-login.conf; rm -rf "${_gd%/*}" "$H/root/units/getty@tty1.service"; : > "$le/getty.off"; : > "$H/log"
+    out=$(LC on login --yes 2>&1 || :); _g1=0; [ ! -e "$_gd" ] && [ ! -e "$H/root/units/getty@tty1.service" ] && ! grep -Eq '^systemctl (enable|disable|daemon)' "$H/log" || _g1=1
+    LC off login >/dev/null 2>&1 || :; [ "$_g1" = 0 ] && [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$H/root/units/greetd.service" ] \
+        && ok "Debian: a login screen of v0.254 keeps its boot as it is, and off login gives tty1 back" || bad "v0.254 login" "$_g1 $out $(cat "$H/log")"
+    LC on login --yes >/dev/null 2>&1 || :
     # a login screen that fails for good leaves a text login on tty1: a unit of ours that greetd's OnFailure= starts, from a
     # drop-in of ours. Never getty@tty1 (a person's drop-in there may log in without a password), never greetd.service itself
     tu=$H/root/etc/systemd/system/spark-shell-text-login.service; td=$H/root/etc/systemd/system/greetd.service.d/spark-shell-text-login.conf
@@ -14885,17 +14891,17 @@ EOF
         && ok "Debian: the text login asks a name and a password: no autologin, no other login program, no shell" || bad "text login autologin" "$(grep -n Exec "$tu")"
     _ow=$H/root/etc/systemd/system/greetd.service.d/zz-own.conf; printf '[Unit]\nOnFailure=own-alert.service\n' > "$_ow"
     _od=$(LC off login --dry-run 2>&1 || :)
-    printf '%s\n' "$_od" | grep -qxF "would  login        the console login on tty1 from the next boot, the login screen's files removed (sudo), with /etc/systemd/system/spark-shell-text-login.service and /etc/systemd/system/greetd.service.d/spark-shell-text-login.conf" \
-        && [ -f "$tu" ] && [ -f "$td" ] && ok "Debian: off login --dry-run names the text login's two files and removes neither" || bad "text login off dry" "$_od"
+    printf '%s\n' "$_od" | grep -qxF "would  login        the console login on tty1 from the next boot, the login screen's files removed (sudo), with /etc/systemd/system/spark-shell-text-login.service, /etc/systemd/system/greetd.service.d/spark-shell-text-login.conf and /etc/systemd/system/getty@tty1.service.d/spark-shell-login.conf" \
+        && [ -f "$tu" ] && [ -f "$td" ] && ok "Debian: off login --dry-run names the text login's three files and removes neither" || bad "text login off dry" "$_od"
     out=$(LC off login 2>&1)
-    [ ! -e "$tu" ] && [ ! -e "$td" ] && [ "$(cat "$_ow")" = "$(printf '[Unit]\nOnFailure=own-alert.service')" ] \
-        && printf '%s\n' "$out" | grep -qxF "ok     login        the console login is back on tty1 from the next boot, the login screen's files are gone (its package stays), with /etc/systemd/system/spark-shell-text-login.service and /etc/systemd/system/greetd.service.d/spark-shell-text-login.conf" \
-        && ok "Debian: off login removes the text login's unit and drop-in, names them, and a person's own OnFailure= drop-in for greetd stays" || bad "text login off" "$out $(ls -la "$H/root/etc/systemd/system" "$H/root/etc/systemd/system/greetd.service.d" 2>&1)"
+    [ ! -e "$tu" ] && [ ! -e "$td" ] && [ ! -e "$H/root/etc/systemd/system/getty@tty1.service.d" ] && [ "$(cat "$_ow")" = "$(printf '[Unit]\nOnFailure=own-alert.service')" ] \
+        && printf '%s\n' "$out" | grep -qxF "ok     login        the console login is back on tty1 from the next boot, the login screen's files are gone (its package stays), with /etc/systemd/system/spark-shell-text-login.service, /etc/systemd/system/greetd.service.d/spark-shell-text-login.conf and /etc/systemd/system/getty@tty1.service.d/spark-shell-login.conf" \
+        && ok "Debian: off login removes the text login's unit and drop-ins, names them, and a person's own OnFailure= drop-in for greetd stays" || bad "text login off" "$out $(ls -la "$H/root/etc/systemd/system" "$H/root/etc/systemd/system/greetd.service.d" 2>&1)"
     rm -f "$_ow"; rmdir "$H/root/etc/systemd/system/greetd.service.d" 2>/dev/null || :
     LC on login --yes >/dev/null 2>&1 || :; : > "$H/log"
     out=$(LC off login 2>&1)
-    [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$H/root/units/greetd.service" ] && [ "$(grep -n 'enable getty@tty1' "$H/log" | cut -d: -f1)" -lt "$(grep -n 'disable greetd' "$H/log" | cut -d: -f1)" ] \
-        && [ ! -e "$le" ] && [ ! -e "$H/root/var/lib/spark-shell-login" ] && grep -q agreety "$H/root/etc/greetd/config.toml" && ok "Debian: off login: getty@tty1 enabled first, greetd disabled, the files and the last account's folder gone" || bad "debian off" "$out $(cat "$H/log")"
+    [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$H/root/units/greetd.service" ] && grep -q 'disable greetd' "$H/log" \
+        && [ ! -e "$le" ] && [ ! -e "$H/root/var/lib/spark-shell-login" ] && grep -q agreety "$H/root/etc/greetd/config.toml" && ok "Debian: off login: getty@tty1 enabled, greetd disabled, the files and the last account's folder gone" || bad "debian off" "$out $(cat "$H/log")"
     [ ! -e "$lf" ] && [ -f "$nf/MonaspaceNeon-Regular.otf" ] && ok "Debian: off login removes the login screen's copy of the font; yours stays" || bad "login font off" "$(ls -la "$lf" "$nf" 2>&1)"
     # a card the kernel or Mesa has no driver for: neither the login screen nor a quiet boot is turned on over it, and each says what is missing
     gd=$H/gsys; gc=$gd/bus/pci/devices/0000:00:02.0; mkdir -p "$gc"; echo 0x8086 > "$gc/vendor"; echo 0x030000 > "$gc/class"; echo 0xfd80 > "$gc/device"
@@ -14957,7 +14963,7 @@ EOF
     le=$H/root/etc/spark-shell/login; ll=$H/root/usr/local/lib/spark-shell
     mkdir -p "$H/root/run/systemd/system" "$H/root/units"; : > "$H/root/units/getty@tty1.service"; : > "$H/root/usr/bin/greetd"
     st=0; out=$(LC on login --yes 2>&1) || st=$?
-    [ "$st" -eq 0 ] && grep -q '^user = "greetd"$' "$H/root/etc/greetd/config.toml" && [ -e "$H/root/units/greetd.service" ] && [ ! -e "$H/root/units/getty@tty1.service" ] \
+    [ "$st" -eq 0 ] && grep -q '^user = "greetd"$' "$H/root/etc/greetd/config.toml" && [ -e "$H/root/units/greetd.service" ] && [ -e "$H/root/units/getty@tty1.service" ] && [ -e "$H/root/etc/systemd/system/getty@tty1.service.d/spark-shell-login.conf" ] \
         && [ ! -e "$ll/login-boot" ] && [ ! -e "$H/root/etc/sudoers.d/spark-shell-login" ] && ! grep -q usermod "$H/log" \
         && ok "Fedora: the login screen as the greetd account, systemd's switch, no runit file, no sudoers, no group" || bad "fedora login" "st=$st $out $(cat "$H/log")"
     mkdir -p "$H/root/etc/pam.d" "$H/root/etc/default"; printf 'LANG=pt_PT.UTF-8\n' > "$H/root/etc/default/locale"; printf '#%%PAM-1.0\nsession include system-auth\n' > "$H/root/etc/pam.d/greetd"; cp "$H/root/etc/pam.d/greetd" "$H/greetd.pam"
@@ -15061,7 +15067,7 @@ EOF
         login_rows_run on login
         _lrv=''
         if [ "$_lrid" = void ]; then _lrw="/etc/sudoers.d/spark-shell-login /etc/rc.local /etc/sv/spark-shell-login/run /etc/sv/spark-shell-login/finish /etc/sv/spark-shell-login/supervise spark-shell-login:_on"
-        else _lrw="greetd.service:_on getty@tty1.service:_off graphical.target:_on /etc/systemd/system/spark-shell-text-login.service /etc/systemd/system/greetd.service.d/spark-shell-text-login.conf spark-shell-text-login.service:_on"; fi
+        else _lrw="greetd.service:_on /etc/systemd/system/getty@tty1.service.d/spark-shell-login.conf graphical.target:_on /etc/systemd/system/spark-shell-text-login.service /etc/systemd/system/greetd.service.d/spark-shell-text-login.conf spark-shell-text-login.service:_on"; fi
         for _lre in /etc/spark-shell/ /usr/local/lib/spark-shell/ /etc/greetd/config.toml /etc/pam.d/greetd /etc/pam.d/greetd-greeter /usr/share/fonts/spark-shell/ /usr/share/icons/spark-white /usr/share/icons/spark-black /var/lib/spark-shell-login $_lrw; do
             _lre=$(printf '%s' "$_lre" | tr _ ' ')
             printf '%s\n' "$_lrs" | grep -qxF "$_lre" || _lrv="$_lrv $_lre"
@@ -15108,7 +15114,7 @@ login screen: removed' ] && [ -z "$_lrg" ] && printf '%s\n' "$_lrd" | grep -qxF 
     LB() { HOME=$HB XDG_CONFIG_HOME=$HB/.config XDG_STATE_HOME=$HB/.local/state XDG_DATA_HOME=$HB/.local/share PATH=$HB/bin:$H/lx:$H/login-bin sh "$C/spark-shell" "$@" </dev/null 2>&1 || :; }
     me=$(id -un)
     all_on() {   # the login screen on tty1, a quiet login, a quiet boot, the screen's font, size and screens as A set them, the record A's
-        [ -e "$H/root/units/greetd.service" ] && [ ! -e "$H/root/units/getty@tty1.service" ] && [ ! -s "$H/root/etc/motd" ] \
+        [ -e "$H/root/units/greetd.service" ] && [ -e "$H/root/units/getty@tty1.service" ] && [ -e "$H/root/etc/systemd/system/getty@tty1.service.d/spark-shell-login.conf" ] && [ ! -s "$H/root/etc/motd" ] \
             && [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && grep -q '^font=.*:size=14' "$le/foot.ini" \
             && grep -qxF 'output "BOE 0x0BCA Unknown" scale 1.5' "$le/screens.conf" && [ "$(cat "$le/owner" 2>/dev/null)" = "${1:-$me}" ]
     }
