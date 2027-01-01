@@ -264,7 +264,7 @@ fn a_color_is_picked_on_strips_and_typed_whole() {
     assert!(app.name_is_lit());
     assert_eq!(scene::kind(&app), Kind::Page);
     let page = frame(&mut app, 600.0, 800.0);
-    for w in ["hue", "shade", "strength", "this theme", "Text"] {
+    for w in ["hue", "shade", "strength", "this theme", "Text", "sk>"] {
         assert!(words(&page).iter().any(|x| x.0 == w), "{w}");
     }
     assert!(!words(&page).iter().any(|x| x.0 == "Background"), "the strips stand in place of the page");

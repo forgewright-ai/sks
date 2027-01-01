@@ -3823,7 +3823,7 @@ fn picker(app: &App, pen: &mut Pen, whole: Area, p: &crate::picker::Picker) {
     {
         let x = whole.left + m.px(14.0);
         pen.fill(whole.left, top, wide, block, bg);
-        let prompt = pen.text(x, top + m.px(24.0), "spark>", Size::Main, accent, true);
+        let prompt = pen.text(x, top + m.px(24.0), "sk>", Size::Main, accent, true);
         pen.text(x + prompt + m.cw, top + m.px(24.0), "ls", Size::Main, fg, false);
         let y = top + m.px(50.0);
         let src = pen.text(x, y, "src/", Size::Main, blue, false);
@@ -3961,7 +3961,7 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
         ) {
             let x = whole.left + m.px(14.0);
             pen.fill(whole.left, whole.top, whole.right - whole.left, m.px(66.0), bg);
-            let prompt = pen.text(x, whole.top + m.px(24.0), "spark>", Size::Main, accent, true);
+            let prompt = pen.text(x, whole.top + m.px(24.0), "sk>", Size::Main, accent, true);
             pen.text(x + prompt + m.cw, whole.top + m.px(24.0), "ls", Size::Main, fg, false);
             let y = whole.top + m.px(50.0);
             let src = pen.text(x, y, "src/", Size::Main, blue, false);

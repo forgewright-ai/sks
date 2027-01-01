@@ -342,7 +342,7 @@ fn export_palette_lit_lists_its_formats_in_the_pane() {
     a.wide3 = scene::wide3(&M, w);
     assert_eq!(lit(&mut a), "theme:palette:export");
     let said: Vec<String> = words(&frame(&mut a, w, h)).into_iter().map(|(t, ..)| t).collect();
-    for f in ["sks .env", "foot .ini", "kitty .conf", "Ghostty theme file", "Alacritty .toml"] {
+    for f in ["sk>", "sks .env", "foot .ini", "kitty .conf", "Ghostty theme file", "Alacritty .toml"] {
         assert!(said.iter().any(|t| t == f), "{f} in {said:?}");
     }
     assert!(!said.iter().any(|t| t == "open"), "{said:?}");
