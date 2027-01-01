@@ -413,7 +413,7 @@ pub const SETTINGS: [(&str, &str, &str); 16] = [
     // the clock's settings and the language on one page (the owner, 2026-12-24: "Why so many levels and the empty
     // screen?"), the page the Calendar's time row opens too
     ("clock", "time & language", "time zone, time format, language"),
-    ("connections", "spark", "model, tools, talk"),
+    ("connections", "sk", "model, tools, talk"),
 ];
 
 /// The sections whose rows are the person's own (A2): the keyring's entries, the accounts and the clipboard's history
@@ -815,7 +815,7 @@ pub fn section_name(label: &str) -> String {
 fn plain_words(line: Option<&str>, fallback: &str) -> String {
     match line.map(str::trim).filter(|l| !l.is_empty()) {
         Some(l) if l.contains("No such file or directory") || l.contains("os error 2)") => {
-            format!("{}: spark is not installed here", fallback)
+            format!("{}: sk is not installed here", fallback)
         }
         Some(l) if l.contains("(os error") => format!("{}: the system refused to run it", fallback),
         Some(l) => l.to_string(),
@@ -3200,7 +3200,7 @@ impl App {
         }
         if !out.iter().any(|it| matches!(it, Item::Key(..) | Item::HelpGo(..) | Item::Fact(..))) {
             out.push(Item::Note(spark_theme::lang::trf(
-                "help says nothing of that: %s asks spark",
+                "help says nothing of that: %s asks sk",
                 &self.help_label(&[HintKey::Ask]),
             )));
         }
@@ -3622,7 +3622,7 @@ impl App {
     /// Why spark's page offers answers as a fact, not a switch: no spark here, or no AI on this account (accounts).
     pub fn answers_why(&self) -> Option<&'static str> {
         if self.spark_missing() {
-            Some("needs spark")
+            Some("needs sk")
         } else if ai_access() == "off" {
             Some("no AI on this account")
         } else {
@@ -3724,9 +3724,9 @@ impl App {
                 list.push(Item::TalkOpt);
                 list.push(Item::Blank);
                 self.text(&mut list, &spark_theme::lang::tr("when it is on, click the mic to talk."), true);
-                self.text(&mut list, &spark_theme::lang::tr("holding a key for voice input needs a newer spark."), true);
+                self.text(&mut list, &spark_theme::lang::tr("holding a key for voice input needs a newer sk."), true);
                 if !self.voice_on {
-                    self.text(&mut list, &spark_theme::lang::tr("spark's voice is off: spark voice clear turns it on."), true);
+                    self.text(&mut list, &spark_theme::lang::tr("sk's voice is off: sk voice clear turns it on."), true);
                 }
             }
             View::Connections => self.connections_items(&mut list),
@@ -7512,7 +7512,7 @@ impl App {
                         &spark_theme::lang::tr("use %s instead of %s? the model restarts for everyone on %s"),
                         &[&name, &self.model_name.clone().unwrap_or_default(), s],
                     ),
-                    None => spark_theme::lang::trf("use %s? the model restarts for everyone on this computer's spark", &name),
+                    None => spark_theme::lang::trf("use %s? the model restarts for everyone on this computer's sk", &name),
                 };
                 self.reply(Mark::Note, &said);
                 self.stash_draft();
@@ -7834,7 +7834,7 @@ impl App {
             3 if self.cfg.talk => self.refuse(&if self.voice_on {
                 spark_theme::lang::tr("talk is off: the talk row of home turns it on")
             } else {
-                spark_theme::lang::tr("spark's voice is off: spark voice clear turns it on")
+                spark_theme::lang::tr("sk's voice is off: sk voice clear turns it on")
             }),
             _ => {}
         }
@@ -8151,7 +8151,7 @@ impl App {
         }
         if self.cfg.spark.is_empty() && self.cfg.spark_shell.is_empty() {
             self.set_input(words.to_string());
-            return self.refuse(&spark_theme::lang::tr("no spark to read the words"));
+            return self.refuse(&spark_theme::lang::tr("no sk to read the words"));
         }
         self.want_cancel();
         self.wait = Some(Work::Think);
@@ -8187,7 +8187,7 @@ impl App {
                 self.give_back();
                 return self.refuse(&plain_words(
                     e.lines().find(|l| !l.trim().is_empty()),
-                    &spark_theme::lang::tr("spark did not answer"),
+                    &spark_theme::lang::tr("sk did not answer"),
                 ));
             }
         };
@@ -8196,7 +8196,7 @@ impl App {
         let answer = answer.trim().trim_start_matches("* ").trim().to_string();
         if answer.is_empty() {
             self.give_back();
-            return self.refuse(&spark_theme::lang::tr("spark answered nothing"));
+            return self.refuse(&spark_theme::lang::tr("sk answered nothing"));
         }
         self.pending = None;
         self.reply(Mark::Answer, &answer);
@@ -8288,7 +8288,7 @@ impl App {
                 self.give_back();
                 return self.refuse(&plain_words(
                     e.lines().find(|l| !l.trim().is_empty()),
-                    &spark_theme::lang::tr("spark did not answer"),
+                    &spark_theme::lang::tr("sk did not answer"),
                 ));
             }
         };
@@ -8836,7 +8836,7 @@ impl App {
         let words = self.pending.as_ref().map(|(w, _)| w.clone()).unwrap_or_default();
         let Ok(v) = serde_json::from_str::<Value>(text) else {
             self.give_back();
-            return self.refuse(&spark_theme::lang::tr("spark answered with nothing to run"));
+            return self.refuse(&spark_theme::lang::tr("sk answered with nothing to run"));
         };
         // Refuse before rendering any supplied summary, line or refusal: a
         // response carrying credentials cannot become conversation history.
@@ -8859,15 +8859,15 @@ impl App {
             .unwrap_or_default();
         let Some(proposed) = v.get("steps").and_then(Value::as_array) else {
             self.give_back();
-            return self.refuse(&spark_theme::lang::tr("spark answered with no valid plan"));
+            return self.refuse(&spark_theme::lang::tr("sk answered with no valid plan"));
         };
         if !answer.is_empty() && !proposed.is_empty() {
-            no.push("spark answered while also proposing actions; nothing is staged".into());
+            no.push("sk answered while also proposing actions; nothing is staged".into());
         }
         let mut steps: Vec<Step> = vec![];
         for s in proposed {
             let (Some(name), Some(arguments)) = (s.get("name").and_then(Value::as_str), s.get("arguments").and_then(Value::as_object)) else {
-                no.push("spark proposed an invalid step; nothing is staged".into());
+                no.push("sk proposed an invalid step; nothing is staged".into());
                 continue;
             };
             let arguments = arguments.clone();
@@ -8989,7 +8989,7 @@ impl App {
         if steps.is_empty() {
             if answer.is_empty() {
                 if no.is_empty() {
-                    self.refuse(&spark_theme::lang::tr("spark found nothing to do for that"));
+                    self.refuse(&spark_theme::lang::tr("sk found nothing to do for that"));
                 }
                 return self.give_back(); // the words come back to be said again
             }
@@ -10254,7 +10254,7 @@ impl App {
                         Ok(_) => self.plan(&e),
                         Err(_) => {
                             self.give_back();
-                            self.refuse(&plain_words(e.lines().next(), &spark_theme::lang::tr("spark did not answer")))
+                            self.refuse(&plain_words(e.lines().next(), &spark_theme::lang::tr("sk did not answer")))
                         }
                     }
                 }
@@ -10361,9 +10361,9 @@ impl App {
                 // done: the window is on the pad, and the dialog as it was; refused: its one line, past the verb's name
                 if let Err(e) = out {
                     let first = e.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
-                    let said = first.strip_prefix("spark-shell ").and_then(|l| l.split_once(": ")).map_or(first, |(_, r)| r);
+                    let said = first.strip_prefix("sks ").and_then(|l| l.split_once(": ")).map_or(first, |(_, r)| r);
                     if said.is_empty() || said.contains("(os error") {
-                        self.refuse(&spark_theme::lang::tr("the window stays: spark-shell did not run"));
+                        self.refuse(&spark_theme::lang::tr("the window stays: sks did not run"));
                     } else {
                         self.refuse(&scrub(said));
                     }
@@ -10432,7 +10432,7 @@ impl App {
             View::About => "about".into(),
             View::Models => "model".into(),
             View::Talk => "talk".into(),
-            View::Connections => "spark".into(),
+            View::Connections => "sk".into(),
             View::Preview => "view".into(),
             View::Found(k, _) => k.name().into(),
         };
@@ -10915,7 +10915,7 @@ impl App {
             return;
         }
         let name = match it {
-            Item::Ask => Some(spark_theme::lang::tr("ask spark")),
+            Item::Ask => Some(spark_theme::lang::tr("ask sk")),
             Item::Step(p, tool) => self.providers[*p].tools.iter().find(|t| t.name == *tool).map(|t| step_title(&t.title)),
             Item::Model(i) => self.models.get(*i).map(|(name, _)| name.clone()),
             _ => self.said_name(it).filter(|_| places.enter.live),
@@ -12728,7 +12728,7 @@ impl App {
     /// was; a refusal says why the window stays.
     pub fn minimize(&mut self) {
         if self.cfg.spark_shell.is_empty() {
-            return self.refuse(&spark_theme::lang::tr("minimize needs spark-shell, and this dialog was started without it"));
+            return self.refuse(&spark_theme::lang::tr("minimize needs sks, and this dialog was started without it"));
         }
         self.jobs.push(Job::Run(
             Helper::Minimize,

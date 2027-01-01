@@ -33,7 +33,7 @@ portal_off() (
 layout_portals() {
     [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] || refuse "$(tl 'portals need the sway desktop')"
     [ -n "${WAYLAND_DISPLAY:-}" ] && notify_bus || refuse "$(tl 'portals need the running desktop and its session bus')"
-    command -v dbus-update-activation-environment >/dev/null 2>&1 || refuse "$(tl 'the desktop bus tools are missing (spark-shell on desktop)')"
+    command -v dbus-update-activation-environment >/dev/null 2>&1 || refuse "$(tl 'the desktop bus tools are missing (sks on desktop)')"
     XDG_CURRENT_DESKTOP=$WM_NAME; export XDG_CURRENT_DESKTOP
     dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP "$(wm_env_name)" || return 1
     if command -v systemctl >/dev/null 2>&1; then
@@ -54,35 +54,35 @@ portal_check() {
     for package in xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk gsettings-desktop-schemas; do
         pkg_installed "$package" || missing="$missing $package"
     done
-    if [ -n "$missing" ]; then chk portals warn "not installed:$missing" "spark-shell on desktop"; return; fi
+    if [ -n "$missing" ]; then chk portals warn "not installed:$missing" "sks on desktop"; return; fi
     if ! command -v dbus-update-activation-environment >/dev/null 2>&1 || ! command -v gsettings >/dev/null 2>&1; then
-        chk portals warn "the desktop bus or settings tools are missing" "spark-shell on desktop"
+        chk portals warn "the desktop bus or settings tools are missing" "sks on desktop"
     elif [ -n "${WAYLAND_DISPLAY:-}" ] && ! notify_bus; then
         chk portals warn "the desktop has no session bus" "log out and in again"
     elif [ ! -f "$(wm_portals_conf)" ]; then
-        chk portals warn "the desktop portal choices are missing" "spark-shell on desktop"
+        chk portals warn "the desktop portal choices are missing" "sks on desktop"
     else chk portals ok "native settings and file picker via gtk, screen sharing via wlr"; fi
 }
 
 notify_check() {   # the notify row of check, on a desktop machine
-    if ! notify_here; then chk notify warn "python3 or dbus-send is not installed, so no notification shows" "spark-shell on desktop"
-    elif ! command -v notify-send >/dev/null 2>&1; then chk notify warn "notify-send is not installed, so a reminder or a drive plugged in says nothing" "spark-shell on desktop"
+    if ! notify_here; then chk notify warn "python3 or dbus-send is not installed, so no notification shows" "sks on desktop"
+    elif ! command -v notify-send >/dev/null 2>&1; then chk notify warn "notify-send is not installed, so a reminder or a drive plugged in says nothing" "sks on desktop"
     elif [ -z "${WAYLAND_DISPLAY:-}" ]; then chk notify ok "the notifications show on the desktop"
     elif ! notify_bus; then chk notify warn "$(in_english notify_why)" "log out and in again"
-    elif ! python3 -I -c 'import dbus, dbus.service, gi' 2>/dev/null; then chk notify warn "python3 has no dbus or gobject module, so no notification shows" "spark-shell on desktop"
-    elif [ -n "$(notify_other)" ]; then chk notify warn "$(in_english notify_why)" "end it, and spark-shell's own show at the next one"
+    elif ! python3 -I -c 'import dbus, dbus.service, gi' 2>/dev/null; then chk notify warn "python3 has no dbus or gobject module, so no notification shows" "sks on desktop"
+    elif [ -n "$(notify_other)" ]; then chk notify warn "$(in_english notify_why)" "end it, and sks's own show at the next one"
     else _nw=''; ! notify_dnd || _nw=', do not disturb on'
         if notify_pid >/dev/null && ! notify_draws; then _nw="$_nw, in home's list alone: no spark-bar draws them here"; fi
         chk notify ok "the notifications show$_nw"; fi
 }
 storage_check() {   # the storage row of check
-    if ! udisks_here; then chk storage warn "udisks2 is not installed, so no drive shows" "spark-shell on desktop"
-    elif [ "$(init_shape)" = runit ] && [ ! -s "$STATE_DIR/storage.polkit" ]; then chk storage warn "with no logind, a drive mounts only with the polkit rule" "spark-shell on desktop"
+    if ! udisks_here; then chk storage warn "udisks2 is not installed, so no drive shows" "sks on desktop"
+    elif [ "$(init_shape)" = runit ] && [ ! -s "$STATE_DIR/storage.polkit" ]; then chk storage warn "with no logind, a drive mounts only with the polkit rule" "sks on desktop"
     else chk storage ok "udisks2 mounts and ejects drives for you"; fi
 }
 power_check() {   # the power row of check
-    if [ -z "$(power_tool)" ]; then chk power warn "$(in_english power_why)" "spark-shell on desktop"
-    elif power_sleep_here && [ -e "$STATE_DIR/power.sleep" ] && ! power_sleep_written; then chk power warn "the hooks that lock around a suspend are not as spark-shell writes them" "spark-shell on desktop"
+    if [ -z "$(power_tool)" ]; then chk power warn "$(in_english power_why)" "sks on desktop"
+    elif power_sleep_here && [ -e "$STATE_DIR/power.sleep" ] && ! power_sleep_written; then chk power warn "the hooks that lock around a suspend are not as sks writes them" "sks on desktop"
     elif power_sleeps; then chk power ok "lock, log out, suspend, restart and shut down from the dialog"
     else chk power ok "lock, log out, restart and shut down from the dialog (this machine cannot suspend)"; fi
 }
@@ -90,9 +90,9 @@ sound_check() {   # the sound rows of check, on a desktop machine
     if snd_chip_silent; then _scw=$(in_english snd_firmware_why); chk sound warn "${_scw%%"$NL"*}" "${_scw#*"$NL"}"; fi
     if ! command -v pipewire >/dev/null 2>&1; then
         case $(snd_tool) in
-            '') chk sound warn "no audio system" "spark-shell on desktop" ;;
-            pactl) chk sound warn "PipeWire is not installed: the bar reads PulseAudio" "spark-shell on desktop" ;;
-            *) chk sound warn "PipeWire is not installed: the bar reads plain ALSA" "spark-shell on desktop" ;;
+            '') chk sound warn "no audio system" "sks on desktop" ;;
+            pactl) chk sound warn "PipeWire is not installed: the bar reads PulseAudio" "sks on desktop" ;;
+            *) chk sound warn "PipeWire is not installed: the bar reads plain ALSA" "sks on desktop" ;;
         esac
         return 0
     fi
@@ -101,14 +101,14 @@ sound_check() {   # the sound rows of check, on a desktop machine
     elif [ "$(init_shape)" != systemd ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then chk sound ok "PipeWire starts with the desktop"
     else chk sound warn "PipeWire does not answer" "leave the desktop and log in again"; fi
     if [ "$(init_shape)" = runit ] && [ ! -e "$SOUND_SV" ] && [ ! -L "$SOUND_SV" ] && [ -z "$(sound_svc_why)" ]; then
-        chk sound warn "PipeWire starts with the desktop, so a console has no sound" "spark-shell on desktop"
+        chk sound warn "PipeWire starts with the desktop, so a console has no sound" "sks on desktop"
     elif sound_svc_ours; then
         sound_svc_render; _f=$(sound_svc_differ)
-        [ -z "$_f" ] || chk sound warn "$SOUND_SV is out of date:$_f" "spark-shell on desktop"
+        [ -z "$_f" ] || chk sound warn "$SOUND_SV is out of date:$_f" "sks on desktop"
     fi
     _miss=$(sound_links_missing)
-    [ -z "$_miss" ] || chk sound warn "ALSA programs skip PipeWire: /$SOUND_CONF lacks$_miss" "spark-shell on desktop"
-    ! sound_group_needed || in_group audio "$(id -un)" || chk sound warn "$(id -un) is not in the audio group, so the sound devices stay closed" "spark-shell on desktop"
+    [ -z "$_miss" ] || chk sound warn "ALSA programs skip PipeWire: /$SOUND_CONF lacks$_miss" "sks on desktop"
+    ! sound_group_needed || in_group audio "$(id -un)" || chk sound warn "$(id -un) is not in the audio group, so the sound devices stay closed" "sks on desktop"
     if _tf=$(al_theirs); then chk sound warn "$(in_english al_theirs_said "$_tf"), so ALSA programs that use it skip PipeWire" "take the default out of it"; fi
     if pgrep -x bluealsa >/dev/null 2>&1 || pgrep -x bluealsad >/dev/null 2>&1; then chk sound warn "bluez-alsa runs beside PipeWire, and only one of them can offer Bluetooth sound" "turn one of them off"; fi
     return 0
@@ -138,7 +138,7 @@ gdm_off() {   # by the record only
     need login "$(tl 'remove sks from the login screen (sudo)')" || return 0
     seat_root off GDM || return 0
     if root_do rm -f "$ROOT/$GDM_SESSION"; then rm -f "$STATE_DIR/gdm.session"; row ok login "$(tl 'sks is no longer on the login screen')"
-    else row todo login "/$GDM_SESSION -- spark-shell off desktop"; fi
+    else row todo login "/$GDM_SESSION -- sks off desktop"; fi
 }
 # tty1 back to getty for the next boot where spark-shell's files for it
 # remain, never stopping greetd live (that would end this session)
@@ -150,9 +150,9 @@ old_greetd_here() { grep -q 'rendered by spark-shell from templates/etc/greetd' 
 old_greetd_off() {
     [ "$OS" != Darwin ] && old_greetd_here || return 0
     need login "the normal console login on tty1 from the next boot: the login screen turned off, its files removed (sudo)" || return 0
-    sudo_deferred login "spark-shell on" && return 0
-    if ! root_can; then row todo login "the old login screen stays -- spark-shell on at a terminal (sudo once)"; acting=0; return 0; fi
-    root_sudo_once "the login screen on tty1" || { row todo login "sudo refused -- spark-shell on at a terminal (sudo once)"; acting=0; return 0; }
+    sudo_deferred login "sks on" && return 0
+    if ! root_can; then row todo login "the old login screen stays -- sks on at a terminal (sudo once)"; acting=0; return 0; fi
+    root_sudo_once "the login screen on tty1" || { row todo login "sudo refused -- sks on at a terminal (sudo once)"; acting=0; return 0; }
     # getty first: tty1 never loses its login
     if root_do systemctl enable getty@tty1.service >/dev/null 2>&1; then root_turned getty@tty1.service on; fi
     if root_do systemctl disable greetd.service >/dev/null 2>&1; then root_turned greetd.service off; fi
@@ -259,7 +259,7 @@ login_render() {   # -> the screen's files in $TMP/login, from template/login in
         case $f in device|keyboard|apply.py) cp "$REPO/template/login/$f" "$TMP/login/$f"; continue ;; *.po) cp "$REPO/lang/$f" "$TMP/login/$f"; continue ;; config.toml|sudoers|login-boot|text-login.*|sv-*) _lsc=$_lrs ;; *) _lsc=$_le ;; esac
         render_sed "$_lsc" "$REPO/template/login/$f" > "$TMP/login/$f"
         if grep -q '@[A-Z_0-9]*@' "$TMP/login/$f"; then
-            printf 'spark-shell: template/login/%s: unrendered placeholder: %s\n' "$f" "$(grep -o '@[A-Z_0-9]*@' "$TMP/login/$f" | head -1)" >&2
+            printf 'sks: template/login/%s: unrendered placeholder: %s\n' "$f" "$(grep -o '@[A-Z_0-9]*@' "$TMP/login/$f" | head -1)" >&2
             exit 1
         fi
     done
@@ -298,7 +298,7 @@ login_screens_follow() {   # only display geometry, never an account's artwork
     mkdir -p "$TMP/login"; login_screens > "$TMP/login/screens.conf"
     ! login_screens_same 2>/dev/null || return 0
     if [ -n "$ROOT" ] || [ "$(id -u)" -eq 0 ] || sudo -n true 2>/dev/null; then root_put "$TMP/login/screens.conf" "$ROOT/$LOGIN_ETC/screens.conf"
-    else echo "$(tl 'the login screen takes the screens at spark-shell on login (sudo)')"; fi
+    else echo "$(tl 'the login screen takes the screens at sks on login (sudo)')"; fi
 }
 login_mode() { case $1 in session|window|run|login-boot) echo 0755 ;; sudoers) echo 0440 ;; *) echo 0644 ;; esac; }
 login_pointer_put() {   # the two spark themes copied under /usr/share/icons, where the login screen's account finds them
@@ -486,7 +486,7 @@ with os.fdopen(fd, "rb") as f:
 sys.stdout.buffer.write(b)' "$1" 2>/dev/null
 }
 device_apply() (
-    [ -z "$ROOT" ] && [ "$MODE" = apply ] && greetd_ours && [ -f "/$LOGIN_ETC/apply.py" ] || { echo "$(tl 'run spark-shell on login before changing system appearance')"; exit 1; }
+    [ -z "$ROOT" ] && [ "$MODE" = apply ] && greetd_ours && [ -f "/$LOGIN_ETC/apply.py" ] || { echo "$(tl 'run sks on login before changing system appearance')"; exit 1; }
     _stale=''   # every choice needs this version's root step and reader: put in by the same sudo, before the step runs
     for _lf in apply.py device; do cmp -s "$REPO/template/login/$_lf" "/$LOGIN_ETC/$_lf" || _stale="$_stale $_lf"; done
     device_admin || { echo "$(tl 'only an administrator can change the login screen')"; exit 1; }
@@ -536,17 +536,17 @@ sudoers_same() {
 }
 status_login() {   # the login row of status
     if _s=$(login_na) && [ -n "$_s" ]; then _w=na
-    elif [ "$LOGIN" != yes ]; then _w=console; _s="the console login on tty1 (spark-shell on login shows the login screen)"
-    elif ! greetd_here; then _w=screen; _s="greetd is not installed (spark-shell on login)"
-    elif ! login_switched; then _w=screen; _s="not set up yet (spark-shell on login)"
+    elif [ "$LOGIN" != yes ]; then _w=console; _s="the console login on tty1 (sks on login shows the login screen)"
+    elif ! greetd_here; then _w=screen; _s="greetd is not installed (sks on login)"
+    elif ! login_switched; then _w=screen; _s="not set up yet (sks on login)"
     elif greetd_live; then _w=screen; _s="the login screen on tty1, the console login on tty2"
     else _w=screen; _s="the login screen on tty1 from the next boot, the console login on tty2"; fi
     printf '  login %-16s %s\n' "$_w" "$_s"
 }
 login_root() {   # login_root VERB -- a root to write with, asked once; else a todo row and false
-    sudo_deferred login "spark-shell $1 login" && return 1
-    if ! root_can; then row todo login "root is needed for the login screen -- spark-shell $1 login at a terminal (sudo once)"; acting=0; return 1; fi
-    root_sudo_once "the login screen on tty1" || { row todo login "sudo refused -- spark-shell $1 login at a terminal (sudo once)"; acting=0; return 1; }
+    sudo_deferred login "sks $1 login" && return 1
+    if ! root_can; then row todo login "root is needed for the login screen -- sks $1 login at a terminal (sudo once)"; acting=0; return 1; fi
+    root_sudo_once "the login screen on tty1" || { row todo login "sudo refused -- sks $1 login at a terminal (sudo once)"; acting=0; return 1; }
 }
 login_screen_apply() {   # the login rows of `on` with LOGIN=yes
     login_wanted || return 0
@@ -555,9 +555,9 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
     [ "$(init_shape)" != none ] || { skip login "no systemd or runit here: nothing starts a login screen"; return 0; }
     if ! greetd_here; then
         need login "the login screen on tty1, once greetd is installed (the packages)" || return 0
-        row todo login "greetd is not installed -- spark-shell on login (the packages)"; acting=0; return 0
+        row todo login "greetd is not installed -- sks on login (the packages)"; acting=0; return 0
     fi
-    login_account_here || { row todo login "greetd's account $LOGIN_ACCOUNT is missing -- install greetd again, then spark-shell on login"; acting=0; return 0; }
+    login_account_here || { row todo login "greetd's account $LOGIN_ACCOUNT is missing -- install greetd again, then sks on login"; acting=0; return 0; }
     desktop_wanted || dialog_install
     if ! dialog_ok; then
         need login "the login screen on tty1, once spark-dialog is in place" || return 0
@@ -577,7 +577,7 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
     if [ -z "$_f" ]; then ok login "the login screen's files are in place (/$LOGIN_ETC)"
     elif need login "write the login screen's files:$_f (sudo)" && login_root on; then
         if [ "$DISTRO" = void ] && ! root_do visudo -cf "$TMP/login/sudoers" >/dev/null 2>&1; then
-            row todo login "visudo refused the sudoers file -- nothing written, spark-shell on login again"; acting=0; return 0
+            row todo login "visudo refused the sudoers file -- nothing written, sks on login again"; acting=0; return 0
         fi
         _lnew=''; [ -d "$ROOT/$LOGIN_ETC" ] || _lnew=1   # a new screen: its card types the system's layout, said below
         root_do mkdir -p "$ROOT/$LOGIN_ETC" "$ROOT/$LOGIN_LIB"
@@ -602,7 +602,7 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
     if [ "$DISTRO" = void ] && ! in_group _seatd "$LOGIN_ACCOUNT"; then
         if need login "add $LOGIN_ACCOUNT to the _seatd group, so the login screen can draw (sudo)" && login_root on; then
             if root_do usermod -aG _seatd "$LOGIN_ACCOUNT"; then root_joined _seatd "$LOGIN_ACCOUNT"; login_record seatd.group; ok login "$LOGIN_ACCOUNT is in the _seatd group"
-            else row todo login "usermod could not add $LOGIN_ACCOUNT to _seatd -- spark-shell on login again"; acting=0; fi
+            else row todo login "usermod could not add $LOGIN_ACCOUNT to _seatd -- sks on login again"; acting=0; fi
         fi
     fi
     # the default target only once greetd has tty1: where its enable fails (another display manager), the boot stays as it was
@@ -646,7 +646,7 @@ login_target_apply() {
         ok login "$(tl 'the default target is graphical.target from the next boot (it was %s)' "$_lt")"
     else
         [ "$_ltn" = 0 ] || login_unrecord target
-        row todo login "$(tl 'the default target was not set -- spark-shell on login')"; acting=0
+        row todo login "$(tl 'the default target was not set -- sks on login')"; acting=0
     fi
 }
 login_target_off() {   # by the record, on systemd
@@ -654,7 +654,7 @@ login_target_off() {   # by the record, on systemd
     _lto=$(cat "$ROOT/$LOGIN_ETC/target"); case $_lto in *[!A-Za-z0-9@._-]*) _lto='' ;; esac
     [ "$(login_target)" = graphical.target ] && [ -n "$_lto" ] || { login_unrecord target; return 0; }   # changed since: the administrator's
     if root_do systemctl set-default "$_lto" >/dev/null 2>&1; then login_unrecord target; root_turned "$_lto" on; ok login "$(tl 'the default target is %s again from the next boot' "$_lto")"
-    else row todo login "$(tl 'the default target is not back -- spark-shell off login')"; acting=0; fi
+    else row todo login "$(tl 'the default target is not back -- sks off login')"; acting=0; fi
 }
 # The vault opens with the login password: greetd's PAM file takes gnome-keyring's module where its stack does not
 # already (Void's greetd does; Debian's, Arch's and others' do not), in two lines spark-shell marks and off login takes away
@@ -700,7 +700,7 @@ login_keyring_apply() {   # on login's keyring row: greetd's PAM opens the vault
     need login "the login password opens the keyring: two lines in /$GREETD_PAM (sudo)" && login_root on || return 0
     { login_pam_lines; printf '%s\n-auth optional pam_gnome_keyring.so\n-session optional pam_gnome_keyring.so auto_start\n' "$LOGIN_KEYRING_MARK"; } > "$TMP/greetd.pam"
     if login_pam_put keyring.pam; then ok login "the login password opens the keyring (/$GREETD_PAM)"
-    else row todo login "greetd's PAM file could not be written${root_why:+: $root_why} -- spark-shell on login again"; acting=0; fi
+    else row todo login "greetd's PAM file could not be written${root_why:+: $root_why} -- sks on login again"; acting=0; fi
 }
 # The system's language: Debian keeps it in /etc/default/locale, and PAM alone reads it for a session. Its greetd includes
 # the login stack, which does; a greetd file that does not (one kept from before, or another package's) starts the desktop
@@ -727,7 +727,7 @@ login_locale_apply() {   # on login's language row: greetd's PAM reads the syste
     need login "the desktop has the language of the system: one line in /$GREETD_PAM (sudo)" && login_root on || return 0
     { login_pam_lines; printf '%s\nsession optional pam_env.so readenv=1 envfile=/%s\n' "$LOGIN_LOCALE_MARK" "$LOGIN_LOCALE"; } > "$TMP/greetd.pam"
     if login_pam_put locale.pam; then ok login "the desktop has the language of the system (/$GREETD_PAM reads /$LOGIN_LOCALE)"
-    else row todo login "greetd's PAM file could not be written${root_why:+: $root_why} -- spark-shell on login again"; acting=0; fi
+    else row todo login "greetd's PAM file could not be written${root_why:+: $root_why} -- sks on login again"; acting=0; fi
 }
 # The login screen's own session goes through greetd-greeter, where a family ships one (Debian's includes login; Fedora's
 # is in /usr/lib/pam.d). Where
@@ -742,7 +742,7 @@ login_greeter_pam_apply() {
     need login "the login screen's own session with its own PAM stack, no keyring for its account: /$GREETD_GREETER_PAM (sudo)" && login_root on || return 0
     printf '#%%PAM-1.0\n# written by spark-shell -- spark-shell off login removes it\n# the login screen'"'"'s own session: the system'"'"'s login stack, and no keyring for its account\nauth     include login\naccount  include login\npassword include login\nsession  include login\n' > "$TMP/greetd-greeter.pam"
     if root_try "$TMP/greetd-greeter.pam" "$ROOT/$GREETD_GREETER_PAM"; then login_record greeter.pam; ok login "the login screen's own session has its own PAM stack, with no keyring (/$GREETD_GREETER_PAM)"
-    else row todo login "greetd-greeter could not be written${root_why:+: $root_why} -- spark-shell on login again"; acting=0; fi
+    else row todo login "greetd-greeter could not be written${root_why:+: $root_why} -- sks on login again"; acting=0; fi
 }
 login_state_owned() { [ "$(stat -c %U "$ROOT/$LOGIN_STATE" 2>/dev/null || stat -f %Su "$ROOT/$LOGIN_STATE" 2>/dev/null)" = "$LOGIN_ACCOUNT" ]; }   # the folder is the login screen's account's
 login_state_apply() {   # the login screen's folder, its account's: the card is for the account that signed in last
@@ -753,7 +753,7 @@ login_state_apply() {   # the login screen's folder, its account's: the card is 
     if root_do mkdir -p -m 0700 "$ROOT/$LOGIN_STATE" && { root_do chown "$LOGIN_ACCOUNT" "$ROOT/$LOGIN_STATE" 2>/dev/null || [ -n "$ROOT" ]; }; then
         root_wrote "$ROOT/$LOGIN_STATE"
         ok login "the login screen keeps the account that logged in last (/$LOGIN_STATE)"
-    else row todo login "/$LOGIN_STATE could not be made -- spark-shell on login again"; acting=0; fi
+    else row todo login "/$LOGIN_STATE could not be made -- sks on login again"; acting=0; fi
 }
 login_greeter_pam_off() {   # by the record
     [ -e "$ROOT/$LOGIN_ETC/greeter.pam" ] || return 0
@@ -763,13 +763,13 @@ login_keyring_off() {   # by the record: the marked lines out of greetd's PAM fi
     [ -e "$ROOT/$LOGIN_ETC/keyring.pam" ] && [ -f "$ROOT/$GREETD_PAM" ] || return 0
     awk -v m="$LOGIN_KEYRING_MARK" '$0 == m { skip = 2; next } skip > 0 && /pam_gnome_keyring\.so/ { skip--; next } { skip = 0; print }' "$ROOT/$GREETD_PAM" > "$TMP/greetd.pam"
     if root_try "$TMP/greetd.pam" "$ROOT/$GREETD_PAM"; then root_do rm -f "$ROOT/$LOGIN_ETC/keyring.pam"; ok login "greetd's PAM file is as it was"
-    else row todo login "greetd's PAM file keeps spark-shell's keyring lines -- spark-shell off login again"; fi
+    else row todo login "greetd's PAM file keeps sks's keyring lines -- sks off login again"; fi
 }
 login_locale_off() {   # by the record: the marked line out of greetd's PAM file, the rest of it as it is
     [ -e "$ROOT/$LOGIN_ETC/locale.pam" ] && [ -f "$ROOT/$GREETD_PAM" ] || return 0
     awk -v m="$LOGIN_LOCALE_MARK" '$0 == m { skip = 1; next } skip && /pam_env\.so/ { skip = 0; next } { skip = 0; print }' "$ROOT/$GREETD_PAM" > "$TMP/greetd.pam"
-    if root_try "$TMP/greetd.pam" "$ROOT/$GREETD_PAM"; then root_do rm -f "$ROOT/$LOGIN_ETC/locale.pam"; ok login "greetd's PAM file has no line of the language from spark-shell"
-    else row todo login "greetd's PAM file keeps spark-shell's language line -- spark-shell off login again"; fi
+    if root_try "$TMP/greetd.pam" "$ROOT/$GREETD_PAM"; then root_do rm -f "$ROOT/$LOGIN_ETC/locale.pam"; ok login "greetd's PAM file has no line of the language from sks"
+    else row todo login "greetd's PAM file keeps sks's language line -- sks off login again"; fi
 }
 login_pam_made_off() {   # by the record: the /etc/pam.d/greetd spark-shell made goes once its lines are out, where it is the copy as made
     login_rec pam.made || return 0
@@ -783,7 +783,7 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
     if [ "$MODE" = dry ]; then
         row would login "the console login on tty1 from the next boot, the login screen's files removed (sudo)$(login_text_names)"
         # greetd's PAM file is written again without spark-shell's lines (login_keyring_off, login_locale_off) (#514)
-        if { login_rec keyring.pam || login_rec locale.pam; } && [ -f "$ROOT/$GREETD_PAM" ]; then row would login "$(tl "greetd's PAM file without spark-shell's lines: %s (sudo)" "/$GREETD_PAM")"; fi
+        if { login_rec keyring.pam || login_rec locale.pam; } && [ -f "$ROOT/$GREETD_PAM" ]; then row would login "$(tl "greetd's PAM file without sks's lines: %s (sudo)" "/$GREETD_PAM")"; fi
         return 0
     fi
     login_root off || return 0
@@ -809,7 +809,7 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
     login_pam_made_off
     login_greeter_pam_off
     if greetd_live || [ "$_pending" = 1 ]; then
-        row todo login "the login screen runs until the next boot, then tty1 has the console login -- spark-shell off login again after it removes the rest"; acting=0
+        row todo login "the login screen runs until the next boot, then tty1 has the console login -- sks off login again after it removes the rest"; acting=0
         return 0
     fi
     if [ -e "$ROOT/$GREETD_CONF.spark-shell-orig" ]; then root_do mv "$ROOT/$GREETD_CONF.spark-shell-orig" "$ROOT/$GREETD_CONF"

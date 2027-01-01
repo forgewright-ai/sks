@@ -111,7 +111,7 @@ render_tmp() {   # render_tmp SRC DST -- the template through EXPR, every placeh
     render_sed "$EXPR" "$1" > "$2" 2>"$TMP/store.why" || return 1
     case $1 in "$(wm_config_template)") python3 -I "$REPO/lib/home.py" render "$2" 2>"$TMP/store.why" || return 1 ;; esac
     if grep -q '@[A-Z_0-9]*@' "$2"; then
-        printf 'spark-shell: %s: unrendered placeholder: %s\n' "$1" "$(grep -o '@[A-Z_0-9]*@' "$2" | head -1)" >&2
+        printf 'sks: %s: unrendered placeholder: %s\n' "$1" "$(grep -o '@[A-Z_0-9]*@' "$2" | head -1)" >&2
         exit 1
     fi
 }
@@ -163,7 +163,7 @@ micro_hand_back() {   # micro_hand_back [scheme] -- the scheme too for on; off h
     else hand_back "$MICRO_RENDERED"; fi
     command -v python3 >/dev/null 2>&1 || return 0
     _mhv=run; [ "$MODE" != dry ] || _mhv=dry
-    python3 -I "$REPO/lib/micro_hand_back.py" "$_mhv" "$HOME" "$STATE_DIR" > "$TMP/micro.back" || { write_failed restore "$(tl 'could not hand back what spark-shell set up for micro')"; return 0; }
+    python3 -I "$REPO/lib/micro_hand_back.py" "$_mhv" "$HOME" "$STATE_DIR" > "$TMP/micro.back" || { write_failed restore "$(tl 'could not hand back what sks set up for micro')"; return 0; }
     while IFS=$TAB read -r _mhp _mhw; do
         if [ "$MODE" = dry ]; then row would restore "$_mhp -- $_mhw"; else row ok restore "$_mhp -- $_mhw"; fi
     done < "$TMP/micro.back"
@@ -173,15 +173,15 @@ micro_hand_back() {   # micro_hand_back [scheme] -- the scheme too for on; off h
 # record default-apps.json). The apps and all of the person's stay
 mozilla_hand_back() {   # mozilla_hand_back [off] -- off: no login runs it again, so a profile left asks for off again
     [ -s "$STATE_DIR/default-apps.json" ] && command -v python3 >/dev/null 2>&1 || return 0
-    if [ "$MODE" = dry ]; then row would restore "$(tl 'the colors spark-shell gave firefox and thunderbird')"; return 0; fi
+    if [ "$MODE" = dry ]; then row would restore "$(tl 'the colors sks gave firefox and thunderbird')"; return 0; fi
     python3 -I "$REPO/lib/mozilla_hand_back.py" --home="$HOME" --config="${XDG_CONFIG_HOME:-$HOME/.config}" --state="$STATE_DIR" \
-        --root="${ROOT:-/}" > "$TMP/mozilla.back" 2>/dev/null || { write_failed restore "$(tl 'could not take back the colors spark-shell gave firefox and thunderbird')"; return 0; }
+        --root="${ROOT:-/}" > "$TMP/mozilla.back" 2>/dev/null || { write_failed restore "$(tl 'could not take back the colors sks gave firefox and thunderbird')"; return 0; }
     while IFS=$TAB read -r _mzw _mzp; do
         case $_mzw in
-            back) row ok restore "$_mzp -- $(tl 'the colors spark-shell wrote are gone')" ;;
-            open) if [ "${1:-}" = off ]; then row todo restore "$_mzp -- $(tl 'open now: close it and run spark-shell off again')"
+            back) row ok restore "$_mzp -- $(tl 'the colors sks wrote are gone')" ;;
+            open) if [ "${1:-}" = off ]; then row todo restore "$_mzp -- $(tl 'open now: close it and run sks off again')"
                 else row ok restore "$_mzp -- $(tl 'open now: taken back once it is closed')"; fi ;;
-            failed) if [ "${1:-}" = off ]; then row todo restore "$_mzp -- $(tl 'could not be written now: run spark-shell off again')"
+            failed) if [ "${1:-}" = off ]; then row todo restore "$_mzp -- $(tl 'could not be written now: run sks off again')"
                 else row todo restore "$_mzp -- $(tl 'could not be written now: tried again at the next on, update or login')"; fi ;;
         esac
     done < "$TMP/mozilla.back"
@@ -205,7 +205,7 @@ desktop_tools() {   # -> the missing ones, if any (PATH or ~/.local/bin)
 }
 pointer_apply() {   # the pointer row of `on desktop`: the two spark themes drawn under ~/.local/share/icons, again when the geometry changed
     if pointer_drawn; then ok pointer "spark-white and spark-black are in $POINTER_DIR"; return 0; fi
-    if ! pointer_can; then skip pointer "python3 cannot draw the spark pointer here (spark needs python3 too): sway keeps its built-in cursors"; return 0; fi
+    if ! pointer_can; then skip pointer "python3 cannot draw the spark pointer here (sk needs python3 too): sway keeps its built-in cursors"; return 0; fi
     need pointer "draw the spark pointer, spark-white and spark-black, in $POINTER_DIR" || return 0
     if python3 -I "$REPO/lib/pointer.py" "$POINTER_DIR" 2>"$TMP/pointer.err" && pointer_drawn; then ok pointer "spark-white and spark-black drawn in $POINTER_DIR"
     else row todo pointer "lib/pointer.py failed: $(head -1 "$TMP/pointer.err" 2>/dev/null)"; acting=0; fi
@@ -237,7 +237,7 @@ desktop_reload() {   # desktop_reload [WHY] -- a running sway reads its new conf
 }
 wall_missing() {   # a todo row when the picture the config names is not there: a plain background instead
     if [ "$WALLPAPER" != none ] && [ "$WALLPAPER" != default ] && ! wall_color && ! wall_there; then
-        row todo wallpaper "$(wall_path) is missing -- a plain background instead (spark-shell theme wallpaper PATH)"
+        row todo wallpaper "$(wall_path) is missing -- a plain background instead (sks theme wallpaper PATH)"
     fi
 }
 # the home's folders: ~/.config/user-dirs.dirs written where there is none, so a program asked for
@@ -348,7 +348,7 @@ desktop_look_apply() {   # on and on desktop: the renders, the pointer, and a ru
     desktop_files
     pointer_apply
     if [ "$({ cksum < "$(wm_config_file)"; } 2>/dev/null || :)" != "$_sc" ]; then desktop_reload
-    elif bar_stale; then desktop_reload "the bar starts again on this spark-shell"; fi   # after an update the bar still ran the old code until a logout: a reload starts it on the new
+    elif bar_stale; then desktop_reload "the bar starts again on this sks"; fi   # after an update the bar still ran the old code until a logout: a reload starts it on the new
     look_burst   # the open terminals take the look too: after an upgrade, the slots their new shells draw in
 }
 look_inputs() { printf '%s %s %s' "$(winpad_cmd 2>/dev/null || echo -)" "$(voice_here && echo voice || echo -)" "$(sparkbar_cmd 2>/dev/null || echo -)"; }   # what the titles and the bar's lines are rendered from, beyond the look

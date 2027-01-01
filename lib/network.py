@@ -789,7 +789,7 @@ def dhcpcd_permission_helper():
     try:
         installation()
     except (OSError, ValueError) as exc:
-        raise Refused('install the native network permission helper with spark-shell on desktop') from exc
+        raise Refused('install the native network permission helper with sks on desktop') from exc
     return str(HELPER)
 
 

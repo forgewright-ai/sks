@@ -385,7 +385,7 @@ fn a_fill_with_a_value_left_asks_it_then_the_whole_step_waits_and_spark_s_value_
             Job::RunInput(Helper::Fill(s), _, _) => Some(*s),
             _ => None,
         })
-        .expect("spark is asked for the step's values");
+        .expect("sk is asked for the step's values");
     app.helper(
         Helper::Fill(fill),
         Ok(json!({"answer": "", "steps": [{"name": "theme_palette", "arguments": {"name": "bogus"}}], "refused": []}).to_string()),
@@ -429,7 +429,7 @@ fn an_empty_fill_never_invents_a_step_even_when_all_values_are_optional() {
             Job::RunInput(Helper::Fill(s), _, _) => Some(*s),
             _ => None,
         })
-        .expect("spark is asked for the step's values");
+        .expect("sk is asked for the step's values");
     app.helper(Helper::Fill(fill), Ok(json!({"answer": "", "steps": [], "refused": []}).to_string()));
     assert!(app.staged.is_none(), "no model proposal means no staged action");
     assert!(app.reply.as_ref().is_some_and(|r| r.text.contains("nothing to do")));
@@ -444,7 +444,7 @@ fn a_step_that_takes_nothing_found_by_meaning_waits_in_the_box_and_a_second_ente
     assert_eq!(lit(&app), Some(step("output_mute")));
     app.enter();
     assert!(app.staged_now() && app.input == "output mute", "{:?}", app.input);
-    assert!(!model_called(&app), "a step that takes nothing has nothing for spark to read");
+    assert!(!model_called(&app), "a step that takes nothing has nothing for sk to read");
     assert!(calls.lock().unwrap().is_empty());
     app.enter();
     assert!(pump(&mut app, &rx, |_| !calls.lock().unwrap().is_empty()));
@@ -464,7 +464,7 @@ fn a_step_whose_fill_lacks_a_value_asks_it_and_a_number_typed_goes_as_a_number()
             Job::RunInput(Helper::Fill(s), _, _) => Some(*s),
             _ => None,
         })
-        .expect("spark is asked for the step's values");
+        .expect("sk is asked for the step's values");
     app.helper(
         Helper::Fill(fill),
         Ok(json!({"answer": "", "steps": [{"name":"output_adjust", "arguments":{}}], "refused": []}).to_string()),
@@ -498,7 +498,7 @@ fn a_value_that_is_sparks_own_placeholder_is_asked_for_and_a_whole_fill_waits_fo
                 Job::RunInput(Helper::Fill(s), _, _) => Some(*s),
                 _ => None,
             })
-            .expect("spark is asked for the step's values");
+            .expect("sk is asked for the step's values");
         app.jobs.clear();
         app.helper(Helper::Fill(s), Ok(reply.to_string()));
     };
@@ -562,7 +562,7 @@ fn a_step_is_ranked_by_its_sections_name_its_verb_and_the_first_sentence_of_what
 #[test]
 fn the_words_asked_are_one_question_for_spark() {
     assert_eq!(chat_words("is the sound on"), "is the sound on");
-    assert_eq!(chat_words("  update my notes  "), "update my notes", "never one of spark's commands");
+    assert_eq!(chat_words("  update my notes  "), "update my notes", "never one of sk's commands");
     assert_eq!(chat_words("volume"), "volume?", "a single word is a question too");
     assert_eq!(chat_words("volume?"), "volume?");
     assert_eq!(

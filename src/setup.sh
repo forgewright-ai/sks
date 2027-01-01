@@ -11,8 +11,8 @@ noun_ok() {   # noun_ok on|off [WORD...]
     [ "$*" != "on terminal" ] || return 0
     _v=$1; shift; _w=$*
     case $_w in *[!\ ]*) ;; *) _w="an empty word" ;; esac
-    [ "$_v" != on ] || { echo "$(tl 'spark-shell on: %s is not known here (only desktop, login and terminal are)' "$_w")"; exit 2; }
-    echo "$(tl 'spark-shell %s: %s is not known here (only desktop and login are)' "$_v" "$_w")"; exit 2
+    [ "$_v" != on ] || { echo "$(tl 'sks on: %s is not known here (only desktop, login and terminal are)' "$_w")"; exit 2; }
+    echo "$(tl 'sks %s: %s is not known here (only desktop and login are)' "$_v" "$_w")"; exit 2
 }
 # on, on desktop and quiet boot on say what they change and ask first;
 # --yes skips the question, --dry-run never asks. With no terminal on goes on
@@ -20,7 +20,7 @@ noun_ok() {   # noun_ok on|off [WORD...]
 # through stdin with SPARK_SHELL_TEST_TTY set.
 asks() { [ "$MODE" = apply ] && [ "$YES" = 0 ]; }   # will this run ask?
 ask_terminal() {   # before a word is printed: no terminal, one line and exit 1
-    [ -t 0 ] || [ -n "${SPARK_SHELL_TEST_TTY:-}" ] || { echo "spark-shell: no terminal to ask on -- add --yes to go ahead"; exit 1; }
+    [ -t 0 ] || [ -n "${SPARK_SHELL_TEST_TTY:-}" ] || { echo "sks: no terminal to ask on -- add --yes to go ahead"; exit 1; }
 }
 ask_continue() {   # the question; anything but y or yes stops here, nothing changed
     printf '\n%s' "$(tl 'Continue? [y/N] ')"
@@ -29,7 +29,7 @@ ask_continue() {   # the question; anything but y or yes stops here, nothing cha
     setup_cancel
 }
 setup_cancel() {   # setup_cancel [STATUS]
-    case ${SPARK_SHELL_MOVED:-} in v*) echo "$(tl 'stopped')" ;; *) echo "$(tl 'spark-shell: nothing was changed.')" ;; esac
+    case ${SPARK_SHELL_MOVED:-} in v*) echo "$(tl 'stopped')" ;; *) echo "$(tl 'sks: nothing was changed.')" ;; esac
     exit "${1:-1}"
 }
 answer_yes() { case $1 in y|Y|yes|Yes|YES|s|S|si|Si|SI|sim|Sim|SIM|"$(printf 's\303\255')") return 0 ;; esac; return 1; }   # answer_yes ANSWER -- yes, si with its accent or sim: a person answers in the language they read
@@ -73,7 +73,7 @@ on_warning_fetches() {   # the rows of what on desktop fetches besides the packa
                 _owf=$((_owf + _owv))
             else warn_wrap voice "$(voice_missing)"; fi
         fi
-        warn_wrap programs "spark-shell's own from its release (the dialog, bar and four more), $(size_mb "$PROGRAMS_SIZE"), sha256 checked"
+        warn_wrap programs "sks's own from its release (the dialog, bar and four more), $(size_mb "$PROGRAMS_SIZE"), sha256 checked"
         _owf=$((_owf + PROGRAMS_SIZE))
     fi
     warn_wrap 'in all' "about $(lang_num "$(LC_ALL=C awk -v b="$_owf" 'BEGIN { if (b < 950000000) printf "%d MB", (b + 500000) / 1000000; else printf "%.1f GB", b / 1000000000 }')") to fetch, the packages aside"
@@ -85,10 +85,10 @@ on_warning_boot() {   # on_warning_boot [desktop|login] -- before the question: 
         _owq=no; [ "$QUIET_BOOT" != yes ] || [ -n "$(boot_refusal "$(boot_shape)")" ] || _owq=yes   # a boot it cannot quiet is a skip row of the run, as before
         printf '%s %s' "$_owl" "$_owq" ) || return 0
     case $_owb in 'no no') return 0 ;; esac
-    printf '\n%s\n%s\n\n' "$(tl 'spark-shell on also applies these from your config')" "$(tl '(%s); they change how this machine starts:' "$CONFIG")"
+    printf '\n%s\n%s\n\n' "$(tl 'sks on also applies these from your config')" "$(tl '(%s); they change how this machine starts:' "$CONFIG")"
     case $_owb in yes*) warn_wrap login "$(tl 'LOGIN=yes -- the login screen on tty1 at the next boot (sudo)')" ;; esac
     case $_owb in *' yes') warn_wrap boot "$(tl 'QUIET_BOOT=yes -- no boot menu, no kernel messages (sudo)')" ;; esac
-    printf '\n%s\n' "$(tl 'spark-shell off puts both back and sets them to no.')"
+    printf '\n%s\n' "$(tl 'sks off puts both back and sets them to no.')"
 }
 on_warning() {   # on_warning [desktop|login] -- at the very start of on: what it changes, then the question
     noun_ok on "$@"
@@ -97,7 +97,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
     if [ "${1:-}" = login ]; then
         [ -z "$(desktop_na)" ] || return 0   # refused next, before anything
         [ "$VERBOSE" = 1 ] || { on_screen login; return 0; }
-        printf '%s\n' 'spark-shell on login changes how this machine starts:' ''
+        printf '%s\n' 'sks on login changes how this machine starts:' ''
         # shellcheck disable=SC2086
         [ -z "$PKG_LOGIN$PKG_DESKTOP" ] || warn_wrap packages $PKG_LOGIN $PKG_DESKTOP '(sudo)'
         [ "$PM" != pacman ] || warn_wrap upgrade 'missing packages require a full system upgrade; pacman asks before applying it'
@@ -108,7 +108,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
             warn_wrap groups "adds $LOGIN_ACCOUNT to _seatd (sudo)"
             warn_wrap power "lets $LOGIN_ACCOUNT run reboot and poweroff, nothing else (sudo)"
         fi
-        printf '\n%s\n%s\n' 'spark-shell off login puts the console login back.' 'Packages stay.'
+        printf '\n%s\n%s\n' 'sks off login puts the console login back.' 'Packages stay.'
         on_warning_boot login
         ask_continue
         return 0
@@ -126,14 +126,14 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
     if [ $# -eq 0 ]; then _owc=$(config_load 2>&1 >/dev/null) || { printf '%s\n' "$_owc" >&2; exit 1; }; on_move; plan_screen; ask_continue; apps_ask; return 0; fi
     [ "$VERBOSE" = 1 ] || { on_screen "$1"; return 0; }   # the screen's rows; -v says the lists below as before (#514)
     if [ "${1:-}" = desktop ]; then
-        printf '%s\n' 'spark-shell replaces your shell files, installs packages' \
-            'and changes the console colors.' 'spark-shell on desktop --dry-run shows every change.'
+        printf '%s\n' 'sks replaces your shell files, installs packages' \
+            'and changes the console colors.' 'sks on desktop --dry-run shows every change.'
     else
-        printf '%s\n' 'spark-shell replaces your shell files, installs packages' \
-            'and changes the console colors. spark-shell on --dry-run' 'shows every change.'
+        printf '%s\n' 'sks replaces your shell files, installs packages' \
+            'and changes the console colors. sks on --dry-run' 'shows every change.'
     fi
     if [ "${1:-}" = desktop ]; then
-        printf '\n%s\n\n' "$(tl 'spark-shell changes how this machine works:')"
+        printf '\n%s\n\n' "$(tl 'sks changes how this machine works:')"
         # shellcheck disable=SC2086
         [ -z "$PKG_DESKTOP$PKG_SOUND" ] || warn_wrap packages $PKG_DESKTOP $PKG_SOUND '(sudo)'
         on_warning_fetches
@@ -142,12 +142,12 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
         if [ "$DISTRO" = void ]; then
             warn_wrap groups 'adds you to _seatd and audio (sudo)'
             warn_wrap services 'turns on seatd at boot (sudo)'
-            if [ -d "$SPARK_CONFIG_DIR/sv" ]; then warn_wrap sound "PipeWire runs from boot, under spark's supervisor, and ALSA programs play through it (sudo)"
+            if [ -d "$SPARK_CONFIG_DIR/sv" ]; then warn_wrap sound "PipeWire runs from boot, under sk's supervisor, and ALSA programs play through it (sudo)"
             else warn_wrap sound 'PipeWire starts with the desktop, and ALSA programs play through it (sudo)'; fi
             warn_wrap power 'lets you suspend, restart and shut down, nothing else (sudo)'
             warn_wrap drives 'lets you mount and eject USB drives (polkit, sudo)'
         fi
-        printf '\n%s\n%s\n' 'spark-shell off desktop puts the login back.' 'Packages stay.'
+        printf '\n%s\n%s\n' 'sks off desktop puts the login back.' 'Packages stay.'
     fi
     on_warning_boot "${1:-}"
     [ "$PM" != pacman ] || printf '\n%s\n' 'On Arch, missing packages require a full system upgrade; pacman asks first.'
@@ -208,7 +208,7 @@ on_screen() {   # on_screen desktop|login|terminal -- before a named on's questi
 boot_warning() {   # boot_warning SHAPE -- before quiet boot on: what it changes, then the question
     asks || return 0
     ask_terminal
-    printf '%s\n' 'spark-shell quiet boot on changes how this machine starts:' \
+    printf '%s\n' 'sks quiet boot on changes how this machine starts:' \
         'the boot menu is hidden, and the kernel and init are silent.'
     _bws=$(screen_alone "$1")
     if [ -z "$_bws" ]; then
@@ -226,7 +226,7 @@ boot_warning() {   # boot_warning SHAPE -- before quiet boot on: what it changes
         esac
         [ "$1" != uki ] || echo "$_bws."
     fi
-    echo "$(tl 'spark-shell quiet boot off puts it back.')"
+    echo "$(tl 'sks quiet boot off puts it back.')"
     ask_continue
 }
 cmd_on() {   # cmd_on [desktop|login|terminal]
@@ -329,7 +329,7 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
 }
 on_update_builds() {   # update's on, at its end: a build the release pins that is not in place fails the update, in one line
     _oub=$(builds_off | sed 's/:.*//' | paste -sd',' - | sed 's/,/, /g'); [ -n "$_oub" ] || return 0
-    echo "$(tl 'out of date:%s' " $_oub") -- spark-shell update" >&2
+    echo "$(tl 'out of date:%s' " $_oub") -- sks update" >&2
     run_verb=''   # on itself finished: no "stopped there" after this line
     exit 1
 }
@@ -355,7 +355,7 @@ on_config() {   # on_config [desktop|login] -- LOGIN=yes or DESKTOP=sway for thi
 on_packages() {   # on_packages [desktop|login] -- the packages row: the lists installed, or a todo; a return of 1 ends the run (set -e) before any file changes
     pm_detect
     if [ -z "$PM" ]; then
-        row todo packages "no package list for this Linux: spark-shell knows $FAMILIES_SAID"
+        row todo packages "no package list for this Linux: sks knows $FAMILIES_SAID"
     else
         missing=''
         pkgs="$PKG_SHELL $PKG_CLI"
@@ -375,7 +375,7 @@ on_packages() {   # on_packages [desktop|login] -- the packages row: the lists i
         # shellcheck disable=SC2086
         for p in $pkgs; do pkg_installed "$p" || missing="$missing $p"; done
         pkg_tried "$missing"
-        _again="spark-shell on${*:+ $*}"
+        _again="sks on${*:+ $*}"
         if [ -z "$missing" ]; then ok packages "installed"
         elif sudo_deferred packages "$_again" "${missing# }"; then return 0
         elif pkg_nobody; then
@@ -385,7 +385,7 @@ on_packages() {   # on_packages [desktop|login] -- the packages row: the lists i
             _why='sudo once'; [ "$PM" != pacman ] || pkg_unasked || _why='pacman asks before it upgrades'
             if [ "$MODE" != dry ] && [ -z "$_ont" ]; then
                 row todo packages "still to install:$missing -- $_again at a terminal ($_why)"
-                echo "$(tl 'spark-shell: the packages are not in; setup stopped before changing shell or desktop files.')" >&2
+                echo "$(tl 'sks: the packages are not in; setup stopped before changing shell or desktop files.')" >&2
                 return 1
             fi
             row todo packages "still to install:$missing -- $_again at a terminal ($_why); the links and renders need no root, so they go on"
@@ -423,18 +423,18 @@ packages_upgrade() {   # packages_upgrade AGAIN STATUS PACKAGE... -- the full up
     march_ask
     printf '%s' "$(tl '%s could not install: %s. %s brings this system up to its repository; run it now? [y/N] ' "$PM" "$*" "$_puc")"
     IFS= read -r _pun || _pun=''
-    answer_yes "$_pun" || { echo "$(tl 'spark-shell: nothing was changed.')"; return 1; }
+    answer_yes "$_pun" || { echo "$(tl 'sks: nothing was changed.')"; return 1; }
     if pkg_upgrade "$_pus"; then march_back; return 0; fi
     march_back
     _puf=$(pkg_said)
-    packages_stop "$_puc did not finish${_puf:+ ($_puf)} -- nothing of spark-shell's was changed; once that is fixed, $_pua"
+    packages_stop "$_puc did not finish${_puf:+ ($_puf)} -- nothing of sks's was changed; once that is fixed, $_pua"
 }
 packages_stop() {   # packages_stop WORDS -- the packages row of an install that is not in, and the run's last line; 1. An update's
     # on goes on past a package manager's no: the tree has moved, its links and renders follow it. A typed on stops, and a
     # firewall check that stopped the install stops any run
     row todo packages "$1"
     [ -z "${_onu:-}" ] || [ -n "$PKG_GUARD" ] || return 1
-    echo "$(tl 'spark-shell: package installation failed; setup stopped before changing shell or desktop files.')" >&2
+    echo "$(tl 'sks: package installation failed; setup stopped before changing shell or desktop files.')" >&2
     return 1
 }
 on_prompt() {   # the prompt row: starship from the package manager alone, nothing downloaded. A skip, not a todo: Debian's dry-run still ends in Nothing to do
@@ -550,7 +550,7 @@ cmd_off() {   # cmd_off [desktop|login]
         rcf=$HOME/.bashrc
         if ! grep -q 'config/spark/hook\.' "$rcf" 2>/dev/null; then
             printf '%s\n' "$hook_line" >> "$rcf"
-            row ok rc "$rcf -- spark's hook line kept"
+            row ok rc "$rcf -- sk's hook line kept"
         fi
     fi
     console_now
@@ -605,7 +605,7 @@ off_would() {   # off_would [desktop|login]
     [ "$OS" = Darwin ] || notify_off
     [ "$OS" = Darwin ] || hold_off
     [ "$OS" = Darwin ] || clipboard_off
-    ! machine_there || row would machine "remove what the desktop told spark's prompt line ($(files_home "$(machine_dir)"))"
+    ! machine_there || row would machine "remove what the desktop told sk's prompt line ($(files_home "$(machine_dir)"))"
     if [ "${1:-}" = desktop ]; then
         [ "$DESKTOP" = none ] || row would config "DESKTOP=none ($CONFIG)"
         off_boot_keys LOGIN
@@ -619,7 +619,7 @@ off_would() {   # off_would [desktop|login]
         hook=hook.bash; rcf=$HOME/.bashrc
         if [ -r "$SPARK_CONFIG_DIR/$hook" ]; then
             after=$rcf; if [ -L "$rcf" ]; then case $(readlink "$rcf") in "$REPO"/*) after=$rcf.bak ;; esac; fi
-            grep -q 'config/spark/hook\.' "$after" 2>/dev/null || row would rc "$rcf -- spark's hook line kept"
+            grep -q 'config/spark/hook\.' "$after" 2>/dev/null || row would rc "$rcf -- sk's hook line kept"
         fi
         list=$(off_renders)
         micro_hand_back
@@ -671,7 +671,7 @@ cmd_follow() {
     fi
     n=$changes
     theme_seen
-    [ "$n" -eq 0 ] || echo "$(tl 'spark-shell: %s files updated for the new palette.' "$n")"
+    [ "$n" -eq 0 ] || echo "$(tl 'sks: %s files updated for the new palette.' "$n")"
 }
 
 # The desktop's keys are the `# key: ` sentences in the sway template, one
@@ -679,12 +679,12 @@ cmd_follow() {
 LAYOUT_SEEN=${XDG_STATE_HOME:-$HOME/.local/state}/spark-shell/desktop.seen
 layout_keys() { python3 -I "$REPO/lib/home.py" keys "$(wm_config_template)"; }
 status_next() {   # the first sentence that applies, as a next row; nothing off, no row
-    if [ -z "$(spark_bin)" ]; then n=spark; s="Install spark, the local AI: github.com/forgewright-ai/sk."
+    if [ -z "$(spark_bin)" ]; then n=sk; s="Install sk, the local AI: github.com/forgewright-ai/sk."
     elif [ -n "$(desktop_na)" ]; then return 0
-    elif [ "$DESKTOP" = none ]; then [ -d /dev/dri ] || return 0; n=desktop; s="spark-shell on desktop adds the desktop."
-    elif [ -n "$(desktop_tools)" ]; then n=desktop; s="spark-shell on installs $WM_NAME and $TERM_NAME."
-    elif [ ! -f "$(wm_config_file)" ] || [ ! -f "$(term_config_file)" ]; then n=desktop; s="spark-shell on writes the $WM_NAME and $TERM_NAME settings."
-    elif seat_needed && ! seat_ready; then n=desktop; s="spark-shell on desktop at a terminal sets up seatd (sudo once)."
+    elif [ "$DESKTOP" = none ]; then [ -d /dev/dri ] || return 0; n=desktop; s="sks on desktop adds the desktop."
+    elif [ -n "$(desktop_tools)" ]; then n=desktop; s="sks on installs $WM_NAME and $TERM_NAME."
+    elif [ ! -f "$(wm_config_file)" ] || [ ! -f "$(term_config_file)" ]; then n=desktop; s="sks on writes the $WM_NAME and $TERM_NAME settings."
+    elif seat_needed && ! seat_ready; then n=desktop; s="sks on desktop at a terminal sets up seatd (sudo once)."
     elif seat_needed && ! id -Gn | tr ' ' '\n' | grep -qx _seatd; then n=desktop; s="Log out and in again: the _seatd group takes effect at the next login."
     else return 0; fi
     printf '  next  %-16s %s\n' "$n" "$s"
@@ -693,12 +693,12 @@ status_next() {   # the first sentence that applies, as a next row; nothing off,
 cmd_status() {
     config_load
     tree=$(rc_tree)
-    printf '%s\n' "$(tl 'spark-shell status')"
+    printf '%s\n' "$(tl 'sks status')"
     for f in $(rc_files); do
         p=$HOME/$f
-        if [ -L "$p" ] && [ "$(readlink "$p")" = "$tree/$f" ]; then s="spark-shell's"
+        if [ -L "$p" ] && [ "$(readlink "$p")" = "$tree/$f" ]; then s="sks's"
         elif [ -L "$p" ]; then s="a symlink elsewhere"
-        elif [ -f "$p" ]; then grep -q 'config/spark/hook\.' "$p" 2>/dev/null && s="yours, with spark's hook" || s="yours"
+        elif [ -f "$p" ]; then grep -q 'config/spark/hook\.' "$p" 2>/dev/null && s="yours, with sk's hook" || s="yours"
         else s="absent"; fi
         # shellcheck disable=SC2088   # the tilde is display, not a path
         printf '  rc    %-16s %s\n' "~/$f" "$s"
@@ -710,29 +710,29 @@ cmd_status() {
     done
     theme_load || true   # the wall row below names the ground's hex
     if s=$(desktop_na) && [ -n "$s" ]; then :
-    elif [ "$DESKTOP" = none ]; then s="none (spark-shell on desktop)"
-    elif [ -n "$(desktop_tools)" ]; then s="$WM_NAME: not installed --$(desktop_tools) (spark-shell on desktop)"
-    elif [ ! -f "$(wm_config_file)" ] || [ ! -f "$(term_config_file)" ]; then s="$WM_NAME: settings not written (spark-shell on)"
+    elif [ "$DESKTOP" = none ]; then s="none (sks on desktop)"
+    elif [ -n "$(desktop_tools)" ]; then s="$WM_NAME: not installed --$(desktop_tools) (sks on desktop)"
+    elif [ ! -f "$(wm_config_file)" ] || [ ! -f "$(term_config_file)" ]; then s="$WM_NAME: settings not written (sks on)"
     else _fs=$(font_spec); s="$WM_NAME: ready, $TERM_NAME uses $(fc-match -f '%{family}' "$_fs" 2>/dev/null || printf '%s' "${_fs%%:*}") ($(login_where))"; fi
     printf '  desktop %-14s %s\n' "$DESKTOP" "$s"
     status_login
     n=$(ls -A "$LAYOUTS_DIR" 2>/dev/null | wc -l | tr -d ' ')   # a saved layout opens in a terminal
-    if [ "$n" -gt 0 ]; then printf '  layouts %-14s %s\n' "$n saved" "$(ls -A "$LAYOUTS_DIR" | paste -sd ',' - | sed 's/,/, /g') (spark-shell layout NAME)"
-    else printf '  layouts %-14s %s\n' none 'spark-shell layout "WORDS" makes one'; fi
+    if [ "$n" -gt 0 ]; then printf '  layouts %-14s %s\n' "$n saved" "$(ls -A "$LAYOUTS_DIR" | paste -sd ',' - | sed 's/,/, /g') (sks layout NAME)"
+    else printf '  layouts %-14s %s\n' none 'sks layout "WORDS" makes one'; fi
     if [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ]; then
-        if apps_marked; then printf '  apps  %-16s %s\n' "$(grep -c '^[A-Za-z0-9]' "$APPS") allowed" "$(grep '^[A-Za-z0-9]' "$APPS" | sed 's/[: ].*//' | paste -sd',' - | sed 's/,/, /g') (spark-shell apps)"
-        else printf '  apps  %-16s %s\n' all "every app with a desktop entry (spark-shell apps picks the allowed apps)"; fi
-        if [ "$WALLPAPER" = none ]; then printf '  wall  %-16s %s\n' none "the palette's background (spark-shell theme wallpaper PATH|default)"
+        if apps_marked; then printf '  apps  %-16s %s\n' "$(grep -c '^[A-Za-z0-9]' "$APPS") allowed" "$(grep '^[A-Za-z0-9]' "$APPS" | sed 's/[: ].*//' | paste -sd',' - | sed 's/,/, /g') (sks apps)"
+        else printf '  apps  %-16s %s\n' all "every app with a desktop entry (sks apps picks the allowed apps)"; fi
+        if [ "$WALLPAPER" = none ]; then printf '  wall  %-16s %s\n' none "the palette's background (sks theme wallpaper PATH|default)"
         elif wall_color; then printf '  wall  %-16s %s\n' color "$WALLPAPER, a plain color; a palette with a drawing of its own replaces it"
         elif [ "$WALLPAPER" = default ]; then printf '  wall  %-16s %s\n' default "the background, the palette's own color a shade darker ($(wall_ground)); it follows the palette"
         elif wall_there; then printf '  wall  %-16s %s\n' picture "$WALLPAPER"
         else printf '  wall  %-16s %s\n' missing "$(wall_path) is missing -- the palette's background color instead"; fi
-        if [ "$DESKTOP_BAR" = yes ]; then printf '  bar   %-16s %s\n' shown "$(bar_place_words "$BAR_POSITION"): $(bar_names) (spark-shell bar off --desktop hides it)"
-        else printf '  bar   %-16s %s\n' hidden "spark-shell bar on --desktop shows it"; fi
+        if [ "$DESKTOP_BAR" = yes ]; then printf '  bar   %-16s %s\n' shown "$(bar_place_words "$BAR_POSITION"): $(bar_names) (sks bar off --desktop hides it)"
+        else printf '  bar   %-16s %s\n' hidden "sks bar on --desktop shows it"; fi
     fi
     theme_load || true
     slots="accent slot ${ACCENT_SLOT:-?}, muted slot ${MUTED_SLOT:-?} (SGR 1;${ACCENT_SGR:-?} / ${MUTED_SGR:-?})"
-    [ -f "$THEME_ENV" ] && printf '  theme %-16s %s\n' "${THEME:-theme.env}" "in use: $slots (spark-shell theme NAME changes it)" \
+    [ -f "$THEME_ENV" ] && printf '  theme %-16s %s\n' "${THEME:-theme.env}" "in use: $slots (sks theme NAME changes it)" \
                         || printf '  theme %-16s %s\n' "${THEME:-theme.env}" "none: the terminal's own 16 colors -- $slots"
     status_console
     status_next
@@ -800,7 +800,7 @@ check_rc() {   # the rc files are spark-shell's links
     for f in $(rc_files); do
         [ -L "$HOME/$f" ] && [ "$(readlink "$HOME/$f")" = "$tree/$f" ] || rc_ok=0
     done
-    [ "$rc_ok" = 1 ] && chk rc ok "the rc files are spark-shell's" || chk rc fail "an rc file is not spark-shell's" "spark-shell on"
+    [ "$rc_ok" = 1 ] && chk rc ok "the rc files are sks's" || chk rc fail "an rc file is not sks's" "sks on"
 }
 check_tools() {   # the tools are on PATH; starship only where a package manager has it and the config asks; ~/.local/bin too: a non-login ssh shell has no such PATH
     miss=''
@@ -810,7 +810,7 @@ check_tools() {   # the tools are on PATH; starship only where a package manager
     for t in $tools; do
         tool_here "$t" || miss="$miss $t"
     done
-    [ -z "$miss" ] && chk tools ok "$(printf '%s' "$tools" | sed 's/ /, /g')" || chk tools fail "missing:$miss" "spark-shell on"
+    [ -z "$miss" ] && chk tools ok "$(printf '%s' "$tools" | sed 's/ /, /g')" || chk tools fail "missing:$miss" "sks on"
 }
 check_look() {   # render freshness: what on would write vs what is on disk
     theme_load
@@ -821,13 +821,13 @@ check_look() {   # render freshness: what on would write vs what is on disk
         render_sed "$EXPR" "$REPO/template/$rel" > "$TMP/chk"
         cmp -s "$TMP/chk" "$HOME/$rel" || stale="$stale $rel"
     done
-    [ -z "$stale" ] && chk look ok "the settings files match the palette" || chk -t look fail 'out of date:%s' "spark-shell on" "$stale"
+    [ -z "$stale" ] && chk look ok "the settings files match the palette" || chk -t look fail 'out of date:%s' "sks on" "$stale"
 }
 check_desktop() {   # the desktop's tools and rendered files, the seat, the font
     if [ "$OS" = Darwin ]; then chk desktop ok "na (macOS)"
     elif is_wsl; then chk desktop ok "na (WSL)"
     elif [ "$DESKTOP" = none ]; then chk desktop ok "na (DESKTOP=none)"
-    elif [ -n "$(desktop_tools)" ]; then chk desktop fail "missing:$(desktop_tools)" "spark-shell on"
+    elif [ -n "$(desktop_tools)" ]; then chk desktop fail "missing:$(desktop_tools)" "sks on"
     else
         stale=''; render_failed=''
         for rel in $DESKTOP_RENDERED; do
@@ -840,17 +840,17 @@ check_desktop() {   # the desktop's tools and rendered files, the seat, the font
             cmp -s "$TMP/chk" "$HOME/$rel" || stale="$stale $rel"
         done
         if [ -n "$render_failed" ]; then chk desktop fail "cannot render:$render_failed" "check python3 and desktop-keys.json"
-        elif [ -n "$stale" ]; then chk -t desktop fail 'out of date:%s' "spark-shell on" "$stale"
-        elif ! command -v jq >/dev/null 2>&1; then chk desktop fail "jq is missing (a layout reads the model's answer with it)" "spark-shell on"
-        elif seat_needed && ! seatd_on; then chk desktop fail "seatd does not start at boot (Void has no logind)" "spark-shell on desktop"
-        elif seat_needed && ! in_group _seatd "$(id -un)"; then chk desktop fail "$(id -un) is not in the _seatd group" "spark-shell on desktop"
-        elif [ "$(font_spec)" != "$FONT" ]; then chk desktop warn "$NEON is not installed, so $TERM_NAME draws $NEON_OLD" "spark-shell on"
+        elif [ -n "$stale" ]; then chk -t desktop fail 'out of date:%s' "sks on" "$stale"
+        elif ! command -v jq >/dev/null 2>&1; then chk desktop fail "jq is missing (a layout reads the model's answer with it)" "sks on"
+        elif seat_needed && ! seatd_on; then chk desktop fail "seatd does not start at boot (Void has no logind)" "sks on desktop"
+        elif seat_needed && ! in_group _seatd "$(id -un)"; then chk desktop fail "$(id -un) is not in the _seatd group" "sks on desktop"
+        elif [ "$(font_spec)" != "$FONT" ]; then chk desktop warn "$NEON is not installed, so $TERM_NAME draws $NEON_OLD" "sks on"
         else chk desktop ok "$WM_NAME and $TERM_NAME are installed and up to date"; fi
     fi
 }
 check_compositor() {   # the compositor answers
     if [ "$OS" = Darwin ] || [ "$DESKTOP" = none ]; then chk compositor ok "na (no desktop)"
-    elif ! wm_here; then chk compositor fail "$WM_NAME is not installed" "spark-shell on desktop"
+    elif ! wm_here; then chk compositor fail "$WM_NAME is not installed" "sks on desktop"
     elif ! wm_session && gdm_lists; then chk -t compositor ok 'sks is ready: choose it on the login screen'
     elif ! wm_session; then chk compositor ok "$WM_NAME: no session here (log in on tty1)"
     elif _wv=$(wm_version | jq -r '.human_readable // empty' 2>/dev/null) && [ -n "$_wv" ]; then chk compositor ok "$WM_NAME $_wv answers"
@@ -858,41 +858,41 @@ check_compositor() {   # the compositor answers
 }
 check_terminal() {   # the terminal is here
     if [ "$OS" = Darwin ] || [ "$DESKTOP" = none ]; then chk terminal ok "na (no desktop)"
-    elif ! term_here; then chk terminal fail "$TERM_NAME is not installed" "spark-shell on desktop"
+    elif ! term_here; then chk terminal fail "$TERM_NAME is not installed" "sks on desktop"
     else _tv=$(term_version); chk terminal ok "$TERM_NAME${_tv:+ $_tv}, pictures over sixel"; fi
 }
 check_pointer() {   # the spark pointer is drawn
     if [ -n "$(desktop_na)" ] || [ "$DESKTOP" = none ]; then chk pointer ok "na (no desktop)"
     elif pointer_drawn; then chk pointer ok "spark-white and spark-black are drawn; sway shows $POINTER_NAME at $POINTER_SIZE"
-    elif ! pointer_can; then chk pointer warn "python3 cannot draw the spark pointer here" "install python3, then spark-shell on desktop"
-    else chk pointer fail "the spark pointer is not drawn" "spark-shell on desktop"; fi
+    elif ! pointer_can; then chk pointer warn "python3 cannot draw the spark pointer here" "install python3, then sks on desktop"
+    else chk pointer fail "the spark pointer is not drawn" "sks on desktop"; fi
 }
 check_saver() {   # the idle screen's saver can run
     if [ "$OS" = Darwin ] || [ "$DESKTOP" = none ]; then chk saver ok "na (no desktop)"
     elif [ "$DISPLAY_SAVER" = clock ]; then chk saver ok "the idle screen shows the clock alone"
     elif [ "$DISPLAY_SAVER" = art ]; then chk saver ok "the idle screen shows the art, the clock over it, still"
     elif saver_can; then chk saver ok "the idle screen shows the $DISPLAY_SAVER screensaver"
-    else chk saver warn "python3 cannot run the $DISPLAY_SAVER screensaver: the idle screen shows the clock" "install python3, or spark-shell theme saver clock"; fi
+    else chk saver warn "python3 cannot run the $DISPLAY_SAVER screensaver: the idle screen shows the clock" "install python3, or sks theme saver clock"; fi
 }
 check_mcp() {   # the providers are on spark's MCP list
     if [ "$OS" = Darwin ] || [ "$DESKTOP" = none ]; then chk mcp ok "na (no desktop)"
-    elif ! mcp_spark >/dev/null; then chk mcp ok "na (spark has no MCP list before 1.90)"
+    elif ! mcp_spark >/dev/null; then chk mcp ok "na (sk has no MCP list before 1.90)"
     else _mn=$(mcp_mine | wc -w | tr -d ' '); _mt=$(printf '%s' "$PROVIDE_SECTIONS" | wc -w | tr -d ' ')
-        if [ "$_mn" = "$_mt" ]; then chk mcp ok "the $_mt providers are on spark's MCP list"; else chk mcp warn "$_mn of $_mt providers on spark's MCP list" "spark-shell on desktop"; fi
+        if [ "$_mn" = "$_mt" ]; then chk mcp ok "the $_mt providers are on sk's MCP list"; else chk mcp warn "$_mn of $_mt providers on sk's MCP list" "sks on desktop"; fi
     fi
 }
 check_login() {   # the login screen takes tty1 at boot
     if [ -n "$(login_na)" ] || [ "$LOGIN" != yes ]; then chk login ok "na (the console login, LOGIN=no)"
-    elif ! greetd_here; then chk login fail "greetd is not installed" "spark-shell on login"
+    elif ! greetd_here; then chk login fail "greetd is not installed" "sks on login"
     else
         login_render; _f=$(login_files_differ); _lu=''
         if [ -e "$TMP/login/sudoers.unread" ]; then _lg=$_f; _f=''; for _lw in $_lg; do [ "$_lw" = sudoers ] || _f="$_f $_lw"; done; _lu="; $(in_english tl 'the sudoers file was not read')"; fi   # sudo asks a password to read it (#494); check's record is English (#514)
-        if [ -n "$_f" ]; then chk -t login fail 'out of date:%s' "spark-shell on login" "$_f"
+        if [ -n "$_f" ]; then chk -t login fail 'out of date:%s' "sks on login" "$_f"
         elif [ "$DISTRO" = void ] && _ld=$(login_down) && [ -n "$_ld" ]; then chk -t login warn 'the login screen does not take tty1 at boot (%s)' "rm /$_ld" "/$_ld"   # a person's own off: tty1 has its getty
-        elif ! login_switched; then chk login fail "the login screen does not take tty1 at boot" "spark-shell on login"
-        elif _lt=$(login_target) && [ -n "$_lt" ] && [ "$_lt" != graphical.target ]; then chk -t login fail 'the login screen starts with graphical.target, and the default target is %s' "spark-shell on login" "$_lt"
-        elif [ "$DISTRO" = void ] && ! in_group _seatd "$LOGIN_ACCOUNT"; then chk login fail "$LOGIN_ACCOUNT is not in the _seatd group" "spark-shell on login"
-        elif login_locale_lost; then chk login warn "the desktop starts without the language of the system: nothing in greetd's PAM stack reads /$LOGIN_LOCALE" "spark-shell on login"
+        elif ! login_switched; then chk login fail "the login screen does not take tty1 at boot" "sks on login"
+        elif _lt=$(login_target) && [ -n "$_lt" ] && [ "$_lt" != graphical.target ]; then chk -t login fail 'the login screen starts with graphical.target, and the default target is %s' "sks on login" "$_lt"
+        elif [ "$DISTRO" = void ] && ! in_group _seatd "$LOGIN_ACCOUNT"; then chk login fail "$LOGIN_ACCOUNT is not in the _seatd group" "sks on login"
+        elif login_locale_lost; then chk login warn "the desktop starts without the language of the system: nothing in greetd's PAM stack reads /$LOGIN_LOCALE" "sks on login"
         else chk login ok "the login screen takes tty1 at boot, tty2 keeps the console login$_lu"; fi
     fi
 }
@@ -900,7 +900,7 @@ check_dialog() {   # home runs only the build the release pins: the same repair 
     if [ "$OS" = Darwin ] || [ "$DESKTOP" = none ] || [ "$DIALOG_URL" = none ] || [ -n "${SPARK_SHELL_DIALOG:-}" ] || ! dialog_target >/dev/null; then chk dialog ok "na (no release build here)"
     elif ! _crt=$(release_tag); then chk dialog ok "na (this clone is past its release)"
     elif dialog_ok; then chk dialog ok "$DIALOG_BIN, the sha256 $_crt pins"
-    else chk dialog fail "not the build $_crt pins, so home will not open" "spark-shell update"; fi
+    else chk dialog fail "not the build $_crt pins, so home will not open" "sks update"; fi
 }
 check_builds() {   # the wallpaper's loop, the bar and the pad are the builds the release pins (the dialog's row and the memory row say theirs)
     if [ "$OS" = Darwin ] || [ "$DESKTOP" = none ] || [ "$DIALOG_URL" = none ] || ! wallpaper_target >/dev/null; then chk builds ok "na (no release build here)"; return 0; fi
@@ -910,16 +910,16 @@ check_builds() {   # the wallpaper's loop, the bar and the pad are the builds th
         case $_cbl in *:missing) _cbw="${_cbl%%:*} is not installed" ;; *) _cbw="${_cbl%%:*} is not the build its release pins" ;; esac
         _cbo="${_cbo:+$_cbo, }$_cbw"
     done
-    if [ -n "$_cbo" ]; then chk builds warn "$_cbo" "spark-shell on desktop"; else chk builds ok "the wallpaper's loop, the bar and the pad are the builds the release pins, where it pins them"; fi
+    if [ -n "$_cbo" ]; then chk builds warn "$_cbo" "sks on desktop"; else chk builds ok "the wallpaper's loop, the bar and the pad are the builds the release pins, where it pins them"; fi
 }
 check_semantic() {   # the model is the one spark-shell pins: read whole for its sha256 here, never as home opens
     if [ "$OS" = Darwin ] || [ "$DESKTOP" = none ]; then chk semantic ok "na (no desktop)"
-    elif [ -z "$(spark_bin)" ]; then chk semantic ok "na (spark is not installed)"
+    elif [ -z "$(spark_bin)" ]; then chk semantic ok "na (sk is not installed)"
     elif [ "$DIALOG_SEMANTIC" = no ]; then chk semantic ok "na (DIALOG_SEMANTIC=no)"
-    elif ! semantic_engine >/dev/null; then chk semantic ok "na (spark's engine is not installed)"
-    elif [ ! -f "$SEMANTIC_MODEL" ]; then chk semantic fail "the model is missing" "spark-shell on"
-    elif ! semantic_model_ok; then chk semantic fail "the model is not the one spark-shell pins" "spark-shell on"
-    else semantic_where; _cst='not running'; ! semantic_up || _cst="running at $SEMANTIC_SOCK"; chk semantic ok "$SEMANTIC_MODEL, the sha256 spark-shell pins, $_cst"; fi
+    elif ! semantic_engine >/dev/null; then chk semantic ok "na (sk's engine is not installed)"
+    elif [ ! -f "$SEMANTIC_MODEL" ]; then chk semantic fail "the model is missing" "sks on"
+    elif ! semantic_model_ok; then chk semantic fail "the model is not the one sks pins" "sks on"
+    else semantic_where; _cst='not running'; ! semantic_up || _cst="running at $SEMANTIC_SOCK"; chk semantic ok "$SEMANTIC_MODEL, the sha256 sks pins, $_cst"; fi
 }
 check_apps() {   # the allowed apps are here
     if [ "$OS" = Darwin ] || [ "$DESKTOP" = none ]; then chk apps ok "na (no desktop)"
@@ -928,22 +928,22 @@ check_apps() {   # the allowed apps are here
         if apps_marked; then
             gone=''
             for n in $(grep '^[A-Za-z0-9]' "$APPS" | sed 's/[: ].*//'); do layout_on_path "$n" || grep -q "^$n	" "$TMP/entries" || gone="$gone $n"; done
-            [ -z "$gone" ] && chk apps ok "$(grep -c '^[A-Za-z0-9]' "$APPS") allowed apps, $ne apps installed" || chk apps fail "allowed but not here:$gone" "spark-shell apps"
-        else chk apps ok "$ne apps installed, all allowed (spark-shell apps chooses)"; fi
+            [ -z "$gone" ] && chk apps ok "$(grep -c '^[A-Za-z0-9]' "$APPS") allowed apps, $ne apps installed" || chk apps fail "allowed but not here:$gone" "sks apps"
+        else chk apps ok "$ne apps installed, all allowed (sks apps chooses)"; fi
     fi
 }
 check_bar() {   # spark draws the status line
     spark=$(spark_bin)
-    if [ -z "$spark" ]; then chk bar ok "na (spark not found -- the status line stays empty)"
-    elif "$spark" bar line >/dev/null 2>&1; then chk bar ok "spark bar line works"
-    else chk bar fail "spark bar line failed" "spark check"; fi
+    if [ -z "$spark" ]; then chk bar ok "na (sk not found -- the status line stays empty)"
+    elif "$spark" bar line >/dev/null 2>&1; then chk bar ok "sk bar line works"
+    else chk bar fail "sk bar line failed" "sk check"; fi
 }
 check_top() {   # the bar draws its blocks
     if [ "$OS" = Darwin ] || [ "$DESKTOP" = none ]; then chk top ok "na (no desktop)"
-    elif [ "$DESKTOP_BAR" != yes ]; then chk top ok "hidden (spark-shell bar on --desktop shows it)"
-    elif ! command -v jq >/dev/null 2>&1; then chk top warn "jq is not installed: the bar takes no clicks" "spark-shell on"
+    elif [ "$DESKTOP_BAR" != yes ]; then chk top ok "hidden (sks bar on --desktop shows it)"
+    elif ! command -v jq >/dev/null 2>&1; then chk top warn "jq is not installed: the bar takes no clicks" "sks on"
     elif line=$(REM_LOOK=1 bar_status --once 2>/dev/null) && printf '%s' "$line" | jq -e 'type == "array" and length > 0' >/dev/null 2>&1; then
         chk top ok "the bar draws $(printf '%s' "$line" | jq -r '[.[] | select(.name != "div" and .name != "menu") | .name] | unique | join(", ")')"
-    else chk top fail "spark-shell bar status draws nothing" "spark-shell on"; fi
+    else chk top fail "sks bar status draws nothing" "sks on"; fi
 }
 

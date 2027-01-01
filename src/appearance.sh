@@ -425,7 +425,7 @@ appearance_palette() (
                group:(if $i==null then (if $k=="BG" or $k=="FG" then "base colors" else "accents" end) elif $i<8 then "ansi regular" else "ansi bright" end),
                swatch:$hex, columns:[$hex], tool:{name:"theme_copy_color",arguments:{name:$name,key:$k}}}] as $colors
         | {title:"terminal palette",state:$label,rows:([
-           ([["env","spark-shell .env"],[$native,($native+" .ini")],["kitty","kitty .conf"],["ghostty","Ghostty theme file"],["alacritty","Alacritty .toml"]]
+           ([["env","sks .env"],[$native,($native+" .ini")],["kitty","kitty .conf"],["ghostty","Ghostty theme file"],["alacritty","Alacritty .toml"]]
             | map({name:"theme_export_palette",arguments:{name:$name,format:.[0]},said:.[1]}) as $f   # its five formats: its list on Enter, in its pane at full screen (group five)
             | {id:"theme:palette:export",text:"export palette",sign:"opens",tool:null,more:$f})]+$colors)}'
 )
@@ -433,7 +433,7 @@ appearance_palette() (
 appearance_exports() {
     palette_file "$1" >/dev/null || return 1
     jq -cn --arg name "$1" --arg label "$(theme_title "$1")" --arg native "$TERM_NAME" '
-        {title:"export palette",state:$label,rows:([["env","spark-shell .env"],[$native,($native+" .ini")],["kitty","kitty .conf"],
+        {title:"export palette",state:$label,rows:([["env","sks .env"],[$native,($native+" .ini")],["kitty","kitty .conf"],
           ["ghostty","Ghostty theme file"],["alacritty","Alacritty .toml"]] | map({   # a format by its program and its file: one name each
           id:("theme:export:"+.[0]),text:.[1],tool:{name:"theme_export_palette",arguments:{name:$name,format:.[0]}}}))}'
 }

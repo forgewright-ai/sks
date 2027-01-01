@@ -46,8 +46,8 @@ media_order() {   # stdin: media_list's lines -> the same, newest to start first
 media_pick() { awk -F '\t' '$2 == "Playing" { print; f = 1; exit } $2 == "Paused" && p == "" { p = $0 } END { if (!f && p != "") print p }'; }   # stdin: media_order's lines -> the one the bar shows: the newest that plays, else the one paused that played last
 media_now() { media_list | media_order | media_pick; }   # -> the player the bar shows and the keys reach, as media_list says it; nothing when none plays or is paused
 media_check() {   # the media row of check, on a desktop machine
-    if ! media_here; then chk media warn "playerctl is not installed, so the bar shows nothing of what plays and the media keys do nothing" "spark-shell on desktop"
-    elif [ -n "$(media_mpv_plugin)" ] && ! media_mpv_loads; then chk media warn "mpv does not load its MPRIS plugin, so the bar never shows what mpv plays" "spark-shell on desktop"
+    if ! media_here; then chk media warn "playerctl is not installed, so the bar shows nothing of what plays and the media keys do nothing" "sks on desktop"
+    elif [ -n "$(media_mpv_plugin)" ] && ! media_mpv_loads; then chk media warn "mpv does not load its MPRIS plugin, so the bar never shows what mpv plays" "sks on desktop"
     else chk media ok "the bar shows what plays, and the media keys control it"; fi
 }
 # mpv is one of the players through its MPRIS plugin (mpv-mpris). Some families' packages link the plugin into mpv's
@@ -109,13 +109,13 @@ mpv_look_off() {   # off desktop: the blocks go, and a file left empty; your own
     _mlv=off; [ "$MODE" != dry ] || _mlv=dry-off
     python3 -I "$MPV_LOOK_PY" "$_mlv" "${XDG_CONFIG_HOME:-$HOME/.config}/mpv" > "$TMP/mpv.look" 2>/dev/null || return 0
     while IFS=$TAB read -r _mlf _mlw; do
-        case $_mlv in dry-off) row would restore "$_mlf" ;; *) row ok restore "$_mlf -- spark-shell's colors taken out" ;; esac
+        case $_mlv in dry-off) row would restore "$_mlf" ;; *) row ok restore "$_mlf -- sks's colors taken out" ;; esac
     done < "$TMP/mpv.look"
 }
 # media_why [shell] -> why no player shows: nothing plays, or no playerctl and its fix, home's row or the shell's command
 media_why() {
     if media_here; then tl 'nothing is playing'
-    elif [ "${1:-}" = shell ]; then tl 'playerctl is not installed -- run spark-shell on desktop'
+    elif [ "${1:-}" = shell ]; then tl 'playerctl is not installed -- run sks on desktop'
     else tl 'playerctl is not installed -- finish setup'; fi
     echo
 }

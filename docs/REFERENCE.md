@@ -7,7 +7,7 @@ How each part works. [README.md](../README.md) says how to start.
 `sks -h` lists every command. `sks status` says what is
 set up, and `sks check` tests it.
 
-`sks want "WORDS"` asks spark for a plan. An unresolved output
+`sks want "WORDS"` asks sk for a plan. An unresolved output
 device, microphone, app or window gets a choice from the current list. A model's
 guess does not settle a name shared by several current targets. If any
 proposed step fails a check, the whole plan is held. In home, a proposal

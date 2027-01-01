@@ -7,7 +7,7 @@
 10	$1 is a wallpaper, and macOS has its own desktop
 6	$1 takes on or off
 4	$PM could not install: $* -- $_puc brings this system up to its repository; $_pua at a terminal, without --yes, offers it
-6	$_a takes the reminder's name (spark-shell reminders lists them)
+6	$_a takes the reminder's name (sks reminders lists them)
 6	$_a takes the words
 10	$_crn settings of the pad are WINPAD_ now ($CONFIG)
 10	$_crn settings of the pad take their WINPAD_ names, PAD_ before ($CONFIG)
@@ -16,10 +16,10 @@
 6	$_me is in the $_g group now: it takes effect at your next login
 6	$_me is in the _seatd group now: it takes effect at your next login
 6	$_me is in the audio group now: it takes effect at your next login
-6	$_me is out of the $_g group spark-shell added: it takes effect at your next login
-6	$_me is out of the _seatd group spark-shell added: it takes effect at your next login
-6	$_me is out of the audio group spark-shell added: it takes effect at your next login
-4	$_puc did not finish${_puf:+ ($_puf)} -- nothing of spark-shell's was changed; once that is fixed, $_pua
+6	$_me is out of the $_g group sks added: it takes effect at your next login
+6	$_me is out of the _seatd group sks added: it takes effect at your next login
+6	$_me is out of the audio group sks added: it takes effect at your next login
+4	$_puc did not finish${_puf:+ ($_puf)} -- nothing of sks's was changed; once that is fixed, $_pua
 10	$_rt is not signed by a key in allowed-signers: no dialog installed
 10	$_sw, so the dialog keeps its word search
 10	$_tpl is the theme's own picture, which leads: it is no panel $1 beside itself
@@ -33,7 +33,7 @@ A	%s changes · nothing done yet
 4	%s did not answer in %s seconds; open the page again to try once more
 7	%s is connected and gives no sound: disconnect it and connect it again
 4	%s is connected; it has no folder on this computer (gvfs-fuse)
-10	%s is kept, signed and its sha256s checked, the look as it was -- spark-shell theme let go %s lets it go
+10	%s is kept, signed and its sha256s checked, the look as it was -- sks theme let go %s lets it go
 10	%s is kept, the look as it was
 10	%s is not a bar command: on, off, top, bottom, left, right, size, show, motion, tray, workspaces, module, move, settings, keys, status, volume, panel, or words for what you want
 3	%s is off too: it needs Desktop.
@@ -43,11 +43,11 @@ A	%s changes · nothing done yet
 4	%s monitoring ended; refresh the networks
 4,10	%s no bar of ours runs, so it cannot ring; the calendar shows the time left
 6	%s takes %s
-6	%s takes a drive's name -- run spark-shell desktop storage
+6	%s takes a drive's name -- run sks desktop storage
 6	%s takes a name: lowercase letters, digits and -
 6	%s takes a new name
 6	%s takes a setting and its value: %s
-6	%s takes a share's address -- run spark-shell desktop storage
+6	%s takes a share's address -- run sks desktop storage
 6	%s takes minutes, 0 to 999 (0: never)
 6	%s takes no action
 6	%s takes on or off
@@ -110,7 +110,7 @@ A	1 change · nothing done yet
 2,3	It adds a GRUB settings file and runs update-grub (sudo).
 2,3	It edits the GRUB settings and the runit boot files (sudo).
 2,3	It edits the kernel command line and runs mkinitcpio -P (sudo).
-2,3	It ended five times and was not started again. Nothing stops a program when memory runs out: spark-shell check says more.
+2,3	It ended five times and was not started again. Nothing stops a program when memory runs out: sks check says more.
 2	Language
 2	Left for you to do:
 2	Licenses
@@ -140,25 +140,25 @@ A	1 change · nothing done yet
 2	PipeWire cannot start $_p itself here (no /$_e): PipeWire starts with the desktop
 2	PipeWire does not answer
 2	PipeWire from boot: $SOUND_SV updated, in effect from its next start
-2	PipeWire from boot: $SOUND_SV, a service under spark's supervisor
+2	PipeWire from boot: $SOUND_SV, a service under sk's supervisor
 2	PipeWire from boot: write$_f in $SOUND_SV
 2	PipeWire is not installed: the bar reads PulseAudio
 2	PipeWire is not installed: the bar reads plain ALSA
 2	PipeWire no longer runs from boot ($SOUND_SV is gone)
 2	PipeWire no longer runs from boot: $SOUND_SV stopped and removed
-2	PipeWire no longer starts WirePlumber or its PulseAudio server itself (the links spark-shell made are gone)
+2	PipeWire no longer starts WirePlumber or its PulseAudio server itself (the links sks made are gone)
 2	PipeWire runs from $(sound_from): out $(wp_default Sinks | grep . || echo none), mic $(wp_default Sources | grep . || echo none)
 2	PipeWire runs from boot ($SOUND_SV)
 2,4	PipeWire runs from boot ($SOUND_SV); the one running now stays until it ends
 2	PipeWire runs from boot, and does not answer
-2	PipeWire runs from boot, under spark's supervisor, and ALSA programs play through it (sudo)
+2	PipeWire runs from boot, under sk's supervisor, and ALSA programs play through it (sudo)
 2	PipeWire starts $_who itself ($SOUND_PW_CONF)
 2	PipeWire starts $_who itself: link$_want into $SOUND_PW_CONF
 2	PipeWire starts with the desktop
 2	PipeWire starts with the desktop, and ALSA programs play through it (sudo)
 2	PipeWire starts with the desktop, so a console has no sound
-2	PipeWire's ALSA links and your audio membership removed, as spark-shell made them (sudo)
-2	PipeWire's links in $SOUND_PW_CONF removed, as spark-shell made them
+2	PipeWire's ALSA links and your audio membership removed, as sks made them (sudo)
+2	PipeWire's links in $SOUND_PW_CONF removed, as sks made them
 2	Plug in to keep it on, or select cancel
 2	Publishing %s to the Gallery means:
 2	Quiet boot
@@ -174,7 +174,7 @@ A	1 change · nothing done yet
 2,3,4,10	Start a timer: length is like 10m, 1h30m or 90s (24 hours at most), then its words; five at once at most. It rings at its end where our bar runs.
 2,3	Stopped %s and %s more to keep the desktop running.
 2,3	Stopped %s to keep the desktop running.
-2	THEME unset: the palette stays as it is (spark-shell theme NAME)
+2	THEME unset: the palette stays as it is (sks theme NAME)
 2	THEME=none, but a palette is still set at boot
 2	THEME=none, but theme.env is here
 2	That category already exists
@@ -182,12 +182,12 @@ A	1 change · nothing done yet
 2	That category is last already
 2,7	The computer could not shut down
 2	The computer stays on
-2	The console fonts in %s, as spark-shell font takes them:
-2,3	The desktop is off (spark-shell on desktop brings it back). This is your shell.
+2	The console fonts in %s, as sks font takes them:
+2,3	The desktop is off (sks on desktop brings it back). This is your shell.
 2	The exhibitions at %s (%s), signed by a key in allowed-signers:
 2	The gallery at %s (%s), signed by a key in allowed-signers:
 2	The last exhibitions seen, %s:
-2	The last looks (spark-shell theme back steps through them):
+2	The last looks (sks theme back steps through them):
 2,3,7	The machine woke with the session open. Super+Escape locks it.
 2	The memory guard stopped
 2	The palettes (yours in %s come first):
@@ -225,7 +225,7 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 4	a private VPN import asset changed; prepare the import again
 6	a reminder takes a day and a time, then the words (tomorrow 09:00 call the dentist), a time alone for today or else tomorrow (5pm gym), or a while from now (gym in 10 minutes)
 4,10	a running sway shows %s now, and %s; a palette with a drawing of its own replaces it
-4	a running sway shows its first frame now, and %s; spark-shell theme motion on plays it
+4	a running sway shows its first frame now, and %s; sks theme motion on plays it
 4	a saved iwd profile for this network exists again; it was preserved
 4	a selected VPN file is unavailable; select it again
 4	a side needs spark-bar; the bar stays where it is
@@ -238,7 +238,7 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	add takes the words of the note
 6	address takes a prefix and gateway
 10	administrators change accounts from the dialog (/$ACCOUNTS_HELPER)
-10	already on spark's MCP list as servers of yours, left as they are:$_theirs
+10	already on sk's MCP list as servers of yours, left as they are:$_theirs
 6	an NFS export takes no user
 4	an existing native table is not owned by this journal; preserve it
 10	an imported VPN profile can use only credential files in its own folder
@@ -290,15 +290,15 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 4	connected %s; it has no folder on this computer (gvfs-fuse)
 7	could not be written now: tried again at the next on, update or login
 4	could not create a private reminder identity; nothing saved
-6	could not fetch the faces: theme face takes neon until spark-shell on fetches them
-10	could not hand back what spark-shell set up for micro
+6	could not fetch the faces: theme face takes neon until sks on fetches them
+10	could not hand back what sks set up for micro
 10	could not keep the look to change$(store_said)
 10	could not keep the look$(store_said)
 4	could not move the reminder; check its time before trying again
 4	could not prepare the note; nothing was written
 3	could not save system appearance.
 4	credentials must be entered by the person in secure input; nothing is staged
-10	curl is not installed: the dialog cannot be fetched (spark-shell on installs it)
+10	curl is not installed: the dialog cannot be fetched (sks on installs it)
 3,4	current native policy adopted as a new baseline. interrupted intent remains unconfirmed; historical undo is unavailable. no native policy was changed.
 4	desktop entry via GIO; package data from %s
 4	desktop entry; package metadata unavailable
@@ -346,9 +346,9 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 4	focus existing is unavailable here; choose application default in its details
 10	from the look in use
 6	gallery takes no word
-10	help:spark-shell font FACE SIZE|none   set the console font, or use its own
+10	help:sks font FACE SIZE|none   set the console font, or use its own
 6	hold takes start or stop, or nothing to say who holds the screen
-3	holding a key for voice input needs a newer spark.
+3	holding a key for voice input needs a newer sk.
 6	home --file takes one file
 10	home dialog
 4,10	home did not map; the incomplete launch was stopped
@@ -404,14 +404,14 @@ A	loading…
 3	macOS has no boot menu or kernel line to quiet.
 3	macOS has no login notice or boot menu to quiet.
 10	mako's config, rendered before v0.170, handed back
-10	mako's config, rendered before v0.170, handed back: spark-shell's own server shows the notifications
+10	mako's config, rendered before v0.170, handed back: sks's own server shows the notifications
 3	managed firewall policy confirmed.
 3,4	managed firewall trial applied; confirm before the recovery timer expires.
 4,6	manual addressing needs addresses; automatic addressing takes no static address or gateway
 6	media takes %s
 6	media takes one of %s
 6	memory guard takes on or off
-10	minimize needs spark-shell, and this dialog was started without it
+10	minimize needs sks, and this dialog was started without it
 4	missing packages require a full system upgrade; pacman asks before applying it
 4	missing packages require a full system upgrade; pacman asks first
 6	motion takes on or off
@@ -457,7 +457,7 @@ A	loading…
 6	network show takes an interface
 6	network takes setup, show, address, auto, dns or restore
 4	network work stopped; inspect the recovery receipt before retrying
-6	new takes no words (spark-shell notes add WORDS writes them)
+6	new takes no words (sks notes add WORDS writes them)
 4	new window is no longer declared; choose application default in its details
 10	no Wayland compositor here: the dialog opens no window of its own
 4	no document is being scanned; scan a document first
@@ -576,27 +576,27 @@ A	loading…
 4	some volumes were unmounted; drive ejection did not complete
 6	spacing takes none, groups or rows
 6	spacing takes none, groups, rows or theme
-3	spark's voice is off: spark voice clear turns it on.
-4	spark-shell %s is spark-shell %s now; the old words go in a later update
-4	spark-shell bar move NAME first, last, left, right, before NAME or after NAME; a NAME is a module (%s) or a group (%s)
-6	spark-shell bar status: jq is not installed, so the bar takes no clicks (spark-shell on)
-3	spark-shell font FACE SIZE puts one in %s.
-3	spark-shell needs sudo once, now: %s.
-4	spark-shell off puts back what this run sets up; packages stay
-3	spark-shell off puts both back and sets them to no.
-3	spark-shell quiet boot off puts it back.
-3,4,10	spark-shell theme NAME uses one everywhere; theme save NAME keeps the look in use.
-3,10	spark-shell theme install NAME saves one, the look as it was.
-3,10	spark-shell theme keep NAME keeps an exhibition or one of its works, the look as it was.
-10	spark-shell's own from its release (the dialog, bar and four more), $(size_mb "$PROGRAMS_SIZE"), sha256 checked
-3	spark-shell: %s files updated for the new palette.
-3	spark-shell: nothing was changed.
-3,4	spark-shell: package installation failed; setup stopped before changing shell or desktop files.
-10	spark-shell: the clone has changes of its own: %s
-10	spark-shell: the clone has commits of its own: %s
-3	spark-shell: the desktop did not start.
-3	spark-shell: the login screen did not start.
-3,4	spark-shell: the packages are not in; setup stopped before changing shell or desktop files.
+3	sk's voice is off: sk voice clear turns it on.
+4	sks %s is sks %s now; the old words go in a later update
+4	sks bar move NAME first, last, left, right, before NAME or after NAME; a NAME is a module (%s) or a group (%s)
+6	sks bar status: jq is not installed, so the bar takes no clicks (sks on)
+3	sks font FACE SIZE puts one in %s.
+3	sks needs sudo once, now: %s.
+4	sks off puts back what this run sets up; packages stay
+3	sks off puts both back and sets them to no.
+3	sks quiet boot off puts it back.
+3,4,10	sks theme NAME uses one everywhere; theme save NAME keeps the look in use.
+3,10	sks theme install NAME saves one, the look as it was.
+3,10	sks theme keep NAME keeps an exhibition or one of its works, the look as it was.
+10	sks's own from its release (the dialog, bar and four more), $(size_mb "$PROGRAMS_SIZE"), sha256 checked
+3	sks: %s files updated for the new palette.
+3	sks: nothing was changed.
+3,4	sks: package installation failed; setup stopped before changing shell or desktop files.
+10	sks: the clone has changes of its own: %s
+10	sks: the clone has commits of its own: %s
+3	sks: the desktop did not start.
+3	sks: the login screen did not start.
+3,4	sks: the packages are not in; setup stopped before changing shell or desktop files.
 4	spark-white and spark-black are drawn; sway shows $POINTER_NAME at $POINTER_SIZE
 10	start the pad again: it was started before the bar, and knows nothing of it
 10	start the pad for this session, through sway as at login
@@ -611,7 +611,7 @@ A	loading…
 6	takes the login screen away
 10	template:.config/spark/sv/spark-shell-sound/run:$rd is not a private directory of yours: no sound, and it looks again in a minute
 4	text at %s %s new windows and the bar take it; the pointer %s pixels
-4	text in %s %s from spark-shell on, which installs it; neon until then
+4	text in %s %s from sks on, which installs it; neon until then
 6	text takes a size, 6 to 40, bigger, smaller or theme
 4	that display trial is no longer current; inspect the screen again
 4	that scanner is no longer found; look for scanners again
@@ -635,7 +635,7 @@ A	loading…
 4	the active native Wi-Fi connection changed; refresh the networks
 4	the applied native IP settings changed; reapply leaves them alone
 4	the audio configuration changed; those changes are preserved
-6	the bar takes no keys here: spark-bar is not running (spark-shell on desktop)
+6	the bar takes no keys here: spark-bar is not running (sks on desktop)
 10	the clipboard's history shows in the dialog alone
 4	the committed firewall journal changed; preserve the newer record
 4	the controls are still loading; press Enter when they appear
@@ -649,7 +649,7 @@ A	loading…
 4	the device paired; cancellation stopped trust and connection
 10	the dialog closes with Esc
 10	the dialog does not answer that
-4,10	the dialog is the Linux desktop's; in a terminal here, spark-shell panel
+4,10	the dialog is the Linux desktop's; in a terminal here, sks panel
 10	the dialog's window is not found
 4	the display changed since this trial; inspect it before keeping it
 4	the display recovery timer could not be recorded; nothing changed
@@ -675,7 +675,7 @@ A	loading…
 4	the kernel disk identity is unavailable; refresh the devices
 4	the layout did not finish; some windows may already be open
 10	the login screen needs spark-dialog -- the dialog row says why
-6	the login screen takes the screens at spark-shell on login (sudo)
+6	the login screen takes the screens at sks on login (sudo)
 6	the login screen takes tty1 at boot (tty2 keeps the console login)
 6	the login screen takes tty1 at boot, tty2 keeps the console login$_lu
 6	the login screen takes tty1 from the next boot (tty2 keeps the console login)
@@ -846,7 +846,7 @@ A	loading…
 6	time %s takes one value
 6	time takes format, week, zone, auto, date or time
 4	too little room for a side bar; the bar stays where it is
-6	touch takes a device and a screen, or auto (spark-shell desktop touch lists them)
+6	touch takes a device and a screen, or auto (sks desktop touch lists them)
 4,6	transform takes normal, 90, 180 or 270 (clockwise); no mirrored orientation
 6	transparency takes a percent, 0 to 50, or more or less
 6	transparency takes more or less, or a percent from 0 to 50
@@ -857,7 +857,7 @@ A:es	turn off "set automatically" first
 7	turn on do not disturb
 3	type yes, or Esc to go back.
 10	unknown launch preference
-6	unlock takes an encrypted volume's name -- run spark-shell desktop storage
+6	unlock takes an encrypted volume's name -- run sks desktop storage
 6	variant takes dark or light
 6	variant takes one word: dark or light
 4,6	voice takes press, release, toggle, off or status; press and release take wrap

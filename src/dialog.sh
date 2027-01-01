@@ -142,7 +142,7 @@ release_programs() {
     elif login_wanted; then echo dialog; fi
 }
 release_problem() {   # release_problem PROGRAM REASON -- the reason is translated, the command stays literal
-    _retry='spark-shell update'
+    _retry='sks update'
     row todo "$1" "$2 -- $_retry"
 }
 release_change() (   # release_change TAG [update mode] -- a trusted release, also when repairing the current one
@@ -173,7 +173,7 @@ release_change() (   # release_change TAG [update mode] -- a trusted release, al
             _next=$_stage/$_name
             fetching "$_part" "$_name ($1)"
             [ "$DIALOG_URL" != none ] && fetch_to "$DIALOG_URL/$1/$_name-$_target" "$_next" || { release_problem "$_name" "$(tl 'its files could not be fetched: %s' "$1")"; return 1; }
-            [ "$(sha256_of "$_next")" = "$_pin" ] || { release_problem "$_name" "$(tl 'spark-shell: invalid %s in %s' sha256 "$_name")"; return 1; }
+            [ "$(sha256_of "$_next")" = "$_pin" ] || { release_problem "$_name" "$(tl 'sks: invalid %s in %s' sha256 "$_name")"; return 1; }
             chmod 755 "$_next" && [ ! -L "$_file" ] && { [ ! -e "$_file" ] || { [ -f "$_file" ] && ln "$_file" "$_next.old"; }; } \
                 || { release_problem "$_name" "$(tl 'could not save %s' "$_file")"; return 1; }
             _replace="$_replace $_name:$_pin"
@@ -241,7 +241,7 @@ cmd_update() {   # the clone moves forward to the newest signed tag that holds i
     fi
     command -v git >/dev/null 2>&1 || refuse "$(tl 'git is not installed')"
     command -v ssh-keygen >/dev/null 2>&1 || refuse "$(tl "ssh-keygen is not installed: a release tag's signature cannot be read (the openssh package)")"
-    [ -f "$REPO/allowed-signers" ] || refuse "$(tl 'no allowed-signers beside spark-shell: not a clone of spark-shell')"
+    [ -f "$REPO/allowed-signers" ] || refuse "$(tl 'no allowed-signers beside sks: not a clone of sks')"
     git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1 || refuse "$(tl '%s is not a git clone' "$REPO")"
     [ "$(git -C "$REPO" rev-parse --is-shallow-repository 2>/dev/null)" != true ] || refuse "the clone is shallow, and a release is checked against its history -- nothing moved; git -C $REPO fetch --unshallow gets it"
     release_origin 2>/dev/null || refuse "$(tl 'could not fetch the tags from origin')"
@@ -250,10 +250,10 @@ cmd_update() {   # the clone moves forward to the newest signed tag that holds i
         case $_release_origin in https:*) refuse "$(tl 'could not fetch the tags from origin')" ;; esac
         _moved=$(printf '%s\n' "$_fo" | sed -n 's/.*\[rejected\] *\([^ ]*\) .*would clobber existing tag.*/\1/p' | paste -sd' ' -)
         if [ -z "$_moved" ] && [ "$_update" = programs ]; then
-            release_problem spark-shell "$(tl 'could not fetch the tags from origin')"; return 1
+            release_problem sks "$(tl 'could not fetch the tags from origin')"; return 1
         fi
         [ -n "$_moved" ] || refuse "$(tl 'could not fetch the tags from origin')"
-        echo "$(tl 'spark-shell update: %s moved on origin: the copy here stays' "$_moved")"
+        echo "$(tl 'sks update: %s moved on origin: the copy here stays' "$_moved")"
     }
     _here=$(tag_floor tag_trusted || echo none)
     _to=''; _skipped=''; _apart=''; _fenced=''
@@ -272,7 +272,7 @@ cmd_update() {   # the clone moves forward to the newest signed tag that holds i
                 release_change "$_here" "$_update" || return 1
                 if desktop_wanted; then home_stale; fi
             fi
-            echo "$(tl 'spark-shell update: at %s, the newest release%s' "$_here" "$_past")"; return 0
+            echo "$(tl 'sks update: at %s, the newest release%s' "$_here" "$_past")"; return 0
         fi
         [ -z "$_apart" ] || refuse "signed, but not ahead of the commit this clone is at:$_apart -- nothing moved (commits of your own? git -C $REPO log HEAD --not --tags)"
         [ -z "$_fenced" ] || refuse "a patch that changes what only a release may:$_fenced -- nothing moved"
@@ -286,14 +286,14 @@ cmd_update() {   # the clone moves forward to the newest signed tag that holds i
     _note="${_skipped:+ (skipped, not a signed release:$_skipped)}${_apart:+ (skipped, not ahead of this clone:$_apart)}${_fenced:+ (skipped, a patch that changes what only a release may:$_fenced)}"
     [ -z "$(git -C "$REPO" status --porcelain --untracked-files=no 2>/dev/null)" ] || refuse "the clone has changes of its own (git -C $REPO status) -- nothing moved"   # the dry run too: it says what the run would do
     if [ "$MODE" = dry ]; then
-        echo "spark-shell update: would move $_here -> $_to, signed by ${_by:-a key in allowed-signers}$_note"
-        ! seat_on || echo "spark-shell update: then spark-shell on terminal --yes, from $_to"
+        echo "sks update: would move $_here -> $_to, signed by ${_by:-a key in allowed-signers}$_note"
+        ! seat_on || echo "sks update: then sks on terminal --yes, from $_to"
         git -C "$REPO" show "refs/tags/$_to:CHANGELOG.md" > "$TMP/changelog" 2>/dev/null || : > "$TMP/changelog"
         news_said "${_here#v}" "${_to#v}" "$TMP/changelog"
         return 0
     fi
     release_change "$_to" "$_update" || return 1
-    [ "$_update" = on ] && [ -z "$_note" ] && YES=1 wiz_here || echo "$(tl 'spark-shell update: %s, signed by %s (was %s)%s' "$_to" "${_by:-a key in allowed-signers}" "$_here" "$_note")"
+    [ "$_update" = on ] && [ -z "$_note" ] && YES=1 wiz_here || echo "$(tl 'sks update: %s, signed by %s (was %s)%s' "$_to" "${_by:-a key in allowed-signers}" "$_here" "$_note")"
     if [ "$_update" = programs ] && desktop_wanted; then home_stale; fi
     [ "$_update" = on ] && seat_on || { news_said "${_here#v}" "${_to#v}"; return 0; }
     rm -rf "$TMP"; trap - EXIT   # an exec runs no trap
@@ -316,28 +316,28 @@ on_move() {   # before the screen of a plain on: a clean clone moves to the newe
     [ -z "${SPARK_SHELL_MOVED:-}" ] || return 0   # the tree it moved to
     _mstay=$(tl 'this clone stays as it is')
     command -v git >/dev/null 2>&1 && command -v ssh-keygen >/dev/null 2>&1 && [ -f "$REPO/allowed-signers" ] && git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1 \
-        || { echo "$(tl 'spark-shell: no signed release can be checked here (git, ssh-keygen and a clone are needed): %s' "$_mstay")"; return 0; }
-    [ "$(git -C "$REPO" rev-parse --is-shallow-repository 2>/dev/null)" != true ] || { echo "$(tl 'spark-shell: the clone is shallow: %s' "$_mstay")"; return 0; }
-    [ -z "$(git -C "$REPO" status --porcelain --untracked-files=no 2>/dev/null)" ] || { echo "$(tl 'spark-shell: the clone has changes of its own: %s' "$_mstay")"; return 0; }
-    [ -n "$(git -C "$REPO" for-each-ref --contains HEAD refs/remotes refs/tags 2>/dev/null)" ] || { echo "$(tl 'spark-shell: the clone has commits of its own: %s' "$_mstay")"; return 0; }
-    release_origin 2>/dev/null && LC_ALL=C release_fetch '+refs/heads/*:refs/remotes/origin/*' >/dev/null 2>&1 && release_fetch_kept || { echo "$(tl 'spark-shell: could not fetch the releases from origin: %s' "$_mstay")"; return 0; }
-    _mto=$(release_newest) || { echo "$(tl 'spark-shell: no release signed by a key in allowed-signers: %s' "$_mstay")"; return 0; }
+        || { echo "$(tl 'sks: no signed release can be checked here (git, ssh-keygen and a clone are needed): %s' "$_mstay")"; return 0; }
+    [ "$(git -C "$REPO" rev-parse --is-shallow-repository 2>/dev/null)" != true ] || { echo "$(tl 'sks: the clone is shallow: %s' "$_mstay")"; return 0; }
+    [ -z "$(git -C "$REPO" status --porcelain --untracked-files=no 2>/dev/null)" ] || { echo "$(tl 'sks: the clone has changes of its own: %s' "$_mstay")"; return 0; }
+    [ -n "$(git -C "$REPO" for-each-ref --contains HEAD refs/remotes refs/tags 2>/dev/null)" ] || { echo "$(tl 'sks: the clone has commits of its own: %s' "$_mstay")"; return 0; }
+    release_origin 2>/dev/null && LC_ALL=C release_fetch '+refs/heads/*:refs/remotes/origin/*' >/dev/null 2>&1 && release_fetch_kept || { echo "$(tl 'sks: could not fetch the releases from origin: %s' "$_mstay")"; return 0; }
+    _mto=$(release_newest) || { echo "$(tl 'sks: no release signed by a key in allowed-signers: %s' "$_mstay")"; return 0; }
     if _mfl=$(tag_floor tag_trusted) && ! tag_behind "refs/tags/$_mfl" "refs/tags/$_mto"; then   # never below the release this clone already holds
-        echo "$(tl 'spark-shell: origin offers %s, older than %s, which this clone holds: %s' "$_mto" "$_mfl" "$_mstay")"; return 0
+        echo "$(tl 'sks: origin offers %s, older than %s, which this clone holds: %s' "$_mto" "$_mfl" "$_mstay")"; return 0
     fi
     case $_release_origin in
         https:*) tag_behind HEAD "refs/tags/$_mto" || { echo "$_mstay"; return 0; } ;;
     esac
     _mby=$(release_key "$_mto")
     if [ "$(git -C "$REPO" rev-parse HEAD)" = "$(git -C "$REPO" rev-parse "refs/tags/$_mto^{commit}")" ]; then
-        echo "$(tl 'spark-shell: at %s, signed by %s' "$_mto" "$_mby")"; return 0
+        echo "$(tl 'sks: at %s, signed by %s' "$_mto" "$_mby")"; return 0
     fi
-    release_up "$_mto" || { echo "$(tl 'spark-shell: %s is signed, but its release is not published yet: %s' "$_mto" "$_mstay")"; return 0; }
+    release_up "$_mto" || { echo "$(tl 'sks: %s is signed, but its release is not published yet: %s' "$_mto" "$_mstay")"; return 0; }
     release_change "$_mto" || {
         [ "$?" = 1 ] || return 1   # an incomplete rollback or a cancellation
         echo "$_mstay"; return 0
     }
-    echo "$(tl 'spark-shell: moved to %s, signed by %s' "$_mto" "$_mby")"
+    echo "$(tl 'sks: moved to %s, signed by %s' "$_mto" "$_mby")"
     rm -rf "$TMP"; trap - EXIT   # an exec runs no trap
     SPARK_SHELL_MOVED=$_mto; export SPARK_SHELL_MOVED
     set -- on; [ "$VERBOSE" = 0 ] || set -- "$@" --verbose
@@ -361,14 +361,14 @@ dialog_install() {   # the dialog's row of on: in place as pinned, or fetched fo
     if dialog_ok; then ok dialog "$DIALOG_BIN, the sha256 $_rt pins"; return 0; fi
     [ "$DIALOG_URL" != none ] || { skip dialog "no release to fetch it from (SPARK_SHELL_DIALOG_URL=none)"; return 0; }
     tag_signed "$_rt" || { row todo dialog "$_rt is not signed by a key in allowed-signers: no dialog installed"; return 0; }
-    command -v curl >/dev/null 2>&1 || { row todo dialog "curl is not installed: the dialog cannot be fetched (spark-shell on installs it)"; return 0; }
+    command -v curl >/dev/null 2>&1 || { row todo dialog "curl is not installed: the dialog cannot be fetched (sks on installs it)"; return 0; }
     need dialog "fetch spark-dialog for $_rt and check its sha256" || return 0
     _df=$TMP/spark-dialog
     fetching dialog "spark-dialog for $_rt"
-    fetch_to "$DIALOG_URL/$_rt/spark-dialog-$_dt" "$_df" || { row todo dialog "could not fetch spark-dialog for $_rt -- spark-shell on again"; return 0; }
+    fetch_to "$DIALOG_URL/$_rt/spark-dialog-$_dt" "$_df" || { row todo dialog "could not fetch spark-dialog for $_rt -- sks on again"; return 0; }
     [ "$(sha256_of "$_df")" = "$_dw" ] || { rm -f "$_df"; row todo dialog "the spark-dialog fetched for $_rt is not the one the tree pins: not installed"; return 0; }
     mkdir -p "$(dirname "$DIALOG_BIN")" && cp "$_df" "$DIALOG_BIN.new" && chmod 755 "$DIALOG_BIN.new" && mv "$DIALOG_BIN.new" "$DIALOG_BIN" \
-        || { rm -f "$DIALOG_BIN.new"; row todo dialog "could not write $DIALOG_BIN -- spark-shell on again"; acting=0; return 0; }
+        || { rm -f "$DIALOG_BIN.new"; row todo dialog "could not write $DIALOG_BIN -- sks on again"; acting=0; return 0; }
     row ok dialog "installed for $_rt ($DIALOG_BIN), sha256 checked"
 }
 home_stale() {   # on desktop, after the dialog's row: a home put away (in the scratchpad) whose process runs a build an
@@ -406,14 +406,14 @@ wallpaper_install() {   # the wallpaper loop's row of on desktop: in place as pi
     if wallpaper_ok; then ok motion "$WALLPAPER_BIN, the sha256 $_plr pins"; return 0; fi
     [ "$DIALOG_URL" != none ] || { skip motion "no release to fetch it from (SPARK_SHELL_DIALOG_URL=none)"; return 0; }
     tag_signed "$_plr" || { row todo motion "$_plr is not signed by a key in allowed-signers: spark-wallpaper not installed"; return 0; }
-    command -v curl >/dev/null 2>&1 || { row todo motion "curl is not installed: spark-wallpaper cannot be fetched (spark-shell on installs it)"; return 0; }
+    command -v curl >/dev/null 2>&1 || { row todo motion "curl is not installed: spark-wallpaper cannot be fetched (sks on installs it)"; return 0; }
     need motion "fetch spark-wallpaper for $_plr and check its sha256" || return 0
     _plf=$TMP/spark-wallpaper
     fetching motion "spark-wallpaper for $_plr"
-    fetch_to "$DIALOG_URL/$_plr/spark-wallpaper-$_plt" "$_plf" || { row todo motion "could not fetch spark-wallpaper for $_plr -- spark-shell on desktop again"; return 0; }
+    fetch_to "$DIALOG_URL/$_plr/spark-wallpaper-$_plt" "$_plf" || { row todo motion "could not fetch spark-wallpaper for $_plr -- sks on desktop again"; return 0; }
     [ "$(sha256_of "$_plf")" = "$_plw" ] || { rm -f "$_plf"; row todo motion "the spark-wallpaper fetched for $_plr is not the one the tree pins: not installed"; return 0; }
     mkdir -p "$(dirname "$WALLPAPER_BIN")" && cp "$_plf" "$WALLPAPER_BIN.new" && chmod 755 "$WALLPAPER_BIN.new" && mv "$WALLPAPER_BIN.new" "$WALLPAPER_BIN" \
-        || { rm -f "$WALLPAPER_BIN.new"; row todo motion "could not write $WALLPAPER_BIN -- spark-shell on again"; acting=0; return 0; }
+        || { rm -f "$WALLPAPER_BIN.new"; row todo motion "could not write $WALLPAPER_BIN -- sks on again"; acting=0; return 0; }
     row ok motion "spark-wallpaper installed for $_plr ($WALLPAPER_BIN), sha256 checked"
 }
 # The look for a home that is open: the dialog reads the file when it changes and wears it, whoever changed the theme

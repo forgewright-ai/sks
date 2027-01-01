@@ -55,7 +55,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
             [ "${_snn:-0}" = 0 ] || _sw="$_sw, $(tln "$_snn" '%d network drive' '%d network drives')"
             echo "$(panel_col storage)$_sw" ;;
         power) _pu=$(power_up); echo "$(panel_col power)${_pu:-$(tl 'lock, log out, shut down')}" ;;
-        about) echo "$(panel_col about)spark-shell $(panel_version) $PANEL_SEP $(tl 'license, credits, keys')" ;;
+        about) echo "$(panel_col about)sks $(panel_version) $PANEL_SEP $(tl 'license, credits, keys')" ;;
         system) echo "$(panel_col system)$(system_check_state)" ;;
         layout) _n=$(ls -A "$LAYOUTS_DIR" 2>/dev/null | wc -l | tr -d ' '); _last=''; [ ! -f "$LAYOUT_LAST" ] || _last=$(layout_words "$LAYOUT_LAST")
             if [ "$_n" -eq 0 ]; then echo "$(panel_col layout)$(tl 'none saved')"
@@ -122,7 +122,7 @@ panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long 
             for _v in sunday monday; do printf -- '-\t%s\tweek %s\n' "$(tl 'week starts on %s' "$(tl "$_v")")" "$_v"; done ;;
         theme) panel_rows_theme "$@" ;;
         wallpapers) panel_rows_wallpapers "$@" ;;
-        about) printf '%s\t%s\topen\n' "$PANEL_GO" "$(tl 'spark-shell %s' "$(panel_version)")" ;;   # the splash, in this window
+        about) printf '%s\t%s\topen\n' "$PANEL_GO" "$(tl 'sks %s' "$(panel_version)")" ;;   # the splash, in this window
         system) system_menu | while IFS="$TAB" read -r _tmn _tms _tml; do printf -- '-\t%s  %s\tshow\n' "$_tmn" "$_tms"; done ;;   # the six, as text: the dialog opens their pages
         window) panel_rows_window "$@" ;;
         display) panel_rows_display "$@" ;;
@@ -490,7 +490,7 @@ panel_rows_notifications() {   # do not disturb, clear all, then the history, ne
 }
 panel_rows_storage() {   # each row keeps the native volume and parent drive identities
     [ "${PANEL_FACTS:-}" != 1 ] || { storage_page_rows; return 0; }   # home's page (group four)
-    udisks_here || printf -- '-\tudisks is not installed -- run spark-shell on desktop\tshow\t||||no-udisks\n'
+    udisks_here || printf -- '-\tudisks is not installed -- run sks on desktop\tshow\t||||no-udisks\n'
     storage_list > "$TMP/storage.l" || { printf -- '-\t%s\tshow\n' "$(tl 'the drives could not be read')"; return 0; }
     [ -s "$TMP/storage.l" ] || printf -- '-\tno drive plugged in\tshow\t||||none\n'
     awk -F '\037' '$1 == "drive" { print $2 "\t" $8 }' "$TMP/storage.l" > "$TMP/storage.d"

@@ -49,7 +49,7 @@ forget pair join scan allow deny continue skip reset enable disable never locked
 # the sign-in and lock cards draw what they are handed: there a literal that is a msgid is no cover
 # (tr() must say it), and one word is enough. The product's name and the signs' drawing names (Sign::name) are no words
 SCREEN_FILES = {"component/session/src/card.rs"}
-SCREEN_NAMES = {"spark", "lock", "finger", "token", "card"}
+SCREEN_NAMES = {"sk", "lock", "finger", "token", "card"}
 # keys of a provider's JSON whose strings are not read by the person: ids, tool names, uris, colors
 SKIP_KEYS = {"id", "sign", "tool", "look", "children", "chip", "uri", "short", "arguments", "name", "mimeType", "key", "kind",
              "members", "page", "types", "type", "icon", "app", "exec", "path", "color", "palette", "value", "values", "keys", "step", "steps", "id_"}
@@ -494,7 +494,7 @@ ROW_ARGS = {"row": ("kind", "label", "text"), "ok": ("label", "text"), "skip": (
             "root_ready": ("label",)}
 ROW_CALL = re.compile(r"(?:^|[;&|({)!]|\b(?:then|else|do|if|elif|while|until)\b)\s*(%s)(?=[ \t])" % "|".join(ROW_ARGS))
 CHK_STATUS = {"ok": "ok", "warn": "warn", "fail": "FAIL"}
-REMEDY_COMMAND = re.compile(r"^spark-shell( [a-z0-9][a-z0-9+-]*)+( \([^)]*\))?$")   # a command: never translated
+REMEDY_COMMAND = re.compile(r"^sks( [a-z0-9][a-z0-9+-]*)+( \([^)]*\))?$")   # a command: never translated
 LABEL_WORD = re.compile(r"^[a-z][a-z0-9 -]*$")
 
 

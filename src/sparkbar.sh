@@ -28,14 +28,14 @@ sparkbar_install() {   # the bar's row of on desktop: in place as pinned, or fet
     if sparkbar_ok; then ok bar "$SPARKBAR_BIN, the sha256 $_sbr pins"; return 0; fi
     [ "$DIALOG_URL" != none ] || { skip bar "no release to fetch it from (SPARK_SHELL_DIALOG_URL=none): sway's bar draws the bar"; return 0; }
     tag_signed "$_sbr" || { row todo bar "$_sbr is not signed by a key in allowed-signers: spark-bar not installed"; return 0; }
-    command -v curl >/dev/null 2>&1 || { row todo bar "curl is not installed: spark-bar cannot be fetched (spark-shell on installs it)"; return 0; }
+    command -v curl >/dev/null 2>&1 || { row todo bar "curl is not installed: spark-bar cannot be fetched (sks on installs it)"; return 0; }
     need bar "fetch spark-bar for $_sbr and check its sha256" || return 0
     _sbf=$TMP/spark-bar
     fetching bar "spark-bar for $_sbr"
-    fetch_to "$DIALOG_URL/$_sbr/spark-bar-$_sbt" "$_sbf" || { row todo bar "could not fetch spark-bar for $_sbr -- spark-shell on desktop again"; return 0; }
+    fetch_to "$DIALOG_URL/$_sbr/spark-bar-$_sbt" "$_sbf" || { row todo bar "could not fetch spark-bar for $_sbr -- sks on desktop again"; return 0; }
     [ "$(sha256_of "$_sbf")" = "$_sbw" ] || { rm -f "$_sbf"; row todo bar "the spark-bar fetched for $_sbr is not the one the tree pins: not installed"; return 0; }
     mkdir -p "$(dirname "$SPARKBAR_BIN")" && cp "$_sbf" "$SPARKBAR_BIN.new" && chmod 755 "$SPARKBAR_BIN.new" && mv "$SPARKBAR_BIN.new" "$SPARKBAR_BIN" \
-        || { rm -f "$SPARKBAR_BIN.new"; row todo bar "could not write $SPARKBAR_BIN -- spark-shell on again"; acting=0; return 0; }
+        || { rm -f "$SPARKBAR_BIN.new"; row todo bar "could not write $SPARKBAR_BIN -- sks on again"; acting=0; return 0; }
     row ok bar "spark-bar installed for $_sbr ($SPARKBAR_BIN), sha256 checked"
     ! sparkbar_pid >/dev/null || { _sparkbar_again=''; sparkbar_again; }   # a bar running the build before takes the new one
 }
@@ -183,12 +183,12 @@ sparkbar_font_again() {   # sparkbar_font_again FONT -- the status loop's: its b
 sparkbar_no_pins() {   # sparkbar_no_pins hidden|shown|number|gauge|move -> why it changes nothing here, in the value's or the move's own words; nothing where spark-bar draws the bar and holds to them
     ! sparkbar_draws || return 0
     case $1 in hidden|shown) _snw='hide and show need' ;; move) _snw='a move needs' ;; gauge) _snw='gauges need' ;; *) _snw='numbers need' ;; esac
-    if [ "$DESKTOP_BAR" != yes ]; then echo "$(tl '%s the bar shown -- run spark-shell bar on --desktop' "$(tl "$_snw")")"
-    else echo "$(tl "%s spark-bar: sway's bar draws here and shows every module -- run spark-shell on desktop" "$(tl "$_snw")")"; fi
+    if [ "$DESKTOP_BAR" != yes ]; then echo "$(tl '%s the bar shown -- run sks bar on --desktop' "$(tl "$_snw")")"
+    else echo "$(tl "%s spark-bar: sway's bar draws here and shows every module -- run sks on desktop" "$(tl "$_snw")")"; fi
 }
 sparkbar_keys() {   # Super+equal: the keyboard on the bar
-    [ "$DESKTOP_BAR" = yes ] || refuse_in bar "the bar is hidden (spark-shell bar on --desktop shows it)"
-    _sbp=$(sparkbar_pid) || refuse_in bar "the bar takes no keys here: spark-bar is not running (spark-shell on desktop)"
+    [ "$DESKTOP_BAR" = yes ] || refuse_in bar "the bar is hidden (sks bar on --desktop shows it)"
+    _sbp=$(sparkbar_pid) || refuse_in bar "the bar takes no keys here: spark-bar is not running (sks on desktop)"
     ! wm_covered || refuse_in bar "a full-screen window covers the bar: it takes no keys there"
     [ -n "$BAR_KEYS_SENT" ] || kill -USR1 "$_sbp" 2>/dev/null || :   # spark-shell's head may have sent it (bar_keys_fast)
     echo "$(tl 'the bar has the keys: the arrows move, Enter acts, Esc leaves')"

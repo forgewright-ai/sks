@@ -236,7 +236,7 @@ fn home_is_nine_rows_of_44_pixels_with_the_search_alone_focused() {
     // and the line's mark is home's menu, in the accent: spark's sign is gone from the screen
     assert_eq!(drawn(&s, "menu").len(), 1);
     assert_eq!((drawn(&s, "menu")[0].0, drawn(&s, "menu")[0].3), (24.0, ACCENT));
-    assert!(!words(&s).iter().any(|w| w.0 == "\u{276f}"), "no spark sign");
+    assert!(!words(&s).iter().any(|w| w.0 == "\u{276f}"), "no sk sign");
     // the second group stands 16 pixels under the first, the third, help and power, 16 under the second
     assert_eq!(word(&s, "settings").1, 72.0 + 5.0 * 44.0 + 16.0 + 28.0 - M.up);
     assert_eq!(word(&s, "system").1, 72.0 + 6.0 * 44.0 + 16.0 + 28.0 - M.up);
@@ -4214,8 +4214,8 @@ fn a_facts_long_name_wraps_never_cut() {
     p.ready = true;
     p.rows = spark_dialog::model::rows(
         &json!({"title":"home dialog","rows":[
-            {"id":"home:meaning","text":"search by what it means across every page","columns":["needs spark"],"kind":"fact","muted":true},
-            {"id":"home:other","text":"attach","columns":["needs spark"],"kind":"fact","muted":true},
+            {"id":"home:meaning","text":"search by what it means across every page here","columns":["needs sk"],"kind":"fact","muted":true},
+            {"id":"home:other","text":"attach","columns":["needs sk"],"kind":"fact","muted":true},
             {"id":"home:clip","text":"clipboard history","switch":{"on":true,"turn_on":{"name":"home_set","arguments":{}},"turn_off":{"name":"home_set","arguments":{}}}}
         ]})
         .to_string(),
@@ -4225,8 +4225,8 @@ fn a_facts_long_name_wraps_never_cut() {
     let s = scene(&mut a, 600.0, 800.0);
     let ws = words(&s);
     assert!(!ws.iter().any(|w| w.0.contains('\u{2026}')), "{ws:?}");
-    let name = ws.iter().find(|w| w.0 == "search by what it means across every page").expect("the name whole");
-    let value = ws.iter().find(|w| w.0 == "needs spark").expect("its value");
+    let name = ws.iter().find(|w| w.0 == "search by what it means across every page here").expect("the name whole");
+    let value = ws.iter().find(|w| w.0 == "needs sk").expect("its value");
     assert!(value.2 > name.2, "the value under the name: {name:?} {value:?}");
 }
 

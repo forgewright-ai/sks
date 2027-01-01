@@ -11,7 +11,7 @@ SYSTEM_CHECK_FRESH=10                # a check younger than this many seconds is
 system_label() {   # system_label NAME -> the plain name of a check row
     case $1 in
         rc) echo "$(tl 'shell startup')" ;; tools) echo "$(tl 'programs')" ;; terminfo) echo "$(tl 'terminal')" ;; look) echo "$(tl 'config files')" ;;
-        font) echo "$(tl 'console font')" ;; quiet) echo "$(tl 'boot messages')" ;; saver) echo "$(tl 'screensaver')" ;; mcp) echo "$(tl 'spark tools')" ;;
+        font) echo "$(tl 'console font')" ;; quiet) echo "$(tl 'boot messages')" ;; saver) echo "$(tl 'screensaver')" ;; mcp) echo "$(tl 'sk tools')" ;;
         login) echo "$(tl 'login screen')" ;; bar) echo "$(tl 'status line')" ;; top) echo "$(tl 'bar')" ;; storage) echo "$(tl 'drives')" ;; notify) echo "$(tl 'notifications')" ;;
         semantic) echo "$(tl 'semantic search')" ;; memory) echo "$(tl 'memory guard')" ;; discovery) echo "$(tl 'network discovery')" ;;
         *) printf '%s\n' "$1" ;;
@@ -54,7 +54,7 @@ system_check_rows() {   # -> STATUS<tab>NAME<tab>LABEL<tab>DETAIL<tab>FIX, a row
 }
 system_fix_command() {   # system_fix_command FIX -> the spark-shell command a remedy names, its words in parentheses left out; false for an instruction
     _tfc=$(printf '%s' "$1" | sed 's/ *([^)]*)$//')
-    printf '%s' "$_tfc" | grep -qE '^spark-shell( [a-z0-9][a-z0-9-]*)+$' || return 1
+    printf '%s' "$_tfc" | grep -qE '^(sks|spark-shell)( [a-z0-9][a-z0-9-]*)+$' || return 1
     printf '%s\n' "$_tfc"
 }
 system_check_state() {   # -> "2 problems", "1 problem", "no problems", "not checked yet"
@@ -183,7 +183,7 @@ system_glance_check() {   # -> the last check's blocks: when, its problems each 
 }
 system_glance_updates() {   # -> the releases in use, then what the one in use brought, as its CHANGELOG entry says it
     _tgv=$(panel_version)
-    printf 'fact\tspark-shell\tv%s\n' "$_tgv"
+    printf 'fact\tsks\tv%s\n' "$_tgv"
     printf 'fact\t%s\t%s\n' "$(tl 'dialog')" "$(system_dialog_version)"
     printf 'fact\tsystem\t%s\n' "$(system_os PRETTY_NAME | scrub_text)"
     [ -n "$_tgv" ] || return 0
@@ -312,23 +312,23 @@ system_details_facts() {   # -> GROUP<tab>LABEL<tab>VALUE: the machine, the oper
         _tss=$(wm_version | jq -r '.human_readable // empty' | awk '{ print $1 }')
         _tso=$(wm_outputs | jq -r '[.[] | select(.active) | .name + " " + (.current_mode.width | tostring) + "x" + (.current_mode.height | tostring)] | join(", ")')
     fi
-    _tsk=$(spark_bin); _tskv=''; [ -z "$_tsk" ] || _tskv=$("$_tsk" --version 2>/dev/null | sed -n 's/.*spark \([0-9][0-9.]*\).*/\1/p' | head -1)
-    printf 'desktop\t%s\t%s\ndesktop\tscreens\t%s\ndesktop\tspark-shell\t%s\ndesktop\tspark-dialog\t%s\ndesktop\tspark\t%s\n' "$(tl 'sway')" "$_tss" "$_tso" "$(system_release)" "$(system_dialog_version)" "$_tskv"
+    _tsk=$(spark_bin); _tskv=''; [ -z "$_tsk" ] || _tskv=$("$_tsk" --version 2>/dev/null | sed -nE 's/.*(sk|spark) ([0-9][0-9.]*).*/\2/p' | head -1)
+    printf 'desktop\t%s\t%s\ndesktop\tscreens\t%s\ndesktop\tsks\t%s\ndesktop\tspark-dialog\t%s\ndesktop\tsk\t%s\n' "$(tl 'sway')" "$_tss" "$_tso" "$(system_release)" "$(system_dialog_version)" "$_tskv"
 }
 system_release() { _srl=$(panel_version); if [ -n "$_srl" ]; then printf '%s\n' "$_srl"; else tl 'no release named'; echo; fi; }   # -> X.Y.Z as about says it, or no release named (v0.182 to v0.235.1 printed the number twice)
 system_dialog_version() { _tdv=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$REPO/component/dialog/Cargo.toml" 2>/dev/null | head -1); printf '%s\n' "$_tdv"; }   # -> the dialog's version as Cargo.toml pins it
 system_project_facts() {   # -> GROUP<tab>LABEL<tab>VALUE: spark-shell's own, the release first (spark-shell's, never the dialog's crate)
     _tpv=$(system_release); _tpd=''; _tpr=$(panel_version); [ -z "$_tpr" ] || _tpd=$(release_day "$_tpr")
     _tpp=$REPO; case $_tpp in "$HOME"/*) _tpp="~${_tpp#"$HOME"}" ;; esac
-    printf 'spark-shell\tversion\t%s\nspark-shell\treleased\t%s\nspark-shell\tinstall folder\t%s\n' "$_tpv" "$_tpd" "$_tpp"
+    printf 'sks\tversion\t%s\nsks\treleased\t%s\nsks\tinstall folder\t%s\n' "$_tpv" "$_tpd" "$_tpp"
 }
 system_details_page() {   # -> about's page, one page that scrolls: spark-shell (version, released, install folder, project, license, credits), the machine's facts in three groups, then copy details
     _tdn=$(grep -c '^- ' "$REPO/CREDITS.md" 2>/dev/null || echo 0)
-    { system_project_facts; system_details_facts | awk -F '\t' '!($2 == "battery" || $2 == "screens" || $2 == "spark-shell" || $2 == "spark-dialog")'; } \
+    { system_project_facts; system_details_facts | awk -F '\t' '!($2 == "battery" || $2 == "screens" || $2 == "sks" || $2 == "spark-dialog")'; } \
         | scrub_text | system_rows_of | jq -c --arg credits "$(tln "$_tdn" '%d project' '%d projects')" '
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
-        def row($id; $text): {id: $id, sign: "blank", text: $text, tool: null, more: [], columns: [], children: null, group: "spark-shell"};
-        (map(select(.group == "spark-shell"))) as $own | (map(select(.group != "spark-shell"))) as $machine
+        def row($id; $text): {id: $id, sign: "blank", text: $text, tool: null, more: [], columns: [], children: null, group: "sks"};
+        (map(select(.group == "sks"))) as $own | (map(select(.group != "sks"))) as $machine
         | $own
           + [(row("system:project"; "project") | .columns = ["github.com/forgewright-ai/sks"] | .tool = {name: "about_site", arguments: {}, said: "open"}),
              (row("system:license"; "license") | .columns = ["AGPL-3.0-only"] | .page = ("spark-shell://system/page/" + ("system:license" | b64))),
@@ -355,11 +355,11 @@ system_updates_page() {   # -> the updates page: the releases in use as facts, t
         --arg sys "$(system_os PRETTY_NAME | scrub_text)${PM:+, $PM}" --arg up "$(pkg_upgrade_said)" --slurpfile T "$(lang_json)" '
         def tr: ($T[0][.] // .);
         def row($id; $text): {id: $id, sign: "blank", text: $text, tool: null, more: [], columns: [], children: null, group: null};
-        [(row("system:fact:spark-shell"; "spark-shell") | .columns = [$v]),
+        [(row("system:fact:spark-shell"; "sks") | .columns = [$v]),
          (if $dv == "" then empty else (row("system:fact:spark-dialog"; "spark-dialog") | .columns = [$dv]) end),
          (row("system:fact:system"; "system") | .columns = [if $up == "" then $sys + " " + $sep + ("no supported package manager here" | tr) else $sys end]),
          (row("system:gap:1"; "") | .muted = true),
-         (row("system:update"; "update spark-shell") | .tool = {name: "system_update", arguments: {}} | .line = (("update spark-shell" | tr) + " " + $sep + " " + ("in a terminal: %s" | tr | sub("%s"; "spark-shell update")))),
+         (row("system:update"; "update sks") | .tool = {name: "system_update", arguments: {}} | .line = (("update sks" | tr) + " " + $sep + " " + ("in a terminal: %s" | tr | sub("%s"; "sks update")))),
          (if $up == "" then empty else (row("system:update-system"; "update system") | .tool = {name: "system_update_system", arguments: {}}
              | .line = (("update system" | tr) + " " + $sep + " " + ("in a terminal: %s" | tr | sub("%s"; $up)))) end)]
         | {title: "updates", state: "", rows: ., short: []}'
@@ -549,7 +549,7 @@ system_running_read() {   # -> $TMP/running.tsv, the programs now, sway's window
     python3 -I "$REPO/lib/running.py" list "$BAR_PROC" "$TMP/running.state" "$TMP/running.windows" > "$TMP/running.tsv" 2>/dev/null
 }
 system_users() { awk -F: '{ printf "%s\t%s\n", $3, $1 }' /etc/passwd 2>/dev/null | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}'; }   # -> {"0": "root",...}
-SYSTEM_KEEP="$WM_OWN $TERM_OWN spark-shell spark-dialog spark-bar spark-winpad spark-wallpaper spark-guard spark-notify spark-notices spark-hold dbus-daemon dbus-run-session pipewire pipewire-pulse wireplumber Xwayland xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk gnome-keyring-daemon"   # never ended from here, and never stopped by the memory guard: the desktop's own parts and the dialog
+SYSTEM_KEEP="$WM_OWN $TERM_OWN spark-shell sks fsks spark-dialog spark-bar spark-winpad spark-wallpaper spark-guard spark-notify spark-notices spark-hold dbus-daemon dbus-run-session pipewire pipewire-pulse wireplumber Xwayland xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk gnome-keyring-daemon"   # never ended from here, and never stopped by the memory guard: the desktop's own parts and the dialog
 system_running_page() {   # -> every program, the busiest first, with put in front and end; then the memory guard, on or off, with its floor
     system_end_left_mend
     system_running_read
@@ -680,8 +680,8 @@ system_act() {   # system_act ACTION [ARG] -> one line; exit 1 when it was not d
         check) "$REPO/spark-shell" check > /dev/null 2>&1 || :
             [ -s "$SYSTEM_CHECK" ] || { echo "$(tl 'the check printed nothing')"; return 1; }
             echo "checked: $(system_check_state)" ;;
-        fix) system_terminal "$2" 'spark-shell check' ;;   # the check runs again when the fix ends: the menu's count is the fix's result
-        update) system_terminal 'spark-shell update' ;;
+        fix) system_terminal "$2" 'sks check' ;;   # the check runs again when the fix ends: the menu's count is the fix's result
+        update) system_terminal 'sks update' ;;
         measure) system_space_measure; echo "measured: $(system_space_state)" ;;
         memory-guard) memory_switch "$2" ;;
         clean-packages) system_terminal "$(pkg_clean_said)" ;;
@@ -723,10 +723,10 @@ system_terminal() {   # system_terminal LINE [THEN] -- LINE in a terminal window
     wm_up || { echo "$(tl 'a terminal window needs the desktop')"; return 1; }
     mkdir_private "$STATE_DIR/system"
     _tts=$(mktemp "$STATE_DIR/system/run.XXXXXX") || { echo "$(tl 'could not open a terminal')"; return 1; }
-    case $1 in spark-shell|'spark-shell '*) _ttc="$REPO/$1" ;; *) _ttc=$1 ;; esac
+    case $1 in sks|'sks '*|spark-shell|'spark-shell '*) _ttc="$REPO/spark-shell${1#"${1%% *}"}" ;; *) _ttc=$1 ;; esac
     {
         printf '#!/bin/sh\nrm -f "$0"\nprintf %s\n%s\n' "'%s\\n\\n' '$1'" "$_ttc"
-        case ${2:-} in spark-shell|'spark-shell '*) printf 'printf %s\n%s\n' "'\\n%s\\n\\n' '$2'" "$REPO/$2" ;; esac
+        case ${2:-} in sks|'sks '*) printf 'printf %s\n%s\n' "'\\n%s\\n\\n' '$2'" "$REPO/spark-shell${2#sks}" ;; esac
         printf 'printf %s\nread _\n' "'\\npress Enter to close\\n'"
     } > "$_tts"
     _wr=0; win_exec "$(term_run_bare "sh $_tts")" || _wr=$?
@@ -836,7 +836,7 @@ step_said() {   # step_said STEP -> KEY<tab>WORDS per key lib/step_root.sh says,
         printing-admin-only "$(tl 'CUPS is set up, but only an administrator can add printers on this computer')"
     printf '%s\t%s\n' \
         discovery-helper-old "$(tl 'firewall helper out of date: nothing was changed')" \
-        discovery-run-desktop "$(tl 'run spark-shell on desktop')" \
+        discovery-run-desktop "$(tl 'run sks on desktop')" \
         discovery-pending "$(tl 'a firewall change is pending: nothing was changed')" \
         discovery-finish "$(tl 'finish it on network')" \
         discovery-rule-left "$(tl 'network discovery stopped: the firewall rule stays')" \

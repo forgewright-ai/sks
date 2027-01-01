@@ -19,7 +19,7 @@ def request(argv):
         return None
     tool = 'firewall_' + argv[0].replace('-', '_')
     if tool not in FIELDS or len(argv) != len(FIELDS[tool]) + 1:
-        raise Refused('not a firewall command -- run spark-shell firewall --help')
+        raise Refused('not a firewall command -- run sks firewall --help')
     arguments = dict(zip(FIELDS[tool], argv[1:]))
     if 'port' in arguments:
         port = arguments['port']
@@ -44,7 +44,7 @@ def execute(argv, dry_run=False):
 
 
 def parse(argv):
-    parser = argparse.ArgumentParser(prog='spark-shell firewall', description=__doc__,
+    parser = argparse.ArgumentParser(prog='sks firewall', description=__doc__,
         epilog='Copy TARGET and RULE from status. RULE new adds a rule, port 0 is all ports, "" all interfaces. Each change asks for authorization.')
     parser.add_argument('--dry-run', action='store_true', help='check the command, change nothing')
     commands = parser.add_subparsers(dest='operation')
@@ -74,5 +74,5 @@ if __name__ == '__main__':
     try:
         sys.exit(main(sys.argv[1:]))
     except (Refused, ValueError, OSError, KeyboardInterrupt) as error:
-        print(str(error) if isinstance(error, Refused) else 'firewall step stopped -- run spark-shell firewall status', file=sys.stderr)
+        print(str(error) if isinstance(error, Refused) else 'firewall step stopped -- run sks firewall status', file=sys.stderr)
         sys.exit(1)

@@ -27,14 +27,14 @@ winpad_install() {   # the pad's row of on desktop: in place as pinned, or fetch
     if winpad_ok; then ok pad "$WINPAD_BIN, the sha256 $_pdr pins"; return 0; fi
     [ "$DIALOG_URL" != none ] || { skip pad "no release to fetch it from (SPARK_SHELL_DIALOG_URL=none)"; return 0; }
     tag_signed "$_pdr" || { row todo pad "$_pdr is not signed by a key in allowed-signers: spark-winpad not installed"; return 0; }
-    command -v curl >/dev/null 2>&1 || { row todo pad "curl is not installed: spark-winpad cannot be fetched (spark-shell on installs it)"; return 0; }
+    command -v curl >/dev/null 2>&1 || { row todo pad "curl is not installed: spark-winpad cannot be fetched (sks on installs it)"; return 0; }
     need pad "fetch spark-winpad for $_pdr and check its sha256" || return 0
     _pdf=$TMP/spark-winpad
     fetching pad "spark-winpad for $_pdr"
-    fetch_to "$DIALOG_URL/$_pdr/spark-winpad-$_pdt" "$_pdf" || { row todo pad "could not fetch spark-winpad for $_pdr -- spark-shell on desktop again"; return 0; }
+    fetch_to "$DIALOG_URL/$_pdr/spark-winpad-$_pdt" "$_pdf" || { row todo pad "could not fetch spark-winpad for $_pdr -- sks on desktop again"; return 0; }
     [ "$(sha256_of "$_pdf")" = "$_pdw" ] || { rm -f "$_pdf"; row todo pad "the spark-winpad fetched for $_pdr is not the one the tree pins: not installed"; return 0; }
     mkdir -p "$(dirname "$WINPAD_BIN")" && cp "$_pdf" "$WINPAD_BIN.new" && chmod 755 "$WINPAD_BIN.new" && mv "$WINPAD_BIN.new" "$WINPAD_BIN" \
-        || { rm -f "$WINPAD_BIN.new"; row todo pad "could not write $WINPAD_BIN -- spark-shell on again"; acting=0; return 0; }
+        || { rm -f "$WINPAD_BIN.new"; row todo pad "could not write $WINPAD_BIN -- sks on again"; acting=0; return 0; }
     rm -f "${WINPAD_BIN%/*}/spark-pad"   # the binary under its name through v0.141
     row ok pad "spark-winpad installed for $_pdr ($WINPAD_BIN), sha256 checked"
     _winpad_again=''; winpad_again   # a pad running the build before takes the new one
@@ -331,7 +331,7 @@ layout_pad() {   # layout_pad [keys|toggle|place PLACE WIDTH SIDE [HEIGHT]|heade
             if _pdp=$(winpad_pid); then
                 if winpad_hidden; then _pds='back in sight'; else _pds=hidden; fi
                 kill -USR2 "$_pdp" 2>/dev/null || :
-            else winpad_run || refuse "$(tl 'spark-winpad is not installed -- spark-shell on desktop')"; _pds='back in sight'; fi
+            else winpad_run || refuse "$(tl 'spark-winpad is not installed -- sks on desktop')"; _pds='back in sight'; fi
             echo "$(tl 'minimized windows are %s' "$_pds")" ;;
     esac
 }

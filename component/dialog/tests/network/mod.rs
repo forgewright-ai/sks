@@ -188,10 +188,10 @@ pub fn names_cut_at_600() -> Vec<String> {
     let tr = spark_theme::lang::tr;
     let rows = serde_json::json!({"title": "printers", "rows": [
         {"id": "x:caches", "sign": "blank", "text": tr("app caches"), "columns": ["1.2 GB"], "tool": {"name": "printers_test", "arguments": {}}, "more": []},
-        {"id": "x:ask", "sign": "blank", "text": tr("ask spark"), "columns": [tr("spark is off")], "tool": {"name": "printers_test", "arguments": {}}, "more": []},
+        {"id": "x:ask", "sign": "blank", "text": tr("ask sk"), "columns": [tr("sk is off")], "tool": {"name": "printers_test", "arguments": {}}, "more": []},
         {"id": "x:admin", "sign": "blank", "text": "w", "columns": [spark_theme::lang::trf("%s, logged in", &tr("administrator"))], "tool": null, "more": [], "children": "spark-shell://printers/rows/x"},
         {"id": "x:fault", "sign": "blank", "text": tr("finish setup to install gnome-keyring"), "columns": [], "tool": null, "more": []},
-        {"id": "x:typed", "sign": "blank", "text": tr("ask spark"), "columns": ["what does the firewall do when it is off and a rule is added to it"], "tool": {"name": "printers_test", "arguments": {}}, "more": []}]});
+        {"id": "x:typed", "sign": "blank", "text": tr("ask sk"), "columns": ["what does the firewall do when it is off and a rule is added to it"], "tool": {"name": "printers_test", "arguments": {}}, "more": []}]});
     let mut a = settings(&[("printers", rows)]);
     open(&mut a, "printing");
     let s = scene_of(&mut a);
@@ -277,13 +277,13 @@ pub fn about_cut(w: f64, h: f64) -> Vec<String> {
     let p = a.providers.iter().position(|p| p.label == "system").unwrap();
     let uri = "spark-shell://system/rows/details".to_string();
     let tr = spark_theme::lang::tr;
-    let row = |id: &str, t: &str, v: &str| serde_json::json!({"id": id, "sign": "blank", "text": tr(t), "tool": null, "more": [], "columns": [v], "children": null, "group": "spark-shell", "row_kind": "fact"});
+    let row = |id: &str, t: &str, v: &str| serde_json::json!({"id": id, "sign": "blank", "text": tr(t), "tool": null, "more": [], "columns": [v], "children": null, "group": "sks", "row_kind": "fact"});
     // as system_details_page says it (src/system.sh)
     let about = serde_json::json!({"title": "about", "state": "", "rows": [
         row("system:version", "version", &tr("no version given")), row("system:folder", "install folder", "/var/tmp/u41pics4/repo"),
         {"id": "system:project", "sign": "blank", "text": tr("project"), "tool": {"name": "about_site", "arguments": {}, "said": "open"}, "more": [],
-         "columns": ["github.com/forgewright-ai/spark-shell"], "children": null, "group": "spark-shell", "row_kind": "does"},
-        {"id": "system:license", "sign": "blank", "text": tr("license"), "tool": null, "more": [], "columns": ["mit"], "children": null, "group": "spark-shell",
+         "columns": ["github.com/forgewright-ai/spark-shell"], "children": null, "group": "sks", "row_kind": "does"},
+        {"id": "system:license", "sign": "blank", "text": tr("license"), "tool": null, "more": [], "columns": ["mit"], "children": null, "group": "sks",
          "page": "spark-shell://system/page/x", "row_kind": "goes"},
         row("system:cpu", "processor", "Linux")]});
     a.folder = Some((p, uri.clone(), spark_dialog::model::rows(&about.to_string()).unwrap()));

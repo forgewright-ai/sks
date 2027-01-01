@@ -31,7 +31,7 @@ fn menu() -> Value {
         menu_row("space", "120.3 GB free", "see what uses the disk"),
         menu_row("running", "412 processes", "see what uses the cpu and memory"),
         menu_row("details", "Void Linux, 16 GB", "hardware and software details"),
-        menu_row("updates", "spark-shell v0.128", "update spark-shell and the system"),
+        menu_row("updates", "sks v0.128", "update sks and the system"),
         menu_row("software", "837 packages", "installed packages and their licenses"),
         {"id": "system:about", "sign": "blank", "text": "about", "tool": null, "more": [], "columns": ["license and credits"],
          "children": "spark-shell://about/rows", "group": null, "line": format!("about {SEP} the project, the license, the credits")}
@@ -56,10 +56,10 @@ fn check_page() -> Value {
         r["columns"] = json!([detail]);
         r
     };
-    let mut fix = row("system:fix:spark-shell on", "fix");
-    fix["columns"] = json!(["spark-shell on"]);
-    fix["tool"] = json!({"name": "system_fix", "arguments": {"command": "spark-shell on"}});
-    fix["line"] = json!(format!("fix {SEP} in a terminal: spark-shell on"));
+    let mut fix = row("system:fix:sks on", "fix");
+    fix["columns"] = json!(["sks on"]);
+    fix["tool"] = json!({"name": "system_fix", "arguments": {"command": "sks on"}});
+    fix["line"] = json!(format!("fix {SEP} in a terminal: sks on"));
     let mut passed = row("system:passed", "14 passed");
     passed["children"] = json!("spark-shell://system/rows/check/passed");
     passed["line"] = json!(format!("14 passed {SEP} the checks with no problem"));
@@ -243,7 +243,7 @@ fn check_is_the_problems_then_one_fix_for_both_then_what_passed() {
     // the problems are facts: the bar lands on the fix, the passed list and check again alone
     let names: Vec<String> = app.picks().iter().map(|it| label(&app, it)).collect();
     assert_eq!(names, vec!["fix", "14 passed", "check again"]);
-    assert_eq!(app.selected_line().as_deref(), Some("fix \u{b7} in a terminal: spark-shell on"));
+    assert_eq!(app.selected_line().as_deref(), Some("fix \u{b7} in a terminal: sks on"));
     assert_eq!(app.subtitle(), "check");
     golden(&mut app, "system-check", 60, 40);
     // Enter on the fix runs its tool with the command, as the row says
@@ -296,9 +296,9 @@ fn details_is_three_groups_of_facts_and_copy_details() {
         fact("operating system", "uptime", "3 days"),
         fact("desktop", "sway", "1.10"),
         fact("desktop", "screens", "eDP-1 1920x1200, HDMI-A-1 2560x1440"),
-        fact("desktop", "spark-shell", "v0.128"),
+        fact("desktop", "sks", "v0.128"),
         fact("desktop", "spark-dialog", "v0.128.0"),
-        fact("desktop", "spark", "1.113.1"),
+        fact("desktop", "sk", "1.113.1"),
         gap("1"), copy
     ], "short": []});
     at_page(&mut app, "details", page);
@@ -311,24 +311,21 @@ fn details_is_three_groups_of_facts_and_copy_details() {
 #[test]
 fn updates_is_the_versions_then_the_two_updates() {
     let mut app = app();
-    let mut up = row("system:update", "update spark-shell");
+    let mut up = row("system:update", "update sks");
     up["tool"] = json!({"name": "system_update", "arguments": {}});
-    up["line"] = json!(format!("update spark-shell {SEP} in a terminal: spark-shell update"));
+    up["line"] = json!(format!("update sks {SEP} in a terminal: sks update"));
     let mut sys = row("system:update-system", "update system");
     sys["tool"] = json!({"name": "system_update_system", "arguments": {}});
     sys["line"] = json!(format!("update system {SEP} in a terminal: sudo xbps-install -Su"));
     let page = json!({"title": "updates", "state": "", "rows": [
-        fact("", "spark-shell", "v0.128, released 6 Nov 2026"), fact("", "spark-dialog", "v0.128.0"), fact("", "system", "Void Linux, xbps"),
+        fact("", "sks", "v0.128, released 6 Nov 2026"), fact("", "spark-dialog", "v0.128.0"), fact("", "system", "Void Linux, xbps"),
         gap("1"), up, sys
     ], "short": []});
     let page: Value = serde_json::from_str(&page.to_string().replace("\"group\":\"\"", "\"group\":null")).unwrap();
     at_page(&mut app, "updates", page);
     let names: Vec<String> = app.picks().iter().map(|it| label(&app, it)).collect();
-    assert_eq!(names, vec!["update spark-shell", "update system"]);
-    assert_eq!(
-        app.selected_line().as_deref(),
-        Some("update spark-shell \u{b7} in a terminal: spark-shell update")
-    );
+    assert_eq!(names, vec!["update sks", "update system"]);
+    assert_eq!(app.selected_line().as_deref(), Some("update sks \u{b7} in a terminal: sks update"));
     golden(&mut app, "system-updates", 60, 40);
 }
 

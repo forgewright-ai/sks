@@ -53,7 +53,7 @@ login_off() {   # motd, issue and 10-uname back by spark-shell's own records; a 
         rm -f "$UNAME_OFF"
     fi
     if [ -n "$back" ]; then row ok quiet "login: the login screen is as it was ($(printf '%s' "${back# }" | sed 's/ /, /g'))"
-    else row ok quiet "login: spark-shell's stale copies are gone, yours stay as they are"; fi
+    else row ok quiet "login: sks's stale copies are gone, yours stay as they are"; fi
 }
 
 # ---------------------------------------------------------- a quiet boot
@@ -134,7 +134,7 @@ boot_refusal() {   # boot_refusal SHAPE -> the one sentence, or nothing when spa
         mac) echo "$(tl 'macOS has no boot menu or kernel line to quiet.')" ;;
         wsl) echo "$(tl 'WSL has no boot of its own: Windows boots it.')" ;;
         arch) echo "$(tl "This Arch has no unified kernel image, so its kernel line is the boot loader's and stays as it is.")" ;;
-        grub2) echo "$(tl 'this Linux boots through grub2-mkconfig, whose boot entries spark-shell does not edit, so the boot stays as it is')" ;;
+        grub2) echo "$(tl 'this Linux boots through grub2-mkconfig, whose boot entries sks does not edit, so the boot stays as it is')" ;;
         nogrub) echo "$(tl 'There is no GRUB with update-grub here, so the boot loader stays as it is.')" ;;
         suse-bls) echo "$(tl 'this openSUSE does not boot through classic GRUB, so the boot stays as it is')" ;;
         grubfile) echo "$(tl '/etc/default/grub is a link or a file sh cannot read, so the boot stays as it is')" ;;
@@ -170,7 +170,7 @@ boot_rebuild() {   # boot_rebuild grub|uki|image [screen|undo] -- the screen sta
     _kind=$1; shift
     if root_do "$@" >/dev/null 2>&1; then [ "$_defer" = screen ] || pending_drop "$_kind"; return 0; fi
     [ "$_defer" != screen ] || return 1   # the screen reports its own way back after undo
-    row todo quiet "boot: $* failed -- spark-shell on runs it again"; acting=0; return 1
+    row todo quiet "boot: $* failed -- sks on runs it again"; acting=0; return 1
 }
 boot_quiet() {   # boot_quiet SHAPE -- is every trace of a quiet boot in place?
     case $1 in
@@ -199,7 +199,7 @@ loader_timeout() {   # loader_timeout N -- systemd-boot's menu wait, the file's 
     [ -d "$ROOT/boot/loader" ] || root_do test -d "$ROOT/boot/loader" 2>/dev/null || return 0
     if ! root_exists "$_lc"; then : > "$TMP/loader"   # none yet: the copy says so, empty
     elif ! root_read "$_lc" > "$TMP/loader"; then
-        row todo quiet "boot: root could not read /$LOADER_CONF, so its timeout stays -- spark-shell on again"; acting=0; return 0
+        row todo quiet "boot: root could not read /$LOADER_CONF, so its timeout stays -- sks on again"; acting=0; return 0
     fi
     root_exists "$_lc.spark-shell-orig" || root_put "$TMP/loader" "$_lc.spark-shell-orig"
     font_text "$TMP/loader" "timeout $1" ' ' > "$TMP/loader.new"
@@ -253,7 +253,7 @@ boot_apply() {
     [ "$shape" != fedora ] || fedora_ready || return 0
     pending_add "$kind"   # before a file changes
     case $shape in
-        grub|void|archgrub|suse|fedora) plain_keep "$shape"; plain_put "$shape" || { pending_drop "$kind"; row todo quiet "$(tl "boot: the change touched more than spark-shell's words: undone")"; acting=0; return 0; } ;;
+        grub|void|archgrub|suse|fedora) plain_keep "$shape"; plain_put "$shape" || { pending_drop "$kind"; row todo quiet "$(tl "boot: the change touched more than sks's words: undone")"; acting=0; return 0; } ;;
         uki)
             printf '%s\n' "$QUIET_WORDS" > "$TMP/dropin"; root_put "$TMP/dropin" "$ROOT/$CMDLINE_DROPIN"
             for p in "$ROOT"/etc/mkinitcpio.d/*.preset; do
@@ -406,15 +406,15 @@ fedora_off() {   # the recorded words out of every entry, checked as on checks; 
     if [ -n "$_fr" ]; then
         plain_keep fedora
         if ! root_do grubby --update-kernel=ALL --remove-args="$_fr" </dev/null >/dev/null 2>&1; then
-            row todo quiet "$(tl 'boot: grubby failed -- run spark-shell quiet boot off')"; acting=0; return 1
+            row todo quiet "$(tl 'boot: grubby failed -- run sks quiet boot off')"; acting=0; return 1
         fi
-        fedora_held "$_fr" || { plain_restore fedora; row todo quiet "$(tl "boot: the change touched more than spark-shell's words: undone")"; acting=0; return 1; }
+        fedora_held "$_fr" || { plain_restore fedora; row todo quiet "$(tl "boot: the change touched more than sks's words: undone")"; acting=0; return 1; }
     fi
     [ -z "$_fmade" ] || root_do rm -f "$ROOT/etc/kernel/cmdline"
     fedora_forget
 }
 boot_left() {   # boot_left on|off -- the boot left as it is, and the command to change it
-    row todo quiet "$(tl 'boot: not updated -- spark-shell quiet boot %s' "$1")"; acting=0
+    row todo quiet "$(tl 'boot: not updated -- sks quiet boot %s' "$1")"; acting=0
 }
 boot_rebuilt() {   # boot_rebuilt grub|uki [screen] -- the rebuild, and for GRUB its artifact read back: grub.cfg carries the line (Fedora: every boot entry its words)
     boot_rebuild "$@" || return 1
@@ -424,7 +424,7 @@ boot_rebuilt() {   # boot_rebuilt grub|uki [screen] -- the rebuild, and for GRUB
     else root_do grep -q 'loglevel=3' "$(grub_cfg "$_rs")" 2>/dev/null && return 0; fi
     pending_add grub   # the rebuild did not hold
     [ "${2:-}" != screen ] || return 1
-    row todo quiet "boot: grub.cfg does not carry the quiet line -- spark-shell on rebuilds it again"; acting=0; return 1
+    row todo quiet "boot: grub.cfg does not carry the quiet line -- sks on rebuilds it again"; acting=0; return 1
 }
 boot_off() {   # spark-shell's boot traces out, per shape found, then the rebuild; a failed one stays pending
     [ "$OS" != Darwin ] || return 0
@@ -443,7 +443,7 @@ boot_off() {   # spark-shell's boot traces out, per shape found, then the rebuil
     [ -z "$ON_UPDATE" ] || { boot_left off; return 0; }
     if [ "$MODE" = dry ]; then
         [ "$_s" = 0 ] || row would quiet "$(tl 'boot: removes the boot screen: %s' "$(screen_out_list)")"
-        row would quiet "boot: the boot menu and the kernel's messages back, spark-shell's boot lines removed (sudo)"; return 0
+        row would quiet "boot: the boot menu and the kernel's messages back, sks's boot lines removed (sudo)"; return 0
     fi
     boot_tools || return 0
     root_ready quiet || return 0
@@ -470,7 +470,7 @@ boot_off() {   # spark-shell's boot traces out, per shape found, then the rebuil
                 font_restored "$TMP/loader" "$TMP/loader.orig" timeout ' ' > "$TMP/loader.new"
                 root_put "$TMP/loader.new" "$_lc" && root_do rm -f "$_lc.spark-shell-orig"
             else
-                row todo quiet "boot: root could not read /$LOADER_CONF, so its timeout stays -- spark-shell off again"; acting=0
+                row todo quiet "boot: root could not read /$LOADER_CONF, so its timeout stays -- sks off again"; acting=0
             fi
         fi
     fi
@@ -631,7 +631,7 @@ images_clear() {   # every installed kernel's image that holds our theme, or cou
             _ch=0; image_holds "$_cf" "$_ci" any || _ch=$?
             [ "$_ch" != 1 ] || continue
         fi
-        row todo quiet "$(tl 'boot: %s failed -- run spark-shell on again' "$_cc")"; acting=0; return 1
+        row todo quiet "$(tl 'boot: %s failed -- run sks on again' "$_cc")"; acting=0; return 1
     done < "$TMP/images"
     pending_drop image
 }
@@ -889,7 +889,7 @@ screen_alone() {   # screen_alone SHAPE -> why the boot screen is left alone, re
     [ "$1" != uki ] || { echo "$(tl 'boot screen: not set up with a unified kernel image, the boot stays quiet as before')"; return 0; }
     [ -n "$(screen_family "$1")" ] || { echo "$(tl 'boot screen: not set up on this system yet, the boot stays quiet as before')"; return 0; }
     _si=$(screen_image "$(screen_family "$1")"); command -v "${_si%% *}" >/dev/null 2>&1 || { echo "$(tl 'boot screen: left alone, %s is not here' "${_si%% *}")"; return 0; }
-    if [ "$(screen_family "$1")" = arch ] && [ -z "$(arch_hooks)" ]; then echo "$(tl 'boot screen: left alone, the HOOKS line of /etc/mkinitcpio.conf is not one spark-shell knows')"; return 0; fi
+    if [ "$(screen_family "$1")" = arch ] && [ -z "$(arch_hooks)" ]; then echo "$(tl 'boot screen: left alone, the HOOKS line of /etc/mkinitcpio.conf is not one sks knows')"; return 0; fi
     if [ "$(screen_family "$1")" = debian ] && dracut_here; then echo "$(tl 'boot screen: left alone, a boot image built with dracut is not proven with it yet')"; return 0; fi
     if serial_named; then echo "$(tl 'boot screen: left alone, a serial console is named')"; return 0; fi
     if [ "$1" = void ]; then
@@ -1182,7 +1182,7 @@ screen_apply() {   # screen_apply SHAPE [shared] -- false on refusal, before any
     _sold=0; ! boot_on "$1" || _sold=1
     pending_add image; pending_add grub   # before a file changes
     plain_keep "$1"
-    plain_put "$1" || { screen_undo "$1" "$_sold" kept; errs_off; row todo quiet "$(tl "boot: the change touched more than spark-shell's words: undone")"; acting=0; return 0; }
+    plain_put "$1" || { screen_undo "$1" "$_sold" kept; errs_off; row todo quiet "$(tl "boot: the change touched more than sks's words: undone")"; acting=0; return 0; }
     screen_put "$_slang" "$_swords" "$_sfam" || { screen_undo "$1" "$_sold" kept; errs_off; return 0; }
     _sbad="$(tl 'boot screen: the rebuild failed, all put back')"
     _sim=0
@@ -1199,7 +1199,7 @@ screen_apply() {   # screen_apply SHAPE [shared] -- false on refusal, before any
     rm -f "$TMP/screen.redo"
     if [ "$_sfam" = arch ] && pending_has image; then boot_left on
     else
-        _retry='spark-shell quiet boot on'
+        _retry='sks quiet boot on'
         row todo quiet "$_sbad -- $_retry"; acting=0
     fi
 }
@@ -1316,7 +1316,7 @@ cmd_quiet() {   # quiet [login|boot [on|off]]
     what=$1
     case ${2:-} in
         '') quiet_show "$what"; return ;;
-        on|off) [ $# -eq 2 ] || refuse_in quiet "one switch at a time: spark-shell quiet $what on|off" ;;
+        on|off) [ $# -eq 2 ] || refuse_in quiet "one switch at a time: sks quiet $what on|off" ;;
         *) refuse_in quiet "$2 is not known here (on or off)" ;;
     esac
     [ "$OS" != Darwin ] || refuse_in quiet "macOS has no login notice or boot menu to quiet."
@@ -1345,14 +1345,14 @@ quiet_show() {   # quiet_show login|boot -- one row
     if [ "$OS" = Darwin ]; then printf '%-6s na: macOS has no login notice or boot menu to quiet\n' "$1"; return 0; fi
     if [ "$1" = login ]; then
         if [ "$QUIET_LOGIN" = yes ]; then echo "$(tl 'login  on: a bare login prompt, no notice, no kernel line')"
-        else echo "$(tl "login  off: the distro's notice and the kernel line (spark-shell quiet login on)")"; fi
+        else echo "$(tl "login  off: the distro's notice and the kernel line (sks quiet login on)")"; fi
         return 0
     fi
     why=$(boot_refusal "$(boot_shape)")
     if [ -n "$why" ]; then echo "$(tl 'boot   na: %s' "$why")"
     elif [ "$QUIET_BOOT" = yes ] && [ "$BOOT_SCREEN" = yes ]; then echo "$(tl 'boot   on: the boot screen, no boot menu, no kernel messages')"
     elif [ "$QUIET_BOOT" = yes ]; then echo "$(tl 'boot   on: no boot menu, no kernel messages')"
-    else echo "$(tl "boot   off: the boot menu and the kernel's messages (spark-shell quiet boot on)")"; fi
+    else echo "$(tl "boot   off: the boot menu and the kernel's messages (sks quiet boot on)")"; fi
 }
 check_quiet() {
     if [ "$OS" = Darwin ]; then chk quiet ok "na (macOS)"; return; fi
@@ -1372,10 +1372,10 @@ check_quiet() {
             nogrub) say="$say, boot na (no GRUB)" ;;
             suse-bls|grubfile|fedora-expands) say="$say, boot na" ;;
             *)
-                if [ "$shape" = fedora ] && [ -f "$KERNEL_WORDS" ] && [ "$(fedora_state)" = unread ]; then say="$say, $(in_english tl 'boot entries not read')"; [ "$st" = fail ] || { st=warn; wrem=$(in_english tl 'spark-shell check as root reads it'); }
+                if [ "$shape" = fedora ] && [ -f "$KERNEL_WORDS" ] && [ "$(fedora_state)" = unread ]; then say="$say, $(in_english tl 'boot entries not read')"; [ "$st" = fail ] || { st=warn; wrem=$(in_english tl 'sks check as root reads it'); }
                 elif ! boot_quiet "$shape"; then say="$say, boot loud"; st=fail
                 elif pending_has "$kind" || pending_has image; then say="$say, boot quiet but its rebuild failed"; st=fail
-                elif [ "$shape" = fedora ] && [ "$(fedora_state)" = theirs ]; then say="$say, $(in_english tl "a boot entry lost a quiet word of spark-shell's and stays as yours")"; [ "$st" = fail ] || { st=warn; wrem=$(in_english tl 'edit it with grubby'); }
+                elif [ "$shape" = fedora ] && [ "$(fedora_state)" = theirs ]; then say="$say, $(in_english tl "a boot entry lost a quiet word of sks's and stays as yours")"; [ "$st" = fail ] || { st=warn; wrem=$(in_english tl 'edit it with grubby'); }
                 elif [ "$kind" = grub ] && [ "$shape" != fedora ] && [ -r "$(grub_cfg "$shape")" ] && ! grep -q 'loglevel=3' "$(grub_cfg "$shape")"; then say="$say, boot loud (grub.cfg lacks the quiet line)"; st=fail
                 elif _cl=loglevel=3 && { [ "$shape" != fedora ] || _cl=$(cut -d' ' -f1 "$KERNEL_WORDS"); } && [ -n "$_cl" ] && [ -r "$ROOT/proc/cmdline" ] && ! grep -q -- "$_cl" "$ROOT/proc/cmdline"; then
                     say="$say, boot quiet after a reboot"; [ "$st" = fail ] || st=warn
@@ -1391,36 +1391,36 @@ check_quiet() {
     else say="$say, boot loud"; fi
     # a line of ours a person edited, so its mark is gone, is theirs: it stays, and the row says so
     if grep -v "$QUIET_MARK\$" "$ROOT/etc/default/grub" 2>/dev/null | grep -qF "\$GRUB_CMDLINE_LINUX_DEFAULT $QUIET_WORDS"; then
-        say="$say, $(in_english tl "a quiet line in /etc/default/grub lost spark-shell's mark and stays as yours")"; [ "$st" = fail ] || { st=warn; wrem=$(in_english tl 'edit or remove it in /etc/default/grub'); }
+        say="$say, $(in_english tl "a quiet line in /etc/default/grub lost sks's mark and stays as yours")"; [ "$st" = fail ] || { st=warn; wrem=$(in_english tl 'edit or remove it in /etc/default/grub'); }
     fi
-    rem="spark-shell on (sudo once)"; wrem=${wrem:-"reboot: the next boot is quiet"}
+    rem="sks on (sudo once)"; wrem=${wrem:-"reboot: the next boot is quiet"}
     if [ "$QUIET_BOOT" = yes ] && [ "$BOOT_SCREEN" = yes ] && [ -z "$(boot_refusal "$shape")" ]; then
         _cw=$(in_english screen_alone "$shape"); _ch=$(screen_whole "$shape") || _ch=''
         _cwd=$(screen_words); _cgr=0; grub_part >/dev/null 2>&1 || _cgr=$?
         # Arch: crypttab is root's; the same size and time as when on's root found no disk line is that answer still
         if [ "$_cwd" = unknown ] && [ -s "$CRYPT_SEEN" ] && [ "$(crypt_stat)" = "$(cat "$CRYPT_SEEN")" ]; then _cwd=unlock; fi
-        if [ -n "$_cw" ] && screen_traces; then say="$say, $(in_english tl 'the boot screen no longer fits: %s' "${_cw#boot screen: }")"; st=fail; rem=$(in_english tl 'spark-shell quiet boot on again, or off')
+        if [ -n "$_cw" ] && screen_traces; then say="$say, $(in_english tl 'the boot screen no longer fits: %s' "${_cw#boot screen: }")"; st=fail; rem=$(in_english tl 'sks quiet boot on again, or off')
         elif [ -n "$_cw" ]; then :   # left alone, as on said
-        elif [ -d "$ROOT/$SCREEN_DIR" ] && [ ! -r "$ROOT/$SCREEN_DIR/throbber-0001.png" ]; then say="$say, $(in_english tl 'the boot screen not read')"; [ "$st" = fail ] || { st=warn; wrem=$(in_english tl 'spark-shell check as root reads it'); }
+        elif [ -d "$ROOT/$SCREEN_DIR" ] && [ ! -r "$ROOT/$SCREEN_DIR/throbber-0001.png" ]; then say="$say, $(in_english tl 'the boot screen not read')"; [ "$st" = fail ] || { st=warn; wrem=$(in_english tl 'sks check as root reads it'); }
         elif [ "$shape" = void ] && [ -e "$ROOT/$SCREEN_DIR" ] && [ "$(marked "$ROOT/etc/rc.conf" "$ERRS_MARK")" != "$(errs_want)" ]; then
-            say="$say, $(in_english tl "the boot screen, and /etc/rc.conf lost spark-shell's lines for a failed start")"; [ "$st" = fail ] || { st=warn; wrem=$(in_english tl 'spark-shell quiet boot on again, or off'); }
+            say="$say, $(in_english tl "the boot screen, and /etc/rc.conf lost sks's lines for a failed start")"; [ "$st" = fail ] || { st=warn; wrem=$(in_english tl 'sks quiet boot on again, or off'); }
         elif [ "$_cgr" = 2 ]; then say="$say, $(in_english tl 'the boot screen not read')"   # Fedora: GRUB's part is root's alone, and no root without a password: ok
         elif [ -z "$_ch" ]; then say="$say, $(in_english tl 'the boot screen not whole')"; st=fail
-        elif [ "$_cwd" = unknown ]; then say="$say, $(in_english tl 'the boot screen, /etc/crypttab not read')"; [ "$st" = fail ] || { st=warn; wrem=$(in_english tl 'spark-shell quiet boot on again, or off'); }
-        elif [ "$_cwd" != "${_ch#* }" ]; then say="$say, $(in_english tl "the boot screen's disk words no longer fit /etc/crypttab")"; st=fail; rem=$(in_english tl 'spark-shell quiet boot on again, or off')
+        elif [ "$_cwd" = unknown ]; then say="$say, $(in_english tl 'the boot screen, /etc/crypttab not read')"; [ "$st" = fail ] || { st=warn; wrem=$(in_english tl 'sks quiet boot on again, or off'); }
+        elif [ "$_cwd" != "${_ch#* }" ]; then say="$say, $(in_english tl "the boot screen's disk words no longer fit /etc/crypttab")"; st=fail; rem=$(in_english tl 'sks quiet boot on again, or off')
         else
             say="$say, $(in_english tl 'the boot screen')"
-            ! { grub_part 2>/dev/null | grep -q 'black/black'; } || say="$say, $(in_english tl "GRUB's messages hidden (spark-shell quiet boot off brings them back)")"
+            ! { grub_part 2>/dev/null | grep -q 'black/black'; } || say="$say, $(in_english tl "GRUB's messages hidden (sks quiet boot off brings them back)")"
         fi
     # a FAIL only for an account that chose no; one that never chose gets the computer's state, ok and no remedy (#524)
     elif [ "$BOOT_SCREEN" = yes ] && config_chose QUIET_BOOT && [ "$QUIET_BOOT" = no ] && screen_traces; then
-        say="$say, $(in_english tl 'the boot screen')"; st=fail; rem=$(in_english tl 'spark-shell quiet boot on again, or off')
+        say="$say, $(in_english tl 'the boot screen')"; st=fail; rem=$(in_english tl 'sks quiet boot on again, or off')
     elif [ "$shape" = archgrub ] && [ "$QUIET_BOOT" = no ] && pending_has image; then
-        say="$say, $(in_english tl 'the boot screen not read')"; st=fail; rem='spark-shell quiet boot off'
+        say="$say, $(in_english tl 'the boot screen not read')"; st=fail; rem='sks quiet boot off'
     elif config_chose BOOT_SCREEN && [ "$BOOT_SCREEN" != yes ] && screen_traces; then say="$say, $(in_english tl 'the boot screen still on (BOOT_SCREEN=no)')"; st=fail
     elif screen_traces; then say="$say, $(in_english tl 'the boot screen')"
     fi
-    if [ "$st" = fail ] && [ "$BOOT_SCREEN" = yes ] && screen_traces && serial_named; then rem='spark-shell quiet boot off'; fi
+    if [ "$st" = fail ] && [ "$BOOT_SCREEN" = yes ] && screen_traces && serial_named; then rem='sks quiet boot off'; fi
     case $st in
         ok) chk quiet ok "$say" ;;
         warn) chk quiet warn "$say" "$wrem" ;;

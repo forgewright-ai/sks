@@ -30,14 +30,14 @@ sound_apply() {
         done
         if [ "$_ok" = 1 ]; then
             ok sound "ALSA programs play through PipeWire (/$SOUND_CONF)"
-        else row todo sound "the links in /$SOUND_CONF failed -- spark-shell on desktop again"; acting=0; fi
+        else row todo sound "the links in /$SOUND_CONF failed -- sks on desktop again"; acting=0; fi
     fi
     _me=$(id -un)
     if sound_group_needed && ! in_group audio "$_me" && need sound "add $_me to the audio group: the sound devices open to you (sudo)" && seat_root on "the sound"; then
         if root_do usermod -aG audio "$_me"; then
             root_joined audio "$_me"; mkdir_private "$STATE_DIR"; : > "$STATE_DIR/sound.group"
             ok sound "$_me is in the audio group now: it takes effect at your next login"
-        else row todo sound "usermod could not add $_me to audio -- spark-shell on desktop again"; acting=0; fi
+        else row todo sound "usermod could not add $_me to audio -- sks on desktop again"; acting=0; fi
     fi
     if [ -f "$BAR_ASOUNDRC" ] && grep -q 'rendered by spark-shell' "$BAR_ASOUNDRC" && command -v pipewire >/dev/null 2>&1; then
         changes=$((changes + 1))
@@ -50,7 +50,7 @@ sound_off() {   # by the records alone, as seat_off: the service and PipeWire's 
     sound_svc_off
     sound_pw_off
     [ -e "$STATE_DIR/sound.alsa" ] || [ -e "$STATE_DIR/sound.group" ] || return 0
-    need sound "PipeWire's ALSA links and your audio membership removed, as spark-shell made them (sudo)" || return 0
+    need sound "PipeWire's ALSA links and your audio membership removed, as sks made them (sudo)" || return 0
     seat_root off "the sound" || return 0
     if [ -e "$STATE_DIR/sound.alsa" ]; then
         _ok=1
@@ -59,15 +59,15 @@ sound_off() {   # by the records alone, as seat_off: the service and PipeWire's 
             [ "$(readlink "$ROOT/$SOUND_CONF/$f" 2>/dev/null)" = "/$SOUND_SHARE/$f" ] || continue
             root_do rm -f "$ROOT/$SOUND_CONF/$f" || _ok=0
         done
-        if [ "$_ok" = 1 ]; then rm -f "$STATE_DIR/sound.alsa"; row ok sound "ALSA programs no longer play through PipeWire (the links spark-shell made are gone)"
-        else row todo sound "the links in /$SOUND_CONF stay -- spark-shell off desktop again"; fi
+        if [ "$_ok" = 1 ]; then rm -f "$STATE_DIR/sound.alsa"; row ok sound "ALSA programs no longer play through PipeWire (the links sks made are gone)"
+        else row todo sound "the links in /$SOUND_CONF stay -- sks off desktop again"; fi
     fi
     if [ -e "$STATE_DIR/sound.group" ]; then
         _me=$(id -un)
         if ! in_group audio "$_me" || root_do gpasswd -d "$_me" audio >/dev/null 2>&1; then
             rm -f "$STATE_DIR/sound.group"
-            row ok sound "$_me is out of the audio group spark-shell added: it takes effect at your next login"
-        else row todo sound "gpasswd could not take $_me out of audio -- spark-shell off desktop again"; fi
+            row ok sound "$_me is out of the audio group sks added: it takes effect at your next login"
+        else row todo sound "gpasswd could not take $_me out of audio -- sks off desktop again"; fi
     fi
 }
 # the sound from boot (runit): spark-shell-sound, a service in the
@@ -78,7 +78,7 @@ sound_off() {   # by the records alone, as seat_off: the service and PipeWire's 
 sound_rd() { _r=${TMPDIR:-/tmp}; printf '%s/%s-runtime-dir' "${_r%/}" "$(id -u)"; }   # -> the private runtime dir runtime_dir makes, the service's too
 sound_svc_ours() { [ -d "$SOUND_SV" ] && [ ! -L "$SOUND_SV" ] && grep -qs 'rendered by spark-shell' "$SOUND_SV/run"; }   # the service is spark-shell's: the marker in its run
 sound_svc_why() {   # -> why PipeWire does not run from boot on this runit machine, or nothing
-    if [ ! -d "$SPARK_CONFIG_DIR/sv" ]; then echo "$(tl "spark's supervisor is not here (%s/sv)" "$SPARK_CONFIG_DIR")"
+    if [ ! -d "$SPARK_CONFIG_DIR/sv" ]; then echo "$(tl "sk's supervisor is not here (%s/sv)" "$SPARK_CONFIG_DIR")"
     elif [ -n "${XDG_RUNTIME_DIR:-}" ] && [ "$XDG_RUNTIME_DIR" != "$(sound_rd)" ]; then echo "$(tl 'a login manager set the runtime dir (%s)' "$XDG_RUNTIME_DIR")"; fi
 }
 sound_svc_render() {   # -> the service's files in $TMP/sound, from its templates
@@ -86,7 +86,7 @@ sound_svc_render() {   # -> the service's files in $TMP/sound, from its template
     mkdir -p "$TMP/sound/log"
     for f in $SOUND_FILES; do
         render_sed "$_se" "$REPO/template/.config/spark/sv/spark-shell-sound/$f" > "$TMP/sound/$f"
-        ! grep -q '@[A-Z_0-9]*@' "$TMP/sound/$f" || { printf 'spark-shell: the sound service %s: unrendered placeholder\n' "$f" >&2; exit 1; }
+        ! grep -q '@[A-Z_0-9]*@' "$TMP/sound/$f" || { printf 'sks: the sound service %s: unrendered placeholder\n' "$f" >&2; exit 1; }
     done
 }
 sound_svc_differ() { for f in $SOUND_FILES; do cmp -s "$TMP/sound/$f" "$SOUND_SV/$f" || printf ' %s' "$f"; done; }   # -> the service's files that differ from the render, by name
@@ -118,7 +118,7 @@ sound_pw_links() {   # PipeWire starts WirePlumber and its PulseAudio server its
         _e=${_w#*=}
         case "$_want " in *" ${_e##*/} "*) ;; *) continue ;; esac
         if ln -s "$ROOT/$_e" "$SOUND_PW_CONF/${_e##*/}"; then grep -qsx "${_e##*/}" "$STATE_DIR/sound.pipewire" || echo "${_e##*/}" >> "$STATE_DIR/sound.pipewire"
-        else row todo sound "the link $SOUND_PW_CONF/${_e##*/} failed -- spark-shell on desktop again"; acting=0; return 1; fi
+        else row todo sound "the link $SOUND_PW_CONF/${_e##*/} failed -- sks on desktop again"; acting=0; return 1; fi
     done
     ok sound "PipeWire starts $_who itself ($SOUND_PW_CONF)"
 }
@@ -127,7 +127,7 @@ sound_svc_apply() {   # the boot row of on desktop (runit): the service, after P
     _why=$(sound_svc_why)
     if [ -n "$_why" ]; then skip sound "$_why: PipeWire starts with the desktop"; return 0; fi
     if { [ -e "$SOUND_SV" ] || [ -L "$SOUND_SV" ]; } && ! sound_svc_ours; then
-        row todo sound "$SOUND_SV is not spark-shell's: left as it is, and PipeWire starts with the desktop"; acting=0; return 0
+        row todo sound "$SOUND_SV is not sks's: left as it is, and PipeWire starts with the desktop"; acting=0; return 0
     fi
     sound_pw_links || return 0
     sound_svc_render
@@ -136,16 +136,16 @@ sound_svc_apply() {   # the boot row of on desktop (runit): the service, after P
         if [ -z "$_f" ]; then ok sound "PipeWire runs from boot ($SOUND_SV)"; return 0; fi
         need sound "PipeWire from boot: write$_f in $SOUND_SV" || return 0
         if sound_svc_put "$SOUND_SV"; then ok sound "PipeWire from boot: $SOUND_SV updated, in effect from its next start"
-        else row todo sound "$SOUND_SV could not be written -- spark-shell on desktop again"; acting=0; fi
+        else row todo sound "$SOUND_SV could not be written -- sks on desktop again"; acting=0; fi
         return 0
     fi
-    need sound "PipeWire from boot: $SOUND_SV, a service under spark's supervisor" || return 0
+    need sound "PipeWire from boot: $SOUND_SV, a service under sk's supervisor" || return 0
     _new=$SPARK_CONFIG_DIR/sv/.spark-shell-sound.new   # a dot name: runsvdir skips it until it is whole
     rm -rf "$_new"
     if sound_svc_put "$_new" && mv "$_new" "$SOUND_SV"; then
         if XDG_RUNTIME_DIR=$(sound_rd) wpctl status >/dev/null 2>&1; then ok sound "PipeWire runs from boot ($SOUND_SV); the one running now stays until it ends"
         else ok sound "PipeWire runs from boot ($SOUND_SV)"; fi
-    else rm -rf "$_new"; row todo sound "$SOUND_SV could not be written -- spark-shell on desktop again"; acting=0; fi
+    else rm -rf "$_new"; row todo sound "$SOUND_SV could not be written -- sks on desktop again"; acting=0; fi
 }
 sound_svc_off() {   # off: the service down through its runsv, then its directory gone
     sound_svc_ours || return 0
@@ -159,11 +159,11 @@ sound_svc_off() {   # off: the service down through its runsv, then its director
         _i=0; while [ "$_i" -lt 10 ] && sv status "$_gone" >/dev/null 2>&1; do sleep 1; _i=$((_i + 1)); done   # its runsv gone first, then its files
         rm -rf "$_gone"
         row ok sound "PipeWire no longer runs from boot ($SOUND_SV is gone)"
-    else row todo sound "$SOUND_SV stays -- spark-shell off desktop again"; fi
+    else row todo sound "$SOUND_SV stays -- sks off desktop again"; fi
 }
 sound_pw_off() {   # off: PipeWire's own links, by the record alone
     [ -s "$STATE_DIR/sound.pipewire" ] || return 0
-    if [ "$MODE" = dry ]; then row would sound "PipeWire's links in $SOUND_PW_CONF removed, as spark-shell made them"; return 0; fi
+    if [ "$MODE" = dry ]; then row would sound "PipeWire's links in $SOUND_PW_CONF removed, as sks made them"; return 0; fi
     for _n in $(cat "$STATE_DIR/sound.pipewire"); do
         for _w in $SOUND_PW; do
             _e=${_w#*=}; [ "${_e##*/}" = "$_n" ] || continue   # a name of ours, never a path read back
@@ -172,7 +172,7 @@ sound_pw_off() {   # off: PipeWire's own links, by the record alone
     done
     rm -f "$STATE_DIR/sound.pipewire"
     rmdir "$SOUND_PW_CONF" "${SOUND_PW_CONF%/*}" 2>/dev/null || :   # only when nothing else is in them
-    row ok sound "PipeWire no longer starts WirePlumber or its PulseAudio server itself (the links spark-shell made are gone)"
+    row ok sound "PipeWire no longer starts WirePlumber or its PulseAudio server itself (the links sks made are gone)"
 }
 # the brightness: brightnessctl needs the video group, ddcutil the i2c
 # group and the i2c-dev module; on desktop adds you to each group that
@@ -187,7 +187,7 @@ light_apply() {
         if root_do usermod -aG "$_g" "$_me"; then
             root_joined "$_g" "$_me"; mkdir_private "$STATE_DIR"; echo "$_g" >> "$STATE_DIR/light.groups"
             ok light "$_me is in the $_g group now: it takes effect at your next login"
-        else row todo light "usermod could not add $_me to $_g -- spark-shell on desktop again"; acting=0; fi
+        else row todo light "usermod could not add $_me to $_g -- sks on desktop again"; acting=0; fi
     done
     if command -v ddcutil >/dev/null 2>&1 && ! ls "$ROOT"/dev/i2c-* >/dev/null 2>&1 && [ -z "$ROOT" ]; then   # the module now; the package loads it at every boot
         need light "load i2c-dev now, for a screen's brightness over DDC/CI (sudo)" && seat_root on "the brightness" && { root_do modprobe i2c-dev 2>/dev/null && ok light "i2c-dev loaded"; } || :
@@ -195,13 +195,13 @@ light_apply() {
 }
 light_off() {   # by the record alone
     [ -s "$STATE_DIR/light.groups" ] || return 0
-    need light "your video and i2c memberships removed, as spark-shell added them (sudo)" || return 0
+    need light "your video and i2c memberships removed, as sks added them (sudo)" || return 0
     seat_root off "the brightness" || return 0
     _me=$(id -un); _ok=1
     for _g in $(cat "$STATE_DIR/light.groups"); do
         case " $LIGHT_GROUPS " in *" $_g "*) ;; *) continue ;; esac
-        if ! in_group "$_g" "$_me" || root_do gpasswd -d "$_me" "$_g" >/dev/null 2>&1; then row ok light "$_me is out of the $_g group spark-shell added: it takes effect at your next login"
-        else _ok=0; row todo light "gpasswd could not take $_me out of $_g -- spark-shell off desktop again"; fi
+        if ! in_group "$_g" "$_me" || root_do gpasswd -d "$_me" "$_g" >/dev/null 2>&1; then row ok light "$_me is out of the $_g group sks added: it takes effect at your next login"
+        else _ok=0; row todo light "gpasswd could not take $_me out of $_g -- sks off desktop again"; fi
     done
     [ "$_ok" = 0 ] || rm -f "$STATE_DIR/light.groups"   # the record stays while a group is left: off again finds it, as the row says (sound_off and seat_off keep theirs so)
 }
@@ -290,7 +290,7 @@ wp_card() { read_once wp.graph wp_graph | awk -F '\t' -v d="$1" '($1 == "Output"
 wp_card_back() {
     _wcv=$(printf '%s' "$1" | cut -f1); _wcp=$(printf '%s' "$1" | cut -f3)
     case $_wcv in ''|*[!0-9]*) _wcp='' ;; esac
-    case $_wcp in ''|*[!0-9]*) echo "$(tl 'not a spark-shell record, nothing changed')"; return 1 ;; esac
+    case $_wcp in ''|*[!0-9]*) echo "$(tl 'not an sks record, nothing changed')"; return 1 ;; esac
     _wcb=$(wp_card "$_wcv")
     [ "${_wcb%%"$TAB"*}" = "$(printf '%s' "$1" | cut -f2)" ] && [ "${_wcb#*"$TAB"}" != "$_wcp" ] || return 0   # gone, another card under its number, or on it
     [ -n "$2" ] && [ "${_wcb#*"$TAB"}" = "$2" ] || { echo "$(tl "the card's profile changed, that change kept")"; return 1; }
@@ -360,7 +360,7 @@ al_muted() { amixer -c "$1" sget "$2" 2>/dev/null | grep -o '\[\(on\|off\)\]' | 
 al_write() (   # al_write N [PLAYDEV] [CAPDEV] -- atomic persistence under the sound lock
     id=$(al_cards | awk -F '\t' -v n="$1" '$1 == n {print $2; exit}')
     if [ -f "$BAR_ASOUNDRC" ] && ! grep -q 'rendered by spark-shell' "$BAR_ASOUNDRC"; then echo "$(tl 'asoundrc is yours')"; return 1; fi
-    if _tf=$(al_theirs); then echo "$(tl '%s: spark-shell leaves it to that file' "$(al_theirs_said "$_tf")")"; return 1; fi
+    if _tf=$(al_theirs); then echo "$(tl '%s: sks leaves it to that file' "$(al_theirs_said "$_tf")")"; return 1; fi
     [ ! -L "$BAR_ASOUNDRC" ] || { echo "$(tl 'asoundrc is yours')"; exit 1; }
     mkdir -p "$(dirname "$BAR_ASOUNDRC")" || exit 1
     _al_before=absent

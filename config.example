@@ -11,18 +11,18 @@ PROMPT=starship
 PROMPT_STYLE=minimal
 
 # The desktop (Linux): none or sway. With sway, sway and foot are
-# installed, and a login on tty1 starts the desktop. spark-shell on
-# desktop sets this to sway, and spark-shell off desktop sets it to none.
+# installed, and a login on tty1 starts the desktop. sks on
+# desktop sets this to sway, and sks off desktop sets it to none.
 DESKTOP=none
 
 # The font in foot, the desktop's terminal, in foot's own form (the
 # font name, then :size=N). The size is the text size everywhere: the
 # bar, the dialog, the login, the lock and the idle screen take it, and
-# the pointer grows with it. spark-shell theme text N sets the size.
-# Monaspace Neon is the type of spark's page; spark-shell on installs it,
+# the pointer grows with it. sks theme text N sets the size.
+# Monaspace Neon is the type of sk's page; sks on installs it,
 # and until it is in, foot draws DejaVu Sans Mono at the same size. Its
 # four sisters, Monaspace Argon, Xenon, Radon and Krypton, come with it:
-# spark-shell theme face NAME picks one and keeps the size.
+# sks theme face NAME picks one and keeps the size.
 FONT=Monaspace Neon:size=11
 
 # The wallpaper: default is the background, the palette's own color a
@@ -31,7 +31,7 @@ FONT=Monaspace Neon:size=11
 # background). Over every one the windows stand apart, as transparent as
 # ALPHA says. A shipped drawing's name follows the palette: a palette
 # with a drawing of its own brings it, any other has the drawing drawn
-# again in its colors. spark-shell theme wallpaper sets this, and it
+# again in its colors. sks theme wallpaper sets this, and it
 # saves a color's name as its #rrggbb.
 WALLPAPER=default
 
@@ -52,7 +52,7 @@ GALLERY_ONLINE=off
 POINTER=
 
 # How solid foot is over the wallpaper: 0 to 1, where 1 is solid.
-# 0.95 keeps the text crisp over a picture. spark-shell theme
+# 0.95 keeps the text crisp over a picture. sks theme
 # transparency N says it as a percent: 0.95 is 5% transparency, and
 # the open windows take it at once.
 ALPHA=0.95
@@ -64,12 +64,12 @@ WINDOWS=split
 
 # The login screen on tty1: yes or no. With yes, greetd shows a login
 # screen in your palette, over your wallpaper, from the next boot; tty2
-# keeps the console login. spark-shell on login and off login set this.
+# keeps the console login. sks on login and off login set this.
 LOGIN=no
 
 # The display: idle minutes before the idle screen (the wallpaper dimmed,
 # the time at the lower left), and before the screen locks and the
-# display turns off (0: never). spark-shell desktop display idle|lock N
+# display turns off (0: never). sks desktop display idle|lock N
 # sets these.
 DISPLAY_IDLE=10
 DISPLAY_LOCK=15
@@ -77,8 +77,8 @@ DISPLAY_LOCK=15
 # What the idle screen shows behind its clock: clock (the clock alone),
 # art (the theme's art on each screen, still, notifications out of sight),
 # or a calm animation: spark, starfield or drift. An animation needs
-# python3, and it stops when the lock comes. spark-shell theme saver NAME sets
-# this, and spark-shell desktop idle shows the idle screen now.
+# python3, and it stops when the lock comes. sks theme saver NAME sets
+# this, and sks desktop idle shows the idle screen now.
 DISPLAY_SAVER=clock
 
 # The keyboard's layouts on the desktop, by their xkb names, a space
@@ -86,7 +86,7 @@ DISPLAY_SAVER=clock
 # to the next. Empty takes the system's layout, set when it was
 # installed (/etc/default/keyboard on Debian and Ubuntu, the X11
 # keyboard file on Arch, Fedora and openSUSE), else sway's own.
-# spark-shell desktop keyboard sets this.
+# sks desktop keyboard sets this.
 KEYBOARD=
 # The layout in use, kept across a restart and given to a keyboard
 # plugged in later: 0 for the first. A layout switch sets this.
@@ -124,13 +124,13 @@ TOUCHPAD_MOUSE_OFF=off
 
 # Do not disturb: yes keeps notifications out of sight, a critical one
 # still shows, until you turn it off, logins included.
-# spark-shell desktop notifications do-not-disturb on or off sets this.
+# sks desktop notifications do-not-disturb on or off sets this.
 DO_NOT_DISTURB=no
 
 # The memory guard: yes (the default) stops one of your programs when
 # available memory falls under 5%, before the desktop freezes, and a
 # notification says which. It never stops the desktop, the terminal or
-# another user's program. spark-shell system memory-guard on or off sets
+# another user's program. sks system memory-guard on or off sets
 # this.
 MEMORY_GUARD=yes
 
@@ -150,16 +150,16 @@ BATTERY_SHUTDOWN=yes
 # what plays, wired, bluetooth, wi-fi, sound out and mic, brightness, the
 # keyboard's layout, battery, cpu, memory, temperature and disk (hidden
 # until shown), the time and the notifications, each only when this
-# machine has it. spark-shell bar on|off --desktop sets this.
+# machine has it. sks bar on|off --desktop sets this.
 DESKTOP_BAR=yes
 
 # The levels whose number shows beside their icon: names from wifi
 # brightness microphone volume cpu memory temperature disk, a space
-# between, or none. spark-shell bar module NAME number|gauge sets this.
+# between, or none. sks bar module NAME number|gauge sets this.
 BAR_PINS=volume
 
 # The levels in BAR_PINS that draw a gauge before the number, or none.
-# With no such line every one of them draws one. spark-shell bar module
+# With no such line every one of them draws one. sks bar module
 # NAME gauge sets this.
 BAR_GAUGES=volume
 
@@ -169,7 +169,7 @@ BAR_GAUGES=volume
 # keyboard and the battery stand at the end, beside the time. Empty is
 # the default order. A module the order does not name stands at its
 # default place, except cpu, memory, temperature and disk, which stay
-# hidden until shown. A drag on the bar and spark-shell bar move set
+# hidden until shown. A drag on the bar and sks bar move set
 # this.
 BAR_ORDER=
 
@@ -177,7 +177,7 @@ BAR_ORDER=
 # bluetooth wifi brightness microphone volume cpu memory temperature
 # disk keyboard battery time notifications, a space between. cpu,
 # memory, temperature and disk are hidden until shown. Hiding takes the
-# shortcut off the bar, not the device. spark-shell bar module NAME
+# shortcut off the bar, not the device. sks bar module NAME
 # hidden|shown sets this. Where spark-bar cannot run, sway's bar draws
 # the bar and shows every one but those four, unless shown.
 BAR_HIDE=
@@ -190,27 +190,27 @@ BAR_OVERFLOW=media reminder pad brightness bluetooth wired wifi keyboard battery
 # settings > bar changes it.
 BAR_MOTION=yes
 
-# Set the edge with spark-shell bar top|bottom|left|right. On a side,
+# Set the edge with sks bar top|bottom|left|right. On a side,
 # the optional native tray keeps the last horizontal edge.
 BAR_POSITION=top
 
 # The bar's text size: auto (the text size on a screen of 1080 rows or
-# fewer, larger on a taller one) or a size from 6 to 40. spark-shell bar
+# fewer, larger on a taller one) or a size from 6 to 40. sks bar
 # size sets this.
 BAR_TEXT=auto
 
 # Home's text size: auto (the text size) or a size from 6 to 40. Home
-# takes it the next time it opens. spark-shell home size sets this.
+# takes it the next time it opens. sks home size sets this.
 HOME_TEXT=auto
 
 # The icons apps put in the tray (Steam, a chat app) at the bar's end:
 # yes or no. No keeps the bar in its own glyphs; the apps run the same.
-# spark-shell bar tray on|off sets this.
+# sks bar tray on|off sets this.
 BAR_TRAY=no
 
 # The workspaces that always have a place on the bar, empty or not: a
 # count from 1 to 10. A workspace past them has a place while it is
-# there. spark-shell bar workspaces sets this.
+# there. sks bar workspaces sets this.
 BAR_WORKSPACES=5
 
 # Where minimized windows stand. bar is on the bar, after the
@@ -238,49 +238,49 @@ WINPAD_SIDE_WIDTH=36
 WINPAD_HEIGHT=0
 
 # Minimized windows by their apps' icons (icons), the title under the pointer,
-# or by their names in titled slots (names). spark-shell desktop pad show
+# or by their names in titled slots (names). sks desktop pad show
 # icons|names|theme sets it; a theme's show is its default. Before
 # #a5-cascade it was WINPAD_VIEW (titles is names), read when this is absent.
 PAD_SHOW=icons
 
 # The header across the top of minimized windows, which says how many
 # wait: on or off. Off, minimized windows have their handle alone, and
-# the lit window's title shows in a label beside it. spark-shell desktop pad
+# the lit window's title shows in a label beside it. sks desktop pad
 # header on|off sets this; a saved theme does not carry it.
 WINPAD_BAND=off
 
 # The theme: none (the terminal's own colors: foot's own sixteen on the
 # desktop, the console's at the console), a palette's name, or a
 # saved theme's (a folder under ~/.config/spark-shell/themes, the whole
-# look), as spark-shell theme list shows them. spark-shell theme NAME
+# look), as sks theme list shows them. sks theme NAME
 # sets this; theme save NAME keeps the look in use.
 THEME=none
 
 # The console font: the name and the size (Terminus 16x32). Empty keeps
-# the console's own font. spark-shell font sets this.
+# the console's own font. sks font sets this.
 CONSOLE_FONT=
 
 # yes hides the distro's notice and the kernel line before
-# the login prompt. spark-shell quiet login on|off sets this.
+# the login prompt. sks quiet login on|off sets this.
 QUIET_LOGIN=no
 
 # yes hides the boot menu and the boot messages.
-# spark-shell quiet boot on|off sets this.
+# sks quiet boot on|off sets this.
 QUIET_BOOT=no
 
 # The dialog's composer (the desktop, from v0.64). Plus attaches a file to
 # what you ask: yes or no, and the types it lists, lower case with a space
-# between. spark reads text, so the first version takes text files only.
+# between. sk reads text, so the first version takes text files only.
 # Settings > home changes both, and the dialog follows at once.
 DIALOG_ATTACH=yes
 DIALOG_ATTACH_TYPES=txt md
 
-# The model chip, which shows the model spark uses and picks another: yes
+# The model chip, which shows the model sk uses and picks another: yes
 # or no. Settings > home changes it.
 DIALOG_MODEL=yes
 
-# Talk, which speaks to spark through its own voice: yes or no. It is
-# hidden while spark's voice is off.
+# Talk, which speaks to sk through its own voice: yes or no. It is
+# hidden while sk's voice is off.
 DIALOG_TALK=yes
 
 # How far the AI may act for this account: off (it reads and does
@@ -289,9 +289,9 @@ DIALOG_TALK=yes
 # Passwords and accounts are never a model's, whatever this says.
 AI_ACCESS=act
 
-# Search by meaning: with spark, the dialog ranks its rows by what you
+# Search by meaning: with sk, the dialog ranks its rows by what you
 # mean, through a small model kept on your disk (EmbeddingGemma 2,
-# 310 MB, fetched by spark-shell on desktop). yes, or no for the plain
+# 310 MB, fetched by sks on desktop). yes, or no for the plain
 # word search alone. Settings > home changes it.
 DIALOG_SEMANTIC=yes
 
@@ -361,6 +361,6 @@ LANG_UI=auto
 
 # Home and desktop shortcuts use named actions in separate JSON files beside
 # this config: home-keys.json and desktop-keys.json. See Home's Help and
-# `spark-shell desktop keys`. Default home entry: Super+Space; floating/tiled
+# `sks desktop keys`. Default home entry: Super+Space; floating/tiled
 # focus toggle: Super+Alt+Space. Unknown actions and managed conflicts fail
 # validation; reload home for its keys, and render/reload Sway for desktop keys.

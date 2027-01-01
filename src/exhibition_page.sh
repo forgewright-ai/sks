@@ -43,7 +43,7 @@ exhibition_online_rows() {   # -> exhibitions online: the question, or the exhib
           def show: {id: ("theme:online:show:" + .[1]), group: .[2], line: .[3]}
               + (if .[4] != "" then {text: "keep the exhibition", columns: [.[4]], end: true} + (if $open then {tool: keeps(.[1])} else {muted: true} end)
                  elif .[5] == "kept" then {text: "let the exhibition go", tool: goes(.[1])}
-                 else {text: "comes with spark-shell", muted: true} end);
+                 else {text: "comes with sks", muted: true} end);
         {title: "exhibitions online", state: (if $why != "" and ($in | length) > 0 then "the last ones seen" else "" end), short: [],
          rows: ((if $why != "" then [$why | wrap(44) | to_entries[] | {id: ("theme:online:why:" + (.key | tostring)), text: .value, muted: true}] else [] end) + $jobs
                 + [$in[] | select(.[0] == "show") | . as $s | ($s | show), ($in[] | select(.[0] == "work" and .[1] == $s[1]) | work($s[2]))])}' "$TMP/exhibition.rows"
@@ -97,7 +97,7 @@ provide_exhibition_call() {   # provide_exhibition_call ID TOOL ARGUMENTS -- a p
     _xn=$(printf '%s' "$3" | jq -r '.name // .id // ""')
     case $2 in
         theme_keep) exhibition_job_start "$1" "$_xn" ;;
-        theme_let_go) if _xs=$(theme_let_go "$_xn" 2>&1); then exhibition_said "$1" "$_xs"; else provide_refuse "$1" "${_xs#spark-shell }"; fi ;;
+        theme_let_go) if _xs=$(theme_let_go "$_xn" 2>&1); then exhibition_said "$1" "$_xs"; else provide_refuse "$1" "${_xs#sks }"; fi ;;
         theme_job_stop) if _xs=$(job_ask stop "$_xn"); then exhibition_said "$1" "$(tl 'stopped')"; else provide_refuse "$1" "theme: $_xs"; fi ;;
         theme_job) _xs=$(job_ask status "$_xn") || { provide_refuse "$1" "theme: $_xs"; return 0; }
             if job_claimed "$_xn"; then exhibition_job_told "$1"; else exhibition_said "$1" ""; fi ;;

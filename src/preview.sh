@@ -116,7 +116,7 @@ rem_page() {   # rem_page UID -> a reminder's page
     [ -n "$1" ] || return 1
     _rpl=$(rem_list | awk -F '\t' -v u="$1" '$2 == u { print; exit }'); [ -n "$_rpl" ] || return 1
     _rps=$(printf '%s' "$_rpl" | cut -f1); _rpf=$(printf '%s' "$_rpl" | cut -f4)
-    if rem_ours "$_rpl"; then _rpc='spark-shell'; else _rpc=${_rpf%/*}; _rpc=${_rpc##*/}; fi
+    if rem_ours "$_rpl"; then _rpc='sks'; else _rpc=${_rpf%/*}; _rpc=${_rpc##*/}; fi
     _rpw=$(rem_said "$_rps"); [ "$(rem_group "$_rps" "$(date +%Y%m%d%H%M)")" != due ] || _rpw="$_rpw, due now"
     printf '%s\t%s\ncalendar\t%s\n' "$(tl 'when')" "$_rpw" "$_rpc" | page_of "$(printf '%s' "$_rpl" | cut -f3)" "$(tl 'a reminder')"
 }

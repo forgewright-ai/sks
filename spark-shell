@@ -1,216 +1,216 @@
 #!/bin/sh
-# spark-shell -- sets up the terminal, its colors and a simple desktop
+# sks -- sets up the terminal, its colors and a simple desktop
 #
-#   spark-shell on                    set up the terminal (asks first)
-#   spark-shell on desktop            add the desktop on Linux (asks first)
-#   spark-shell off desktop           remove the desktop, keep the terminal
-#   spark-shell on login              a login screen on tty1 (Linux, asks)
-#   spark-shell off login             the console login on tty1 again
-#   spark-shell off                   undo it all (packages stay installed)
-#   spark-shell on --dry-run          show what on would change, change nothing
-#   spark-shell on --yes              do not ask first: the screen's parts
-#   spark-shell on --yes --with NAMES --without NAMES
-#                                     parts by name: desktop,firefox
-#   spark-shell on --lang en|pt|es    the language, for setup and after it
-#   spark-shell on --yes --quiet      say only what goes wrong
-#   spark-shell on --plain            plain lines, no drawn screens
-#   spark-shell on terminal           the terminal, no new part (asks first)
-#   spark-shell status                show what is set up
-#   spark-shell check                 test the setup, exit 0 when all is ok
-#   spark-shell firewall [status]     the firewall's state and rules
-#   spark-shell firewall --help       the firewall's commands
-#   spark-shell update                move to the newest signed release, then on
-#   spark-shell ver                   the version, one line in a pipe
-#   spark-shell theme NAME|none       set the colors and the look, or none
-#   spark-shell theme export NAME [FORMAT]  print a palette for a terminal
-#   spark-shell theme export NAME spark-theme  the theme as a file in Downloads
-#   spark-shell theme [list]          show the look in use, or list them all
-#   spark-shell theme save [NAME]     keep the look in use as a saved theme
-#   spark-shell theme delete NAME     delete a theme of yours
-#   spark-shell theme rename NAME NEW  a theme of yours by a new name
-#   spark-shell theme duplicate NAME NEW  any theme as a new one of yours
-#   spark-shell theme color NAME #rrggbb  one of the theme's 20 colors
-#   spark-shell theme colors NAME     the theme in another theme's colors
-#   spark-shell theme pointer NAME [SIZE]  the pointer, or default
-#   spark-shell theme clock on|off    the clock over the art at rest
-#   spark-shell theme pair NAME|none  the theme's other variant
-#   spark-shell theme portrait FILE   a turned screen's picture, or none
-#   spark-shell theme panel 2|3 FILE  a picture for the 2nd or 3rd screen
-#   spark-shell theme loop NAME FILE  an MP4 loop for a picture, or none
-#   spark-shell theme reel open|close FILE  the dialog's own reels
-#   spark-shell theme back            the look before this one, again
-#   spark-shell theme wallpaper X     a drawing, a picture, a color or default
-#   spark-shell theme text N          the text size everywhere; bigger, smaller
-#   spark-shell theme transparency N  the windows' transparency; more, less
-#   spark-shell theme saver [NAME]    the idle screen's savers, or pick one
-#   spark-shell theme family NAME     the glyph family: stone, star, banner
-#   spark-shell theme face NAME       the text's face, one of Monaspace's five
-#   spark-shell theme motion on|off   a moving wallpaper, where it can move
-#   spark-shell theme picture PATH    a theme from a picture of yours
-#   spark-shell theme "WORDS"         a whole theme from words, read by spark
-#   spark-shell theme gallery         the themes and wallpapers in the gallery
-#   spark-shell theme exhibition      the exhibition online now
-#   spark-shell theme keep NAME       it, or one of its works, kept here
-#   spark-shell theme let go NAME     one you kept, off this computer
-#   spark-shell theme online on|off   Home reads the exhibition from github.com
-#   spark-shell theme install NAME    one from the gallery, checked as a release
-#   spark-shell theme install FILE    a theme file (.spark-theme), checked as data
-#   spark-shell theme check FILE      a theme file judged, nothing changed
-#   spark-shell theme publish NAME    a theme of yours offered to the Gallery
-#   spark-shell theme variant dark|light  the theme's other variant
-#   spark-shell theme screens         what each screen shows, from the left
-#   spark-shell font FACE SIZE|none   set the console font, or use its own
-#   spark-shell font list             list the fonts you can use
-#   spark-shell quiet login on|off    hide the notice before the login (Linux)
-#   spark-shell quiet boot on|off     hide the boot menu and messages (Linux)
-#   spark-shell quiet                 show both settings
-#   spark-shell layout "WORDS"        open apps for that task, picked by spark
-#   spark-shell layout save [NAME]    save the last layout
-#   spark-shell layout [NAME]         list the saved layouts, or open one
-#   spark-shell layout delete NAME    delete a saved layout
-#   spark-shell layout rename NAME NEW
-#                                     give a saved layout a new name
-#   spark-shell layout back           the layout before this one, again
-#   spark-shell apps                  choose the apps a layout may open
-#   spark-shell notes                 list your notes, the newest first
-#   spark-shell notes new|NAME        a new note, or that one, in your editor
-#   spark-shell notes add WORDS       a new note; "NAME: WORDS" adds a line
-#   spark-shell notes find WORDS      the notes that say it, and the line
-#   spark-shell reminders             the reminders ahead, in their groups
-#   spark-shell reminders add DAY TIME WORDS
-#                                     tomorrow 9:00 call the dentist
-#   spark-shell reminders done|snooze|restore NAME
-#                                     done (kept 30 days), in 10 minutes, back
-#   spark-shell desktop               start the desktop now (from a console)
-#   spark-shell desktop keys          list the desktop's keys
-#   spark-shell desktop lock          lock the screen now (Super+Escape)
-#   spark-shell desktop idle [off]    the idle screen now, or down
-#   spark-shell desktop capture screen|area|window
-#                                     a PNG in ~/pictures/screenshots (Print)
-#   spark-shell desktop display       the idle and lock minutes, the brightness
-#   spark-shell desktop display idle|lock N
-#                                     idle screen or lock after N idle minutes
-#   spark-shell desktop display brightness N|up|down
-#                                     a screen's brightness, 1 to 100; a
-#                                     screen's NAME after it, else the focused
-#   spark-shell desktop keyboard [us br|use NAME|next]
-#                                     the keyboard's layouts, one to type in, or
-#                                     the next one
-#   spark-shell desktop keyboard add NAME|remove NAME
-#                                     a layout more, or one less
-#   spark-shell desktop keyboard osk on|off|toggle|header on|off
-#                                     the on-screen keyboard and its header
-#   spark-shell desktop keyboard repeat-delay N|repeat-rate N|caps KEY
-#                                     key repeat, and caps, control or escape
-#   spark-shell desktop keyboard compose none|ralt|menu|rwin
-#                                     the key that composes accents
-#   spark-shell desktop mouse [speed N|acceleration adaptive|flat]
-#   spark-shell desktop mouse natural-scroll on|off
-#   spark-shell desktop mouse scroll-speed N|primary left|right
-#                                     the mouse's speed, scroll and buttons
-#   spark-shell desktop touchpad [speed N|tap on|off|natural-scroll on|off]
-#   spark-shell desktop touchpad scroll-speed N|right-click fingers|corners
-#   spark-shell desktop touchpad typing-off on|off|mouse-off on|off
-#                                     the touchpad's speed, tap, scroll and clicks
-#   spark-shell desktop portals       refresh the desktop portal environment
-#   spark-shell desktop time [format 12|24|week sunday|monday|zone NAME]
-#   spark-shell desktop time auto on|off|date YYYY-MM-DD|time HH:MM
-#                                     clock preferences, native time zone and time
-#   spark-shell desktop screen [NAME scale N|mode WxH|on|off|left-of NAME]
-#                                     list the screens, or set one (transform,
-#                                     main, vrr, hdr and mirror too); they stay
-#                                     edge to edge as screens come and go
-#   spark-shell desktop touch [ID NAME|auto]
-#                                     touchscreens and pens, or put one by its
-#                                     id on a screen; it turns with that screen
-#   spark-shell desktop window float|left|right|up|down|max|min|restore [ID]
-#                                     float or tile the window, snap,
-#                                     maximize or minimize it, or bring back
-#                                     a minimized window
-#   spark-shell desktop window refit  the windows the keys placed, to their
-#                                     places on the screen as it is now
-#   spark-shell desktop pad [keys|toggle]
-#                                     minimized windows, keys on them, or
-#                                     hide or show them
-#   spark-shell desktop pad place PLACE WIDTH SIDE [HEIGHT]
-#                                     where minimized windows stand, and
-#                                     their size
-#   spark-shell desktop pad show [icons|names|theme]
-#                                     minimized windows as icons or names
-#   spark-shell desktop pad header [on|off]
-#                                     a header that says how many wait
-#   spark-shell desktop voice [status|toggle|off]  the ear types what you say
-#   spark-shell desktop notifications [do-not-disturb on|off|dismiss|open]
-#   spark-shell desktop notifications restore ID
-#                                     do not disturb, history, the keys on
-#                                     the notifications
-#   spark-shell desktop media [play|pause|toggle|next|previous|stop]
-#                                     what plays, or a step for it
-#   spark-shell desktop storage [mount|unmount|open|eject|unlock|lock NAME]
-#                                     the drives plugged in, the free space
-#   spark-shell desktop storage connect|disconnect|forget URL
-#                                     a network drive: smb://server/share,
-#                                     smb://user@server/share or
-#                                     nfs://server/path; its password goes
-#                                     to the keyring
-#   spark-shell desktop storage login URL on|off
-#                                     connect a saved one at each login
-#   spark-shell desktop network [ipv4|ipv6] show|auto|restore IF
-#                                     a connection's ip address
-#   spark-shell desktop network address IF ADDRESS GATEWAY|dns IF SERVERS
-#                                     a manual address or dns servers
-#   spark-shell desktop power [lock|suspend|logout|restart|shutdown]
-#                                     lock, log out, suspend, restart, shut down
-#   spark-shell bar volume up|down|mute|mic
-#                                     the volume keys; mic mutes the
-#                                     microphone
-#   spark-shell bar on|off            show or hide the desktop bar
-#   spark-shell bar top|bottom|left|right
-#                                     where the bar stands
-#   spark-shell bar size [auto|N]     the bar's text size, auto by the screen
-#   spark-shell bar show icons|names|theme
-#                                     the bar's modules as icons or names
-#   spark-shell bar motion on|off     numbers roll, long text scrolls
-#   spark-shell bar tray [on|off]     the apps' icons at the bar's end
-#   spark-shell bar workspaces [COUNT]
-#                                     workspaces always on the bar, 1 to 10
-#   spark-shell bar module [NAME VALUE]
-#                                     list the modules, or set one: hidden,
-#                                     shown, number or gauge
-#   spark-shell bar move NAME PLACE   a module in its group, or a group among the
-#                                     groups, to first, last, left, right, before
-#                                     NAME or after NAME; move default: the
-#                                     default order
-#   spark-shell bar settings NAME     a module's settings in home
-#   spark-shell bar keys              the keyboard on the bar (Super+equal)
-#   spark-shell home                  home's settings, each as it is
-#   spark-shell home show icons|names|theme
-#                                     apps as icons or names
-#   spark-shell home spacing SET      space around the apps: none, groups, rows
-#   spark-shell home semantic on|off  search by meaning, or by words alone
-#   spark-shell home attach on|off    the composer's plus, which attaches a file
-#   spark-shell home types WORDS...   the file endings attach lists: txt md
-#   spark-shell home model on|off     the composer's model chip
-#   spark-shell dialog [SECTION]      open home (Super+Space), SECTION first
-#   spark-shell dialog chat           conversation inside home
-#   spark-shell dialog about          the version, license and credits
-#   spark-shell semantic start|stop|status
-#                                     the server of home's search by meaning
-#   spark-shell want "WORDS"          ask for it, "mute everything": steps run;
-#                                     a question's are shown, not run
-#                                     a rejected step holds the whole plan
-#   spark-shell want --json "WORDS"   the steps spark picks, as JSON; none run
-#   spark-shell want --attach FILE "WORDS"
-#                                     ask about a text file (txt md)
-#   spark-shell panel [SECTION]       home's list as text, for scripts
-#   spark-shell panel output volume N|mute|unmute|use NAME
-#                                     output volume, mute, device
-#                                     (microphone the same)
-#   spark-shell panel wifi|bluetooth|vpn [ACTION ARG]
-#                                     wi-fi, bluetooth, vpn as text, or a step
-#   spark-shell provide SECTION       a dialog section as an MCP server on stdio
-#   spark-shell sbom [NAME]           list the installed software, or one
-#   spark-shell sbom --json           write the list as a CycloneDX 1.5 file
+#   sks on                    set up the terminal (asks first)
+#   sks on desktop            add the desktop on Linux (asks first)
+#   sks off desktop           remove the desktop, keep the terminal
+#   sks on login              a login screen on tty1 (Linux, asks)
+#   sks off login             the console login on tty1 again
+#   sks off                   undo it all (packages stay installed)
+#   sks on --dry-run          show what on would change, change nothing
+#   sks on --yes              do not ask first: the screen's parts
+#   sks on --yes --with NAMES --without NAMES
+#                             parts by name: desktop,firefox
+#   sks on --lang en|pt|es    the language, for setup and after it
+#   sks on --yes --quiet      say only what goes wrong
+#   sks on --plain            plain lines, no drawn screens
+#   sks on terminal           the terminal, no new part (asks first)
+#   sks status                show what is set up
+#   sks check                 test the setup, exit 0 when all is ok
+#   sks firewall [status]     the firewall's state and rules
+#   sks firewall --help       the firewall's commands
+#   sks update                move to the newest signed release, then on
+#   sks ver                   the version, one line in a pipe
+#   sks theme NAME|none       set the colors and the look, or none
+#   sks theme export NAME [FORMAT]  print a palette for a terminal
+#   sks theme export NAME spark-theme  the theme as a file in Downloads
+#   sks theme [list]          show the look in use, or list them all
+#   sks theme save [NAME]     keep the look in use as a saved theme
+#   sks theme delete NAME     delete a theme of yours
+#   sks theme rename NAME NEW  a theme of yours by a new name
+#   sks theme duplicate NAME NEW  any theme as a new one of yours
+#   sks theme color NAME #rrggbb  one of the theme's 20 colors
+#   sks theme colors NAME     the theme in another theme's colors
+#   sks theme pointer NAME [SIZE]  the pointer, or default
+#   sks theme clock on|off    the clock over the art at rest
+#   sks theme pair NAME|none  the theme's other variant
+#   sks theme portrait FILE   a turned screen's picture, or none
+#   sks theme panel 2|3 FILE  a picture for the 2nd or 3rd screen
+#   sks theme loop NAME FILE  an MP4 loop for a picture, or none
+#   sks theme reel open|close FILE  the dialog's own reels
+#   sks theme back            the look before this one, again
+#   sks theme wallpaper X     a drawing, a picture, a color or default
+#   sks theme text N          the text size everywhere; bigger, smaller
+#   sks theme transparency N  the windows' transparency; more, less
+#   sks theme saver [NAME]    the idle screen's savers, or pick one
+#   sks theme family NAME     the glyph family: stone, star, banner
+#   sks theme face NAME       the text's face, one of Monaspace's five
+#   sks theme motion on|off   a moving wallpaper, where it can move
+#   sks theme picture PATH    a theme from a picture of yours
+#   sks theme "WORDS"         a whole theme from words, read by sk
+#   sks theme gallery         the themes and wallpapers in the gallery
+#   sks theme exhibition      the exhibition online now
+#   sks theme keep NAME       it, or one of its works, kept here
+#   sks theme let go NAME     one you kept, off this computer
+#   sks theme online on|off   Home reads the exhibition from github.com
+#   sks theme install NAME    one from the gallery, checked as a release
+#   sks theme install FILE    a theme file (.spark-theme), checked as data
+#   sks theme check FILE      a theme file judged, nothing changed
+#   sks theme publish NAME    a theme of yours offered to the Gallery
+#   sks theme variant dark|light  the theme's other variant
+#   sks theme screens         what each screen shows, from the left
+#   sks font FACE SIZE|none   set the console font, or use its own
+#   sks font list             list the fonts you can use
+#   sks quiet login on|off    hide the notice before the login (Linux)
+#   sks quiet boot on|off     hide the boot menu and messages (Linux)
+#   sks quiet                 show both settings
+#   sks layout "WORDS"        open apps for that task, picked by sk
+#   sks layout save [NAME]    save the last layout
+#   sks layout [NAME]         list the saved layouts, or open one
+#   sks layout delete NAME    delete a saved layout
+#   sks layout rename NAME NEW
+#                             give a saved layout a new name
+#   sks layout back           the layout before this one, again
+#   sks apps                  choose the apps a layout may open
+#   sks notes                 list your notes, the newest first
+#   sks notes new|NAME        a new note, or that one, in your editor
+#   sks notes add WORDS       a new note; "NAME: WORDS" adds a line
+#   sks notes find WORDS      the notes that say it, and the line
+#   sks reminders             the reminders ahead, in their groups
+#   sks reminders add DAY TIME WORDS
+#                             tomorrow 9:00 call the dentist
+#   sks reminders done|snooze|restore NAME
+#                             done (kept 30 days), in 10 minutes, back
+#   sks desktop               start the desktop now (from a console)
+#   sks desktop keys          list the desktop's keys
+#   sks desktop lock          lock the screen now (Super+Escape)
+#   sks desktop idle [off]    the idle screen now, or down
+#   sks desktop capture screen|area|window
+#                             a PNG in ~/pictures/screenshots (Print)
+#   sks desktop display       the idle and lock minutes, the brightness
+#   sks desktop display idle|lock N
+#                             idle screen or lock after N idle minutes
+#   sks desktop display brightness N|up|down
+#                             a screen's brightness, 1 to 100; a
+#                             screen's NAME after it, else the focused
+#   sks desktop keyboard [us br|use NAME|next]
+#                             the keyboard's layouts, one to type in, or
+#                             the next one
+#   sks desktop keyboard add NAME|remove NAME
+#                             a layout more, or one less
+#   sks desktop keyboard osk on|off|toggle|header on|off
+#                             the on-screen keyboard and its header
+#   sks desktop keyboard repeat-delay N|repeat-rate N|caps KEY
+#                             key repeat, and caps, control or escape
+#   sks desktop keyboard compose none|ralt|menu|rwin
+#                             the key that composes accents
+#   sks desktop mouse [speed N|acceleration adaptive|flat]
+#   sks desktop mouse natural-scroll on|off
+#   sks desktop mouse scroll-speed N|primary left|right
+#                             the mouse's speed, scroll and buttons
+#   sks desktop touchpad [speed N|tap on|off|natural-scroll on|off]
+#   sks desktop touchpad scroll-speed N|right-click fingers|corners
+#   sks desktop touchpad typing-off on|off|mouse-off on|off
+#                             the touchpad's speed, tap, scroll and clicks
+#   sks desktop portals       refresh the desktop portal environment
+#   sks desktop time [format 12|24|week sunday|monday|zone NAME]
+#   sks desktop time auto on|off|date YYYY-MM-DD|time HH:MM
+#                             clock preferences, native time zone and time
+#   sks desktop screen [NAME scale N|mode WxH|on|off|left-of NAME]
+#                             list the screens, or set one (transform,
+#                             main, vrr, hdr and mirror too); they stay
+#                             edge to edge as screens come and go
+#   sks desktop touch [ID NAME|auto]
+#                             touchscreens and pens, or put one by its
+#                             id on a screen; it turns with that screen
+#   sks desktop window float|left|right|up|down|max|min|restore [ID]
+#                             float or tile the window, snap,
+#                             maximize or minimize it, or bring back
+#                             a minimized window
+#   sks desktop window refit  the windows the keys placed, to their
+#                             places on the screen as it is now
+#   sks desktop pad [keys|toggle]
+#                             minimized windows, keys on them, or
+#                             hide or show them
+#   sks desktop pad place PLACE WIDTH SIDE [HEIGHT]
+#                             where minimized windows stand, and
+#                             their size
+#   sks desktop pad show [icons|names|theme]
+#                             minimized windows as icons or names
+#   sks desktop pad header [on|off]
+#                             a header that says how many wait
+#   sks desktop voice [status|toggle|off]  the ear types what you say
+#   sks desktop notifications [do-not-disturb on|off|dismiss|open]
+#   sks desktop notifications restore ID
+#                             do not disturb, history, the keys on
+#                             the notifications
+#   sks desktop media [play|pause|toggle|next|previous|stop]
+#                             what plays, or a step for it
+#   sks desktop storage [mount|unmount|open|eject|unlock|lock NAME]
+#                             the drives plugged in, the free space
+#   sks desktop storage connect|disconnect|forget URL
+#                             a network drive: smb://server/share,
+#                             smb://user@server/share or
+#                             nfs://server/path; its password goes
+#                             to the keyring
+#   sks desktop storage login URL on|off
+#                             connect a saved one at each login
+#   sks desktop network [ipv4|ipv6] show|auto|restore IF
+#                             a connection's ip address
+#   sks desktop network address IF ADDRESS GATEWAY|dns IF SERVERS
+#                             a manual address or dns servers
+#   sks desktop power [lock|suspend|logout|restart|shutdown]
+#                             lock, log out, suspend, restart, shut down
+#   sks bar volume up|down|mute|mic
+#                             the volume keys; mic mutes the
+#                             microphone
+#   sks bar on|off            show or hide the desktop bar
+#   sks bar top|bottom|left|right
+#                             where the bar stands
+#   sks bar size [auto|N]     the bar's text size, auto by the screen
+#   sks bar show icons|names|theme
+#                             the bar's modules as icons or names
+#   sks bar motion on|off     numbers roll, long text scrolls
+#   sks bar tray [on|off]     the apps' icons at the bar's end
+#   sks bar workspaces [COUNT]
+#                             workspaces always on the bar, 1 to 10
+#   sks bar module [NAME VALUE]
+#                             list the modules, or set one: hidden,
+#                             shown, number or gauge
+#   sks bar move NAME PLACE   a module in its group, or a group among the
+#                             groups, to first, last, left, right, before
+#                             NAME or after NAME; move default: the
+#                             default order
+#   sks bar settings NAME     a module's settings in home
+#   sks bar keys              the keyboard on the bar (Super+equal)
+#   sks home                  home's settings, each as it is
+#   sks home show icons|names|theme
+#                             apps as icons or names
+#   sks home spacing SET      space around the apps: none, groups, rows
+#   sks home semantic on|off  search by meaning, or by words alone
+#   sks home attach on|off    the composer's plus, which attaches a file
+#   sks home types WORDS...   the file endings attach lists: txt md
+#   sks home model on|off     the composer's model chip
+#   sks dialog [SECTION]      open home (Super+Space), SECTION first
+#   sks dialog chat           conversation inside home
+#   sks dialog about          the version, license and credits
+#   sks semantic start|stop|status
+#                             the server of home's search by meaning
+#   sks want "WORDS"          ask for it, "mute everything": steps run;
+#                             a question's are shown, not run
+#                             a rejected step holds the whole plan
+#   sks want --json "WORDS"   the steps sk picks, as JSON; none run
+#   sks want --attach FILE "WORDS"
+#                             ask about a text file (txt md)
+#   sks panel [SECTION]       home's list as text, for scripts
+#   sks panel output volume N|mute|unmute|use NAME
+#                             output volume, mute, device
+#                             (microphone the same)
+#   sks panel wifi|bluetooth|vpn [ACTION ARG]
+#                             wi-fi, bluetooth, vpn as text, or a step
+#   sks provide SECTION       a dialog section as an MCP server on stdio
+#   sks sbom [NAME]           list the installed software, or one
+#   sks sbom --json           write the list as a CycloneDX 1.5 file
 #
 # A layout opens as windows on the desktop and as terminal windows
 # anywhere else: add --desktop or --terminal to choose. Add -v to see
@@ -466,7 +466,7 @@ main() {
     case ${1:-} in -h|--help) usage; return 0 ;; esac   # a verb's -h answers first
     runtime_adopt
     lang_init
-    if [ "$OS" = Darwin ]; then echo "$(tl 'spark-shell runs on Linux, not on macOS')" >&2; exit 1; fi
+    if [ "$OS" = Darwin ]; then echo "$(tl 'sks runs on Linux, not on macOS')" >&2; exit 1; fi
     case $sub in
         -h|--help|help) usage ;;
         on) cmd_on "$@" ;;

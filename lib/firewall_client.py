@@ -63,7 +63,7 @@ def observe(publish, check=lambda: None):
     try:
         installation()
     except (OSError, ValueError):
-        raise Refused('install the fixed firewall helper with spark-shell on desktop') from None
+        raise Refused('install the fixed firewall helper with sks on desktop') from None
     check()
     command = [str(HELPER), 'status', 'observe']
     if os.geteuid() != 0:
@@ -129,7 +129,7 @@ def invoke(request=None, check=lambda: None):
     try:
         installation()
     except (OSError, ValueError):
-        raise Refused('install the fixed firewall helper with spark-shell on desktop') from None
+        raise Refused('install the fixed firewall helper with sks on desktop') from None
     check()
     command = [str(HELPER), *args]
     if os.geteuid() != 0:

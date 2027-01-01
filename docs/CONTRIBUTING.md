@@ -88,7 +88,7 @@ Spanish and Portuguese use their own letters and accents.
 8. What happened, not how. Keep any doubt.
 9. Never turn unknown into yes or no.
 10. One term per concept. Bans bind new text, not literals.
-11. A terminal command comes last, in full: "-- run spark-shell check".
+11. A terminal command comes last, in full: "-- run sks check".
 12. Press keys, select items, type text, turn on or off.
 13. Digits. Counts by msgid_plural with %d, never "(s)".
 14. Loss, sudo and administrator prompts keep the whole consequence.

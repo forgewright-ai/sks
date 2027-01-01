@@ -206,7 +206,7 @@ wall_follow() {   # draws the wallpaper in the palette in use when missing, or a
         [ "$MODE" != dry ] || { row would wallpaper "$(file_named "$WALLPAPER"): its first frame as the still"; return 0; }
         if wall_video_make "$WALLPAPER"; then wall_load; EXPR=$(render_expr)
         elif command -v mpv >/dev/null 2>&1; then row todo wallpaper "$(file_named "$WALLPAPER"): no frame of it could be drawn, the background instead"
-        else row todo wallpaper "$(file_named "$WALLPAPER"): mpv draws its first frame, and it is not installed (spark-shell on desktop installs it)"; fi
+        else row todo wallpaper "$(file_named "$WALLPAPER"): mpv draws its first frame, and it is not installed (sks on desktop installs it)"; fi
         return 0
     fi
     wall_shipped "$WALLPAPER" || return 0
@@ -222,7 +222,7 @@ wall_follow() {   # draws the wallpaper in the palette in use when missing, or a
         [ -z "$_td" ] || look_set "$_td" DRAWING "$WALLPAPER" || write_failed wallpaper "$_td/look.env could not be written$(store_said)"
         wall_load; EXPR=$(render_expr)   # later renders name the new picture
         row render wallpaper "$WALLPAPER drawn in $THEME ($_wb.png)"
-    elif wall_scene "$WALLPAPER"; then row todo wallpaper "$WALLPAPER: python3 with numpy draws its picture, and it is not here (spark-shell on desktop installs it)"
+    elif wall_scene "$WALLPAPER"; then row todo wallpaper "$WALLPAPER: python3 with numpy draws its picture, and it is not here (sks on desktop installs it)"
     else row todo wallpaper "$WALLPAPER as drawn for $(wall_palette_of "$WALLPAPER"): rsvg-convert is not installed to draw it in $THEME (the $(svg_pkg) package)"; fi
 }
 wall_color() { hex_rgb "$WALLPAPER" >/dev/null; }   # WALLPAPER is #rrggbb

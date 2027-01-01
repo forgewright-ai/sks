@@ -121,8 +121,8 @@ fn the_ask_row_and_its_refusal_speak_portuguese_and_keep_whole_words() {
             .collect()
     };
     let said = texts(&mut app, 600.0);
-    assert!(said.iter().any(|t| t == "perguntar ao spark"), "{said:?}");
-    assert!(!said.iter().any(|t| t == "ask spark"), "{said:?}");
+    assert!(said.iter().any(|t| t == "perguntar ao sk"), "{said:?}");
+    assert!(!said.iter().any(|t| t == "ask sk"), "{said:?}");
     app.model_name = None;
     app.ask();
     let full = tr("no model is available: the draft stays, and the rows still work");

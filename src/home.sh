@@ -45,7 +45,7 @@ panel_paint() {   # the panel's window takes the palette and the surface the set
 }
 panel_pulse_kill() { [ -f "$TMP/pulse.pid" ] && kill "$(cat "$TMP/pulse.pid")" 2>/dev/null; rm -f "$TMP/pulse.pid"; :; }   # a march left by a list that fzf stopped reading
 panel_chat_why() {   # -> why there is no chat here, or nothing
-    [ -n "$(spark_bin)" ] || { echo "$(tl 'spark is not installed, so there is no chat (github.com/forgewright-ai/sk)')"; return 0; }
+    [ -n "$(spark_bin)" ] || { echo "$(tl 'sk is not installed, so there is no chat (github.com/forgewright-ai/sk)')"; return 0; }
     [ "$(accounts_ai)" != off ] || echo "$(tl 'the AI is off on this account (settings, accounts): no chat')"
 }
 panel_chat() {   # spark chat takes this window; without spark, one line that waits to be read
@@ -236,7 +236,7 @@ panel_about() {   # panel_about WIDTH -> the splash: the logo, the version, the 
 cmd_panel() {   # cmd_panel [SECTION] [--list | ACTION [ARG...]] | chat | "WORDS"
     case ${1:-} in theme|look|bar|home) config_mend ;; esac
     config_load
-    command -v jq >/dev/null 2>&1 || refuse_in panel "jq is not installed (spark-shell on desktop)"
+    command -v jq >/dev/null 2>&1 || refuse_in panel "jq is not installed (sks on desktop)"
     [ "$OS" = Darwin ] || pm_detect
     theme_load; SND=''; [ "$OS" = Darwin ] || SND=$(snd_tool)   # on macOS the panel holds the chat and the layouts only
     case ${1:-} in
@@ -253,7 +253,7 @@ cmd_panel() {   # cmd_panel [SECTION] [--list | ACTION [ARG...]] | chat | "WORDS
         case $#:${1:-} in
             0:|1:open) cmd_dialog "$what"; return $? ;;
             1:--list) ;;
-            *) refuse_in panel "open $what settings with spark-shell dialog $what" ;;
+            *) refuse_in panel "open $what settings with sks dialog $what" ;;
         esac ;;
     esac
     [ "$what" != system ] || system_state_names
@@ -261,7 +261,7 @@ cmd_panel() {   # cmd_panel [SECTION] [--list | ACTION [ARG...]] | chat | "WORDS
     case ${1:-} in
         --list) panel_list "$what"; return 0 ;;
         '') ;;
-        *) a=$1; shift; arg=$(panel_gate "$what" "$a" "$*") || { echo "$(tl 'spark-shell panel: %s' "$arg")"; exit 1; }
+        *) a=$1; shift; arg=$(panel_gate "$what" "$a" "$*") || { echo "$(tl 'sks panel: %s' "$arg")"; exit 1; }
            # adding a printer by command asks for a typed yes, as home and spark's plans do; with no terminal, nothing
            if [ "$what:$a" = printers:add ] && ! step_yes "printers add $arg"; then
                printf '%s\n' "$(tl '%s %s: cancelled (it takes a typed yes)' "$PANEL_CROSS" "printers add $arg")"; return 1
@@ -325,7 +325,7 @@ home_switch_step() {   # home_switch_step semantic|attach|model|clipboard|previe
 home_calc_step() {   # home_calc_step SUM -> its answer; 1 and why when there is none (#a5-calculator). The dialog's own parser,
     # spark-dialog calc, run directly with the sum on its input: no shell reads the sum, no eval, awk, bc or model
     _hcb=${SPARK_SHELL_DIALOG:-$DIALOG_BIN}
-    [ -x "$_hcb" ] || { echo "$(tl 'the calculator is in spark-dialog, which is not installed (spark-shell on desktop)')"; return 1; }
+    [ -x "$_hcb" ] || { echo "$(tl 'the calculator is in spark-dialog, which is not installed (sks on desktop)')"; return 1; }
     _hca=$(printf '%s' "$1" | "$_hcb" calc 2>&1) || { echo "$_hca"; return 1; }
     echo "$(tl '%s is %s' "$1" "$_hca")"
 }
@@ -358,7 +358,7 @@ cmd_home() {   # cmd_home [show [icons|names|theme] | spacing [SET] | semantic [
             fi
             home_switch_step "$1" "$2" || exit 1 ;;
         types) shift; [ $# -gt 0 ] || { echo "$(tl 'attach takes %s' "$DIALOG_ATTACH_TYPES")"; return 0; }; home_types_step "$*" || exit 1 ;;
-        calc) shift; [ $# -gt 0 ] || refuse_in home "calc takes a sum: spark-shell home calc '12*7'"; home_calc_step "$*" || exit 1 ;;
+        calc) shift; [ $# -gt 0 ] || refuse_in home "calc takes a sum: sks home calc '12*7'"; home_calc_step "$*" || exit 1 ;;
         *) refuse_in home "$1 is not one of home's settings: show, spacing, semantic, attach, types, model, clipboard or previews" ;;
     esac
 }

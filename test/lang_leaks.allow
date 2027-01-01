@@ -11,7 +11,7 @@ re:^(/|~/|https?://) -- a path or a link
 re:\d+% cpu · -- a process row: the program's own name and its numbers
 re:^(tail|sleep|cat|sort|head|cut|find|timeout|watch|top) -- a running program named for an English word (the running page lists the machine's own)
 re:^v\d+\.\d+ -- a version line
-re:^(sudo |spark-shell |xbps-)[a-z-]+( [-A-Za-z]+)*$ -- a command to type
+re:^(sudo |sks |xbps-)[a-z-]+( [-A-Za-z]+)*$ -- a command to type
 # Rust: text that is never drawn (logs, protocol, file formats, icon names)
 =where its config and state live -- a provider contract note or protocol log line, not drawn
 =the tools it runs -- a provider contract note or protocol log line, not drawn
@@ -149,7 +149,7 @@ re:^address $ -- a word and an address
 =head -- a running program's own name
 =cut -- a running program's own name
 re:^github\.com/ -- a web address
-re:^spark-shell [0-9.]+$ -- the program's name and its version
+re:^sks [0-9.]+$ -- the program's name and its version
 =español -- a language's own name, in its own words
 =zone %s\nformat %s\nweek %s\n%s\n -- the time verb's listing: its labels are the verb's own words (zone, format, week), command words stay English
 =fact -- a provider row's kind word (the dialog reads it, nobody sees it)
@@ -180,3 +180,4 @@ re:^ ?(swaylock|timeout) -- a command line for sway's idle and lock programs
 =spark-shell login: $XDG_RUNTIME_DIR belongs to another account -- template/login/session: greetd's log before the screen starts, read by whoever fixes the machine
 =rm /$_ld -- a command the row hands the person (check_login, a down file of Void's login service)
 =boot: $(boot_refusal fedora-expands) -- the row label and a call whose text is tl already
+re:^(desktop|fact|sks)\\t.*%s\\n$ -- rows of facts: the names of their groups and labels, tabs between

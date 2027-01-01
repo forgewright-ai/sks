@@ -54,14 +54,14 @@ init_shape() {   # -> systemd | runit | none: what boots this Linux
     elif [ -d "$ROOT/etc/runit" ]; then echo runit
     else echo none; fi
 }
-CONSOLE_AGAIN='spark-shell on (sudo once)'   # a check's remedy where root writes
+CONSOLE_AGAIN='sks on (sudo once)'   # a check's remedy where root writes
 console_linux() { [ "$OS" != Darwin ] && ! is_wsl; }   # a Linux with a console of its own
 console_wanted() { console_linux && { [ -n "$CONSOLE_FONT" ] || { [ -n "$THEME" ] && [ "$THEME" != none ]; }; }; }   # a console font or a palette is set: the only two that need the console's package
 console_bring() { [ -n "$PM" ] || pm_detect; pkg_bring "$1" "$PKG_CONSOLE"; }   # console_bring ROW -- the console's package, for a setting made after on
 root_ready() {   # root_ready ROW -- a root to write with, asked once; else a todo row and false
-    sudo_deferred "$1" "spark-shell on terminal" && return 1
-    if ! root_can; then row todo "$1" "root is needed -- spark-shell on at a terminal (sudo once)"; acting=0; return 1; fi
-    root_sudo_once "the console" || { row todo "$1" "sudo refused -- spark-shell on at a terminal (sudo once)"; acting=0; return 1; }
+    sudo_deferred "$1" "sks on terminal" && return 1
+    if ! root_can; then row todo "$1" "root is needed -- sks on at a terminal (sudo once)"; acting=0; return 1; fi
+    root_sudo_once "the console" || { row todo "$1" "sudo refused -- sks on at a terminal (sudo once)"; acting=0; return 1; }
 }
 # under /boot (a vfat ESP, dmask 0077) a user cannot see a file: root tests
 # and reads there, and a failed chmod is no error (vfat has no modes)
@@ -163,10 +163,10 @@ marked_text() {   # marked_text FILE MARK [LINESFILE [exit]] -> FILE without MAR
 
 status_console() {   # the font and quiet rows of status
     if is_wsl; then printf '  font  %-16s %s\n' na "WSL has no console"
-    elif [ -z "$CONSOLE_FONT" ]; then printf '  font  %-16s %s\n' unset "the console keeps its font (spark-shell font list)"
+    elif [ -z "$CONSOLE_FONT" ]; then printf '  font  %-16s %s\n' unset "the console keeps its font (sks font list)"
     else printf '  font  %-16s %s\n' "$CONSOLE_FONT" "$(font_file "$(console_shape)")"; fi
     l=off; [ "$QUIET_LOGIN" != yes ] || l=on
     b=off; [ "$QUIET_BOOT" != yes ] || b=on
     [ -z "$(boot_refusal "$(boot_shape)")" ] || b=na
-    printf '  quiet %-16s %s\n' "login $l" "boot $b (spark-shell quiet login|boot on|off)"
+    printf '  quiet %-16s %s\n' "login $l" "boot $b (sks quiet login|boot on|off)"
 }

@@ -453,8 +453,8 @@ wiz_rows() {   # the end of on --yes in a pipe: a row for each thing a script ma
     ! plan_part_in packages || row_always ok packages "$(tl installed)"
     [ -s "$TMP/todo.parts" ] || row_always ok settings "$(tl saved)"
     wiz_apps_find
-    desktop_wanted || [ -n "$(desktop_na)" ] || row_always skip desktop "$(tl 'add it with: %s' 'spark-shell on --yes --with desktop')"
-    if desktop_wanted; then for _wrx in $WIZ_APPS; do row_always skip "$_wrx" "$(tl 'add it with: %s' "spark-shell on --yes --with $_wrx")"; done; fi
+    desktop_wanted || [ -n "$(desktop_na)" ] || row_always skip desktop "$(tl 'add it with: %s' 'sks on --yes --with desktop')"
+    if desktop_wanted; then for _wrx in $WIZ_APPS; do row_always skip "$_wrx" "$(tl 'add it with: %s' "sks on --yes --with $_wrx")"; done; fi
     if login_wanted && { plan_part_in login || login_switched; }; then row_always next restart "$(tl 'it opens the login screen')"
     elif desktop_wanted && plan_part_in desktop && ! wm_session; then
         if gdm_lists; then gdm_how | while IFS= read -r _wrg; do row_always next login "$_wrg"; done; else row_always next login "$(tl 'log in on the first console (tty1) to start the desktop')"; fi

@@ -1,12 +1,12 @@
 # Credits
 
-The software spark-shell installs, builds with or draws from, each with
+The software sks installs, builds with or draws from, each with
 its license. The programs come from the package manager's own
 repositories; the fonts and the model are pinned to one release.
 
 ## The logo
 
-- The spark-shell nested diamond and chevron in `asset/` -- the approved spark-shell identity.
+- The sks nested diamond and chevron in `asset/` -- the approved sks identity.
   The dark/light SVGs and 16, 19, 22 and 26 px PNGs share the same canonical geometry.
 
 ## The prompt
@@ -116,7 +116,7 @@ that notice. The software license does not grant new media rights.
 - NumPy -- https://github.com/numpy/numpy -- BSD-3-Clause.
 - Pillow -- https://github.com/python-pillow/Pillow -- MIT-CMU.
 
-## spark-shell
+## sks
 
 The project code and configuration use `AGPL-3.0-only`. Earlier releases
 keep their licenses. The chime, boot pictures, transition animations and

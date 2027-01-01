@@ -199,6 +199,12 @@ CI_ADDITIONS = {
 }
 
 
+def short_names(line):
+    line = re.sub(rb"\bspark-shell\b", b"sks", line)
+    line = re.sub(rb"\bspark\b(?!-)", b"sk", line)
+    return re.sub(rb"\b([Aa])n sks\b", rb"\1 sks", line)
+
+
 def ci_prep(row, previous, path=".github/workflows/ci.yml"):
     require((previous, row["sha256"]) == CI_ADDITIONS[path], "review CI fixture preparation or gate changes")
     row.update(license="AGPL-3.0-only", evidence="project CI additions in NOTICE",
@@ -262,7 +268,8 @@ def source_inventory(archive, candidate=None):
                     ci_prep(row, prior.get(path), path)
                 elif path == "test/lang_leaks.known":
                     old = iter(legacy.raw(legacy.ARCHIVE, "show", "v0.246:" + path).splitlines(True))
-                    require(all(line in old for line in Path(path).read_bytes().splitlines(True)),
+                    old = iter([short_names(line) for line in old])   # the programs are sks and sk since v0.254
+                    require(all(short_names(line) in old for line in Path(path).read_bytes().splitlines(True)),
                             "review additions to historical translation fixture")
                     row.update(license="MIT", evidence="v0.246 fixture with removals only", priorTree="v0.246")
                 elif path in {"test/release_downloads.json", "test/release_origins.json", "test/release_palettes.json"}:

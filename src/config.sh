@@ -7,12 +7,12 @@ GLYPH_FAMILIES='stone star banner'
 # environment (sway's children inherit login's keys), `env` keeps a set key
 load_env() {
     [ -f "$1" ] || return 0
-    [ -r "$1" ] || { printf '%s\n' "$(tl 'spark-shell: %s cannot be read' "$1")" >&2; return 1; }
+    [ -r "$1" ] || { printf '%s\n' "$(tl 'sks: %s cannot be read' "$1")" >&2; return 1; }
     cr=$(printf '\r')
     bad=$(LC_ALL=C grep -anEv '^[[:space:]]*(#|$)|^[A-Z_0-9]+=[^;`$()|&<>]*$' "$1" || true)   # -a: a NUL makes the file binary to grep, its lines unseen
     [ -z "$bad" ] || [ -z "$CONFIG_MEND" ] || [ "$1" != "$CONFIG" ] || bad=$(config_bad_lines "$bad")
     if [ -n "$bad" ]; then
-        printf 'spark-shell: %s: refused, these lines are not KEY=value:\n%s\n' "$1" "$bad" >&2
+        printf 'sks: %s: refused, these lines are not KEY=value:\n%s\n' "$1" "$bad" >&2
         return 1
     fi
     while IFS= read -r line || [ -n "$line" ]; do
@@ -70,13 +70,13 @@ config_mend() { CONFIG_MEND=1; }   # this verb can set a look's key again, so a 
 config_bad() {   # config_bad KEY DEFAULT WHY -- KEY's value is none it takes
     eval "v=\$$1"
     # shellcheck disable=SC2154   # v is set by the eval above
-    [ -n "$CONFIG_MEND" ] || { echo "spark-shell: $1=$v in $CONFIG: $3" >&2; exit 1; }
-    case " ${CONFIG_SAID:-} " in *" $1 "*) ;; *) CONFIG_SAID="${CONFIG_SAID:-} $1"; echo "spark-shell: $1=$v in $CONFIG: $3 -- ${2:-its default} until it is set" >&2 ;; esac
+    [ -n "$CONFIG_MEND" ] || { echo "sks: $1=$v in $CONFIG: $3" >&2; exit 1; }
+    case " ${CONFIG_SAID:-} " in *" $1 "*) ;; *) CONFIG_SAID="${CONFIG_SAID:-} $1"; echo "sks: $1=$v in $CONFIG: $3 -- ${2:-its default} until it is set" >&2 ;; esac
     CONFIG_BAD="$CONFIG_BAD $1"; eval "$1=\$2"
 }
 config_bad_lines() {   # config_bad_lines "N:LINE..." -> the lines that are no look's key; a look's is read past
     printf '%s\n' "$1" | while IFS= read -r line; do
-        key=${line#*:}; case " $LOOK_KEYS " in *" ${key%%=*} "*) echo "spark-shell: $CONFIG: line ${line%%:*} is not KEY=value -- its default until it is set" >&2 ;; *) printf '%s\n' "$line" ;; esac
+        key=${line#*:}; case " $LOOK_KEYS " in *" ${key%%=*} "*) echo "sks: $CONFIG: line ${line%%:*} is not KEY=value -- its default until it is set" >&2 ;; *) printf '%s\n' "$line" ;; esac
     done
 }
 config_is() { eval "v=\$$1"; [ "$v" = "$2" ] && case " $CONFIG_BAD " in *" $1 "*) return 1 ;; esac; }   # config_is KEY VALUE -> the config's own KEY is VALUE, not a default in a bad value's place
@@ -119,7 +119,7 @@ config_show_names() {   # a config from before #a5-cascade part b names the thre
     # file's lines, as a second load finds PAD_SHOW set by the first
     case ${WINPAD_VIEW:-} in icons|titles) grep -q '^PAD_SHOW=' "$CONFIG" 2>/dev/null || { THEME_OWN="${THEME_OWN:-} PAD_SHOW"; export THEME_OWN; } ;; esac
 }
-config_pad_place() { [ "$WINPAD_PLACE" = bar ] || winpad_place_ok "$WINPAD_PLACE" || { echo "spark-shell: WINPAD_PLACE=$WINPAD_PLACE in $CONFIG: bar, or top, bottom, left or right and center, start, end or pixels along that edge (bottom center), or free X Y" >&2; exit 1; }; }
+config_pad_place() { [ "$WINPAD_PLACE" = bar ] || winpad_place_ok "$WINPAD_PLACE" || { echo "sks: WINPAD_PLACE=$WINPAD_PLACE in $CONFIG: bar, or top, bottom, left or right and center, start, end or pixels along that edge (bottom center), or free X Y" >&2; exit 1; }; }
 config_chose() {   # config_chose KEY -- this account chose KEY: its line in the config, or this run's screen (plan_take). One that never chose leaves the computer's login screen and quiet login and boot as they are (#513)
     # load_env skips an empty value. Only a yes or no here is a choice about the shared screen.
     if [ "$1" = BOOT_SCREEN ]; then grep -Eq '^BOOT_SCREEN=(yes|no|"yes"|"no")[[:space:]]*$' "$CONFIG" 2>/dev/null; return; fi
@@ -152,23 +152,23 @@ config_load() {
     : "${WINDOWS:=split}"                  # how new windows sit on a workspace: split (side by side), tabs or stacked
     : "${LOGIN:=no}"                       # the login screen on tty1: yes or no
     case $WINDOWS in split|tabs|stacked) ;;
-        *) echo "spark-shell: WINDOWS=$WINDOWS in $CONFIG: split, tabs or stacked" >&2; exit 1 ;; esac
+        *) echo "sks: WINDOWS=$WINDOWS in $CONFIG: split, tabs or stacked" >&2; exit 1 ;; esac
     case $BAR_POSITION in top|bottom|left|right) ;; *) BAR_POSITION=top ;; esac
-    case $BAR_TEXT in auto|[6-9]|[1-3][0-9]|40) ;; *) echo "spark-shell: BAR_TEXT=$BAR_TEXT in $CONFIG: auto, or a size from 6 to 40" >&2; exit 1 ;; esac
+    case $BAR_TEXT in auto|[6-9]|[1-3][0-9]|40) ;; *) echo "sks: BAR_TEXT=$BAR_TEXT in $CONFIG: auto, or a size from 6 to 40" >&2; exit 1 ;; esac
     case $HOME_TEXT in auto|[6-9]|[1-3][0-9]|40) ;; *) config_bad HOME_TEXT auto "auto, or a size from 6 to 40" ;; esac   # home's verbs mend it
     case $BAR_WORKSPACES in [1-9]|10) ;; *[!0-9]*) BAR_WORKSPACES=5 ;;   # a word: the glyph style this key held before v0.135
-        *) echo "spark-shell: BAR_WORKSPACES=$BAR_WORKSPACES in $CONFIG: a count from 1 to 10" >&2; exit 1 ;; esac
-    [ "$BAR_PINS" = none ] || words_in "$BAR_PINS" "$BAR_MODULES" || { echo "spark-shell: BAR_PINS=$BAR_PINS in $CONFIG: levels of the bar, a space between ($BAR_LEVELS), or none" >&2; exit 1; }
-    words_in "$BAR_HIDE" "${BAR_MODULES#workspaces }" || { echo "spark-shell: BAR_HIDE=$BAR_HIDE in $CONFIG: modules of the bar, a space between (${BAR_MODULES#workspaces }), or nothing" >&2; exit 1; }
-    words_in "$BAR_OVERFLOW" "${BAR_MODULES#workspaces }" || { echo "spark-shell: BAR_OVERFLOW=$BAR_OVERFLOW in $CONFIG: modules of the bar, a space between, the first to leave first (${BAR_MODULES#workspaces })" >&2; exit 1; }
+        *) echo "sks: BAR_WORKSPACES=$BAR_WORKSPACES in $CONFIG: a count from 1 to 10" >&2; exit 1 ;; esac
+    [ "$BAR_PINS" = none ] || words_in "$BAR_PINS" "$BAR_MODULES" || { echo "sks: BAR_PINS=$BAR_PINS in $CONFIG: levels of the bar, a space between ($BAR_LEVELS), or none" >&2; exit 1; }
+    words_in "$BAR_HIDE" "${BAR_MODULES#workspaces }" || { echo "sks: BAR_HIDE=$BAR_HIDE in $CONFIG: modules of the bar, a space between (${BAR_MODULES#workspaces }), or nothing" >&2; exit 1; }
+    words_in "$BAR_OVERFLOW" "${BAR_MODULES#workspaces }" || { echo "sks: BAR_OVERFLOW=$BAR_OVERFLOW in $CONFIG: modules of the bar, a space between, the first to leave first (${BAR_MODULES#workspaces })" >&2; exit 1; }
     alpha_ok "$ALPHA" || config_bad ALPHA 0.95 "0 to 1 (0.95)"
     font_ok "$FONT" || config_bad FONT 'Monaspace Neon:size=11' "a face and its size as $TERM_NAME takes them (Monaspace Neon:size=11): letters, digits, spaces and : = . + _ -"
     wall_value_ok "$WALLPAPER" || config_bad WALLPAPER default "default, a drawing's name, #rrggbb or a picture's full path, with $PATH_SAID"
     case $DESKTOP in none|sway) ;;
-        *) echo "spark-shell: DESKTOP=$DESKTOP in $CONFIG: none or sway" >&2; exit 1 ;; esac
+        *) echo "sks: DESKTOP=$DESKTOP in $CONFIG: none or sway" >&2; exit 1 ;; esac
     # the console's four: a palette's name, "FACE SIZE", and two switches
     : "${THEME:=}" "${CONSOLE_FONT:=}" "${QUIET_LOGIN:=no}" "${QUIET_BOOT:=no}" "${BOOT_SCREEN:=no}"
-    case $THEME in .*|*[!A-Za-z0-9._-]*) config_bad THEME '' "a palette's name or none (spark-shell theme list)" ;; esac
+    case $THEME in .*|*[!A-Za-z0-9._-]*) config_bad THEME '' "a palette's name or none (sks theme list)" ;; esac
     # the theme in use is not in its place: a change of it was killed between its two steps
     if dir_there "$PALETTE_DIR/.$THEME.old" || dir_there "$LOOKS_DIR/.$THEME.old"; then themes_settle; fi
     # a picture of the theme's own that an update renamed (Atlas Awakening's, v0.165): the theme's picture, kept so once
@@ -179,7 +179,7 @@ config_load() {
         esac
     fi
     if [ -n "$CONSOLE_FONT" ] && ! printf '%s' "$CONSOLE_FONT" | grep -qE '^[A-Za-z0-9._-]+ [0-9][0-9x.]*$'; then
-        echo "spark-shell: CONSOLE_FONT=$CONSOLE_FONT in $CONFIG: FACE SIZE (spark-shell font list)" >&2; exit 1
+        echo "sks: CONSOLE_FONT=$CONSOLE_FONT in $CONFIG: FACE SIZE (sks font list)" >&2; exit 1
     fi
     pointer_ok "$POINTER" || config_bad POINTER '' "a cursor theme's NAME and, after a space, its SIZE in pixels (spark-white 24, spark-black 32, Adwaita)"
     # the dialog's composer: plus and the file types it attaches, the model chip, talk
@@ -216,9 +216,9 @@ config_load() {
     : "${WINPAD_PLACE:=bar}" "${WINPAD_WIDTH:=0}" "${WINPAD_SIDE_WIDTH:=36}" "${WINPAD_HEIGHT:=0}"
     : "${WINPAD_PINS:=}"   # the apps pinned to the pad, their ids in order, a space between (#a4-pad-arrange): read as data, kept by winpad_pins
     config_pad_place
-    winpad_width_ok "$WINPAD_WIDTH" 0 || { echo "spark-shell: WINPAD_WIDTH=$WINPAD_WIDTH in $CONFIG: pixels, 0 to 9999 (0: as wide as the screen allows)" >&2; exit 1; }
-    winpad_width_ok "$WINPAD_SIDE_WIDTH" 36 || { echo "spark-shell: WINPAD_SIDE_WIDTH=$WINPAD_SIDE_WIDTH in $CONFIG: pixels, 36 to 9999" >&2; exit 1; }
-    winpad_width_ok "$WINPAD_HEIGHT" 0 || { echo "spark-shell: WINPAD_HEIGHT=$WINPAD_HEIGHT in $CONFIG: pixels, 0 to 9999 (0: as many rows as needed)" >&2; exit 1; }
+    winpad_width_ok "$WINPAD_WIDTH" 0 || { echo "sks: WINPAD_WIDTH=$WINPAD_WIDTH in $CONFIG: pixels, 0 to 9999 (0: as wide as the screen allows)" >&2; exit 1; }
+    winpad_width_ok "$WINPAD_SIDE_WIDTH" 36 || { echo "sks: WINPAD_SIDE_WIDTH=$WINPAD_SIDE_WIDTH in $CONFIG: pixels, 36 to 9999" >&2; exit 1; }
+    winpad_width_ok "$WINPAD_HEIGHT" 0 || { echo "sks: WINPAD_HEIGHT=$WINPAD_HEIGHT in $CONFIG: pixels, 0 to 9999 (0: as many rows as needed)" >&2; exit 1; }
     # the pad's view: icons, one a window with its title on hover; titles, a slot a window with icon, app and title
     : "${PAD_SHOW:=icons}"   # the pad's windows: their apps' icons, or their names
     case $PAD_SHOW in icons|names) ;; *) config_bad PAD_SHOW icons "icons or names" ;; esac   # as its siblings: the pad's show verbs mend it (red, #201)
@@ -226,29 +226,29 @@ config_load() {
     # runs, so a value the config does not hold is that color and falls back to off
     : "${WINPAD_BAND:=off}"
     case $WINPAD_BAND in on|off) ;;
-        *) if grep -q '^WINPAD_BAND=' "$CONFIG" 2>/dev/null; then echo "spark-shell: WINPAD_BAND=$WINPAD_BAND in $CONFIG: on or off" >&2; exit 1; fi
+        *) if grep -q '^WINPAD_BAND=' "$CONFIG" 2>/dev/null; then echo "sks: WINPAD_BAND=$WINPAD_BAND in $CONFIG: on or off" >&2; exit 1; fi
            WINPAD_BAND=off ;;
     esac
     for k in QUIET_LOGIN QUIET_BOOT BOOT_SCREEN DESKTOP_BAR BAR_TRAY BAR_MOTION DIALOG_ATTACH DIALOG_MODEL DIALOG_TALK DIALOG_SEMANTIC DIALOG_PREVIEWS CLIPBOARD_HISTORY LOGIN DO_NOT_DISTURB MEMORY_GUARD BATTERY_WARNING BATTERY_SHUTDOWN VOICE; do
         eval "v=\$$k"
-        case $v in yes|no) ;; *) echo "spark-shell: $k=$v in $CONFIG: yes or no" >&2; exit 1 ;; esac
+        case $v in yes|no) ;; *) echo "sks: $k=$v in $CONFIG: yes or no" >&2; exit 1 ;; esac
     done
     # the display (minutes, 0 never) and the keyboard's layouts (xkb names, a variant after a plus)
     : "${DISPLAY_IDLE:=10}" "${DISPLAY_LOCK:=15}" "${DISPLAY_SAVER:=clock}" "${KEYBOARD:=}"
     for k in DISPLAY_IDLE DISPLAY_LOCK; do
         eval "v=\$$k"
-        case $v in 0|[1-9]|[1-9][0-9]|[1-9][0-9][0-9]) ;; *) echo "spark-shell: $k=$v in $CONFIG: minutes, 0 to 999 (0: never)" >&2; exit 1 ;; esac
+        case $v in 0|[1-9]|[1-9][0-9]|[1-9][0-9][0-9]) ;; *) echo "sks: $k=$v in $CONFIG: minutes, 0 to 999 (0: never)" >&2; exit 1 ;; esac
     done
     saver_known "$DISPLAY_SAVER" || config_bad DISPLAY_SAVER clock "clock, art, or one of $SAVER_NAMES"   # a look's key (v0.193): theme saver sets it again
-    [ -z "$KEYBOARD" ] || printf '%s\n' "$KEYBOARD" | grep -qE "$KB_RE" || { echo "spark-shell: KEYBOARD=$KEYBOARD in $CONFIG: layouts by their xkb names, a space between, a variant after a plus (us us+intl)" >&2; exit 1; }
+    [ -z "$KEYBOARD" ] || printf '%s\n' "$KEYBOARD" | grep -qE "$KB_RE" || { echo "sks: KEYBOARD=$KEYBOARD in $CONFIG: layouts by their xkb names, a space between, a variant after a plus (us us+intl)" >&2; exit 1; }
     : "${KEYBOARD_BAND:=on}"
-    case $KEYBOARD_BAND in on|off) ;; *) echo "$(tl 'spark-shell: invalid %s in %s' KEYBOARD_BAND "$CONFIG")" >&2; exit 1 ;; esac
+    case $KEYBOARD_BAND in on|off) ;; *) echo "$(tl 'sks: invalid %s in %s' KEYBOARD_BAND "$CONFIG")" >&2; exit 1 ;; esac
     : "${KEYBOARD_INDEX:=0}"
-    case $KEYBOARD_INDEX in [0-9]) ;; *) echo "spark-shell: KEYBOARD_INDEX=$KEYBOARD_INDEX in $CONFIG: the layout in use, 0 for the first" >&2; exit 1 ;; esac
-    printf '%s\n' "$DIALOG_ATTACH_TYPES" | grep -qE '^[a-z0-9]{1,8}( [a-z0-9]{1,8})*$' || { echo "spark-shell: DIALOG_ATTACH_TYPES=$DIALOG_ATTACH_TYPES in $CONFIG: file types in lower case, a space between (txt md)" >&2; exit 1; }
+    case $KEYBOARD_INDEX in [0-9]) ;; *) echo "sks: KEYBOARD_INDEX=$KEYBOARD_INDEX in $CONFIG: the layout in use, 0 for the first" >&2; exit 1 ;; esac
+    printf '%s\n' "$DIALOG_ATTACH_TYPES" | grep -qE '^[a-z0-9]{1,8}( [a-z0-9]{1,8})*$' || { echo "sks: DIALOG_ATTACH_TYPES=$DIALOG_ATTACH_TYPES in $CONFIG: file types in lower case, a space between (txt md)" >&2; exit 1; }
     # how far the AI may act for this account (A2): off, read only, or act with the person's approval
     : "${AI_ACCESS:=act}"
-    case $AI_ACCESS in off|read|act) ;; *) echo "spark-shell: AI_ACCESS=$AI_ACCESS in $CONFIG: off, read or act" >&2; exit 1 ;; esac
+    case $AI_ACCESS in off|read|act) ;; *) echo "sks: AI_ACCESS=$AI_ACCESS in $CONFIG: off, read or act" >&2; exit 1 ;; esac
     export AI_ACCESS
     : "${CLOCK_FORMAT:=24}" "${WEEK_START:=sunday}"
     case $CLOCK_FORMAT in 12|24) ;; *) refuse "CLOCK_FORMAT is 12 or 24" ;; esac
@@ -264,7 +264,7 @@ config_load() {
     : "${KEY_REPEAT_DELAY:=600}" "${KEY_REPEAT_RATE:=25}" "${KEY_CAPS:=caps}" "${KEY_COMPOSE:=none}"
     for k in $INPUT_KEYS; do
         eval "v=\$$k"
-        input_valid "$k" "$v" || { echo "$(tl 'spark-shell: invalid %s in %s' "$k" "$CONFIG")" >&2; exit 1; }
+        input_valid "$k" "$v" || { echo "$(tl 'sks: invalid %s in %s' "$k" "$CONFIG")" >&2; exit 1; }
     done
     export $INPUT_KEYS
     export GALLERY_ONLINE THEME_OWN BAR_SHOW HOME_SHOW PAD_SHOW HOME_TEXT WINPAD_PINS PROMPT PROMPT_STYLE DESKTOP FONT WALLPAPER ALPHA THEME CONSOLE_FONT QUIET_LOGIN QUIET_BOOT BOOT_SCREEN DESKTOP_BAR BAR_POSITION BAR_TEXT BAR_TRAY BAR_WORKSPACES BAR_PINS BAR_HIDE BAR_OVERFLOW BAR_MOTION WINDOWS DIALOG_ATTACH DIALOG_ATTACH_TYPES DIALOG_MODEL DIALOG_TALK DIALOG_SEMANTIC DIALOG_PREVIEWS CLIPBOARD_HISTORY DIALOG_ANIMATION DIALOG_ICONS DIALOG_SPACING BAR_GLYPHS GLYPH_FAMILY WALLPAPER_MOTION LOGIN DISPLAY_IDLE DISPLAY_LOCK DISPLAY_SAVER KEYBOARD KEYBOARD_INDEX KEYBOARD_BAND POINTER DO_NOT_DISTURB MEMORY_GUARD BATTERY_WARNING BATTERY_SHUTDOWN VOICE VOICE_ENGINE VOICE_PREFIX VOICE_SUFFIX WINPAD_PLACE WINPAD_WIDTH WINPAD_SIDE_WIDTH WINPAD_BAND WINPAD_VIEW WINPAD_HEIGHT
@@ -492,17 +492,17 @@ config_put() {   # config_put CMD ARG... -- what CMD prints becomes the config i
     fi
     file_commit "$_sgn" "$_sgf" || { config_kept_not; return 1; }
 }
-config_kept_not() { printf '%s\n' "$(tl 'spark-shell: the config could not be written, so nothing was%s (%s)' "$(store_said)" "$CONFIG")" >&2; }
+config_kept_not() { printf '%s\n' "$(tl 'sks: the config could not be written, so nothing was%s (%s)' "$(store_said)" "$CONFIG")" >&2; }
 config_edit() {   # config_edit KEY VALUE... -- under the lock: each KEY's line replaced or added, in one step
     if [ -f "$CONFIG" ]; then config_put env_with "$CONFIG" "$@"; else config_put config_first "$@"; fi
 }
 config_first() { echo '# spark-shell config -- KEY=value (config.example shows the keys)' && env_with "$CONFIG" "$@"; }   # config_first KEY VALUE... -> a first config's lines
 config_takes() {   # config_takes KEY VALUE -> 0 when the config takes VALUE, or one line and 1: one load_env would refuse is never written
-    case $2 in *[';`$()|&<>']*) printf 'spark-shell: %s=%s cannot be kept: a value holds none of ; ` $ ( ) | & < >\n' "$1" "$2" >&2; return 1 ;; esac
-    [ "$(printf '%s' "$2" | tr -d '\001-\037\177')" = "$2" ] || { printf '%s\n' "$(tl 'spark-shell: %s cannot be kept: a value holds no control character, a new line included' "$1")" >&2; return 1; }   # a new line would be a second line of the config
+    case $2 in *[';`$()|&<>']*) printf 'sks: %s=%s cannot be kept: a value holds none of ; ` $ ( ) | & < >\n' "$1" "$2" >&2; return 1 ;; esac
+    [ "$(printf '%s' "$2" | tr -d '\001-\037\177')" = "$2" ] || { printf '%s\n' "$(tl 'sks: %s cannot be kept: a value holds no control character, a new line included' "$1")" >&2; return 1; }   # a new line would be a second line of the config
     case $1 in
-        FONT) font_ok "$2" || { printf 'spark-shell: FONT=%s cannot be kept: letters, digits, spaces and : = . + _ -\n' "$2" >&2; return 1; } ;;
-        WALLPAPER) wall_value_ok "$2" || { printf 'spark-shell: WALLPAPER=%s cannot be kept: %s\n' "$2" "$PATH_SAID" >&2; return 1; } ;;
+        FONT) font_ok "$2" || { printf 'sks: FONT=%s cannot be kept: letters, digits, spaces and : = . + _ -\n' "$2" >&2; return 1; } ;;
+        WALLPAPER) wall_value_ok "$2" || { printf 'sks: WALLPAPER=%s cannot be kept: %s\n' "$2" "$PATH_SAID" >&2; return 1; } ;;
     esac
 }
 config_keep() {   # config_keep KEY VALUE... -- those lines of the config, together, under the lock; 1 and one line with none of them written

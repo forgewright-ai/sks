@@ -381,7 +381,7 @@ def serve(state_path, look_path, drawer_cmd):
         own_name = dbus.service.BusName(OWN, bus, do_not_queue=True)
     except dbus.exceptions.NameExistsException:
         own_name = None
-        print("notifications: another program holds %s: spark-shell's own steps are refused" % OWN, file=sys.stderr)
+        print("notifications: another program holds %s: sks's own steps are refused" % OWN, file=sys.stderr)
     daemon = bus.get_object("org.freedesktop.DBus", "/org/freedesktop/DBus")
     loop = GLib.MainLoop()
 
@@ -628,7 +628,7 @@ def serve(state_path, look_path, drawer_cmd):
             except dbus.exceptions.DBusException:
                 pid = 0
             if own_name is None or msg.get_destination() != OWN or not ours(pid):
-                raise dbus.exceptions.DBusException("spark-shell's own steps are for spark-shell alone", name=OWN + ".Refused")
+                raise dbus.exceptions.DBusException("sks's own steps are for sks alone", name=OWN + ".Refused")
 
         @dbus.service.method(OWN, in_signature="au", out_signature="", sender_keyword="sender", message_keyword="msg")
         def Seen(self, ids, sender=None, msg=None):

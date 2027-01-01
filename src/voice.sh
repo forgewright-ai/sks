@@ -168,7 +168,7 @@ voice_listen() {   # voice_listen hold|now -- the session: the engine's words in
     _vlw=$(voice_want_token) || _vlw=''   # the session answers for this want alone; a newer one takes over
     _vlk=$(voice_want_kind) || _vlk=plain   # plain words, or your prefix and suffix around them
     voice_engine_here || voice_available || { voice_no "$(voice_missing)"; return 0; }
-    _vlc=$(voice_engine) || { voice_no "nothing can hear here (spark-shell on desktop)"; return 0; }
+    _vlc=$(voice_engine) || { voice_no "nothing can hear here (sks on desktop)"; return 0; }
     voice_engine_env
     wm_type_here || { voice_no "$(wm_missing type)"; return 0; }
     _vlt=$(wm_focused_id) || { voice_no "no window has the focus"; return 0; }   # the words go where the keys would
@@ -215,7 +215,7 @@ voice_status() {
     if voice_pid >/dev/null; then echo "$(tl 'voice: listening')"
     elif voice_here; then echo 'voice: ready (hold Super+Space, or click the mic on a window)'
     elif ! voice_available; then voice_missing; echo
-    else echo "$(tl 'voice: nothing can hear here (spark-shell on desktop)')"; fi
+    else echo "$(tl 'voice: nothing can hear here (sks on desktop)')"; fi
 }
 voice_cmd() {   # voice_cmd [press|release|toggle|off|status|--listen hold|now]
     [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own dictation')"
@@ -234,8 +234,8 @@ voice_cmd() {   # voice_cmd [press|release|toggle|off|status|--listen hold|now]
 voice_fetch() {   # voice_fetch WHAT URL SHA256 FILE [BYTES] -- the archive at FILE, its sha256 checked; a todo row and false otherwise. It says so as it starts
     if [ "$1" = model ] || [ "$1" = "engine's library" ]; then voice_local_file "$2" || { row skip voice "$(voice_missing)"; return 1; }; fi
     fetching voice "the $1" "${5:-}"
-    fetch_to "$2" "$4" || { row todo voice "could not fetch the $1 -- spark-shell on desktop again"; return 1; }
-    [ "$(sha256_of "$4")" = "$3" ] || { rm -f "$4"; row todo voice "the $1 fetched is not the one spark-shell pins: not installed"; return 1; }
+    fetch_to "$2" "$4" || { row todo voice "could not fetch the $1 -- sks on desktop again"; return 1; }
+    [ "$(sha256_of "$4")" = "$3" ] || { rm -f "$4"; row todo voice "the $1 fetched is not the one sks pins: not installed"; return 1; }
 }
 voice_rewrite_fetch() {   # the rewriting model's files one by one into rewrite.new, each checked by its sha256, then put in place whole;
     # a todo row and false otherwise, nothing of them left. A fetch that stopped halfway left rewrite.new alone: it starts over
@@ -243,8 +243,8 @@ voice_rewrite_fetch() {   # the rewriting model's files one by one into rewrite.
     _vrd=$(voice_rewrite); rm -rf "$_vrd.new"; mkdir -p "$_vrd.new"
     fetching voice "the rewriting model" "$VOICE_REWRITE_SIZE"
     for _vrp in $VOICE_REWRITE_SHA256; do
-        fetch_to "$VOICE_REWRITE_URL${_vrp%%:*}" "$_vrd.new/${_vrp%%:*}" || { rm -rf "$_vrd.new"; row todo voice "could not fetch the rewriting model -- spark-shell on desktop again"; return 1; }
-        [ "$(sha256_of "$_vrd.new/${_vrp%%:*}")" = "${_vrp#*:}" ] || { rm -rf "$_vrd.new"; row todo voice "the rewriting model fetched is not the one spark-shell pins: not installed"; return 1; }
+        fetch_to "$VOICE_REWRITE_URL${_vrp%%:*}" "$_vrd.new/${_vrp%%:*}" || { rm -rf "$_vrd.new"; row todo voice "could not fetch the rewriting model -- sks on desktop again"; return 1; }
+        [ "$(sha256_of "$_vrd.new/${_vrp%%:*}")" = "${_vrp#*:}" ] || { rm -rf "$_vrd.new"; row todo voice "the rewriting model fetched is not the one sks pins: not installed"; return 1; }
     done
     printf '%s\n' "$VOICE_REWRITE_SHA256" > "$_vrd.new/pin"
     rm -rf "$_vrd" && mv "$_vrd.new" "$_vrd"
@@ -284,7 +284,7 @@ voice_install() {   # the voice row of on desktop: the ear and its engine in pla
         voice_rewrite_here || { row skip voice "$(tl 'dictation uses the first pass only')"; return 0; }
         ok voice "spark-ear and its models, as pinned ($VOICE_DIR)"; return 0; fi
     [ "$DIALOG_URL" != none ] && [ "$VOICE_RUNTIME_URL" != none ] || { skip voice "no release to fetch from (SPARK_SHELL_DIALOG_URL=none)"; return 0; }
-    command -v curl >/dev/null 2>&1 || { row todo voice "curl is not installed: the ear cannot be fetched (spark-shell on installs it)"; return 0; }
+    command -v curl >/dev/null 2>&1 || { row todo voice "curl is not installed: the ear cannot be fetched (sks on installs it)"; return 0; }
     need voice "$(tl 'check spark-ear %s and its files, %s to transfer' "$_vir" "$(voice_transfer_size "$(voice_bytes)")")" || return 0
     if ! ear_ok; then
         tag_signed "$_vir" || { row todo voice "$_vir is not signed by a key in allowed-signers: spark-ear not installed"; return 0; }
@@ -321,12 +321,12 @@ check_voice() {
     elif ! voice_model_here && ! voice_available; then chk -t voice ok "na (speech model downloads are off)"
     elif ! _cvr=$(ear_release_tag); then chk voice ok "na (this clone is past its release)"
     elif [ -z "$(ear_want_sha)" ]; then chk voice ok "na ($_cvr pins no spark-ear)"
-    elif ! ear_ok; then chk voice fail "not the spark-ear $_cvr pins" "spark-shell on desktop"
-    elif ! voice_engine_here; then chk voice fail "the engine is missing" "spark-shell on desktop"
-    elif ! voice_punct_here; then chk voice fail "the punctuation model is missing" "spark-shell on desktop"
-    elif ! voice_rewrite_here && voice_local_file "$VOICE_REWRITE_URL"; then chk voice fail "the rewriting model is missing" "spark-shell on desktop"
-    elif ! voice_as_pinned; then chk voice fail "the engine or a model is not the one spark-shell pins now" "spark-shell on desktop"
-    elif ! wm_type_here; then chk voice fail "$(in_english wm_missing type)" "spark-shell on desktop"
+    elif ! ear_ok; then chk voice fail "not the spark-ear $_cvr pins" "sks on desktop"
+    elif ! voice_engine_here; then chk voice fail "the engine is missing" "sks on desktop"
+    elif ! voice_punct_here; then chk voice fail "the punctuation model is missing" "sks on desktop"
+    elif ! voice_rewrite_here && voice_local_file "$VOICE_REWRITE_URL"; then chk voice fail "the rewriting model is missing" "sks on desktop"
+    elif ! voice_as_pinned; then chk voice fail "the engine or a model is not the one sks pins now" "sks on desktop"
+    elif ! wm_type_here; then chk voice fail "$(in_english wm_missing type)" "sks on desktop"
     elif ! voice_rewrite_here; then chk -t voice ok "dictation uses the first pass only"
     else chk voice ok "spark-ear and its models ($VOICE_DIR)"; fi
 }

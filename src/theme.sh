@@ -2,7 +2,7 @@
 # ---------------------------------------------- verbs: theme, font, quiet
 # sets: MOTION_DIR MOTION_NOW THEME_COLOR_WORDS THEME_WORDS WORDS_TAKE
 # reads: ANIMATION_NAMES CONFIG CONFIG_DIR CONSOLE_AGAIN CONSOLE_COLORS CONSOLE_RGB CONSOLE_UNIT FONT_FACES GALLERY_KEYS GLYPH_FAMILIES LOOKS_DIR LOOK_FORMAT MODE NEON NEON_OLD NL OS PALETTE_DIR PALETTE_MARK PALETTE_WHY PANEL_SEP PANEL_TICK PATH_REFUSED PM RENDERED REPO ROOT SCENE_MAKE SHOW_KEYS STATE_DIR TAB TERM_PALETTE_FORMATS THEME_ENV THEME_FILE_PICTURE_MAX THEME_KEYS THEME_OWN_KEYS THEME_TRASH TMP WALL_NAMES WALL_SCENES WALL_SHIPPED
-refuse_in() { echo "spark-shell $1: $2"; exit 1; }   # refuse_in VERB SENTENCE
+refuse_in() { echo "sks $1: $2"; exit 1; }   # refuse_in VERB SENTENCE
 seat_on() { _r=$(rc_files); _r=${_r%% *}; [ -L "$HOME/$_r" ] && [ "$(readlink "$HOME/$_r")" = "$(rc_tree)/$_r" ]; }
 look_now() {   # after a palette change
     for _k in $THEME_KEYS; do unset "$_k"; done; theme_load   # never the palette loaded before
@@ -44,7 +44,7 @@ cmd_theme() {   # cmd_theme [NAME|none|show|list|WORD ARG...|"WORDS"]
         show) [ $# -le 1 ] || refuse_in theme "show takes no word"; theme_show; return ;;
         list) [ $# -le 1 ] || refuse_in theme "list takes no word"; theme_list; return ;;
         export) if [ $# -gt 1 ] || [ -z "$(theme_kind export)" ]; then
-                if [ $# -lt 2 ] || [ $# -gt 3 ]; then echo "usage: spark-shell theme export NAME [$TERM_PALETTE_FORMATS|spark-theme]" >&2; return 1; fi
+                if [ $# -lt 2 ] || [ $# -gt 3 ]; then echo "usage: sks theme export NAME [$TERM_PALETTE_FORMATS|spark-theme]" >&2; return 1; fi
                 if [ "${3:-}" = spark-theme ]; then theme_export_file "$2"; return; fi   # the theme itself, as a file to share
                 palette_export "$2" "${3:-env}"; return
             fi ;;
@@ -64,11 +64,11 @@ cmd_theme() {   # cmd_theme [NAME|none|show|list|WORD ARG...|"WORDS"]
         gallery) shift; theme_gallery "$@"; return ;;
         install) shift; [ -n "${LOGIN_ACCOUNT+set}" ] || pm_detect; theme_install "$@"; return ;;   # a newer one of the theme in use is worn again, the login screen too, whose step reads its account
         screens) shift; theme_screens "$@"; return ;;
-        workspaces) refuse_in theme "the glyph family names the workspaces now -- spark-shell theme family stone, star or banner" ;;   # not a theme name
+        workspaces) refuse_in theme "the glyph family names the workspaces now -- sks theme family stone, star or banner" ;;   # not a theme name
         # the words of v0.193's moves are gone: refused with the verb of today, never a palette's name or words for the model
-        glyphs) refuse_in theme "$(tl "the bar's icons or names are spark-shell bar show icons, names or theme")" ;;
-        icons) refuse_in theme "$(tl "home's icons or names are spark-shell home show icons, names or theme")" ;;
-        spacing) refuse_in theme "$(tl "home's spacing is spark-shell home spacing none, groups or rows")" ;;
+        glyphs) refuse_in theme "$(tl "the bar's icons or names are sks bar show icons, names or theme")" ;;
+        icons) refuse_in theme "$(tl "home's icons or names are sks home show icons, names or theme")" ;;
+        spacing) refuse_in theme "$(tl "home's spacing is sks home spacing none, groups or rows")" ;;
         rename|duplicate|restore|color|colors|pointer|clock|pair|portrait|panel|loop|reel|back|wallpaper|text|transparency|animation|saver|family|face|motion|picture|variant)
             # a theme of yours named saver (before v0.193 made it a word): the bare word applies it; with a name, the screensaver
             if [ "$1:$#" = saver:1 ] && theme_at saver && case $_tak in saved|look|yours) true ;; *) false ;; esac; then theme_locked theme_apply saver; return; fi
@@ -213,7 +213,7 @@ theme_animation_for() {   # NAME DIRECTORY -> the transition the theme requests
 }
 theme_apply() {   # theme_apply NAME|none [back] -- back keeps the history
     name=$1; _w=''; _ltk=''
-    [ -n "$(theme_kind "$name")" ] || refuse_in theme "$(tl 'no palette named %s -- spark-shell theme list shows them' "$name")"
+    [ -n "$(theme_kind "$name")" ] || refuse_in theme "$(tl 'no palette named %s -- sks theme list shows them' "$name")"
     _td=$(theme_dir "$name")
     if [ -n "$_td" ]; then _lw=$(look_ok "$_td") || refuse_in theme "$name cannot be used: $_lw. Nothing was changed"; fi
     [ "$name" = none ] || palette_render "$name" || refuse_in theme "$PALETTE_WHY"
@@ -269,7 +269,7 @@ theme_apply() {   # theme_apply NAME|none [back] -- back keeps the history
     else verb_close "The palette is $name${_w:+, with $_w}. A program that is already running takes it when it starts again."; fi
     [ "$failed" -eq 0 ]
 }
-theme_wear() { _twl=$(theme_apply "$THEME" 2>&1) || refuse_in theme "$1, but $(printf '%s\n' "$_twl" | tail -n 1 | sed 's/^spark-shell[a-z ]*: //; s/^Not all/not all/')"; }   # theme_wear DONE -- the theme in use put on again after a change of it, DONE what is done already
+theme_wear() { _twl=$(theme_apply "$THEME" 2>&1) || refuse_in theme "$1, but $(printf '%s\n' "$_twl" | tail -n 1 | sed 's/^sks[a-z ]*: //; s/^Not all/not all/')"; }   # theme_wear DONE -- the theme in use put on again after a change of it, DONE what is done already
 wall_now() {   # -> the wallpaper's word, a theme's own picture by its role (Landscape 1), or the picture's name
     _wn=$(wall_name)
     if [ -z "$_wn" ] && wall_of_theme "${WALLPAPER:-}"; then _wnd=${WALLPAPER%/*}; _wn=$(art_named "$WALLPAPER" "${_wnd##*/}"); fi
@@ -278,7 +278,7 @@ wall_now() {   # -> the wallpaper's word, a theme's own picture by its role (Lan
 }
 theme_look_words() { tl '%s, text %s, transparency %s%%' "$(wall_now)" "$(look_font_size)" "$(transparency_of "$ALPHA")"; }   # -> "skyline, text 12, transparency 15%"
 theme_show() {
-    if [ -z "$THEME" ]; then echo "$(tl 'theme  unset: the palette stays as it is (spark-shell theme list shows them)')"
+    if [ -z "$THEME" ]; then echo "$(tl 'theme  unset: the palette stays as it is (sks theme list shows them)')"
     else echo "theme  $THEME ($CONFIG)"; fi
     if [ -f "$THEME_ENV" ]; then src=$THEME_ENV
     elif [ -n "$THEME" ] && [ "$THEME" != none ]; then src=$(palette_file "$THEME") || src=''
@@ -313,10 +313,10 @@ theme_list() {
         printf '  %-20s %s\n' "$n" "$note"
     done
     if [ -s "$(kept_hist theme)" ]; then
-        echo "$(tl 'The last looks (spark-shell theme back steps through them):')"
+        echo "$(tl 'The last looks (sks theme back steps through them):')"
         kept_history theme | while IFS="$TAB" read -r _e _n; do [ "$_n" = none ] || printf '  %-20s %s\n' "$(theme_words_of "$_n")" "$(kept_when "$_e")"; done
     fi
-    echo "$(tl 'spark-shell theme NAME uses one everywhere; theme save NAME keeps the look in use.')"
+    echo "$(tl 'sks theme NAME uses one everywhere; theme save NAME keeps the look in use.')"
 }
 theme_save() {   # theme_save [NAME...] -- the look in use kept as a theme of yours; asked here, before the lock, when it would write over another
     name=$(layout_name_of "$*"); _tsw=''
@@ -328,17 +328,17 @@ theme_save() {   # theme_save [NAME...] -- the look in use kept as a theme of yo
 }
 theme_save_now() {   # theme_save_now NAME [over]
     name=$1
-    [ -n "${THEME:-}" ] && [ "$THEME" != none ] || refuse_in theme "no palette is in use -- spark-shell theme NAME first"
+    [ -n "${THEME:-}" ] && [ "$THEME" != none ] || refuse_in theme "no palette is in use -- sks theme NAME first"
     if [ -z "$name" ]; then case $(theme_kind "$THEME") in look) name=$THEME ;; *) refuse_in theme "save NAME -- a name for this look" ;; esac; fi
-    case " $THEME_WORDS " in *" $name "*) refuse_in theme "$name is a word of spark-shell theme, so no theme can go by it" ;; esac
-    [ -n "$(palette_file "$THEME")" ] || refuse_in theme "$(tl 'no palette named %s -- spark-shell theme list shows them' "$THEME")"
+    case " $THEME_WORDS " in *" $name "*) refuse_in theme "$name is a word of sks theme, so no theme can go by it" ;; esac
+    [ -n "$(palette_file "$THEME")" ] || refuse_in theme "$(tl 'no palette named %s -- sks theme list shows them' "$THEME")"
     case $(theme_kind "$name") in
         shipped|yours) refuse_in theme "$name is a palette's name -- give the theme another" ;;
-        saved) [ "$name" = "$THEME" ] || [ "${2:-}" = over ] || refuse_in theme "$name is saved already -- spark-shell theme delete $name first, or another name" ;;
+        saved) [ "$name" = "$THEME" ] || [ "${2:-}" = over ] || refuse_in theme "$name is saved already -- sks theme delete $name first, or another name" ;;
         *) ! dir_there "$PALETTE_DIR/$name" || refuse_in theme "$PALETTE_DIR/$name is there and is no theme -- move it, or another name" ;;
     esac
     look_write "$PALETTE_DIR/$name" || refuse_in theme "could not keep the look$(store_said)"
-    echo "saved $name ($PALETTE_DIR/$name) -- spark-shell theme $name brings the look back"
+    echo "saved $name ($PALETTE_DIR/$name) -- sks theme $name brings the look back"
     kept_note theme "$name" || :
 }
 look_write() {   # look_write DIR -- the look in use as the theme DIR, its pictures, loops, reels and family with it, and that theme in use: nothing is drawn again; 1 with nothing changed
@@ -396,12 +396,12 @@ theme_delete() {   # theme_delete NAME... -- a theme of yours, and what names it
 theme_delete_ok() {   # theme_delete_ok NAME -- refused unless it is a theme of yours that is not in use
     case $(theme_kind "$1") in
         saved|look) ;;
-        shipped) refuse_in theme "$1 is a palette spark-shell ships, not a saved theme" ;;
+        shipped) refuse_in theme "$1 is a palette sks ships, not a saved theme" ;;
         bundled) refuse_in theme "$1 belongs to the bundled gallery" ;;
         yours) refuse_in theme "$1 is a palette file of yours ($PALETTE_DIR/$1.env): remove the file to drop it" ;;
-        *) refuse_in theme "no saved theme named $1 -- spark-shell theme list shows them" ;;
+        *) refuse_in theme "no saved theme named $1 -- sks theme list shows them" ;;
     esac
-    [ "$1" != "${THEME:-}" ] || refuse_in theme "$1 is the theme in use -- spark-shell theme NAME another first"
+    [ "$1" != "${THEME:-}" ] || refuse_in theme "$1 is the theme in use -- sks theme NAME another first"
 }
 theme_delete_now() {   # theme_delete_now NAME
     theme_delete_ok "$1"; _tdd=$(theme_dir "$1"); _ltk=''; _tdw=''
@@ -462,11 +462,11 @@ families_back() {   # families_back NAME -- the families it was dropped from hav
 }
 theme_stays() { tl 'its moving pictures stay here: a shared theme holds still ones'; }   # what an export and a publish say when a person's own loops or reels were left out
 theme_export_file() {   # theme_export_file NAME -- the theme as NAME.spark-theme in the downloads folder: its look as a shared theme sets it, its colors, its pictures with no metadata, its family; of what moves, spark-shell's own alone: a person's loops and reels stay, said in the receipt
-    case $(theme_kind "$1") in ''|none) refuse_in theme "no theme named $1 -- spark-shell theme list shows them" ;; esac
-    _txd=$(theme_dir "$1"); [ -n "$_txd" ] || refuse_in theme "$1 is a palette, with no folder -- spark-shell theme export $1 kitty gives it for a terminal"
-    case $1 in [a-z]*) ;; *) refuse_in theme "a theme file takes a name of a to z, 0 to 9 and - -- spark-shell theme duplicate $1 NEW first" ;; esac
-    case $1 in *[!a-z0-9-]*) refuse_in theme "a theme file takes a name of a to z, 0 to 9 and - -- spark-shell theme duplicate $1 NEW first" ;; esac
-    [ ${#1} -le 40 ] || refuse_in theme "a theme file takes a name of 40 letters at most -- spark-shell theme duplicate $1 NEW first"
+    case $(theme_kind "$1") in ''|none) refuse_in theme "no theme named $1 -- sks theme list shows them" ;; esac
+    _txd=$(theme_dir "$1"); [ -n "$_txd" ] || refuse_in theme "$1 is a palette, with no folder -- sks theme export $1 kitty gives it for a terminal"
+    case $1 in [a-z]*) ;; *) refuse_in theme "a theme file takes a name of a to z, 0 to 9 and - -- sks theme duplicate $1 NEW first" ;; esac
+    case $1 in *[!a-z0-9-]*) refuse_in theme "a theme file takes a name of a to z, 0 to 9 and - -- sks theme duplicate $1 NEW first" ;; esac
+    [ ${#1} -le 40 ] || refuse_in theme "a theme file takes a name of 40 letters at most -- sks theme duplicate $1 NEW first"
     command -v python3 >/dev/null 2>&1 || refuse_in theme "python3 is not installed, and it writes a theme file"
     _txs=$TMP/theme.export/$1; rm -rf "$TMP/theme.export"
     _txf=$(palette_file "$1") || refuse_in theme "$(tl 'no palette named %s' "$1")"
@@ -536,8 +536,8 @@ theme_make() {   # theme_make NEW CMD ARG... -- the theme NEW from what CMD ARG.
 theme_editable() {   # -- _ted the folder of the theme in use to change: one of yours as it is; a bundled theme or a palette kept first as a look of its own, NAME-changed, until it is saved
     case $(theme_kind "${THEME:-none}") in
         saved|look) _ted=$(theme_dir "$THEME"); return 0 ;;
-        none) refuse_in theme "no theme is in use -- spark-shell theme NAME first" ;;
-        '') refuse_in theme "$THEME, the theme in use, is no longer here -- spark-shell theme NAME first" ;;
+        none) refuse_in theme "no theme is in use -- sks theme NAME first" ;;
+        '') refuse_in theme "$THEME, the theme in use, is no longer here -- sks theme NAME first" ;;
     esac
     _teo=$THEME
     look_write "$LOOKS_DIR/$(look_free "$(layout_name_of "$(theme_label "$THEME")" | cut -c1-24)-changed")" || refuse_in theme "could not keep the look to change$(store_said)"
@@ -588,7 +588,7 @@ color_contrast_said() {   # color_contrast_said PALETTE KEY -> ", 3.2:1 on the g
     printf ', %s.%s:1 on the background, hard to read' "$((_ccr / 100))" "$(( (_ccr % 100) / 10 ))"
 }
 theme_colors() {   # theme_colors NAME -- the theme in use in another theme's colors, the rest as it is
-    _tcp=$(palette_file "${1:-}") || refuse_in theme "no theme named ${1:-?} -- spark-shell theme list shows them"
+    _tcp=$(palette_file "${1:-}") || refuse_in theme "no theme named ${1:-?} -- sks theme list shows them"
     theme_editable
     if [ "$_tcp" != "$_ted/palette.env" ]; then   # both files made before either is in place
         file_stage "$_ted/palette.env" cat "$_tcp" || refuse_in theme "could not take the colors of $1$(store_said)"
@@ -630,12 +630,12 @@ theme_clock() {   # theme_clock on|off -- the clock over the art on the idle scr
 }
 theme_pair() {   # theme_pair NAME|none -- the theme in use's other variant: a theme here in the other light, or none
     case ${1:-} in '') refuse_in theme "pair takes a theme in the other light, or none" ;; none) _tpo=''; _tpw='' ;; *) _tpo=$1
-        case $(theme_kind "$_tpo") in ''|none) refuse_in theme "no theme named $_tpo -- spark-shell theme list shows them" ;; esac
+        case $(theme_kind "$_tpo") in ''|none) refuse_in theme "no theme named $_tpo -- sks theme list shows them" ;; esac
         _tpw=$(art_variant "$_tpo")
         [ "$_tpw" != "$(art_of "${THEME:-none}" | jq -r .variant)" ] || refuse_in theme "$_tpo is $_tpw too: a pair is one dark and one light" ;;
     esac
     theme_family_edit '.variants |= with_entries(select(.value.theme == $me)) | if $o == "" then . else .variants[$w] = {theme: $o} end' --arg o "$_tpo" --arg w "$_tpw"
-    if [ -n "$_tpo" ]; then echo "its $_tpw variant is $_tpo -- spark-shell theme variant $_tpw"; else echo "$(tl 'no other variant')"; fi
+    if [ -n "$_tpo" ]; then echo "its $_tpw variant is $_tpo -- sks theme variant $_tpw"; else echo "$(tl 'no other variant')"; fi
 }
 theme_look_over() {   # theme_look_over FILE picture|loop|reel -- FILE with no metadata and checked, in the run's own folder (_tkt), _tke its kind. Nothing of the theme's is touched and no look is kept for a file that is refused
     _tkn=$(file_named "$1"); [ -f "$1" ] && [ -r "$1" ] || refuse_in theme "$_tkn not taken: not a file that can be read"
@@ -735,10 +735,10 @@ theme_picture_of() {   # theme_picture_of FOLDER WORD... -> the picture of the t
     return 1
 }
 theme_loop() {   # theme_loop ROLE LOOP|none -- a loop for one of the theme's own pictures (landscape-1, portrait), copied in beside it
-    _tlp=$(theme_picture_of "$(theme_dir "${THEME:-none}")" "${1:-}") || refuse_in theme "no picture of the theme's own is ${1:-?} -- spark-shell theme screens shows them"
+    _tlp=$(theme_picture_of "$(theme_dir "${THEME:-none}")" "${1:-}") || refuse_in theme "no picture of the theme's own is ${1:-?} -- sks theme screens shows them"
     [ -n "${2:-}" ] || refuse_in theme "loop $1 takes an MP4, or none"
     [ "$2" = none ] || theme_look_over "$2" loop
-    theme_editable; _tlp=$(theme_picture_of "$_ted" "$1") || refuse_in theme "no picture of the theme's own is $1 -- spark-shell theme screens shows them"
+    theme_editable; _tlp=$(theme_picture_of "$_ted" "$1") || refuse_in theme "no picture of the theme's own is $1 -- sks theme screens shows them"
     if [ "$2" = none ]; then rm -f "${_tlp%.*}.mp4"; _tld='still'
     else _tlb=${_tlp##*/}; theme_take "${_tlb%.*}"; theme_taken; _tld='a loop'; fi
     theme_wear "${_tlp##*/}: $_tld"; echo "${_tlp##*/}: $_tld"
@@ -763,10 +763,10 @@ theme_reel() {   # theme_reel open|close REEL|none -- the dialog's own opening o
 }
 theme_duplicate() {   # theme_duplicate NAME NEW... -- any theme as a new one of yours, to change: its folder copied, or a palette's look written
     _dpf=$1; shift
-    _dpk=$(theme_kind "$_dpf"); [ -n "$_dpk" ] && [ "$_dpk" != none ] || refuse_in theme "no theme named $_dpf -- spark-shell theme list shows them"
+    _dpk=$(theme_kind "$_dpf"); [ -n "$_dpk" ] && [ "$_dpk" != none ] || refuse_in theme "no theme named $_dpf -- sks theme list shows them"
     theme_new_name "$@"
     theme_make "$_tnn" theme_duplicate_files "$_dpf" "$_tnn" || refuse_in theme "could not copy $_dpf$(store_said)"
-    echo "$_tnn is a copy of $(theme_label "$_dpf") -- spark-shell theme $_tnn uses it"
+    echo "$_tnn is a copy of $(theme_label "$_dpf") -- sks theme $_tnn uses it"
 }
 theme_duplicate_files() {   # theme_duplicate_files NAME NEW NEWDIR
     _dpd=$(theme_dir "$1")
@@ -779,8 +779,8 @@ theme_rename() {   # theme_rename NAME NEW... -- a theme of yours by a new name:
     _rnf=$1; shift
     case $(theme_kind "$_rnf") in
         saved) ;;
-        look) refuse_in theme "$_rnf is not saved yet -- spark-shell theme save NAME keeps it" ;;
-        shipped|bundled) refuse_in theme "$_rnf comes with spark-shell -- spark-shell theme duplicate $_rnf NEW makes it yours" ;;
+        look) refuse_in theme "$_rnf is not saved yet -- sks theme save NAME keeps it" ;;
+        shipped|bundled) refuse_in theme "$_rnf comes with sks -- sks theme duplicate $_rnf NEW makes it yours" ;;
         *) refuse_in theme "no theme of yours named $_rnf" ;;
     esac
     theme_new_name "$@"; _rnd=$(theme_dir "$_rnf"); _rnt=$PALETTE_DIR/$_tnn
@@ -832,10 +832,10 @@ theme_wallpaper() {   # theme_wallpaper [PATH|DRAWING|COLOR|default]
         else echo "wallpaper $(wall_path) -- missing, the background instead"; fi
         return
     fi
-    [ $# -eq 1 ] || refuse_in theme "one wallpaper at a time: spark-shell theme wallpaper X"
+    [ $# -eq 1 ] || refuse_in theme "one wallpaper at a time: sks theme wallpaper X"
     want=$(wall_word "$1")
     [ -n "$want" ] || refuse_in theme "$1 is not a readable file or a color. Give a picture's path, default (the background), one of the illustrations ($(wall_shipped_names | paste -sd ' ' - | sed 's/ /, /g')), #rrggbb or one of these colors: $(printf '%s' "$WALL_NAMES" | sed 's/ /, /g')"
-    [ "$DESKTOP" = sway ] || refuse_in theme "DESKTOP=$DESKTOP -- spark-shell on desktop first"
+    [ "$DESKTOP" = sway ] || refuse_in theme "DESKTOP=$DESKTOP -- sks on desktop first"
     wall_value_ok "$want" || refuse_in theme "$PATH_REFUSED"   # the config would refuse it later
     case $want in   # the kinds spark-shell reads, read whole; another kind (SVG, AVIF, BMP) is the background drawer's to read
         /*.[Pp][Nn][Gg]|/*.[Jj][Pp][Gg]|/*.[Jj][Pp][Ee][Gg]|/*.[Ww][Ee][Bb][Pp]|/*.[Gg][Ii][Ff]) _pwy=$(pic_why "$want") || refuse_in theme "$_pwy" ;;
@@ -846,12 +846,12 @@ theme_wallpaper() {   # theme_wallpaper [PATH|DRAWING|COLOR|default]
     WALLPAPER=$want; export WALLPAPER
     wall_follow
     look_apply "the wallpaper is $want" || return 1
-    _tr="the windows keep their transparency, $(transparency_of "$ALPHA")%"; [ "$(transparency_of "$ALPHA")" -ne 0 ] || _tr="the windows are solid (spark-shell theme transparency N)"
+    _tr="the windows keep their transparency, $(transparency_of "$ALPHA")%"; [ "$(transparency_of "$ALPHA")" -ne 0 ] || _tr="the windows are solid (sks theme transparency N)"
     if [ "$1" = none ]; then echo "$(tl 'the background is back: none is the background now, and %s' "$_tr")"
     elif [ "$want" = default ]; then echo "the background is back -- the palette's own color a shade darker, and it follows the palette"
     elif wall_color; then echo "$(tl 'a running sway shows %s now, and %s; a palette with a drawing of its own replaces it' "$want" "$_tr")"
     elif wall_shipped "$want"; then case $(wall_path) in "$REPO"/*) _dr='' ;; *) _dr=", drawn in $THEME" ;; esac; echo "a running sway shows $want now$_dr -- it follows the palette: a palette with a drawing of its own brings that one"
-    elif wall_video "$want" && [ "${WALLPAPER_MOTION:-off}" != on ]; then echo "$(tl 'a running sway shows its first frame now, and %s; spark-shell theme motion on plays it' "$_tr")"
+    elif wall_video "$want" && [ "${WALLPAPER_MOTION:-off}" != on ]; then echo "$(tl 'a running sway shows its first frame now, and %s; sks theme motion on plays it' "$_tr")"
     elif wall_video "$want"; then echo "$(tl 'a running sway plays it now, and %s' "$_tr")"
     else echo "$(tl 'a running sway shows it now, and %s' "$_tr")"; fi
 }
@@ -880,14 +880,14 @@ theme_face() {   # theme_face [neon|argon|xenon|radon|krypton]
 }
 face_step() {   # face_step NAME|theme -> the receipt; 1 when refused
     case " $FONT_FACES theme " in *" $1 "*) ;; *) echo "$(tl 'face takes neon, argon, xenon, radon or krypton')"; return 1 ;; esac
-    [ "$OS" != Darwin ] || { echo "$(tl "on a Mac the text is Terminal.app's: spark-shell font FACE SIZE")"; return 1; }
+    [ "$OS" != Darwin ] || { echo "$(tl "on a Mac the text is Terminal.app's: sks font FACE SIZE")"; return 1; }
     if [ "$1" = theme ]; then own_follow TEXT_FACE || return 1; look_apply "the text is in the theme's font" || return 1; own_said TEXT_FACE; return 0; fi   # the theme's face again
     _fn=$(face_name "$1")
     [ "${FONT%%:*}" != "$_fn" ] || ! config_is FONT "$FONT" || ! own_is TEXT_FACE || { echo "$(tl 'the text is in %s already' "$1")"; return 1; }   # the same face while it follows the theme: taken as yours, as home's step from the theme's says
     _f="$_fn${FONT#"${FONT%%:*}"}"   # the face swapped, the rest kept
     own_keep TEXT_FACE FONT "$_f" || return 1; FONT=$_f; export FONT; look_apply "the text is in $1" || return 1   # the face yours now: a theme brings its size alone
     if [ "$1" = neon ] || face_ours "$1"; then echo "$(tl 'text in %s %s open terminals show it once reopened' "$1" "$PANEL_SEP")"
-    else echo "$(tl 'text in %s %s from spark-shell on, which installs it; neon until then' "$1" "$PANEL_SEP")"; fi
+    else echo "$(tl 'text in %s %s from sks on, which installs it; neon until then' "$1" "$PANEL_SEP")"; fi
 }
 theme_animation() {   # theme_animation [NAME|none|next|back] -- the dialog's transitions
     [ -n "${1:-}" ] || { echo "$(tl 'animation %s %s none, %s' "$(anim_now)" "$PANEL_SEP" "$(printf '%s' "$ANIMATION_NAMES" | sed 's/ /, /g')")"; return; }
@@ -899,7 +899,7 @@ anim_step() {   # anim_step NAME|none|next|back -> the receipt; 1 when refused
     case $1 in
         next|back) _an=$(printf '%s\n' none $ANIMATION_NAMES | awk -v c="$(anim_now)" -v d="$1" '{ n[NR] = $0; if ($0 == c) i = NR } END { if (!i) i = 1; print n[d == "next" ? i % NR + 1 : (i + NR - 2) % NR + 1] }') ;;
         theme) own_follow DIALOG_ANIMATION || return 1; dialog_look; own_said DIALOG_ANIMATION; return 0 ;;
-        own) anim_folder own '' >/dev/null || { echo "the theme has no opening and closing of its own -- spark-shell theme reel open|close FILE"; return 1; }; _an=own ;;
+        own) anim_folder own '' >/dev/null || { echo "the theme has no opening and closing of its own -- sks theme reel open|close FILE"; return 1; }; _an=own ;;
         *) case " none $ANIMATION_NAMES " in *" $1 "*) _an=$1 ;; *) echo "$(tl 'animation takes none, %s, next, back or theme' "$(printf '%s' "$ANIMATION_NAMES" | sed 's/ /, /g')")"; return 1 ;; esac ;;
     esac
     own_keep DIALOG_ANIMATION DIALOG_ANIMATION "$_an" || return 1; DIALOG_ANIMATION=$_an; export DIALOG_ANIMATION   # yours now: a theme leaves it (#a5-cascade)
@@ -930,7 +930,7 @@ theme_saver() {   # theme_saver [NAME] -- what the idle screen shows behind its 
     _p=$(saver_problem "$1"); [ -z "$_p" ] || refuse_in theme "$_p"
     saver_step "$1" || exit 1   # the idle window reads it at start: nothing to restart
 }
-verb_moved() { printf '%s\n' "$(tl 'spark-shell %s is spark-shell %s now; the old words go in a later update' "$1" "$2")" >&2; }   # verb_moved OLD NEW -- a verb that moved (v0.193) still answers, and says where it went
+verb_moved() { printf '%s\n' "$(tl 'sks %s is sks %s now; the old words go in a later update' "$1" "$2")" >&2; }   # verb_moved OLD NEW -- a verb that moved (v0.193) still answers, and says where it went
 # the loop cache; a player of yours is never stopped
 MOTION_DIR=${XDG_CACHE_HOME:-$HOME/.cache}/spark-shell/motion
 motion_names() { for _ms in "$REPO"/lib/motion_*.py; do [ -f "$_ms" ] || continue; _ms=${_ms##*/motion_}; printf '%s\n' "${_ms%.py}"; done; printf '%s\n' $WALL_SCENES; }   # -> the moving wallpapers, one a line
@@ -946,9 +946,9 @@ motion_missing() {   # -> the missing tools, or nothing
 }
 motion_why() {   # -> why it cannot play, or nothing (after pm_detect)
     [ "$OS" != Darwin ] || { echo "$(tl "the moving wallpaper is the Linux desktop's: macOS has its own")"; return; }
-    [ "$DESKTOP" = sway ] || { echo "$(tl "the moving wallpaper is the desktop's: spark-shell on desktop first")"; return; }
+    [ "$DESKTOP" = sway ] || { echo "$(tl "the moving wallpaper is the desktop's: sks on desktop first")"; return; }
     _mw=$(motion_missing); [ -n "$_mw" ] || return 0
-    echo "$(tl 'the moving wallpaper needs %s: spark-shell on desktop installs it' "$_mw")"
+    echo "$(tl 'the moving wallpaper needs %s: sks on desktop installs it' "$_mw")"
 }
 motion_want() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-motion.want"; }   # -> the loop's words file
 motion_ours() {   # -> pids of players on our loops
@@ -1209,11 +1209,11 @@ theme_picture() {   # theme_picture PATH [face=F] [family=G] [animation=N]
     write_whole "$_dsn/palette.env" python3 -I "$REPO/lib/look.py" palette "$_small" || { dir_unstage "$_d"; refuse_in theme "the picture's colors could not be read: $(head -1 "$TMP/store.why")"; }
     { cp "$_pp" "$_dsn/${_pp##*/}" 2>"$TMP/store.why" && write_whole "$_dsn/look.env" printf '%s\n' "FORMAT=$LOOK_FORMAT${NL}PALETTE=picture${NL}PICTURE=${_pp##*/}${NL}WALLPAPER=picture" "$(look_picked "$_dsn/palette.env" "$_lp_face" "$_lp_family" "$_lp_animation")" && dir_swap "$_d"; } \
         || { dir_unstage "$_d"; refuse_in theme "the look could not be made$(store_said)"; }
-    echo "a theme from ${_pp##*/}: $name -- spark-shell theme save NAME keeps it, theme back returns"
+    echo "a theme from ${_pp##*/}: $name -- sks theme save NAME keeps it, theme back returns"
     theme_apply "$name"
 }
 theme_from_words() {   # theme_from_words WORDS
-    spark=$(spark_bin); [ -n "$spark" ] || refuse_in theme "spark is not installed -- spark reads the words (github.com/forgewright-ai/sk)"
+    spark=$(spark_bin); [ -n "$spark" ] || refuse_in theme "sk is not installed -- sk reads the words (github.com/forgewright-ai/sk)"
     command -v python3 >/dev/null 2>&1 || refuse_in theme "python3 is not installed, and it makes the palette"
     [ "$OS" = Darwin ] || pm_detect; theme_load; SND=''
     printf 'theme> %s\n' "$1"
@@ -1247,24 +1247,24 @@ theme_words_apply() {   # theme_words_apply HUE ACCENT WARMTH CONTRAST LIGHT [NA
     { write_whole "$_dsn/look.env" printf '%s\n' "FORMAT=$LOOK_FORMAT${NL}PALETTE=words${NL}WORDS=$(printf '%s' "$_words" | tr -cd 'A-Za-z0-9 ,.-' | cut -c1-80)${NL}WALLPAPER=$_lw" "$(look_picked "$_dsn/palette.env" "${8:-}" "${9:-}" "${10:-}")" && dir_swap "$_d"; } \
         || { dir_unstage "$_d"; echo "$(tl 'the look could not be made%s' "$(store_said)")"; return 1; }
     _twl=$(theme_apply "$name" 2>&1) || { printf '%s\n' "$_twl" | tail -n 1; return 1; }
-    echo "$(tl '%s is on %s spark-shell theme save NAME keeps it, theme back returns' "$(theme_words_of "$name")" "$PANEL_SEP")"
+    echo "$(tl '%s is on %s sks theme save NAME keeps it, theme back returns' "$(theme_words_of "$name")" "$PANEL_SEP")"
 }
 
 
 check_theme() {
-    if [ -z "$THEME" ]; then chk theme ok "na (THEME unset: the palette stays as it is -- spark-shell theme NAME)"; return; fi
+    if [ -z "$THEME" ]; then chk theme ok "na (THEME unset: the palette stays as it is -- sks theme NAME)"; return; fi
     if [ "$THEME" = none ]; then
-        if [ -f "$THEME_ENV" ]; then chk theme fail "THEME=none, but theme.env is here" "spark-shell on"
+        if [ -f "$THEME_ENV" ]; then chk theme fail "THEME=none, but theme.env is here" "sks on"
         elif console_linux && palette_mine && { [ -e "$ROOT/$CONSOLE_UNIT" ] || [ -n "$(marked "$ROOT/etc/rc.local" "$PALETTE_MARK")" ]; }; then
-            chk theme fail "THEME=none, but a palette is still set at boot" "spark-shell on"
+            chk theme fail "THEME=none, but a palette is still set at boot" "sks on"
         else chk theme ok "none: the console's and the terminal's default colors"; fi
         return
     fi
-    if ! palette_render "$THEME"; then chk theme fail "THEME=$THEME: $PALETTE_WHY" "spark-shell theme list"; return; fi
-    cmp -s "$TMP/theme.env" "$THEME_ENV" || { chk theme fail "$THEME: theme.env is not the palette's" "spark-shell on"; return; }
+    if ! palette_render "$THEME"; then chk theme fail "THEME=$THEME: $PALETTE_WHY" "sks theme list"; return; fi
+    cmp -s "$TMP/theme.env" "$THEME_ENV" || { chk theme fail "$THEME: theme.env is not the palette's" "sks on"; return; }
     if console_linux; then
         { cmp -s "$TMP/console-colors" "$CONSOLE_COLORS" && cmp -s "$TMP/console-colors.rgb" "$CONSOLE_RGB"; } \
-            || { chk theme fail "$THEME: console-colors is not the palette's" "spark-shell on"; return; }
+            || { chk theme fail "$THEME: console-colors is not the palette's" "sks on"; return; }
         palette_mine || { chk theme ok "$THEME: theme.env and the console's palette are current"; return; }   # another account's palette at boot is not this one's to check
         case $(init_shape) in
             systemd) unit_render
@@ -1274,7 +1274,7 @@ check_theme() {
                     || { chk theme fail "$THEME: no line in /etc/rc.local sets it at boot" "$CONSOLE_AGAIN"; return; } ;;
         esac
         if vt_here && [ "$(vt_live)" != "$(head -1 "$CONSOLE_RGB")" ]; then
-            chk theme warn "$THEME: the console uses another palette until the next boot" "spark-shell on"; return
+            chk theme warn "$THEME: the console uses another palette until the next boot" "sks on"; return
         fi
     fi
     chk theme ok "$THEME: theme.env and the console's palette are current"

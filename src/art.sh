@@ -28,7 +28,7 @@ def panel: type == "object" and length >= 1 and (extra(["landscape", "portrait"]
 def problems:
   if type != "object" then ["it is not a JSON object"]
   elif (.format | type) != "number" then ["its format is not a number"]
-  elif .format > $fmt then ["it was made by a newer spark-shell (format \(.format), this one reads \($fmt)) -- spark-shell update"]
+  elif .format > $fmt then ["it was made by a newer sks (format \(.format), this one reads \($fmt)) -- sks update"]
   elif .format != $fmt then ["its format is not \($fmt)"]
   else [
     (extra(["format", "id", "title", "media", "note", "clock", "variants"])[] | "it has a key format \($fmt) has not: \(.)"),
@@ -168,8 +168,8 @@ art_words() {   # art_words THEME -> "everforest, dark (light: everforest-light)
         ("portrait " + .portrait), (if .second then "a second landscape" elif (.screens | length) > 1 then "panels for " + (.screens[1:] | map(tostring) | join(" and ")) + " screens" else empty end)] | join(", ")'
 }
 theme_variant() {   # theme_variant [dark|light] -- the theme in use in its other variant
-    [ -n "${THEME:-}" ] && [ "$THEME" != none ] || refuse_in theme "no theme is in use -- spark-shell theme NAME first"
-    [ -n "$(theme_kind "$THEME")" ] || refuse_in theme "$THEME, the theme in use, is no longer here -- spark-shell theme NAME first"
+    [ -n "${THEME:-}" ] && [ "$THEME" != none ] || refuse_in theme "no theme is in use -- sks theme NAME first"
+    [ -n "$(theme_kind "$THEME")" ] || refuse_in theme "$THEME, the theme in use, is no longer here -- sks theme NAME first"
     _tva=$(art_of "$THEME"); _tvn=$(printf '%s' "$_tva" | jq -r .variant)
     [ -n "${1:-}" ] || { printf 'variant %s %s %s\n' "$_tvn" "$PANEL_SEP" "$(printf '%s' "$_tva" | jq -r '.variants | keys | join(" or ")')"; return 0; }
     [ $# -eq 1 ] || refuse_in theme "variant takes one word: dark or light"

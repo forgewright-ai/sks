@@ -158,7 +158,7 @@ notify_mako_off() {
         _nmn=0; while [ -n "$(notify_owner)" ] && [ "$_nmn" -lt 10 ]; do sleep 0.1; _nmn=$((_nmn + 1)); done ;;
     esac
     hand_back .config/mako/config
-    row render notify "mako's config, rendered before v0.170, handed back: spark-shell's own server shows the notifications"
+    row render notify "mako's config, rendered before v0.170, handed back: sks's own server shows the notifications"
 }
 notify_hush() { notify_pid >/dev/null && [ "$(jq -r '.paused' "$(notify_file state)" 2>/dev/null)" = false ] && notify_call "$NOTIFY_OWN.Pause" >/dev/null; }   # the idle screen is up: what would pop up waits. True when it was not held and is now
 notify_unhush() { notify_call "$NOTIFY_OWN.Resume" >/dev/null || :; }   # the person is back: what waited shows
@@ -194,9 +194,9 @@ notify_other() {   # -> the program that shows the notifications when it is not 
     _noo=$(notify_owner); case ${_noo#* } in ''|python3*|spark-notices) ;; *) printf '%s\n' "${_noo#* }" ;; esac   # our own, on its way up: python3 until it takes its name
 }
 notify_why() {   # -> why none shows, or who shows them when it is not spark-shell
-    if ! notify_here; then echo "$(tl 'python3 or dbus-send is not installed -- run spark-shell on desktop')"
+    if ! notify_here; then echo "$(tl 'python3 or dbus-send is not installed -- run sks on desktop')"
     elif ! notify_bus; then echo "$(tl 'notifications start at your next login')"
-    else echo "$(tl '%s shows the notifications here, not spark-shell' "$(notify_other)")"; fi
+    else echo "$(tl '%s shows the notifications here, not sks' "$(notify_other)")"; fi
 }
 notify_why_short() {   # -> notify_why as a page's state and its row say it: the fix for a missing part is finish setup (decision 4)
     if ! notify_here; then tl 'python3 or dbus-send is not installed -- finish setup'; echo; else notify_why; fi
@@ -217,7 +217,7 @@ notify_act() {   # notify_act do-not-disturb on|off | dismiss | restore ID | ope
             notify_call "$NOTIFY_OWN.Dismiss" "array:uint32:$_nai" >/dev/null || { echo "$(tl 'the notification server did not answer')"; return 1; }
             bar_redraw; echo "$(tl 'cleared')" ;;
         restore) [ -n "$(notify_list_now history)" ] || { echo "$(tl 'nothing in the history')"; return 1; }
-            case ${2:-} in ''|*[!0-9]*) echo "$(tl 'usage: spark-shell desktop notifications restore ID')"; return 1 ;; esac
+            case ${2:-} in ''|*[!0-9]*) echo "$(tl 'usage: sks desktop notifications restore ID')"; return 1 ;; esac
             notify_list_now history | cut -d "$US" -f1 | grep -qx "$2" || { echo "$(tl 'no notification %s in the history' "$2")"; return 1; }
             _nar=$(notify_call "$NOTIFY_OWN.Restore" "uint32:$2") || { echo "$(tl 'the notification server did not answer')"; return 1; }
             case $_nar in

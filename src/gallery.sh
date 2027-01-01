@@ -52,7 +52,7 @@ gallery_signed() {   # gallery_signed GIT TAG -> 0 when a key in allowed-signers
 gallery_tools() {   # git, ssh-keygen and the keys are here; one line and 1 when not
     command -v git >/dev/null 2>&1 || { echo "$(tl 'git is not installed, and it fetches the gallery')"; return 1; }
     command -v ssh-keygen >/dev/null 2>&1 || { echo "$(tl "ssh-keygen (openssh) is not installed, and it checks the gallery's signature")"; return 1; }
-    [ -f "$REPO/allowed-signers" ] || { echo "$(tl 'no allowed-signers beside spark-shell: no key can vouch for the gallery')"; return 1; }
+    [ -f "$REPO/allowed-signers" ] || { echo "$(tl 'no allowed-signers beside sks: no key can vouch for the gallery')"; return 1; }
 }
 gallery_fetch() {   # -> GALLERY_TAG the newest signed release, GALLERY_TREE its tree, GALLERY_SKIPPED the newer unsigned ones; the index read and the floor raised; one line and 1 when none can be had
     gallery_tools || return 1
@@ -73,7 +73,7 @@ gallery_fetch() {   # -> GALLERY_TAG the newest signed release, GALLERY_TREE its
 }
 gallery_index() {   # -> $TMP/gallery.index: GALLERY_TAG's index.tsv past its format line, each line KIND NAME PATH BYTES SHA256; one line and 1 when it is not
     gallery_blob "$GALLERY_GIT" index.tsv 262144 "$TMP/gallery.index.tsv" || return 1
-    [ "$(sed -n 1p "$TMP/gallery.index.tsv")" = "# spark-shell gallery $GALLERY_FORMAT" ] || { echo "the gallery's $GALLERY_TAG is of another format than this spark-shell reads -- spark-shell update"; return 1; }
+    [ "$(sed -n 1p "$TMP/gallery.index.tsv")" = "# spark-shell gallery $GALLERY_FORMAT" ] || { echo "the gallery's $GALLERY_TAG is of another format than this sks reads -- sks update"; return 1; }
     sed 1d "$TMP/gallery.index.tsv" > "$TMP/gallery.index"
     _gb=$(awk -F '\t' -v max="$GALLERY_PICTURE_MAX" '
         function bad(why) { print NR + 1 ": " why; exit }
@@ -148,7 +148,7 @@ gallery_theme_ok() {   # gallery_theme_ok DIR [NAME] -> 0 when a theme from the 
         _gb=${_gf##*/}
         case $_gb in look.env|palette.env|"$_gp") continue ;; esac
         [ -n "$_gn" ] || { echo "$(tl 'it holds a file that is none of its own: %s' "$_gb")"; return 1; }
-        case $_gb in *.mp4|*.webp) gallery_ours "$_gf" || { echo "$(tl "it holds %s, a moving picture that is not spark-shell's own: a shared theme holds still ones" "$_gb")"; return 1; } ;; esac
+        case $_gb in *.mp4|*.webp) gallery_ours "$_gf" || { echo "$(tl "it holds %s, a moving picture that is not sks's own: a shared theme holds still ones" "$_gb")"; return 1; } ;; esac
         case $_gb in
             family.json) _gw=$(family_why "$_gf") || { echo "$(tl 'its family.json: %s' "$_gw")"; return 1; } ;;
             "$_gn"-landscape-[1-9].jpg|"$_gn"-landscape-[1-9].png|"$_gn"-portrait.jpg|"$_gn"-portrait.png) _gw=$(gallery_picture_ok "$_gf" "$THEME_FILE_PICTURE_MAX") || { gallery_named "$_gb" "$_gw"; return 1; } ;;
@@ -184,42 +184,42 @@ theme_gallery() {   # theme_gallery -- what the gallery's release offers: the th
         done
     fi
     [ -z "$GALLERY_SKIPPED" ] || echo "$(tl 'Not taken, as no key in allowed-signers signed them:%s.' "$GALLERY_SKIPPED")"
-    echo "$(tl 'spark-shell theme install NAME saves one, the look as it was.')"
+    echo "$(tl 'sks theme install NAME saves one, the look as it was.')"
 }
 theme_install() {   # theme_install NAME|FILE -- a theme or a wallpaper from the gallery, or a theme file; checked and saved, the look as it was
-    [ $# -eq 1 ] || refuse_in theme "install takes one name or one theme file -- spark-shell theme gallery lists them"
+    [ $# -eq 1 ] || refuse_in theme "install takes one name or one theme file -- sks theme gallery lists them"
     case $1 in *.spark-theme) theme_install_file "$1"; return ;; esac
     case $1 in [a-z]*) ;; *) refuse_in theme "install takes a gallery name: lowercase letters, digits and -" ;; esac
     case $1 in *[!a-z0-9-]*) refuse_in theme "install takes a gallery name: lowercase letters, digits and -" ;; esac
     [ ${#1} -le 40 ] || refuse_in theme "install takes a gallery name of 40 letters at most"
-    case " $THEME_WORDS " in *" $1 "*) refuse_in theme "$1 is a word of spark-shell theme, so no theme can go by it" ;; esac
+    case " $THEME_WORDS " in *" $1 "*) refuse_in theme "$1 is a word of sks theme, so no theme can go by it" ;; esac
     case $1 in *-changed) refuse_in theme "$1 ends in -changed, the name of a change not saved, so no theme is installed by it" ;; esac
     gallery_fetch > "$TMP/gallery.why" || refuse_in theme "$(gallery_why)"
-    cut -f2 "$TMP/gallery.index" | grep -qx -- "$1" || refuse_in theme "the gallery's $GALLERY_TAG has no theme or wallpaper named $1 -- spark-shell theme gallery lists them"
+    cut -f2 "$TMP/gallery.index" | grep -qx -- "$1" || refuse_in theme "the gallery's $GALLERY_TAG has no theme or wallpaper named $1 -- sks theme gallery lists them"
     _gd=$TMP/gallery.take
     gallery_take "$1" "$_gd" > "$TMP/gallery.why" || refuse_in theme "$1 from the gallery's $GALLERY_TAG was not installed: $(gallery_why)"
     if [ "$GALLERY_KIND" = wallpaper ]; then
         [ "$OS" != Darwin ] || refuse_in theme "$1 is a wallpaper, and macOS has its own desktop"
-        [ "$DESKTOP" = sway ] || refuse_in theme "$1 is a wallpaper -- DESKTOP=$DESKTOP: spark-shell on desktop first"
+        [ "$DESKTOP" = sway ] || refuse_in theme "$1 is a wallpaper -- DESKTOP=$DESKTOP: sks on desktop first"
         _gf=$(ls "$_gd"); gallery_picture_ok "$_gd/$_gf" > "$TMP/gallery.why" || refuse_in theme "$1 from the gallery's $GALLERY_TAG was not installed: $(gallery_why | sed 's/^its picture/the picture/')"
         mkdir -p "$GALLERY_WALLS"; cp "$_gd/$_gf" "$GALLERY_WALLS/$_gf.new" && mv "$GALLERY_WALLS/$_gf.new" "$GALLERY_WALLS/$_gf" || refuse_in theme "could not put $1 in place"
         wall_value_ok "$GALLERY_WALLS/$_gf" || refuse_in theme "$PATH_REFUSED"
-        echo "$(tl "saved the wallpaper %s from the gallery's %s, signed and its sha256 checked -- spark-shell theme wallpaper %s uses it" "$1" "$GALLERY_TAG" "$GALLERY_WALLS/$_gf")"
+        echo "$(tl "saved the wallpaper %s from the gallery's %s, signed and its sha256 checked -- sks theme wallpaper %s uses it" "$1" "$GALLERY_TAG" "$GALLERY_WALLS/$_gf")"
         return 0
     fi
     case $(theme_kind "$1") in
         shipped|yours) refuse_in theme "$1 is a palette's name here: the gallery's $1 was not installed" ;;
-        saved) [ -n "$(look_get "$PALETTE_DIR/$1" GALLERY)" ] || refuse_in theme "a saved theme of yours is named $1 -- spark-shell theme delete $1 first, or keep yours" ;;
+        saved) [ -n "$(look_get "$PALETTE_DIR/$1" GALLERY)" ] || refuse_in theme "a saved theme of yours is named $1 -- sks theme delete $1 first, or keep yours" ;;
     esac
     gallery_theme_ok "$_gd" > "$TMP/gallery.why" || refuse_in theme "$1 from the gallery's $GALLERY_TAG was not installed: $(gallery_why)"
     _gw=$(look_get "$_gd" WORDS | tr -cd 'A-Za-z0-9 ,.-' | cut -c1-80); [ -z "$(look_get "$_gd" WORDS)" ] || look_set "$_gd" WORDS "$_gw"   # the words held to the characters a look's name takes
     look_set "$_gd" PALETTE gallery; look_set "$_gd" GALLERY "$GALLERY_TAG"
-    theme_locked theme_place "$_gd" "$1" "saved the theme $1 from the gallery's $GALLERY_TAG in your themes, signed and its sha256s checked -- spark-shell theme $1 uses it"
+    theme_locked theme_place "$_gd" "$1" "saved the theme $1 from the gallery's $GALLERY_TAG in your themes, signed and its sha256s checked -- sks theme $1 uses it"
 }
 theme_arrives_ok() {   # theme_arrives_ok DIR NAME -> 0 when a theme that arrives as a file is one this spark-shell takes, on any machine: NAME is no word of spark-shell theme, no change not saved and no theme of spark-shell's own, and DIR holds data alone, as a theme file's format says; else one line and 1. The one judge of a theme file: install and check both ask it
-    case " $THEME_WORDS " in *" $2 "*) echo "$2 is a word of spark-shell theme"; return 1 ;; esac
+    case " $THEME_WORDS " in *" $2 "*) echo "$2 is a word of sks theme"; return 1 ;; esac
     case $2 in *-changed) echo "$2 is the name of a change not saved"; return 1 ;; esac
-    case $(theme_kind "$2") in shipped|bundled) echo "$2 is a theme of spark-shell's own"; return 1 ;; esac
+    case $(theme_kind "$2") in shipped|bundled) echo "$2 is a theme of sks's own"; return 1 ;; esac
     gallery_theme_ok "$1" "$2"
 }
 theme_file_judged() {   # theme_file_judged FILE SAID -- a theme file (spark-shell theme export) read as data and judged (theme_arrives_ok): _gx its name as plain words, _gn its theme's name, $_gd/$_gn its files; refused as "FILE SAID: why"
@@ -231,7 +231,7 @@ theme_file_judged() {   # theme_file_judged FILE SAID -- a theme file (spark-she
     theme_arrives_ok "$_gd/$_gn" "$_gn" > "$TMP/gallery.why" || refuse_in theme "$_gx $2: $(gallery_why)"
 }
 theme_check() {   # theme_check FILE -- a theme file judged as an install judges it, and nothing changed: no theme saved, no look touched. The same file gets the same answer on every machine
-    [ $# -eq 1 ] || refuse_in theme "check takes one theme file -- spark-shell theme export NAME spark-theme writes one"
+    [ $# -eq 1 ] || refuse_in theme "check takes one theme file -- sks theme export NAME spark-theme writes one"
     theme_file_judged "$1" "does not pass"
     echo "$_gx passes: the theme $_gn, its files checked as an install checks them"
 }
@@ -246,7 +246,7 @@ theme_publish() {   # theme_publish NAME -- a theme you made (never one that cam
     [ $# -eq 1 ] || refuse_in theme "$(tl 'publish takes one theme of yours')"
     case $(theme_source "$1") in
         yours) ;;
-        '') refuse_in theme "publish takes a theme of yours -- spark-shell theme save NAME keeps the look in use as one" ;;
+        '') refuse_in theme "publish takes a theme of yours -- sks theme save NAME keeps the look in use as one" ;;
         *) refuse_in theme "$(tl '%s came from %s: only a theme you made can be published' "$1" "$(theme_source "$1")")" ;;
     esac
     if [ -z "${THEME_PUBLISH_SAID:-}" ]; then   # Home's page said it and the person chose its step; a terminal says it here and asks
@@ -264,10 +264,10 @@ theme_install_file() {   # theme_install_file FILE -- a theme file: judged (them
     theme_file_judged "$1" "was not installed"
     case $(theme_kind "$_gn") in
         '') ;;
-        saved) refuse_in theme "a theme of yours is named $_gn -- spark-shell theme rename $_gn NEW first, then install it" ;;
+        saved) refuse_in theme "a theme of yours is named $_gn -- sks theme rename $_gn NEW first, then install it" ;;
         *) refuse_in theme "$_gn is a theme here already: $_gx was not installed" ;;
     esac
     _gw=$(look_get "$_gd/$_gn" WORDS | tr -cd 'A-Za-z0-9 ,.-' | cut -c1-80); [ -z "$(look_get "$_gd/$_gn" WORDS)" ] || look_set "$_gd/$_gn" WORDS "$_gw"
     : > "$_gd/$_gn/.guest"   # a theme someone else made: its family speaks for itself alone (family_for)
-    theme_locked theme_place "$_gd/$_gn" "$_gn" "saved the theme $_gn from $_gx in your themes, its files checked -- spark-shell theme $_gn uses it"
+    theme_locked theme_place "$_gd/$_gn" "$_gn" "saved the theme $_gn from $_gx in your themes, its files checked -- sks theme $_gn uses it"
 }

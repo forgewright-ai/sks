@@ -47,7 +47,7 @@ gpu_do() {   # -> what brings a driver
 gpu_held() {   # gpu_held PART -> 0, with a todo row, where PART would hide a machine that cannot draw
     gpu_ask
     [ -n "$GPU_SAID" ] || return 1
-    row todo "$1" "$(tl 'not turned on: %s' "$GPU_SAID") -- $(gpu_do), $(tl 'then spark-shell on')"; acting=0
+    row todo "$1" "$(tl 'not turned on: %s' "$GPU_SAID") -- $(gpu_do), $(tl 'then sks on')"; acting=0
 }
 check_graphics() {   # the graphics row of check, on a desktop machine that cannot draw
     gpu_ask
@@ -56,12 +56,12 @@ check_graphics() {   # the graphics row of check, on a desktop machine that cann
 # where sway did not start: words in place of a blank screen
 way_back() {   # the way to a machine that starts in text, a line each
     printf '  %s\n' "$(tl 'Ctrl+Alt+F2 opens a console login. There:')"
-    printf '  %-27s %s\n' 'spark-shell check' "$(tl 'says what is wrong')" \
-        'spark-shell off login' "$(tl 'takes the login screen away')" \
-        'spark-shell quiet boot off' "$(tl 'brings the boot menu and its messages back')"
+    printf '  %-27s %s\n' 'sks check' "$(tl 'says what is wrong')" \
+        'sks off login' "$(tl 'takes the login screen away')" \
+        'sks quiet boot off' "$(tl 'brings the boot menu and its messages back')"
 }
 desktop_lost() {   # desktop_lost LOG -- the desktop did not start: sway's own last errors, the likely reason and the way on
-    printf '\n%s\n\n' "$(tl 'spark-shell: the desktop did not start.')"
+    printf '\n%s\n\n' "$(tl 'sks: the desktop did not start.')"
     LC_ALL=C grep -aE '\[ERROR\]|rror:' "$1" 2>/dev/null | tail -3 | scrub_text | cut -c1-200 | sed 's/^/  /' || :   # sway's log can hold a window's own name: no escape of it reaches the console; -a: a byte that is no text makes the log binary to grep, its lines unseen
     GPU_ASKED=''; gpu_ask
     [ -z "$GPU_SAID" ] || printf '\n  %s\n  %s\n' "$GPU_SAID" "$(gpu_do)"
@@ -70,7 +70,7 @@ desktop_lost() {   # desktop_lost LOG -- the desktop did not start: sway's own l
     echo
 }
 login_lost() {   # -> the words the login screen's session shows when sway did not start, a file of its own beside it
-    printf '%s\n\n' "$(tl 'spark-shell: the login screen did not start.')"
+    printf '%s\n\n' "$(tl 'sks: the login screen did not start.')"
     printf '  %s\n  %s\n\n' "$(tl 'the usual cause is a graphics card newer than the drivers here:')" "$(gpu_do)"
     way_back
 }

@@ -130,7 +130,7 @@ look_ok() {   # look_ok DIR -> 0, or why and 1
     _lb=$(grep -nEv '^[[:space:]]*(#|$)|^[A-Z_0-9]+=[^;`$()|&<>]*$' "$_lf" | head -1 | cut -d: -f1)
     [ -z "$_lb" ] || { echo "line $_lb of its look.env is not KEY=value"; return 1; }
     [ "$(LC_ALL=C tr -d '\n -~\200-\377' < "$_lf" | wc -c)" -eq 0 ] || { echo "$(tl 'its look.env holds a control character')"; return 1; }   # counted: to grep a NUL ends the line
-    _lv=$(look_get "$1" FORMAT); case $_lv in ''|1|2) ;; [1-9]|[1-9][0-9]) echo "it was made by a newer spark-shell (format $_lv, this one reads $LOOK_FORMAT) -- spark-shell update"; return 1 ;; *) echo "$(tl 'its FORMAT is not a number')"; return 1 ;; esac
+    _lv=$(look_get "$1" FORMAT); case $_lv in ''|1|2) ;; [1-9]|[1-9][0-9]) echo "it was made by a newer sks (format $_lv, this one reads $LOOK_FORMAT) -- sks update"; return 1 ;; *) echo "$(tl 'its FORMAT is not a number')"; return 1 ;; esac
     _lv=$(look_get "$1" FONT); [ -z "$_lv" ] || font_ok "$_lv" || { echo "its FONT is not a face and a size (letters, digits, spaces and : = . + _ -)"; return 1; }
     _lv=$(look_get "$1" FACE); case $_lv in *[!a-z]*) _lv=-- ;; esac; case " $FONT_FACES " in *" ${_lv:-neon} "*) ;; *) echo "$(tl 'its FACE is not neon, argon, xenon, radon or krypton')"; return 1 ;; esac
     _lv=$(look_get "$1" TEXT_SIZE); case $_lv in ''|[6-9]|[1-3][0-9]|40) ;; *) echo "its TEXT_SIZE is not 6 to 40"; return 1 ;; esac
@@ -163,7 +163,7 @@ look_ok() {   # look_ok DIR -> 0, or why and 1
     esac
 }
 theme_usable() {   # theme_usable NAME -> 0 when it can be used (palette_render's files made), or why in one line and 1
-    theme_at "$1" || { echo "$(tl 'no palette named %s (spark-shell theme list)' "$1")"; return 1; }
+    theme_at "$1" || { echo "$(tl 'no palette named %s (sks theme list)' "$1")"; return 1; }
     [ -z "$_tad" ] || look_ok "$_tad" || return 1
     palette_render "$1" || { echo "$PALETTE_WHY"; return 1; }
 }
@@ -229,7 +229,7 @@ themes_recover() {   # the caller holds the themes' lock
     done
 }
 theme_name_free() {   # theme_name_free NAME -> 0 when a theme can be made by that name, or why not in one line and 1
-    case " $THEME_WORDS " in *" $1 "*) echo "$(tl '%s is a word of spark-shell theme, so no theme can go by it' "$1")"; return 1 ;; esac
+    case " $THEME_WORDS " in *" $1 "*) echo "$(tl '%s is a word of sks theme, so no theme can go by it' "$1")"; return 1 ;; esac
     [ -z "$(theme_kind "$1")" ] || { echo "$1 is taken -- another name"; return 1; }
     ! dir_there "$PALETTE_DIR/$1" || { echo "$PALETTE_DIR/$1 is there and is no theme -- move it, or another name"; return 1; }
 }
@@ -343,7 +343,7 @@ console_render() {   # console_render RRGGBB... (16) -> $TMP/console-colors and 
     printf '\033]P%s%s' $_esc > "$TMP/console-colors" && printf '%s\n%s\n%s\n' "${_r#,}" "${_g#,}" "${_b#,}" > "$TMP/console-colors.rgb"
 }
 palette_render() {   # palette_render NAME -> $TMP's three files; 1 and PALETTE_WHY when they cannot be
-    if ! _f=$(palette_file "$1"); then PALETTE_WHY=$(tl 'no palette named %s (spark-shell theme list)' "$1"); return 1; fi
+    if ! _f=$(palette_file "$1"); then PALETTE_WHY=$(tl 'no palette named %s (sks theme list)' "$1"); return 1; fi
     if [ ! -r "$_f" ]; then PALETTE_WHY="$_f cannot be read"; return 1; fi
     _prk=$(palette_lines "$1" "$_f") || { PALETTE_WHY="$_f: $_prk"; return 1; }
     # shellcheck disable=SC2046   # sixteen colors, split on purpose
@@ -386,7 +386,7 @@ vt_vga_rgb() {   # -> $TMP/vga.rgb, VGA for setvtrgb
 }
 
 theme_files() {   # the three files, as THEME says
-    [ -n "$THEME" ] || { skip theme "THEME unset: the palette stays as it is (spark-shell theme NAME)"; return 0; }
+    [ -n "$THEME" ] || { skip theme "THEME unset: the palette stays as it is (sks theme NAME)"; return 0; }
     if [ "$THEME" = none ]; then
         if [ -f "$THEME_ENV" ] && need theme "remove $THEME_ENV (THEME=none)"; then
             rm -f "$THEME_ENV"; ok theme "none: theme.env removed, terminal default colors"
@@ -416,7 +416,7 @@ palette_boot() {   # the boot palette, root's; the kernel's now
     fi
     shape=$(init_shape)
     if [ "$shape" = none ]; then skip palette "no systemd or runit here: nothing sets the palette at boot"; return 0; fi
-    command -v setvtrgb >/dev/null 2>&1 || console_bring palette || { row todo palette "setvtrgb is missing: the kbd package has it (spark-shell on)"; return 0; }
+    command -v setvtrgb >/dev/null 2>&1 || console_bring palette || { row todo palette "setvtrgb is missing: the kbd package has it (sks on)"; return 0; }
     root_path_ok "$CONSOLE_RGB" || { row todo palette "$CONSOLE_RGB holds a character a root file cannot carry: the palette at boot is left alone"; return 0; }
     if [ "$shape" = systemd ]; then
         unit_render
@@ -488,7 +488,7 @@ palette_off() {   # palette_off all|ours|on -- VGA again, the files gone; only t
         rm -f "$CONSOLE_COLORS" "$CONSOLE_RGB"
         [ "$_env$_files" = 00 ] || row ok theme "the palette files are removed from ~/.config (theme.env, console-colors)"
     else
-        row todo theme "the palette files stay until sudo resets the console colors -- spark-shell off at a terminal"
+        row todo theme "the palette files stay until sudo resets the console colors -- sks off at a terminal"
     fi
     return 0
 }

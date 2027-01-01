@@ -614,7 +614,7 @@ fn design_system_preview() {
     frames.push(ds_frame(&draw(&a).0, &pal, "home, nord typed: the palette lit, Enter uses it", None));
     let mut a = app("tokyonight-night", "skyline", "/srv/look/thumbs");
     type_words(&mut a, "mute everything and turn the screen down");
-    frames.push(ds_frame(&draw(&a).0, &pal, "home, a request: no row has that name, Ask spark lit", None));
+    frames.push(ds_frame(&draw(&a).0, &pal, "home, a request: no row has that name, Ask sk lit", None));
     // what spark planned for it, in the prompt where the words were typed: Enter runs it, Esc drops it (#53)
     let mut a = app("tokyonight-night", "skyline", "/srv/look/thumbs");
     let text = "output mute\ndisplay brightness 30".to_string();
@@ -629,7 +629,7 @@ fn design_system_preview() {
     frames.push(ds_frame(
         &draw(&a).0,
         &pal,
-        "spark's commands in the prompt: Enter runs them, Esc drops them",
+        "sk's commands in the prompt: Enter runs them, Esc drops them",
         None,
     ));
     // a typed command's receipt: one reply row under the keys, Undo at its end (#196)
@@ -683,7 +683,7 @@ fn design_system_preview() {
         _ => None,
     };
     frames.push(ds_frame(&b, &pal, "the wallpaper list, skyline lit: its picture in the palette in use", pic));
-    let head = "<!-- @dsCard group=\"Dialog\" height=3420 width=1420 subtitle=\"the dialog from v0.97's own render, bound to the tokens: the home with each place's state, a palette named and Ask spark, spark's commands in the prompt, a turn with its Undo, the theme section, a value lit, the wallpaper list with its picture\" -->\n<style>body{margin:0;background:var(--bg);color:var(--fg);font:16px/19px var(--font-mono);padding:12px}.d{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}</style>\n";
+    let head = "<!-- @dsCard group=\"Dialog\" height=3420 width=1420 subtitle=\"the dialog from v0.97's own render, bound to the tokens: the home with each place's state, a palette named and Ask sk, sk's commands in the prompt, a turn with its Undo, the theme section, a value lit, the wallpaper list with its picture\" -->\n<style>body{margin:0;background:var(--bg);color:var(--fg);font:16px/19px var(--font-mono);padding:12px}.d{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}</style>\n";
     std::fs::write(file, format!("{}<div class=\"d\">{}</div>\n", head, frames.join(""))).unwrap();
 }
 

@@ -495,9 +495,9 @@ pub fn login(l: &Login, clock: &str, cols: f64) -> Card {
     if let Some(ready) = l.spark {
         let said = spark_theme::lang::tr(if ready { "ready" } else { "off" });
         c.text(INNER, FOOT, if ready { DOT } else { RING }, if ready { Tone::Ok } else { Tone::Muted }, false);
-        c.text(INNER + 2.0, FOOT, "spark", Tone::Fg, false);
-        c.text(INNER + 9.0, FOOT, &said, Tone::Muted, false);
-        foot = foot.max(INNER + 9.0 + cells(&said) as f64 + GAP);
+        c.text(INNER + 2.0, FOOT, "sk", Tone::Fg, false);
+        c.text(INNER + 6.0, FOOT, &said, Tone::Muted, false);
+        foot = foot.max(INNER + 6.0 + cells(&said) as f64 + GAP);
     }
     let (restart, shutdown) = (spark_theme::lang::tr("restart"), spark_theme::lang::tr("shut down"));
     let mut power: Vec<(&str, &str, Key)> = vec![];
@@ -614,7 +614,7 @@ mod tests {
             "desktop",
             "shell",
             "another account",
-            "spark",
+            "sk",
             "ready",
             "restart",
             "shut down",

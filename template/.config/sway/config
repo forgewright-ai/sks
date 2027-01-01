@@ -170,7 +170,7 @@ no_focus [app_id="spark-preview"]
 # key: Super+q closes the window. A second press on a window that did not close opens home at the windows, where its row offers to end the program.
 # action: window.close
 bindsym $mod+q mark --add _spark_close; kill; exec @REPO@/spark-shell desktop window closing
-# key: Super+Shift+c reloads sway after spark-shell on.
+# key: Super+Shift+c reloads sway after sks on.
 # action: desktop.reload
 bindsym $mod+Shift+c reload
 # key: Super+Shift+e leaves the desktop.

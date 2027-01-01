@@ -53,7 +53,7 @@ fn a_plan_is_the_rows_it_changes_as_they_will_be() {
     assert_eq!(items[1..4], [Item::Planned(0), Item::Planned(1), Item::Planned(2)]);
     let s = said(&mut a);
     for w in [
-        "spark would change",
+        "sk would change",
         "system tray",
         "was off",
         "was the theme's",
@@ -128,7 +128,7 @@ fn an_answer_is_its_sentence_then_what_you_can_do() {
     assert!(s.contains("The tray shows the icons of running programs."), "{s}");
     assert_eq!(
         a.key_places(1).and_then(|p| p.status).as_deref(),
-        Some("from what spark says"),
+        Some("from what sk says"),
         "the path line's status"
     );
     picture(&a, W, H, "122-answer");

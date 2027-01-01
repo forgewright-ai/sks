@@ -72,7 +72,7 @@ Exits 0 once the session is locked (the lock goes on in its own process),
 bad option, 3 when there is no compositor with a session lock. --stay
 keeps the lock in this process: it exits 0 when the person unlocked.
 --picture is a PNG, the screens' ground; SCREEN=FILE one screen's own.
---vault is spark-shell's vault.py: the vault closes once the session is
+--vault is sks's vault.py: the vault closes once the session is
 locked, and when PAM let the person through with no password (a finger, a
 key), the card asks for the vault's. The palette is the environment's
 HEX_* and PANEL_* colors.

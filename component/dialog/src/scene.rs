@@ -2316,8 +2316,8 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             }),
             Item::Ask => {
                 let words: String = app.input.split_whitespace().collect::<Vec<_>>().join(" ");
-                let said = if app.spark_ready() { words } else { spark_theme::lang::tr("spark is off") };
-                Some((one, plain(&spark_theme::lang::tr("ask spark"), said)))
+                let said = if app.spark_ready() { words } else { spark_theme::lang::tr("sk is off") };
+                Some((one, plain(&spark_theme::lang::tr("ask sk"), said)))
             }
             Item::Calc(crate::calc::Calc::Answer(answer)) => Some((one, plain(&format!("= {answer}"), spark_theme::lang::tr("Enter copies it")))),
             Item::Calc(crate::calc::Calc::Reason(why)) => {
@@ -2546,17 +2546,14 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             }),
             // spark's page (group six): what cannot act here is a fact that says why, as every fact
             Item::TalkOpt if app.own_switch(it).is_none() => {
-                let why = if app.spark_missing() { "needs spark" } else { "needs spark's voice" };
+                let why = if app.spark_missing() { "needs sk" } else { "needs sk's voice" };
                 Some((one, K::Stated(spark_theme::lang::tr("talk"), spark_theme::lang::tr(why))))
             }
             Item::ModelOpt if app.own_switch(it).is_none() => Some((
                 one,
-                K::Stated(
-                    spark_theme::lang::tr("answers"),
-                    spark_theme::lang::tr(app.answers_why().unwrap_or("needs spark")),
-                ),
+                K::Stated(spark_theme::lang::tr("answers"), spark_theme::lang::tr(app.answers_why().unwrap_or("needs sk"))),
             )),
-            Item::OpenModels if app.spark_missing() => Some((one, K::Stated(spark_theme::lang::tr("model"), spark_theme::lang::tr("needs spark")))),
+            Item::OpenModels if app.spark_missing() => Some((one, K::Stated(spark_theme::lang::tr("model"), spark_theme::lang::tr("needs sk")))),
             Item::ModelOpt | Item::TalkOpt | Item::OpenModels => choice::of(app, m, it, room, layout::value_stop(m)).map(|(h, c)| (h, K::Choice(c))),
             Item::Conn(0) => {
                 let at = app.server.clone().unwrap_or_else(|| spark_theme::lang::tr("this computer").to_string());
@@ -2566,7 +2563,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             Item::Provider(i) => app
                 .providers
                 .get(*i)
-                .map(|p| (one, plain(&p.label, spark_theme::lang::tr("this computer, spark-shell").to_string()))),
+                .map(|p| (one, plain(&p.label, spark_theme::lang::tr("this computer, sks").to_string()))),
             // the row that lands a step in the folder shown
             Item::Here => app.picking.as_ref().map(|pk| (one, plain(&pk.here(), String::new()))),
             Item::Title(t) => Some((m.px(28.0), K::Words(t.clone(), Size::Main, false, false))),

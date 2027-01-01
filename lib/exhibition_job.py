@@ -68,6 +68,6 @@ def keep(command, name, folder, works, progress):
             raise
     if run.returncode != 0:
         last = (said.strip().splitlines() or ['it ended without finishing'])[-1]
-        raise archive.Refused('%s', last.partition(': ')[2] if last.startswith('spark-shell') else last)
+        raise archive.Refused('%s', last.partition(': ')[2] if last.startswith('sks') else last)
     progress(total, total)
     return {'made': '', 'files': len(sizes)}

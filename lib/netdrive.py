@@ -111,7 +111,7 @@ class Gio:
             gi.require_version("Gio", "2.0")
             from gi.repository import Gio as gio, GLib
         except (ImportError, ValueError) as exc:
-            raise Refused("network drives need python3's gobject module (spark-shell on desktop)") from exc
+            raise Refused("network drives need python3's gobject module (sks on desktop)") from exc
         self.gio, self.glib = gio, GLib
         self.io = GLib.quark_to_string(gio.io_error_quark())
         schemes = gio.Vfs.get_default().get_supported_uri_schemes() or []
@@ -266,7 +266,7 @@ def settle(gio, key, present):
 
 def needs(gio, item):
     if item["scheme"] in gio.missing:
-        raise Refused("%s shares need gvfs (spark-shell on desktop installs it)" % item["scheme"].upper())
+        raise Refused("%s shares need gvfs (sks on desktop installs it)" % item["scheme"].upper())
 
 
 def why(gio, code, late, asked, words, item, password):

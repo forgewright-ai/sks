@@ -56,8 +56,8 @@ fn program(name: &str, cpu: &str, mem: &str, n: u32) -> Value {
 
 /// Each page: its name, its rows, and the words it must show whole.
 fn pages() -> Vec<(&'static str, Value, Vec<&'static str>)> {
-    let mut fix = act("system:fix", "fix", "system_fix", "in a terminal: spark-shell on");
-    fix["columns"] = json!(["spark-shell on"]);
+    let mut fix = act("system:fix", "fix", "system_fix", "in a terminal: sks on");
+    fix["columns"] = json!(["sks on"]);
     let mut again = act("system:check-again", "check again", "system_check", "runs every test again");
     again["columns"] = json!(["checked at 09:12"]);
     let mut na = row("system:na", "7 not applicable");
@@ -93,11 +93,11 @@ fn pages() -> Vec<(&'static str, Value, Vec<&'static str>)> {
         program("udevd", "0%", "4.0 MB", 2),
     ];
     let updates = vec![
-        fact(None, "spark-shell", "v0.182, released 5 Dec 2026"),
+        fact(None, "sks", "v0.182, released 5 Dec 2026"),
         fact(None, "spark-dialog", "v0.182.0"),
         fact(None, "system", "Void Linux, xbps"),
         gap("1"),
-        act("system:update", "update spark-shell", "system_update", "in a terminal: spark-shell update"),
+        act("system:update", "update sks", "system_update", "in a terminal: sks update"),
         act(
             "system:update-system",
             "update system",
@@ -128,7 +128,7 @@ fn pages() -> Vec<(&'static str, Value, Vec<&'static str>)> {
                 "seatd does not start at boot (Void has no logind)",
                 "no restart or shut down: no logind or sudo rule",
                 "fix",
-                "spark-shell on",
+                "sks on",
                 "17 passed",
                 "check again",
                 "checked at 09:12",
@@ -157,13 +157,7 @@ fn pages() -> Vec<(&'static str, Value, Vec<&'static str>)> {
         (
             "updates",
             json!(updates),
-            vec![
-                "v0.182, released 5 Dec 2026",
-                "v0.182.0",
-                "Void Linux, xbps",
-                "update spark-shell",
-                "update system",
-            ],
+            vec!["v0.182, released 5 Dec 2026", "v0.182.0", "Void Linux, xbps", "update sks", "update system"],
         ),
         (
             "details",
@@ -380,7 +374,7 @@ fn a_page_of_facts_longer_than_the_window_opens_at_its_top() {
     for (group, facts) in [
         ("hardware", &["model", "processor", "memory", "disk", "graphics", "battery"][..]),
         ("operating system", &["system", "kernel", "init", "packages", "uptime"][..]),
-        ("desktop", &["sway", "screens", "spark-shell", "spark-dialog", "spark"][..]),
+        ("desktop", &["sway", "screens", "sks", "spark-dialog", "sk"][..]),
     ] {
         for f in facts {
             rows.push(fact(Some(group), f, "a value"));
@@ -420,8 +414,5 @@ fn a_page_of_facts_longer_than_the_window_opens_at_its_top() {
     app.size = scene::size(&app, &M, w, h);
     app.down();
     assert!(app.list_focus());
-    assert_eq!(
-        app.selected_line().as_deref(),
-        Some("update spark-shell \u{b7} in a terminal: spark-shell update")
-    );
+    assert_eq!(app.selected_line().as_deref(), Some("update sks \u{b7} in a terminal: sks update"));
 }

@@ -34,7 +34,7 @@ exhibition_read() {   # exhibition_read GIT TAG -> GALLERY_TAG and GALLERY_TREE,
     GALLERY_TAG=$2
     gallery_signed "$1" "$2" || { echo "$(tl "the gallery's %s is not signed by a key in allowed-signers: not taken" "$2")"; return 1; }
     gallery_blob "$1" exhibitions.tsv 102400 "$TMP/exhibition.tsv" && gallery_blob "$1" curation.json 102400 "$TMP/exhibition.json" || return 1
-    [ "$(sed -n 1p "$TMP/exhibition.tsv")" = '# spark-shell exhibitions 1' ] || { echo "$(tl "the gallery's %s is of another format than this spark-shell reads -- spark-shell update" "$2")"; return 1; }
+    [ "$(sed -n 1p "$TMP/exhibition.tsv")" = '# spark-shell exhibitions 1' ] || { echo "$(tl "the gallery's %s is of another format than this sks reads -- sks update" "$2")"; return 1; }
     sed 1d "$TMP/exhibition.tsv" > "$TMP/exhibition.list"
     _xb=$(awk -F '\t' '
         function bad(why) { print NR + 1 ": " why; exit }
@@ -59,7 +59,7 @@ exhibition_title() { jq -r --arg n "$1" '[.exhibitions[] | select(.id == $n) | .
 exhibition_bytes() { awk -F '\t' -v works=" $* " 'index(works, " " $2 " ") && $3 ~ /^works\// { n += $5 } END { printf "%d", n }' "$TMP/exhibition.list"; }   # exhibition_bytes WORK... -> their size, as the list says it
 exhibition_ships() { [ -f "$CORE_DIR/$1/look.env" ] && jq -e --arg n "$1" 'any(.exhibitions[]?; .works | index($n))' "$CORE_DIR/curation.json" >/dev/null 2>&1; }   # exhibition_ships WORK -> 0 for a work of an exhibition that comes with spark-shell
 exhibition_state() {   # exhibition_state WORK -> what this computer has of it, or nothing
-    if exhibition_ships "$1"; then tl 'comes with spark-shell'; elif [ -f "$EXHIBITION_DIR/works/$1/look.env" ]; then tl 'kept'; fi
+    if exhibition_ships "$1"; then tl 'comes with sks'; elif [ -f "$EXHIBITION_DIR/works/$1/look.env" ]; then tl 'kept'; fi
 }
 theme_exhibition() {   # theme_exhibition -- the exhibitions that are open now: each with its works, their size and what is here
     [ $# -eq 0 ] || refuse_in theme "$(tl 'exhibition takes no word')"
@@ -75,7 +75,7 @@ theme_exhibition() {   # theme_exhibition -- the exhibitions that are open now: 
         printf '%s (%s), %s\n  %s\n' "$(exhibition_title "$_xe")" "$_xe" "$(files_size "$(exhibition_bytes $_xo)")" "$(jq -r --arg n "$_xe" '.exhibitions[] | select(.id == $n) | .note' "$TMP/exhibition.json")"
         for _xo in $_xo; do _xh=$(exhibition_state "$_xo"); printf '  %-20s %s%s\n' "$_xo" "$(files_size "$(exhibition_bytes "$_xo")")" "${_xh:+, $_xh}"; done
     done
-    echo "$(tl 'spark-shell theme keep NAME keeps an exhibition or one of its works, the look as it was.')"
+    echo "$(tl 'sks theme keep NAME keeps an exhibition or one of its works, the look as it was.')"
 }
 exhibition_word() {   # exhibition_word VERB WORD... -- one name after VERB, or refused
     [ $# -eq 2 ] || refuse_in theme "$(tl "%s takes one name: an exhibition's or a work's" "$1")"
@@ -89,12 +89,12 @@ theme_keep() {   # theme_keep NAME -- an exhibition, or one of its works, fetche
     locked "$STATE_DIR/exhibition.lock" "$(tl 'exhibitions')" 1 exhibition_keep "$1" || exit 1
 }
 exhibition_keep() {   # exhibition_keep NAME -- alone with what is kept, the release just read
-    _xk=$(exhibition_works "$1" | tr '\n' ' '); [ -n "$_xk" ] || refuse_in theme "$(tl "the gallery's %s has no exhibition or work named %s -- spark-shell theme exhibition lists them" "$GALLERY_TAG" "$1")"
+    _xk=$(exhibition_works "$1" | tr '\n' ' '); [ -n "$_xk" ] || refuse_in theme "$(tl "the gallery's %s has no exhibition or work named %s -- sks theme exhibition lists them" "$GALLERY_TAG" "$1")"
     exhibition_folder_ok || refuse_in theme "$(tl '%s or a folder in it is a link, and a link is never followed there' "$EXHIBITION_DIR")"
     _xm=''
     for _xo in $_xk; do
         ! exhibition_ships "$_xo" || continue
-        ! exhibition_clash "$_xo" || refuse_in theme "$(tl "%s is the name of something of spark-shell's own, so no work is kept by it" "$_xo")"
+        ! exhibition_clash "$_xo" || refuse_in theme "$(tl "%s is the name of something of sks's own, so no work is kept by it" "$_xo")"
         exhibition_whole "$_xo" || _xm="$_xm $_xo"
     done
     _xt=$(exhibition_title "$1")
@@ -105,7 +105,7 @@ exhibition_keep() {   # exhibition_keep NAME -- alone with what is kept, the rel
     for _xo in $_xm; do
         exhibition_take "$_xo" > "$TMP/gallery.why" || { rm -rf "$EXHIBITION_DIR/.new"; exhibition_releases_tidy; refuse_in theme "$(tl '%s was not kept: %s' "$_xo" "$(gallery_why)")"; }
     done
-    echo "$(tl '%s is kept, signed and its sha256s checked, the look as it was -- spark-shell theme let go %s lets it go' "$_xt" "$1")"
+    echo "$(tl '%s is kept, signed and its sha256s checked, the look as it was -- sks theme let go %s lets it go' "$_xt" "$1")"
 }
 exhibition_folder_ok() { for _xd in "$EXHIBITION_DIR" "$EXHIBITION_DIR/works" "$EXHIBITION_DIR/releases" "$EXHIBITION_DIR/.new"; do [ ! -L "$_xd" ] || return 1; done; }
 exhibition_clash() {   # exhibition_clash WORK -> 0 when spark-shell has that name for something of its own

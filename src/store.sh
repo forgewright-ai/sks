@@ -168,7 +168,7 @@ locked() (   # locked LOCK WHAT SECONDS CMD ARG... -- CMD run while holding LOCK
         _lkr=0; lock_make "$_lkf" "$_lkp" || _lkr=$?
         case $_lkr in
             0) break ;;
-            2) echo "$(tl "spark-shell: the %s's lock could not be written, so nothing was (%s)" "$_lkw" "$_lkf")" >&2; exit 1 ;;
+            2) echo "$(tl "sks: the %s's lock could not be written, so nothing was (%s)" "$_lkw" "$_lkf")" >&2; exit 1 ;;
         esac
         [ -z "${SPARK_SHELL_CONFIG_HOLD:-}" ] || : > "$SPARK_SHELL_CONFIG_HOLD.waits"   # tests only: this writer waits for a lock
         _lks=$(lock_state "$_lkf")
@@ -177,8 +177,8 @@ locked() (   # locked LOCK WHAT SECONDS CMD ARG... -- CMD run while holding LOCK
             ! lock_clear "$_lkf" "$_lks" "$_lkp" || continue
         fi
         if [ "$_lkn" -le 0 ]; then
-            if dir_there "$_lkf"; then echo "$(tl 'spark-shell: another change holds the %s, so nothing was written. Try again (%s)' "$_lkw" "$_lkf")" >&2
-            else echo "$(tl "spark-shell: the %s's lock could not be made, so nothing was written (%s)" "$_lkw" "$_lkf")" >&2; fi
+            if dir_there "$_lkf"; then echo "$(tl 'sks: another change holds the %s, so nothing was written. Try again (%s)' "$_lkw" "$_lkf")" >&2
+            else echo "$(tl "sks: the %s's lock could not be made, so nothing was written (%s)" "$_lkw" "$_lkf")" >&2; fi
             exit 1
         fi
         _lkn=$((_lkn - 1)); sleep 0.05

@@ -28,7 +28,7 @@
       ],
       "children": "spark-shell://system/rows/updates",
       "group": null,
-      "line": "updates \u00b7 update spark-shell and the system",
+      "line": "updates \u00b7 update sks and the system",
       "page": "spark-shell://system/page/c3lzdGVtOnVwZGF0ZXM",
       "row_kind": "goes"
     },

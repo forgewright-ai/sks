@@ -50,23 +50,23 @@ want_plan() {   # want_plan WORDS -> $TMP/plan; exit 1 when the words could not 
     # account, no model is asked anything
     if [ "$(accounts_ai)" = off ]; then want_put no "the AI is off on this account (settings, accounts)"; return 1; fi
     WANT_Q=''; ! want_is_question "$1" || WANT_Q=1   # a question's steps are proposals
-    command -v jq >/dev/null 2>&1 || { want_put no "jq is not installed (spark-shell on desktop)"; return 1; }
-    spark=$(spark_bin); [ -n "$spark" ] || { want_put no "spark is not installed -- spark reads what you want (github.com/forgewright-ai/sk)"; return 1; }
+    command -v jq >/dev/null 2>&1 || { want_put no "jq is not installed (sks on desktop)"; return 1; }
+    spark=$(spark_bin); [ -n "$spark" ] || { want_put no "sk is not installed -- sk reads what you want (github.com/forgewright-ai/sk)"; return 1; }
     SND=${SND:-$(snd_tool)}
     if [ -z "$WANT_Q" ] && ! want_says_close "$1" && _app=$(want_names_app "$1"); then   # an app named opens, or is a layout for the task
         if [ "$(printf '%s\n' "$1" | wc -w | tr -d ' ')" -le 2 ] && [ "$(layout_words_full "$1")" = false ] && [ -z "$(layout_words_ws "$1")" ]; then   # a word or two and no layout word: the app itself, at once
             want_step apps open "$(panel_apps_known | awk -v w="$_app" 'tolower($0) == w && !d {print; d = 1}')"
-        elif "$spark" help </dev/null 2>/dev/null | grep -q '^ *spark steps '; then want_steps "$1"   # a compound want may include settings as well as the app
+        elif "$spark" help </dev/null 2>/dev/null | grep -q -E '^ *f?(sk|spark) steps '; then want_steps "$1"   # a compound want may include settings as well as the app
         else want_put step layout new "$1" "$1"; fi   # an older spark: the layout's model reads the whole sentence
         return 0
     fi
-    if "$spark" help </dev/null 2>/dev/null | grep -q '^ *spark steps '; then want_steps "$1"; return; fi   # a spark with steps plans with the tools themselves; an older spark, the brief below
+    if "$spark" help </dev/null 2>/dev/null | grep -q -E '^ *f?(sk|spark) steps '; then want_steps "$1"; return; fi   # a spark with steps plans with the tools themselves; an older spark, the brief below
     _brief=$(panel_brief)
     [ -n "$_brief" ] || { want_put no "nothing on the panel takes an action on this machine"; return 1; }
     about="The panel of a desktop. What the bar shows now: $(panel_facts). What this machine can do now, by section -- $_brief. $WANT_NAMES_SAID Rules: only steps from that list; N is a number (0 to 100 for level, 0 to 1 for alpha), NAME a name as listed, TASK the want in the user's own words, as {\"page\": \"layout\", \"action\": \"new\", \"arg\": \"write notes\"}, which opens the apps for that task, any program by name included; a layout step for a want that names a program or a task to do, never for a setting alone; as few steps as the want takes; no step when nothing on the list does it; when the words ask something rather than ask for a change, put the answer in \"answer\", one or two sentences, and give no steps. Answer with one JSON object and nothing else: {\"why\": \"one sentence\", \"answer\": \"\", \"steps\": [{\"page\": \"bluetooth\", \"action\": \"connect\", \"arg\": \"NAME\"}]}"
     about="$about$(lang_ask)"   # in another language, one more line: answer the person in it
     st=0; "$spark" edit --type json --name panel.json --about "$about" -- "do this on the desktop: $1" </dev/null > "$TMP/want.json" 2>"$TMP/want.err" || st=$?
-    [ "$st" -eq 0 ] || { want_put no "$PANEL_CROSS spark did not answer: $(head -1 "$TMP/want.err")"; return 1; }
+    [ "$st" -eq 0 ] || { want_put no "$PANEL_CROSS sk did not answer: $(head -1 "$TMP/want.err")"; return 1; }
     jq -e '.steps | arrays' "$TMP/want.json" >/dev/null 2>&1 || { want_put no "$PANEL_CROSS the answer was not steps for the panel"; return 1; }
     if [ "$(jq -r '.steps | length' "$TMP/want.json")" -eq 0 ]; then want_nostep "$1"; return 0; fi
     jq -r '.steps[] | [(.page // "" | tostring), (.action // "" | tostring), (.arg // "" | tostring)] | @tsv' "$TMP/want.json" > "$TMP/want.steps"
@@ -182,7 +182,7 @@ want_steps() {   # want_steps WORDS -> $TMP/plan from spark steps; exit 1 when s
     _about=$(want_context "$1")
     want_tools > "$TMP/want.tools"
     st=0; "$spark" steps --about "$_about" -- "$1" < "$TMP/want.tools" > "$TMP/want.json" 2>"$TMP/want.err" || st=$?
-    [ "$st" -eq 0 ] || { want_put no "$PANEL_CROSS spark did not answer: $(head -1 "$TMP/want.err")"; return 1; }
+    [ "$st" -eq 0 ] || { want_put no "$PANEL_CROSS sk did not answer: $(head -1 "$TMP/want.err")"; return 1; }
     jq -e '.steps | arrays' "$TMP/want.json" >/dev/null 2>&1 || { want_put no "$PANEL_CROSS the answer was not steps for the panel"; return 1; }
     if jq -e --slurpfile catalog "$TMP/want.tools" '
         def private($schema; $depth):
@@ -210,7 +210,7 @@ want_steps() {   # want_steps WORDS -> $TMP/plan from spark steps; exit 1 when s
     _n=$(jq -r '.steps | length' "$TMP/want.json")
     _ans=$(jq -r '.answer // "" | gsub("[\\n\\r]+"; " ")' "$TMP/want.json")
     if [ "$_n" -gt 0 ] && [ -n "$_ans" ]; then
-        want_put no "$PANEL_CROSS spark answered while also proposing actions; nothing is planned"
+        want_put no "$PANEL_CROSS sk answered while also proposing actions; nothing is planned"
         return 0
     fi
     if [ "$_n" -eq 0 ]; then   # no step: the answer, else one line; never a layout of our own (layout_new is a tool spark picks itself)
@@ -224,9 +224,9 @@ want_steps() {   # want_steps WORDS -> $TMP/plan from spark steps; exit 1 when s
     _i=0
     while [ "$_i" -lt "$_n" ]; do
         _sn=$(jq -r --argjson i "$_i" '.steps[$i].name // "" | tostring' "$TMP/want.json"); _i=$((_i + 1))
-        if ! tool_spec "$_sn"; then want_put no "$PANEL_CROSS spark planned a step this desktop does not have"; continue; fi   # never the name it made up
+        if ! tool_spec "$_sn"; then want_put no "$PANEL_CROSS sk planned a step this desktop does not have"; continue; fi   # never the name it made up
         if ! jq -e --arg n "$_sn" 'any(.tools[]; .name == $n)' "$TMP/want.tools" >/dev/null; then
-            want_put no "$PANEL_CROSS spark planned a tool that was not offered"; continue
+            want_put no "$PANEL_CROSS sk planned a tool that was not offered"; continue
         fi
         _sj=$(jq -c --argjson i "$((_i - 1))" '.steps[$i].arguments' "$TMP/want.json")
         # Applying the theme this plan saves is redundant. Normalize that known
@@ -503,13 +503,13 @@ want_attach() {   # want_attach FILE WORDS -> spark's answer about the file; exi
     case " $DIALOG_ATTACH_TYPES " in *" ${_ext:-.} "*) ;; *) echo "$(tl '%s is not a type plus attaches (%s)' "${1##*/}" "$DIALOG_ATTACH_TYPES")"; return 1 ;; esac
     _n=$(wc -c < "$1" | tr -d ' ')
     [ "$_n" -gt 0 ] || { echo "$(tl '%s is empty' "${1##*/}")"; return 1; }
-    [ "$(LC_ALL=C tr -d '\000' < "$1" | wc -c | tr -d ' ')" = "$_n" ] || { echo "$(tl '%s is not text: spark reads text' "${1##*/}")"; return 1; }
+    [ "$(LC_ALL=C tr -d '\000' < "$1" | wc -c | tr -d ' ')" = "$_n" ] || { echo "$(tl '%s is not text: sk reads text' "${1##*/}")"; return 1; }
     ! command -v iconv >/dev/null 2>&1 || iconv -f UTF-8 -t UTF-8 < "$1" > /dev/null 2>&1 || { echo "$(tl '%s is not UTF-8 text' "${1##*/}")"; return 1; }
-    spark=$(spark_bin); [ -n "$spark" ] || { echo "spark is not installed -- spark reads what you want (github.com/forgewright-ai/sk)"; return 1; }
+    spark=$(spark_bin); [ -n "$spark" ] || { echo "sk is not installed -- sk reads what you want (github.com/forgewright-ai/sk)"; return 1; }
     st=0
     if [ "$_n" -le "$WANT_ATTACH_MAX" ]; then "$spark" edit --source --name "${1##*/}" -- '?' "$2" < "$1" > "$TMP/attach.out" 2>"$TMP/attach.err" || st=$?
     else "$spark" read --name "${1##*/}" "$2" < "$1" > "$TMP/attach.out" 2>"$TMP/attach.err" || st=$?; fi   # a longer text: spark read takes it by parts
-    [ "$st" -eq 0 ] || { echo "$(tl '%s spark did not answer: %s' "$PANEL_CROSS" "$(head -1 "$TMP/attach.err" | scrub_text)")"; return 1; }
+    [ "$st" -eq 0 ] || { echo "$(tl '%s sk did not answer: %s' "$PANEL_CROSS" "$(head -1 "$TMP/attach.err" | scrub_text)")"; return 1; }
     scrub_text < "$TMP/attach.out"
 }
 WANT_ATTACH_MAX=16000   # what spark edit reads whole (forge.FILE_MAX characters); a longer file goes to spark read
@@ -524,7 +524,7 @@ cmd_want() {   # cmd_want [--attach FILE] [--json] WORDS -- the one entry to the
             *) break ;;
         esac
     done
-    [ $# -gt 0 ] && [ -n "$*" ] || refuse_in want "say what you would like, as spark-shell want \"mute everything\""
+    [ $# -gt 0 ] && [ -n "$*" ] || refuse_in want "say what you would like, as sks want \"mute everything\""
     config_load; [ "$OS" = Darwin ] || pm_detect; theme_load
     if [ "$(accounts_ai)" = off ]; then   # the AI is off on this account: no model is asked anything
         if [ -n "$_json" ]; then jq -cn '{answer: "", steps: [], refused: ["the AI is off on this account (settings, accounts)"]}'; else echo "the AI is off on this account (settings, accounts)"; fi
@@ -543,7 +543,7 @@ cmd_want() {   # cmd_want [--attach FILE] [--json] WORDS -- the one entry to the
     return "$st"
 }
 bar_want() {   # bar_want WORDS -- from the shell: spark-shell panel "mute everything"
-    [ -n "$(spark_bin)" ] || refuse_in panel "spark is not installed -- spark reads what you want (github.com/forgewright-ai/sk)"
+    [ -n "$(spark_bin)" ] || refuse_in panel "sk is not installed -- sk reads what you want (github.com/forgewright-ai/sk)"
     printf 'panel> %s\n' "$1"
     panel_group_begin
     st=0; want_play "$1" > "$TMP/want.out" 2>&1 || st=$?

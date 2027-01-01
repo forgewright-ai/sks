@@ -120,7 +120,7 @@ native_permissions_off() {   # remove only recorded files whose native contents 
             row todo "$_np_domain" "the native helper or policy changed; it is preserved (/$_np_dst)"; continue
         fi
         if root_do rm -f "$ROOT/$_np_dst"; then rm -f "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}" "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}.intent"
-        else row todo "$_np_domain" "/$_np_dst stays -- spark-shell off desktop again"; fi
+        else row todo "$_np_domain" "/$_np_dst stays -- sks off desktop again"; fi
     done < "$TMP/$_np_domain.permissions"
     rmdir "$STATE_DIR/$_np_domain.helper" 2>/dev/null || :   # gone with its last record
 }
@@ -169,7 +169,7 @@ wifi_keys_off() {   # by the record only, and only the ACL as on set it: one cha
         none|other) [ "$MODE" = dry ] || rm -f "$STATE_DIR/wifi.keys"; return 0 ;;   # gone, or its admin's now: nothing of this code's is left there
         *) return 0 ;;   # not looked at (no python3 here now): the record stays for an off that can look
     esac
-    need wifi "the default ACL of /$WIFI_KEYS_FOLDER removed, as spark-shell set it (sudo)" || return 0
+    need wifi "the default ACL of /$WIFI_KEYS_FOLDER removed, as sks set it (sudo)" || return 0
     seat_root off "saved Wi-Fi networks" || return 0
     # one root step: the ACL taken away is the one it looks at, and only where that is still the one on set
     case $(root_do python3 -I -c 'import os, sys
@@ -179,7 +179,7 @@ if now == bytes.fromhex(sys.argv[2]): os.removexattr(sys.argv[1], "system.posix_
 else: print("changed")' "$ROOT/$WIFI_KEYS_FOLDER" "$WIFI_KEYS_ACL" 2>/dev/null) in
         gone) rm -f "$STATE_DIR/wifi.keys"; row ok wifi "files made in /$WIFI_KEYS_FOLDER take their maker's umask again" ;;
         changed) rm -f "$STATE_DIR/wifi.keys" ;;   # set anew between the two looks: its admin's
-        *) row todo wifi "the default ACL of /$WIFI_KEYS_FOLDER stays -- spark-shell off desktop again" ;;
+        *) row todo wifi "the default ACL of /$WIFI_KEYS_FOLDER stays -- sks off desktop again" ;;
     esac
 }
 wifi_keys_check() {   # the wifi row of check, where wpa_supplicant runs the radio from a file
@@ -187,14 +187,14 @@ wifi_keys_check() {   # the wifi row of check, where wpa_supplicant runs the rad
     case $_wkc in
         closed|ours) chk wifi ok "a Wi-Fi network you join is saved, its key closed to other accounts" ;;
         fixed) chk wifi ok "a Wi-Fi network you join lasts until wpa_supplicant restarts: its file takes no changes (update_config)" ;;
-        exposed"$TAB") chk wifi warn "every account on this machine can read wpa_supplicant's file of Wi-Fi keys" "close it to other accounts (chmod 600, as root), then spark-shell on desktop" ;;
-        exposed*) chk wifi warn "every account on this machine can read wpa_supplicant's file of Wi-Fi keys" "close it (sudo chmod 600 ${_wkc#*"$TAB"}), then spark-shell on desktop" ;;
-        left"$TAB") chk wifi warn "a file left beside wpa_supplicant's file of Wi-Fi keys would open the keys to other accounts at the next save" "remove the .tmp beside it (as root), then spark-shell on desktop" ;;
-        left*) chk wifi warn "a file left beside wpa_supplicant's file of Wi-Fi keys would open the keys to other accounts at the next save" "remove it (sudo rm ${_wkc#*"$TAB"}), then spark-shell on desktop" ;;
+        exposed"$TAB") chk wifi warn "every account on this machine can read wpa_supplicant's file of Wi-Fi keys" "close it to other accounts (chmod 600, as root), then sks on desktop" ;;
+        exposed*) chk wifi warn "every account on this machine can read wpa_supplicant's file of Wi-Fi keys" "close it (sudo chmod 600 ${_wkc#*"$TAB"}), then sks on desktop" ;;
+        left"$TAB") chk wifi warn "a file left beside wpa_supplicant's file of Wi-Fi keys would open the keys to other accounts at the next save" "remove the .tmp beside it (as root), then sks on desktop" ;;
+        left*) chk wifi warn "a file left beside wpa_supplicant's file of Wi-Fi keys would open the keys to other accounts at the next save" "remove it (sudo rm ${_wkc#*"$TAB"}), then sks on desktop" ;;
         unseen) chk wifi warn "a Wi-Fi network you join lasts until wpa_supplicant restarts: this account is not shown its process, so a save is not known to keep the keys closed" "let this account see other accounts' processes (the gid option of /proc's hidepid)" ;;
-        closable) chk wifi warn "a Wi-Fi network you join lasts until wpa_supplicant restarts: saving it would open the file of keys to other accounts" "spark-shell on desktop" ;;
+        closable) chk wifi warn "a Wi-Fi network you join lasts until wpa_supplicant restarts: saving it would open the file of keys to other accounts" "sks on desktop" ;;
         noacl) chk wifi warn "a Wi-Fi network you join lasts until wpa_supplicant restarts: saving it would open the file of keys to other accounts, and /$WIFI_KEYS_FOLDER takes no default ACL" "start wpa_supplicant with umask 077" ;;
-        open|unknown) chk wifi warn "a Wi-Fi network you join lasts until wpa_supplicant restarts: saving it could open the file of keys to other accounts" "keep its one file in /$WIFI_KEYS_FOLDER, then spark-shell on desktop" ;;
+        open|unknown) chk wifi warn "a Wi-Fi network you join lasts until wpa_supplicant restarts: saving it could open the file of keys to other accounts" "keep its one file in /$WIFI_KEYS_FOLDER, then sks on desktop" ;;
     esac
 }
 FIREWALL_RULE=etc/polkit-1/rules.d/50-spark-shell-firewall.rules
@@ -234,7 +234,7 @@ firewall_setup_need() {   # -> what the firewall still needs from spark-shell on
 }
 firewall_check() {   # the firewall row of check
     _fcn=$(in_english firewall_setup_need)   # check's record is English (#514)
-    if [ -n "$_fcn" ]; then chk firewall warn "the firewall is not set up: $_fcn" "spark-shell on desktop"
+    if [ -n "$_fcn" ]; then chk firewall warn "the firewall is not set up: $_fcn" "sks on desktop"
     else chk firewall ok "the firewall is read and changed through its helper"; fi
 }
 announce_check() {   # a row of check, only when avahi-daemon runs here: it is information and fails nothing. On by
@@ -263,14 +263,14 @@ firewall_rule_apply() {   # the status read's rule where no logind says who sits
     if root_try "$TMP/firewall.rules" "$ROOT/$FIREWALL_RULE" 0644; then
         mkdir_private "$STATE_DIR"; printf '%s\n' "$_fr" > "$STATE_DIR/firewall.polkit"
         ok firewall "you read the firewall's status without a password (/$FIREWALL_RULE)"
-    else row todo firewall "the polkit rule could not be written${root_why:+: $root_why} -- spark-shell on desktop again"; acting=0; fi
+    else row todo firewall "the polkit rule could not be written${root_why:+: $root_why} -- sks on desktop again"; acting=0; fi
 }
 firewall_rule_said() {   # firewall_rule_said keep|adopt|preserved|look [CKSUM] -- the row of a rule left as it is. One that is this code's with no record (adopt) gets its record, so off takes it back
     case $1 in
         adopt) [ "$MODE" = dry ] || { mkdir_private "$STATE_DIR"; printf '%s\n' "$2" > "$STATE_DIR/firewall.polkit"; }
             ok firewall "you read the firewall's status without a password (/$FIREWALL_RULE)" ;;
         keep) ok firewall "you read the firewall's status without a password (/$FIREWALL_RULE)" ;;
-        look) row todo firewall "/$FIREWALL_RULE could not be looked at -- spark-shell on desktop again"; acting=0 ;;
+        look) row todo firewall "/$FIREWALL_RULE could not be looked at -- sks on desktop again"; acting=0 ;;
         *) row todo firewall "the native firewall policy rule changed; it is preserved (/$FIREWALL_RULE)"; acting=0 ;;
     esac
 }
@@ -282,13 +282,13 @@ firewall_rule_off() {   # firewall_rule_off [VERB] -- by the record only. VERB: 
         hidden|"$_recorded") ;;   # closed to you: looked at below, with the root you give; or there, as this code wrote it
         *) firewall_rule_said preserved; return 0 ;;
     esac
-    need firewall "the polkit rule for the firewall's status removed, as spark-shell wrote it (sudo)" || return 0
+    need firewall "the polkit rule for the firewall's status removed, as sks wrote it (sudo)" || return 0
     seat_root "${1:-off}" "the firewall's status" || return 0
     case $(rule_take "$ROOT/$FIREWALL_RULE" "$_recorded") in
         gone) rm -f "$STATE_DIR/firewall.polkit"; row ok firewall "the polkit rule for the firewall's status is gone" ;;
         none) rm -f "$STATE_DIR/firewall.polkit" ;;
         changed) firewall_rule_said preserved ;;
-        *) row todo firewall "/$FIREWALL_RULE stays -- spark-shell ${1:-off} desktop again" ;;
+        *) row todo firewall "/$FIREWALL_RULE stays -- sks ${1:-off} desktop again" ;;
     esac
 }
 panel_secret() {   # panel_secret PROMPT -> what was typed, unseen; nothing when there is no terminal
@@ -721,9 +721,9 @@ bt_running_now() {
 }
 bt_check() {   # no adapter: nothing to check, and nothing on desktop could change
     if ! bar_here_bt; then chk -t bluetooth ok 'na (no Bluetooth adapter)'
-    elif ! command -v bluetoothctl >/dev/null 2>&1; then chk bluetooth warn "bluez is not installed" "spark-shell on desktop"
-    elif ! bt_running; then chk bluetooth warn "bluetoothd is not running" "spark-shell on desktop"
-    elif ! python3 -I -c 'import dbus; from gi.repository import GLib' >/dev/null 2>&1; then chk bluetooth warn "pairing needs the native Python D-Bus bindings" "spark-shell on desktop"
+    elif ! command -v bluetoothctl >/dev/null 2>&1; then chk bluetooth warn "bluez is not installed" "sks on desktop"
+    elif ! bt_running; then chk bluetooth warn "bluetoothd is not running" "sks on desktop"
+    elif ! python3 -I -c 'import dbus; from gi.repository import GLib' >/dev/null 2>&1; then chk bluetooth warn "pairing needs the native Python D-Bus bindings" "sks on desktop"
     else chk bluetooth ok "bluetoothd runs; native pairing questions are available"; fi
 }
 bt_apply() {   # the distribution's bluetooth service enabled and started

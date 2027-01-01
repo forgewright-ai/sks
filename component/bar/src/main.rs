@@ -5,10 +5,10 @@
 
 use std::process::ExitCode;
 
-const USAGE: &str = "spark-bar -- the desktop's status bar: home's menu, the workspaces, the status spark-shell says (run by spark-shell)
+const USAGE: &str = "spark-bar -- the desktop's status bar: home's menu, the workspaces, the status sks says (run by sks)
 
   spark-bar
-  spark-bar notifications   the notifications' stack, drawn for spark-shell's server (below)
+  spark-bar notifications   the notifications' stack, drawn for sks's server (below)
   spark-bar keyboard PIDFILE  the on-screen keyboard, docked at the screen's foot (below)
 
   --version  the version
@@ -59,7 +59,7 @@ The room after the workspaces is the pad's: spark-winpad stands there, on
 a surface of its own, when its place is the bar (Apps). The bar draws
 nothing in it, and says where it is in the state file.
 
-The status is spark-shell's: the bar runs SPARK_SHELL bar status with
+The status is sks's: the bar runs SPARK_SHELL bar status with
 SPARK_BAR=1, in a process group of its own, and reads its stream as sway's
 bar does, a line a refresh: a JSON array of objects that say facts, and no
 markup. The object named look says the look, each value a string: fg,
@@ -92,7 +92,7 @@ bar it is: name is the module and instance its part,
 name (the sign), gauge, pct (the number) or text; the menu opens Home and the
 three dots open More. A bar dragged by its own ground, where no target is, and
 let go in its screen's other half sends bar with the edge, top, bottom, left or right,
-as its instance: spark-shell stands the bar there. Through the drag an
+as its instance: sks stands the bar there. Through the drag an
 accent line across the screen's other edge says the bar will land there,
 once the pointer is in that half. The pointer is a hand on a target, the
 open hand on a grip, the arrow on the ground, and the holding hand through a
@@ -103,7 +103,7 @@ dim, a copy of it follows the pointer along the bar, and an accent line
 stands where it would land: inside its group the module takes a place among
 the group's modules, and past the group's reach the whole group takes one
 among the groups. Let go where a drop moves something, the bar sends move,
-its instance the move in spark-shell's own words with a colon between
+its instance the move in sks's own words with a colon between
 (mic:before:out, screen:after:sound), draws the new order at once and holds
 it until a line says it, two seconds at most: a line that says another order
 in that time is not drawn, and after it the last line's order stands. A sign, a number
@@ -142,7 +142,7 @@ such a name has no place on any output's bar.
 On side rails Up/Down navigate, Left/Right adjust a level. Ctrl+Left
 moves earlier and Ctrl+Right moves later on every edge.
 
-spark-shell sets the look and the place in the environment: BAR_POSITION
+sks sets the look and the place in the environment: BAR_POSITION
 (top by default, bottom, left or right), BAR_FONT (a pango font, Monaspace Neon 12),
 BAR_FG, BAR_ACCENT, BAR_MUTED, BAR_GROUND, BAR_LIT, BAR_ATTENTION,
 BAR_ALERT and BAR_INK (rrggbb), BAR_ALPHA (0 to 1), BAR_GAUGE_FULL and
@@ -154,7 +154,7 @@ the right end) on BAR_TRAY_OUTPUT (none: every output), BAR_WORKSPACES
 them has a place while it is there), and the files
 BAR_LOCK (XDG_RUNTIME_DIR/spark-shell-bar.pid, held for the bar's life with
 its pid in it: a second bar ends at once) and BAR_STATE
-(XDG_RUNTIME_DIR/spark-shell-bar.state); SPARK_SHELL names spark-shell
+(XDG_RUNTIME_DIR/spark-shell-bar.state); SPARK_SHELL names sks
 itself. The environment's look is the look until a status line
 says its own, and after it for each value the line leaves out or gets
 wrong.
@@ -192,13 +192,13 @@ focused app through the compositor's virtual keyboard with a keymap of its
 own: A2's keys, with Esc, Tab, Ctrl, Alt and the arrows above them, by the
 pointer or a finger. Ctrl and Alt hold for the next key. It keeps nothing
 typed. Its pid is in PIDFILE while it shows; hide, TERM or INT end it.
-spark-shell starts and stops it (keyboard osk on, off, toggle). The
+sks starts and stops it (keyboard osk on, off, toggle). The
 colors and face are the bar's: BAR_FG, BAR_ACCENT, BAR_MUTED, BAR_GROUND,
 BAR_LIT and BAR_FONT.
 
 spark-bar notifications draws the notifications in the corner by the bar,
 on the screen with the keyboard, and holds no list of its own: the
-server (spark-shell's lib/notifications.py) starts it and says each one
+server (sks's lib/notifications.py) starts it and says each one
 on its stdin, a JSON object a line: look (the colors fg, accent, muted,
 ground, lit and alert as rrggbb, font, the card's width and its pad_x and
 pad_y in pixels, anchor top or bottom, motion yes or no, each a string),

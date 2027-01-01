@@ -141,7 +141,7 @@ power_apply() {   # on desktop's power row: the sudo rule
     if root_sudoers "$TMP/power.sudoers" "$ROOT/$POWER_SUDOERS"; then
         mkdir_private "$STATE_DIR"; printf '%s\n' "$_ps" > "$STATE_DIR/power.sudoers"
         ok power "you suspend, restart and shut down from the dialog (/$POWER_SUDOERS)"
-    else row todo power "the sudoers file could not be written${root_why:+: $root_why} -- spark-shell on desktop again"; acting=0; fi
+    else row todo power "the sudoers file could not be written${root_why:+: $root_why} -- sks on desktop again"; acting=0; fi
 }
 POWER_SLEEP_HOOKS='suspend resume'   # zzz's two folders: the lock before a suspend, and first on waking when it was not up
 power_sleep_file() { printf "etc/zzz.d/%s/spark-shell-lock-%s" "$1" "$(id -un)"; }   # power_sleep_file suspend|resume -- one a user: each locks its own desktop, and takes away its own
@@ -171,7 +171,7 @@ power_sleep_apply() {   # on desktop's lock row: with no logind a lid or a sleep
         mkdir_private "$STATE_DIR"; printf '%s\n' "$_pq" > "$STATE_DIR/power.sleep"
         ok lock "the desktop locks before a lid or a sleep key suspends (/$(power_sleep_file suspend))"
     else
-        row todo lock "the sleep hook could not be written${root_why:+: $root_why} -- spark-shell on desktop again"; acting=0
+        row todo lock "the sleep hook could not be written${root_why:+: $root_why} -- sks on desktop again"; acting=0
         # one hook may be in with no record for off to go by: it is taken back, or recorded where it cannot be
         [ -e "$STATE_DIR/power.sleep" ] || root_do rm -f "$ROOT/$(power_sleep_file suspend)" "$ROOT/$(power_sleep_file resume)" 2>/dev/null \
             || { mkdir_private "$STATE_DIR"; printf '%s\n' "$_pq" > "$STATE_DIR/power.sleep"; }
@@ -179,10 +179,10 @@ power_sleep_apply() {   # on desktop's lock row: with no logind a lid or a sleep
 }
 power_sleep_off() {   # by the record only
     [ -e "$STATE_DIR/power.sleep" ] || return 0
-    need lock "the hook that locks before a suspend removed, as spark-shell wrote it (sudo)" || return 0
+    need lock "the hook that locks before a suspend removed, as sks wrote it (sudo)" || return 0
     seat_root off "the lock" || return 0
     if root_do rm -f "$ROOT/$(power_sleep_file suspend)" "$ROOT/$(power_sleep_file resume)"; then rm -f "$STATE_DIR/power.sleep"; row ok lock "the hook that locks before a suspend is gone"
-    else row todo lock "/$(power_sleep_file suspend) stays -- spark-shell off desktop again"; fi
+    else row todo lock "/$(power_sleep_file suspend) stays -- sks off desktop again"; fi
 }
 # The lock's PAM service: spark-dialog lock checks the password through the system's own stack, the file
 # a family keeps it in (Debian, Ubuntu and openSUSE common-auth; Arch, Void and Fedora system-auth)
@@ -199,21 +199,21 @@ lock_pam_apply() {   # on desktop's lock row: the native lock's PAM service; wit
     if root_try "$TMP/lock.pam" "$ROOT/$LOCK_PAM" 0644; then
         mkdir_private "$STATE_DIR"; printf '%s\n' "$_lpc" > "$STATE_DIR/lock.pam"
         ok lock "the lock checks your password through $_lpk (/$LOCK_PAM)"
-    else row todo lock "the lock's PAM service could not be written${root_why:+: $root_why} -- spark-shell on desktop again"; acting=0; fi
+    else row todo lock "the lock's PAM service could not be written${root_why:+: $root_why} -- sks on desktop again"; acting=0; fi
 }
 lock_pam_off() {   # by the record only: the next lock is the plain one
     [ -e "$STATE_DIR/lock.pam" ] || return 0
-    need lock "the lock's PAM service removed, as spark-shell wrote it (sudo)" || return 0
+    need lock "the lock's PAM service removed, as sks wrote it (sudo)" || return 0
     seat_root off "the lock" || return 0
     if root_do rm -f "$ROOT/$LOCK_PAM"; then rm -f "$STATE_DIR/lock.pam"; row ok lock "the lock's PAM service is gone"
-    else row todo lock "/$LOCK_PAM stays -- spark-shell off desktop again"; fi
+    else row todo lock "/$LOCK_PAM stays -- sks off desktop again"; fi
 }
 power_off() {   # by the record only
     [ -e "$STATE_DIR/power.sudoers" ] || return 0
-    need power "the sudo rule for suspend, restart and shut down removed, as spark-shell wrote it (sudo)" || return 0
+    need power "the sudo rule for suspend, restart and shut down removed, as sks wrote it (sudo)" || return 0
     seat_root off "the power" || return 0
     if root_do rm -f "$ROOT/$POWER_SUDOERS"; then rm -f "$STATE_DIR/power.sudoers"; row ok power "the sudo rule for suspend, restart and shut down is gone"
-    else row todo power "/$POWER_SUDOERS stays -- spark-shell off desktop again"; fi
+    else row todo power "/$POWER_SUDOERS stays -- sks off desktop again"; fi
 }
 
 # an app's group: the first of these in Categories
@@ -293,7 +293,7 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
             case $_a in preview|export|publish|install) panel_act_theme ;; *) theme_locked panel_act_theme ;; esac ;;   # an install fetches first, and takes the lock itself
         layout) panel_act_layout ;;
         apps) panel_act_apps ;;
-        spark) case $_a in chat) panel_chat ;; *) echo "$(tl '%s is not something spark does here' "$_a")"; return 1 ;; esac ;;
+        spark) case $_a in chat) panel_chat ;; *) echo "$(tl '%s is not something sk does here' "$_a")"; return 1 ;; esac ;;
         window) panel_act_window ;;
         notes) notes_act "$_a" "$_arg" ;;
         reminders) rem_act "$_a" "$_arg" ;;
@@ -367,7 +367,7 @@ panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, 
             _r=$(cmd_theme wallpaper "$_h" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'the wallpaper is %s' "$_arg")" ;;
         wallpaper-picture) _pp=$(wall_picture_ok "$_arg") || { echo "$_pp"; return 1; }
             _r=$(cmd_theme wallpaper "$_pp" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'the wallpaper is %s' "${_pp##*/}")" ;;
-        save) _r=$(cmd_theme save "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'saved %s %s spark-shell theme %s brings it back' "$(layout_name_of "$_arg")" "$PANEL_SEP" "$(layout_name_of "$_arg")")" ;;
+        save) _r=$(cmd_theme save "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'saved %s %s sks theme %s brings it back' "$(layout_name_of "$_arg")" "$PANEL_SEP" "$(layout_name_of "$_arg")")" ;;
         delete) _r=$(THEME_UNDO=1; cmd_theme delete "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         restore) _r=$(cmd_theme restore "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         color) _r=$(cmd_theme color "${_arg%% *}" "${_arg#* color=}" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
@@ -443,7 +443,7 @@ panel_act_window() {   # the window steps: the arrangement and its undo, move, p
         end|force) win_end "$_a" "$_arg" ;;
         capture) _cw=${_arg%% *}; _ci=''; case $_arg in *' name='*) _ci=${_arg##* name=} ;; esac
             case $_cw in screen|area|window) ;; *) echo "$(tl 'capture takes screen, area or window')"; return 1 ;; esac
-            wm_up || { echo "$(tl 'capture needs the desktop: run spark-shell on desktop')"; return 1; }
+            wm_up || { echo "$(tl 'capture needs the desktop: run sks on desktop')"; return 1; }
             win_capture "$_cw" "$_ci" ;;
         focus) win_change focus "$_arg" ;;
         *) echo "$(tl '%s is not something window does' "$_a")"; return 1 ;;
@@ -470,7 +470,7 @@ panel_act_keyboard() {   # the keyboard steps: the repeat and caps settings, the
         repeat-delay|repeat-rate|caps|compose) input_setting keyboard "$_a" "$_arg" ;;
         osk) screen_keyboard_set "$_arg" ;;
         header) screen_keyboard_band "$_arg" ;;
-        use|remove|next) _kr=$(layout_keyboard "$_a" ${_arg:+"$_arg"} 2>&1) || { printf '%s\n' "$_kr" | tail -1 | sed 's/^spark-shell [a-z]*: //'; return 1; }; printf '%s\n' "$_kr" | tail -1 ;;   # the refusal without the command's name
+        use|remove|next) _kr=$(layout_keyboard "$_a" ${_arg:+"$_arg"} 2>&1) || { printf '%s\n' "$_kr" | tail -1 | sed 's/^sks [a-z]*: //'; return 1; }; printf '%s\n' "$_kr" | tail -1 ;;   # the refusal without the command's name
         *) echo "$(tl '%s is not a keyboard command: use, next, add, remove, repeat-delay, repeat-rate, caps, compose, osk, header' "$_a")"; return 1 ;;
     esac
 }
@@ -589,14 +589,14 @@ win_place() {   # win_place ID tiled|floating|full|left|right|up|down
         tiled) wm_on "con_id=$1" "fullscreen disable, floating disable" >/dev/null 2>&1 || { echo "$(tl '%s did not move: look at its window, then try again' "$_wpn")"; return 1; }
             echo "$_wpn tiled" ;;
         floating) if [ "$_wpw" = true ]; then wm_on "con_id=$1" "fullscreen disable" >/dev/null 2>&1 || :
-            else _wpr=$( REFUSE_AS=window; layout_window float "$1" ) || { echo "${_wpr#spark-shell window: }"; return 1; }; fi
+            else _wpr=$( REFUSE_AS=window; layout_window float "$1" ) || { echo "${_wpr#sks window: }"; return 1; }; fi
             echo "$_wpn floating" ;;
         full) wm_on "con_id=$1" "focus, fullscreen enable" >/dev/null 2>&1 || { echo "$(tl '%s did not go full screen: look at its window, then try again' "$_wpn")"; return 1; }
             : > "$TMP/opened"; echo "$(tl '%s full screen' "$_wpn")" ;;   # drawn over the dialog: it closes
-        left|right|up|down) _wpr=$( REFUSE_AS=window; layout_window "$2" "$1" ) || { echo "${_wpr#spark-shell window: }"; return 1; }
+        left|right|up|down) _wpr=$( REFUSE_AS=window; layout_window "$2" "$1" ) || { echo "${_wpr#sks window: }"; return 1; }
             case $2 in up) _wpw=top ;; down) _wpw=bottom ;; *) _wpw=$2 ;; esac
             echo "$(tl '%s on the %s half' "$_wpn" "$_wpw")" ;;
-        min) _wpr=$( REFUSE_AS=window; layout_window min "$1" ) || { echo "${_wpr#spark-shell window: }"; return 1; }
+        min) _wpr=$( REFUSE_AS=window; layout_window min "$1" ) || { echo "${_wpr#sks window: }"; return 1; }
             echo "$(tl '%s minimized' "$_wpn")" ;;
     esac
     [ "$2" = full ] || [ "$(win_aside)" != "$1" ] || : > "$SPARK_SHELL_ASIDE"   # placed: it stays so
@@ -611,7 +611,7 @@ win_capture() {   # win_capture WHAT [ID] -> the picture's name
     _wcr=0; _wco=$(layout_capture "$1" --wait 1 2>&1) || _wcr=$?
     [ -z "$_wcb" ] || wm_send "workspace $_wcb" >/dev/null 2>&1 || :
     wm_on "app_id=\"$PANEL_APP\"" "scratchpad show" >/dev/null 2>&1 || :
-    [ "$_wcr" -eq 0 ] || { printf '%s\n' "${_wco#spark-shell *: }"; return 1; }
+    [ "$_wcr" -eq 0 ] || { printf '%s\n' "${_wco#sks *: }"; return 1; }
     _wcn=${_wco%%,*}; _wcn=${_wcn##*/}
     case $_wco in *clipboard*) echo "$(tl '%s %s on the clipboard' "$_wcn" "$PANEL_SEP")" ;; *) echo "$_wcn" ;; esac
 }

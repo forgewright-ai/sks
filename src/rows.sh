@@ -822,7 +822,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 | (if $s == "bar" and $pad.place == "bar" and (.id | test("^bar:row:pad-(width|side|height|band)$"))
                        then .muted = true | .line = ("minimized windows are on the bar" | tr) else . end)
                 | (if $s == "home" and $home.spark == "" and (.id | test("^home:row:(semantic|attach|model)$"))
-                       then .switch = null | .row_kind = "fact" | .muted = true | .tool = null | .columns = [("needs spark" | tr)] else . end))   # what needs spark, where spark is not: a fact that says so (a muted fact, drawn as every fact), no switch, so its tool is not in the list
+                       then .switch = null | .row_kind = "fact" | .muted = true | .tool = null | .columns = [("needs sk" | tr)] else . end))   # what needs spark, where spark is not: a fact that says so (a muted fact, drawn as every fact), no switch, so its tool is not in the list
             # the minimized windows: one row on the bar page, their place its value, that opens their own page of six rows
             | (if $s == "bar" and $sub == "pad" then .rows |= map(select(.id | startswith("bar:row:pad-")) | .group = null) | .short = [.rows[].id] | .title = ("minimized windows" | tr)
                elif $s == "bar" and any(.rows[]; .id == "bar:row:pad-place") then

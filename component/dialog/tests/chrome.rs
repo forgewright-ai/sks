@@ -478,7 +478,7 @@ fn asking_is_a_row_last_among_the_matches_and_alone_when_nothing_matches() {
     let (buf, drawn, pal) = draw(&mut app, 60, 40);
     let (ask_y, _) = drawn.picks.iter().find(|(_, n)| matches!(app.picks()[*n], Item::Ask)).copied().unwrap();
     assert!(
-        text(&buf, ask_y).contains("ask spark") && text(&buf, ask_y).contains("workspace"),
+        text(&buf, ask_y).contains("ask sk") && text(&buf, ask_y).contains("workspace"),
         "{:?}",
         text(&buf, ask_y)
     );
@@ -880,7 +880,7 @@ fn asking_off_turns_the_model_off_everywhere_and_is_the_model_pages_first_choice
         app.enter();
     };
     app.view = View::Dest(SETTINGS_DEST);
-    open(&mut app, "spark");
+    open(&mut app, "sk");
     assert_eq!(app.view, View::Connections);
     // spark's page (group six): the model, a pick, then answers, the switch, on the page itself
     let items = app.items();
@@ -909,7 +909,7 @@ fn asking_off_turns_the_model_off_everywhere_and_is_the_model_pages_first_choice
     assert_eq!(app.view, View::Connections);
     let line = line_of(&mut app);
     assert!(
-        line.contains("search spark or ask"),
+        line.contains("search sk or ask"),
         "on again, the line takes a question and names the page: {:?}",
         line
     );
@@ -1011,10 +1011,7 @@ fn minimize_stands_left_of_the_x_and_puts_the_dialog_on_the_pad_as_it_is() {
         "done, it says nothing"
     );
     // refused, it says why in spark-shell's words, past the verb's name
-    app.helper(
-        Helper::Minimize,
-        Err("spark-shell desktop: moves the desktop's windows: run it inside it\n".into()),
-    );
+    app.helper(Helper::Minimize, Err("sks desktop: moves the desktop's windows: run it inside it\n".into()));
     let said = app.reply.as_ref().expect("a refusal");
     assert_eq!(
         (said.mark, said.text.as_str()),
@@ -1346,7 +1343,7 @@ fn with_the_windows_band_the_march_keeps_the_first_rows_right_end() {
     app.cfg.spark_shell = "/bin/spark-shell".into();
     app.set_draft("is anything open");
     app.ask();
-    assert!(app.thinking(), "spark is asked");
+    assert!(app.thinking(), "sk is asked");
     app.frame = 3;
     let bar = spark_dialog::progress::bar(app.work(), &app.glyphs, 3);
     let (buf, _, pal) = draw(&mut app, 60, 40);

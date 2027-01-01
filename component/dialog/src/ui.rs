@@ -1103,9 +1103,9 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             } else {
                 // what cannot act here says why, as a fact
                 let (name, why) = match it {
-                    Item::ModelOpt => ("answers", app.answers_why().unwrap_or("needs spark")),
-                    _ if app.spark_missing() => ("talk", "needs spark"),
-                    _ => ("talk", "needs spark's voice"),
+                    Item::ModelOpt => ("answers", app.answers_why().unwrap_or("needs sk")),
+                    _ if app.spark_missing() => ("talk", "needs sk"),
+                    _ => ("talk", "needs sk's voice"),
                 };
                 let x = pen.put(4, y, &spark_theme::lang::tr(name), pal.fg, false, lit);
                 pen.put(x, y, &format!("{}{}", SEP, spark_theme::lang::tr(why)), pal.muted, false, lit);
@@ -1144,7 +1144,7 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
         Item::Provider(i) => {
             let p = &app.providers[*i];
             pen.put(4, y, &p.label, pal.fg, false, false);
-            pen.put(PURPOSE_X, y, &spark_theme::lang::tr("this computer, spark-shell"), pal.muted, false, false);
+            pen.put(PURPOSE_X, y, &spark_theme::lang::tr("this computer, sks"), pal.muted, false, false);
         }
         // spark's plan as rows is the window's (crate::plan): the terminal keeps the commands in the box
         Item::Planned(_) | Item::PlanUndo => {}
@@ -1154,7 +1154,7 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
         Item::OpenModels => {
             let x = pen.put(4, y, &spark_theme::lang::tr("model"), pal.fg, false, lit);
             let now = if app.spark_missing() {
-                spark_theme::lang::tr("needs spark")
+                spark_theme::lang::tr("needs sk")
             } else {
                 app.model_name.clone().unwrap_or_else(|| spark_theme::lang::tr("none"))
             };
@@ -1252,7 +1252,7 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
         }
         Item::Ask => {
             // asking is a row (the dialog design notes): the words echoed muted beside it, so you see what will be sent
-            pen.put(4, y, &spark_theme::lang::tr("ask spark"), pal.fg, false, lit);
+            pen.put(4, y, &spark_theme::lang::tr("ask sk"), pal.fg, false, lit);
             let words: String = app.input.split_whitespace().collect::<Vec<_>>().join(" ");
             let e = pen.end(y);
             pen.put(PURPOSE_X, y, &cut(&words, e.saturating_sub(PURPOSE_X + 2) as usize), pal.muted, false, lit);

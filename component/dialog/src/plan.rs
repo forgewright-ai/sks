@@ -106,7 +106,7 @@ impl App {
             return None;
         }
         if let Some(changes) = self.staged.as_ref().filter(|_| self.staged_now()).and_then(|s| s.changes.as_ref()) {
-            let mut list = vec![Item::Heading("spark would change".into())];
+            let mut list = vec![Item::Heading("sk would change".into())];
             list.extend((0..changes.len()).map(Item::Planned));
             list.push(Item::Blank);
             list.push(Item::Note(spark_theme::lang::tr("nothing changes until you press Enter")));
@@ -256,7 +256,7 @@ impl App {
                 spark_theme::lang::trf("%s changes \u{b7} nothing done yet", &n.to_string())
             });
         }
-        (self.view == View::Conversation && matches!(self.spark_said, Some(Said::Answer(..)))).then(|| spark_theme::lang::tr("from what spark says"))
+        (self.view == View::Conversation && matches!(self.spark_said, Some(Said::Answer(..)))).then(|| spark_theme::lang::tr("from what sk says"))
     }
 
     /// Enter on a plan waiting: every step runs, in order; the rows it changes stay on spark's page, live (line 120).

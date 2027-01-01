@@ -319,7 +319,7 @@ fn enter_on_every_row() -> Vec<(String, String, String, bool)> {
     walk(&mut a, "settings");
     a.view = View::Connections;
     a.came_from = vec![View::Home, View::Dest(SETTINGS_DEST)];
-    walk(&mut a, "spark");
+    walk(&mut a, "sk");
     out
 }
 

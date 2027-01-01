@@ -109,9 +109,9 @@ cmd_sbom() {   # sbom [apps|tools|parts|NAME] [--json]
     config_load
     json=0; pick=''
     for a in "$@"; do case $a in --json) json=1 ;; -*) ;; *) pick=$a ;; esac; done
-    command -v jq >/dev/null 2>&1 || { echo "$(tl 'spark-shell sbom: jq is not installed (spark-shell on desktop)')"; return 1; }
+    command -v jq >/dev/null 2>&1 || { echo "$(tl 'sks sbom: jq is not installed (sks on desktop)')"; return 1; }
     sbom_collect
-    [ -s "$TMP/sbom" ] || { echo "$(tl 'spark-shell sbom: no package manager here that this repo knows (pacman, apt, xbps)')"; return 1; }
+    [ -s "$TMP/sbom" ] || { echo "$(tl 'sks sbom: no package manager here that this repo knows (pacman, apt, xbps)')"; return 1; }
     if [ "$json" = 1 ]; then
         mkdir_private "$(dirname "$SBOM_JSON")"
         sbom_json > "$SBOM_JSON"
@@ -123,10 +123,10 @@ cmd_sbom() {   # sbom [apps|tools|parts|NAME] [--json]
             k=${pick%s}
             awk -F'\t' -v k="$k" '$1 == k || k == "" {printf "%-5s %-24s %-14s %-22s %s\n", $1, $2, substr($3, 1, 14), substr($4, 1, 22), $6}' "$TMP/sbom"
             a=$(grep -c '^app	' "$TMP/sbom" || true); t=$(grep -c '^tool	' "$TMP/sbom" || true); p=$(grep -c '^part	' "$TMP/sbom" || true)
-            echo "$a apps, $t tools, $p parts -- an app is a package with a desktop entry (spark-shell apps chooses the allowed apps)" ;;
+            echo "$a apps, $t tools, $p parts -- an app is a package with a desktop entry (sks apps chooses the allowed apps)" ;;
         *)
             line=$(awk -F'\t' -v n="$pick" '$2 == n' "$TMP/sbom")
-            [ -n "$line" ] || { echo "$(tl 'spark-shell sbom: no package named %s' "$pick")"; return 1; }
+            [ -n "$line" ] || { echo "$(tl 'sks sbom: no package named %s' "$pick")"; return 1; }
             printf '%s\n' "$line" | awk -F'\t' -v lc="$(tl 'licence')" -v rs="$(tl 'reason')" -v cm="$(tl 'commands')" -v en="$(tl 'entries')" '{printf "%s  %s %s\n  %s\n  %-9s %s\n  %-9s %s\n  %-9s %s\n  %-9s %s\n", $1, $2, $3, $6, lc, $4, rs, $5, cm, ($7 == "" ? "-" : $7), en, ($8 == "" ? "-" : $8)}' ;;
     esac
 }

@@ -20,9 +20,9 @@ semantic_model_ok() { semantic_model_here && [ "$(sha256_of "$SEMANTIC_MODEL")" 
 semantic_fetches() { [ -n "$(spark_bin)" ] && [ "$DIALOG_SEMANTIC" != no ] && [ "$SEMANTIC_URL" != none ] && ! semantic_model_here; }   # on desktop would fetch the model
 semantic_why() {   # -> why the dialog keeps its word search; nothing when all is in place
     if [ "${DIALOG_SEMANTIC:-yes}" = no ]; then echo 'DIALOG_SEMANTIC=no'
-    elif [ -z "$(spark_bin)" ]; then echo "$(tl 'spark is not installed')"
-    elif ! semantic_engine >/dev/null; then echo "$(tl "spark's engine is not installed (llama-server)")"
-    elif ! semantic_model_here; then echo "$(tl 'the model is not installed (spark-shell on)')"; fi
+    elif [ -z "$(spark_bin)" ]; then echo "$(tl 'sk is not installed')"
+    elif ! semantic_engine >/dev/null; then echo "$(tl "sk's engine is not installed (llama-server)")"
+    elif ! semantic_model_here; then echo "$(tl 'the model is not installed (sks on)')"; fi
 }
 semantic_ours() { case $1 in ''|*[!0-9]*) return 1 ;; esac; { tr '\0' '\n' < "/proc/$1/cmdline"; } 2>/dev/null | grep -A1 -xF -- --host | grep -qxF -- "$SEMANTIC_SOCK"; }   # semantic_ours PID -- its --host is this session's socket (a reused pid, or the dialog's --semantic, is not)
 semantic_pid() { _spp=$(cat "$SEMANTIC_PID" 2>/dev/null) || _spp=''; semantic_ours "$_spp" && printf '%s\n' "$_spp"; }   # -> the server's pid, while it is ours
@@ -66,14 +66,14 @@ semantic_stop() {   # every server on this session's socket stopped; the pid fil
 }
 semantic_install() {   # the semantic row of on desktop: the model in place as pinned, or fetched and checked
     [ -n "$(spark_bin)" ] && [ "$DIALOG_SEMANTIC" != no ] || return 0
-    if semantic_model_ok; then ok semantic "$SEMANTIC_MODEL, the sha256 spark-shell pins"; return 0; fi
+    if semantic_model_ok; then ok semantic "$SEMANTIC_MODEL, the sha256 sks pins"; return 0; fi
     [ "$SEMANTIC_URL" != none ] || { skip semantic "no model to fetch (SPARK_SHELL_SEMANTIC_URL=none)"; return 0; }
-    command -v curl >/dev/null 2>&1 || { row todo semantic "curl is not installed: the model cannot be fetched (spark-shell on installs it)"; return 0; }
+    command -v curl >/dev/null 2>&1 || { row todo semantic "curl is not installed: the model cannot be fetched (sks on installs it)"; return 0; }
     need semantic "fetch EmbeddingGemma 2 ($(size_mb "$SEMANTIC_SIZE")) for the dialog's search by meaning and check its sha256" || return 0
     fetching semantic "EmbeddingGemma 2 from Hugging Face" "$SEMANTIC_SIZE"
     mkdir -p "$(dirname "$SEMANTIC_MODEL")"
-    fetch_to "$SEMANTIC_URL" "$SEMANTIC_MODEL.new" || { row todo semantic "could not fetch EmbeddingGemma 2 -- spark-shell on again"; return 0; }
-    [ "$(sha256_of "$SEMANTIC_MODEL.new")" = "$SEMANTIC_SHA256" ] || { rm -f "$SEMANTIC_MODEL.new"; row todo semantic "the EmbeddingGemma 2 fetched is not the one spark-shell pins: not installed"; return 0; }
+    fetch_to "$SEMANTIC_URL" "$SEMANTIC_MODEL.new" || { row todo semantic "could not fetch EmbeddingGemma 2 -- sks on again"; return 0; }
+    [ "$(sha256_of "$SEMANTIC_MODEL.new")" = "$SEMANTIC_SHA256" ] || { rm -f "$SEMANTIC_MODEL.new"; row todo semantic "the EmbeddingGemma 2 fetched is not the one sks pins: not installed"; return 0; }
     mv "$SEMANTIC_MODEL.new" "$SEMANTIC_MODEL"
     row ok semantic "EmbeddingGemma 2 installed ($SEMANTIC_MODEL), sha256 checked"
 }
@@ -90,44 +90,44 @@ cmd_semantic() {   # cmd_semantic start|stop|status -- the server of the dialog'
         start) semantic_start ;;
         stop) semantic_stop ;;
         status) if semantic_up; then echo "$(tl 'semantic search: running at %s' "$SEMANTIC_SOCK")"; else echo "$(tl 'semantic search: not running (%s)' "$SEMANTIC_SOCK")"; fi ;;
-        *) refuse_in semantic "start, stop or status: spark-shell semantic status" ;;
+        *) refuse_in semantic "start, stop or status: sks semantic status" ;;
     esac
 }
 
 # --- spark's MCP list
 MCP_ENV=${SPARK_MCP_ENV:-$SPARK_CONFIG_DIR/mcp.env}
-mcp_spark() { _sp=$(spark_bin); [ -n "$_sp" ] && "$_sp" help </dev/null 2>/dev/null | grep -q '^ *spark mcp ' && printf '%s\n' "$_sp"; }   # -> spark, when it has the mcp verb
+mcp_spark() { _sp=$(spark_bin); [ -n "$_sp" ] && "$_sp" help </dev/null 2>/dev/null | grep -q -E '^ *f?(sk|spark) mcp ' && printf '%s\n' "$_sp"; }   # -> spark, when it has the mcp verb
 mcp_line() { [ -f "$MCP_ENV" ] || return 0; sed -n "s/^MCP_SERVER_$(printf '%s' "$1" | tr 'a-z' 'A-Z')=//p" "$MCP_ENV" | tail -1 | sed 's/^"\(.*\)"$/\1/'; }   # mcp_line NAME -> its program and words on spark's list
 mcp_ours() { case $(mcp_line "$1") in */spark-shell" provide $1") return 0 ;; *) return 1 ;; esac; }   # spark-shell's line, this clone's or an older one's
 mcp_mine() { for s in $PROVIDE_SECTIONS; do if mcp_ours "$s"; then printf ' %s' "$s"; fi; done; }   # -> " NAME..." the lines on spark's list that are ours
 mcp_old() { for s in $PROVIDE_SECTIONS_OLD; do if mcp_ours "$s"; then printf ' %s' "$s"; fi; done; }   # -> " NAME..." our lines under a name a section had before: spark would start a provider that is no section now
 mcp_apply() {   # the mcp row of `on desktop`: each provider on spark's MCP list
-    _sp=$(mcp_spark) || { skip mcp "spark 1.90 or newer lists the desktop's tools (spark update)"; return 0; }
+    _sp=$(mcp_spark) || { skip mcp "sk 1.90 or newer lists the desktop's tools (sk update)"; return 0; }
     _want=''; _theirs=''
     for s in $PROVIDE_SECTIONS; do
         _l=$(mcp_line "$s")
         if [ "$_l" = "$REPO/spark-shell provide $s" ]; then continue; fi
         if [ -n "$_l" ] && ! mcp_ours "$s"; then _theirs="$_theirs $s"; else _want="$_want $s"; fi
     done
-    [ -z "$_theirs" ] || row todo mcp "already on spark's MCP list as servers of yours, left as they are:$_theirs"
+    [ -z "$_theirs" ] || row todo mcp "already on sk's MCP list as servers of yours, left as they are:$_theirs"
     _gone=$(mcp_old)
-    if [ -z "$_want$_gone" ]; then ok mcp "spark-shell's providers are on spark's MCP list"; return 0; fi
-    _mw=''; [ -z "$_want" ] || _mw="put$_want on spark's MCP list"
-    [ -z "$_gone" ] || _mw="${_mw:+$_mw; }take$_gone, a section's name before, off spark's MCP list"
+    if [ -z "$_want$_gone" ]; then ok mcp "sks's providers are on sk's MCP list"; return 0; fi
+    _mw=''; [ -z "$_want" ] || _mw="put$_want on sk's MCP list"
+    [ -z "$_gone" ] || _mw="${_mw:+$_mw; }take$_gone, a section's name before, off sk's MCP list"
     need mcp "$_mw" || return 0
     for s in $_gone; do "$_sp" mcp rm "$s" </dev/null >/dev/null 2>&1 || :; done
     for s in $_want; do
         if mcp_ours "$s"; then "$_sp" mcp rm "$s" </dev/null >/dev/null 2>&1 || :; fi   # a line an older clone wrote
-        "$_sp" mcp add "$s" "$REPO/spark-shell" provide "$s" </dev/null >/dev/null 2>"$TMP/mcp.err" || { row todo mcp "$s: $(head -1 "$TMP/mcp.err") -- spark-shell on desktop again"; return 0; }
+        "$_sp" mcp add "$s" "$REPO/spark-shell" provide "$s" </dev/null >/dev/null 2>"$TMP/mcp.err" || { row todo mcp "$s: $(head -1 "$TMP/mcp.err") -- sks on desktop again"; return 0; }
     done
-    row ok mcp "$(mcp_mine | wc -w | tr -d ' ') providers on spark's MCP list: the prompt line and spark do know the desktop's tools"
+    row ok mcp "$(mcp_mine | wc -w | tr -d ' ') providers on sk's MCP list: the prompt line and sk do know the desktop's tools"
 }
 mcp_off() {   # off: our lines off spark's MCP list; a server of yours stays
     _sp=$(mcp_spark) || return 0
     _mo="$(mcp_mine)$(mcp_old)"; [ -n "$_mo" ] || return 0
-    if [ "$MODE" = dry ]; then row would mcp "take$_mo off spark's MCP list"; return 0; fi
+    if [ "$MODE" = dry ]; then row would mcp "take$_mo off sk's MCP list"; return 0; fi
     for s in $_mo; do "$_sp" mcp rm "$s" </dev/null >/dev/null 2>&1 || :; done
-    row ok mcp "$(printf '%s' "$_mo" | wc -w | tr -d ' ') providers off spark's MCP list"
+    row ok mcp "$(printf '%s' "$_mo" | wc -w | tr -d ' ') providers off sk's MCP list"
 }
 dialog_sections() {   # dialog_sections [FIRST] -> the providers the dialog starts, FIRST on top
     _dsn='spark|undo|glance|chat'; [ "${1:-}" != undo ] || _dsn='spark|glance|chat'   # undo is a page only where it is asked for
@@ -149,8 +149,8 @@ cmd_dialog() {   # cmd_dialog [SECTION|about|chat] -- home, its conversation, or
     [ "$_dwin" != own ] || [ -n "${WAYLAND_DISPLAY:-}" ] || { echo "$(tl 'no Wayland compositor here: the dialog opens no window of its own')"; return 1; }
     config_load
     case ${1:-} in bat) refuse_in dialog "$(tl 'bat is not a section: the battery is on power')" ;; esac   # a bar block with no page: the battery is a group on power (group four)
-    [ "$OS" != Darwin ] || refuse_in dialog "the dialog is the Linux desktop's; in a terminal here, spark-shell panel"
-    command -v jq >/dev/null 2>&1 || refuse_in dialog "jq is not installed (spark-shell on desktop)"
+    [ "$OS" != Darwin ] || refuse_in dialog "the dialog is the Linux desktop's; in a terminal here, sks panel"
+    command -v jq >/dev/null 2>&1 || refuse_in dialog "jq is not installed (sks on desktop)"
     pm_detect; theme_load; SND=$(snd_tool)
     _first=${1:-}
     case $_first in ''|about|help|chat|files|clipboard) ;; *) panel_section_ok "$_first" || refuse_in dialog "$_first is not a section of the dialog" ;; esac
@@ -163,7 +163,7 @@ cmd_dialog() {   # cmd_dialog [SECTION|about|chat] -- home, its conversation, or
         if ! dialog_ok; then
             _reason="spark-dialog: $(tl 'not available')"
             if [ -x "$_db" ] && [ -n "${_dw:-}" ]; then _reason=$(tl 'out of date:%s' ' spark-dialog'); fi
-            _reason="$_reason -- spark-shell update"
+            _reason="$_reason -- sks update"
             # The key has no terminal to keep a refusal on screen.
             [ "$_dwin" != own ] || notify_send --critical x-spark-shell.home "$(tl 'could not open %s' "$(tl 'home')")" "$_reason"
             refuse_in dialog "$_reason"

@@ -179,14 +179,14 @@ sudo_upfront() {
     if desktop_wanted; then pm_detect; ! seat_needed || what="$what, $(tl 'seatd for the desktop')"; fi
     if login_wanted; then what="$what, $(tl 'the login screen')"; fi
     if [ -n "$THEME$CONSOLE_FONT" ] || [ "$QUIET_LOGIN$QUIET_BOOT" != nono ]; then what="$what, $(tl 'the console')"; fi
-    printf '%s\n' "$(tl 'spark-shell needs sudo once, now: %s.' "$what")"
+    printf '%s\n' "$(tl 'sks needs sudo once, now: %s.' "$what")"
     _refused=''
     trap '_refused=1' INT
     sudo -v || _refused=1
     trap 'exit 130' INT
     if [ -n "$_refused" ]; then
         [ "$update_sudo" != denied ] || return 0
-        echo "spark-shell: $(sudo_needed)" >&2; exit 1
+        echo "sks: $(sudo_needed)" >&2; exit 1
     fi
     [ -z "$update_sudo" ] || update_sudo=cached
 }
@@ -247,11 +247,11 @@ root_stop() {   # root_stop PATH -- a write as root failed, root_why its reason:
 run_closing() {   # the last lines of an on or an off that stopped at a step that failed: what stays, and the ways on from there. Proposed, never done for the person: on was asked for, not off
     case $run_verb in
         on*) root_list   # what it wrote before it stopped
-             printf '%s\n' "spark-shell $run_verb: stopped there. What it did before stays done" \
-                 "  spark-shell $run_verb again goes on from there, once that is fixed" \
-                 "  spark-shell off puts back what spark-shell changed (spark-shell off --dry-run shows it first)" ;;   # the whole off, whatever was asked: off desktop and off login put back a part, and this on did more than that part
-        off*) printf '%s\n' "spark-shell $run_verb: stopped there. What it has not put back yet is still kept" \
-                  "  spark-shell $run_verb again goes on from there, once that is fixed" ;;
+             printf '%s\n' "sks $run_verb: stopped there. What it did before stays done" \
+                 "  sks $run_verb again goes on from there, once that is fixed" \
+                 "  sks off puts back what sks changed (sks off --dry-run shows it first)" ;;   # the whole off, whatever was asked: off desktop and off login put back a part, and this on did more than that part
+        off*) printf '%s\n' "sks $run_verb: stopped there. What it has not put back yet is still kept" \
+                  "  sks $run_verb again goes on from there, once that is fixed" ;;
     esac
 }
 root_can() {   # is there a root to write with (now, or at a tty)? SPARK_SHELL_ROOT_NONE (tests) answers no
@@ -263,7 +263,7 @@ root_sudo_once() {   # root_sudo_once [WHAT] -- the password, once, said why (a 
     [ "$(id -u)" -ne 0 ] || return 0
     sudo -n true 2>/dev/null && return 0
     [ -z "$update_sudo" ] || return 1
-    printf '%s\n' "$(tl 'spark-shell needs sudo once, now: %s.' "${1:-the console}")"
+    printf '%s\n' "$(tl 'sks needs sudo once, now: %s.' "${1:-the console}")"
     sudo -v
 }
 spark_bin() {   # -> spark's path, or nothing: PATH, then ~/.local/bin (a non-login ssh shell lacks it)

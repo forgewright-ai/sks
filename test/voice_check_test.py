@@ -65,10 +65,10 @@ for said in ("adjust", "hour", "touchpad", "wearable", "split", "panelling"):
     case("no never-say in %r" % said, "10" in rules("the %s" % said), False)
 
 # literals are no prose: a spark-shell command, backticks, a flag, a path, KEY=value
-for text in ("not set up -- run spark-shell dialog", "type `launch; go` to start", "use --just-now",
+for text in ("not set up -- run sks dialog", "type `launch; go` to start", "use --just-now",
              "the file ~/.config/our/pad.env", "PAD=lit is set"):
     case("literal in %r" % text, rules(text) & {"4", "10"}, set())
-case("prose beside a command still counts", rules("run spark-shell panel, we said") & {"10"}, {"10"})
+case("prose beside a command still counts", rules("run sks panel, we said") & {"10"}, {"10"})
 case("a lone name is no word", rules("We"), set())
 
 # the budget counts what a person sees: a placeholder is not counted
@@ -101,13 +101,13 @@ os.remove(scratch)
 
 # the term check outside the catalog: each source, a planted hit fails and a listed one passes
 README = "intro\n\n```\nlaunch it\n```\n    we said in code\nThe app launches here.\n\n### Voice\n\nNever say launch.\n## Next\n"
-HELP = "#!/bin/sh\n# spark-shell -- a desktop\n#   spark-shell on   the desktop, as we sign in\n#   spark-shell panel   a command\n#\n# The one interface\n"
+HELP = "#!/bin/sh\n# spark-shell -- a desktop\n#   sks on   the desktop, as we sign in\n#   sks panel   a command\n#\n# The one interface\n"
 SHELL = "#!/bin/sh\nno() { printf 'x: %s\\n' \"$*\" >&2; exit 1; }\n# a comment we keep\nno \"$1 is signed in now\"\n" \
         "printf '\\033[?25h'\nx=launch\n"
 POLICY = "<action><message>Sign in to change it</message><description>Read status</description></action>"
 case("readme prose only", vc.readme_lines(README), ["intro", "The app launches here.", "## Next"])
 case("help as usage prints it", vc.help_lines(HELP),
-     ["spark-shell -- a desktop", "spark-shell on   the desktop, as we sign in", "spark-shell panel   a command"])
+     ["spark-shell -- a desktop", "sks on   the desktop, as we sign in", "sks panel   a command"])
 case("template shell literals", vc.template_texts("usr/x", SHELL), ["$1 is signed in now"])
 case("template policy words", vc.template_texts("a.policy", POLICY), ["Sign in to change it", "Read status"])
 case("template data file", vc.template_texts("a.conf", "echo 'we launch'\n"), [])

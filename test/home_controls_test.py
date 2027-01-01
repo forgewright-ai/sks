@@ -238,7 +238,7 @@ class Pages(unittest.TestCase):
         rows = {r["id"]: r for r in json.loads(self.read("home", "spark-shell://home/rows", ""))["rows"]}
         self.assertNotIn("home:row:types", rows)
         for i in ("home:row:semantic", "home:row:attach", "home:row:model"):
-            self.assertEqual((rows[i]["row_kind"], rows[i].get("switch"), rows[i]["columns"]), ("fact", None, ["needs spark"]), rows[i])
+            self.assertEqual((rows[i]["row_kind"], rows[i].get("switch"), rows[i]["columns"]), ("fact", None, ["needs sk"]), rows[i])
         conf = self.root / "config/spark-shell/config"
         with Provider(["sh", str(REPO / "spark-shell"), "provide", "home"], self.env) as p:
             before = conf.read_text()

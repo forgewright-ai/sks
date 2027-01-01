@@ -112,10 +112,10 @@ first.
 ## What leaves this machine
 
 - `want`, and words you say or type for the AI, go to the model that
-  spark uses. It runs on this machine unless you chose another server.
+  sk uses. It runs on this machine unless you chose another server.
 - `sks update` reads the releases from github.com. Setup gets packages
   from your distribution, and the sks programs and fonts from
-  github.com. With spark installed, it also gets a search model from
+  github.com. With sk installed, it also gets a search model from
   huggingface.co.
 - Home reads the online exhibitions from github.com, and asks you once
   before the first time.

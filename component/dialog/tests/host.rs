@@ -229,7 +229,7 @@ fn a_destructive_step_takes_the_typed_yes() {
     assert!(app.staged_now() && app.input == "window close terminal", "{:?}", app.input);
     let hint: Vec<String> = app.hint().into_iter().map(|(t, _)| t).collect();
     assert!(hint.contains(&"Run ".to_string()) && hint.contains(&"Discard ".to_string()), "{:?}", hint);
-    assert!(calls.lock().unwrap().is_empty(), "nothing spark planned runs before Enter");
+    assert!(calls.lock().unwrap().is_empty(), "nothing sk planned runs before Enter");
     app.enter();
     assert!(matches!(app.mode, Mode::Confirm(_)), "{:?}", app.mode);
     assert!(app.input.is_empty(), "the question's page stands; the draft waits aside");
@@ -580,7 +580,7 @@ fn a_plan_s_step_left_as_it_stood_still_asks_when_the_box_was_changed() {
         app.enter();
         assert!(
             matches!(&app.mode, Mode::Confirm(step) if step.call.arguments == *json!({"name": target}).as_object().unwrap()),
-            "{change}: the step is still the one spark chose, and asks: {:?} {:?}",
+            "{change}: the step is still the one sk chose, and asks: {:?} {:?}",
             app.mode,
             app.reply
         );
@@ -884,7 +884,7 @@ fn plus_opens_the_files_attaches_one_and_the_want_carries_it() {
     // the want failed: the words and the file come back, nothing lost
     app.helper(
         spark_dialog::app::Helper::Want(app.want_serial),
-        Err("spark did not answer: the model is loading".into()),
+        Err("sk did not answer: the model is loading".into()),
     );
     assert_eq!(app.input, "what do these say");
     assert_eq!(app.attachment.as_deref(), Some(format!("{}/notes.md", home).as_str()));
@@ -1352,7 +1352,7 @@ fn the_home_is_six_places_and_settings_holds_the_sections_that_run() {
     at_row(&mut app, View::Home, SETTINGS_DEST);
     app.enter();
     assert_eq!(app.view, View::Dest(SETTINGS_DEST));
-    assert_eq!(names(&app), vec!["wi-fi", "sound", "spark"]);
+    assert_eq!(names(&app), vec!["wi-fi", "sound", "sk"]);
     at_row(&mut app, View::Dest(SETTINGS_DEST), 0);
     app.enter();
     assert_eq!(app.view, View::Section(2), "a setting opens its section");
@@ -1398,7 +1398,7 @@ fn settings_holds_the_drives_the_notifications_and_the_power_and_their_keys_say_
         .collect();
     assert_eq!(
         names,
-        vec!["sound", "storage", "notifications", "power", "spark"],
+        vec!["sound", "storage", "notifications", "power", "sk"],
         "the drives with the devices, the power with you; battery is a group on power (group four)"
     );
     let verbs: Vec<&str> = [
@@ -1477,7 +1477,7 @@ fn words_typed_after_a_step_ask_spark_and_leave_its_undo_alone() {
     typed(&mut app, "change theme to dracula");
     assert!(!app.in_list, "words that name no row light no row");
     app.ask();
-    assert!(app.jobs.iter().any(|j| asks_for(j, "change theme to dracula")), "Enter asks spark");
+    assert!(app.jobs.iter().any(|j| asks_for(j, "change theme to dracula")), "Enter asks sk");
     assert!(!pump_for(&mut app, &rx, QUIET, |_| !calls.lock().unwrap().is_empty()), "and runs no undo");
     assert!(app.undo.is_some(), "the undo is still there to pick");
 }
@@ -1498,7 +1498,7 @@ fn words_that_name_a_row_run_that_row_with_no_model_call() {
         pump(&mut app, &rx, |_| calls.lock().unwrap().iter().any(|c| c["name"] == "window_focus")),
         "Enter runs the lit row"
     );
-    assert!(!app.jobs.iter().any(inference), "and spark is not asked");
+    assert!(!app.jobs.iter().any(inference), "and sk is not asked");
 }
 
 #[test]
@@ -1515,7 +1515,7 @@ fn spark_s_steps_wait_in_the_box_a_question_s_alike_and_run_on_enter() {
         "the reply row names the commands waiting in the box"
     );
     assert!(app.staged_now() && app.input == "window focus terminal", "{:?}", app.input);
-    assert!(!app.in_list, "the list is not searched for spark's own command");
+    assert!(!app.in_list, "the list is not searched for sk's own command");
     app.enter();
     assert!(pump(&mut app, &rx, |_| calls.lock().unwrap().iter().any(|c| c["name"] == "window_focus")));
     assert!(app.input.is_empty() && app.staged.is_none());
@@ -1846,7 +1846,7 @@ fn history_does_not_change_a_request_spark_is_reading_or_a_form() {
     app.set_draft("a current request");
     app.in_list = false;
     app.ask();
-    assert!(app.pending.is_some(), "spark is reading the request");
+    assert!(app.pending.is_some(), "sk is reading the request");
     app.set_draft("keep this draft");
     let serial = app.want_serial;
     let target = spark_dialog::app::Target {
@@ -2032,9 +2032,9 @@ fn talk_puts_what_was_heard_in_the_draft_and_esc_keeps_the_draft() {
 /// head holds no control for the model, and home does not name it.
 fn open_models(app: &mut App) {
     app.view = View::Dest(SETTINGS_DEST);
-    typed(app, "spark");
+    typed(app, "sk");
     app.enter();
-    assert_eq!(app.view, View::Connections, "settings, then spark");
+    assert_eq!(app.view, View::Connections, "settings, then sk");
     let k = app
         .picks()
         .iter()
@@ -2093,7 +2093,7 @@ fn a_model_picked_is_reviewed_first_and_the_draft_waits() {
         .as_ref()
         .unwrap()
         .text
-        .contains("use qwen? the model restarts for everyone on this computer's spark"));
+        .contains("use qwen? the model restarts for everyone on this computer's sk"));
     assert!(!app.jobs.iter().any(|j| matches!(j, Job::Run(spark_dialog::app::Helper::ModelSet, _))));
     app.escape();
     assert_eq!(app.input, "half a thought", "Esc keeps the model and the draft");
@@ -2843,7 +2843,7 @@ fn every_wait_shows_the_one_indicator_with_its_name_once_it_is_felt() {
     typed(&mut app, "is anything open");
     app.ask();
     assert!(app.busy() && app.thinking());
-    assert_eq!(app.work(), Work::Think, "spark is asked");
+    assert_eq!(app.work(), Work::Think, "sk is asked");
     app.frame = 3;
     let mut buffer = spark_dialog::grid::Buffer::empty(spark_dialog::grid::Rect::new(0, 0, 60, 40));
     spark_dialog::ui::draw(&app, &palette("tokyonight-night"), "", &mut buffer);
@@ -2881,7 +2881,7 @@ fn a_model_that_loads_is_a_swell_and_a_recording_waits_like_a_thought() {
     app.enter();
     app.enter();
     assert!(app.busy());
-    assert_eq!(app.work(), Work::Swell, "switching the model: spark's server loads it, no estimate");
+    assert_eq!(app.work(), Work::Swell, "switching the model: sk's server loads it, no estimate");
     app.frame = 3;
     // the family's gauge pair at its widest, all eight lit (#248)
     assert!(top_row(&app).contains(&spark_dialog::glyphs::STONE.gauge_on.repeat(8)), "{:?}", top_row(&app));
@@ -2914,10 +2914,7 @@ fn the_rows_of_a_place_show_the_indicator_once_their_wait_is_felt() {
     app.servers.push(stub(0, "window", script, tx));
     app.start();
     app.view = View::Section(0);
-    assert!(
-        app.busy() && !app.thinking(),
-        "a place opened while its rows come: busy, and spark is not asked"
-    );
+    assert!(app.busy() && !app.thinking(), "a place opened while its rows come: busy, and sk is not asked");
     assert!(!marching(&top_row(&app)), "rows that come at once never flash the wait: {:?}", top_row(&app));
     assert!(!app.redraws(), "before the wait is felt a tick draws nothing");
     app.providers[0].last_read = Some(std::time::Instant::now() - std::time::Duration::from_millis(400));
@@ -3775,7 +3772,7 @@ fn typed_words_get_one_reply_row_and_the_frame_holds_still() {
     app.set_draft("");
     typed(&mut app, "text");
     let (search, y) = frame(&app);
-    assert!(search[..=top].iter().all(|r| !r.contains("Ask spark")), "no Ask row");
+    assert!(search[..=top].iter().all(|r| !r.contains("Ask sk")), "no Ask row");
     assert!(search[top - 1].trim().is_empty(), "air between the line and the list: {:?}", search[top - 1]);
     assert!(search[top].contains("text") || search[top].contains("Text"), "{:?}", &search[line..top + 2]);
     assert!(y.is_some_and(|y| y as usize >= top));

@@ -96,7 +96,7 @@ fn fill_request(app: &mut App, words: &str, tool: &str) -> (u64, String, Value) 
             }
             _ => None,
         })
-        .expect("a request to spark steps")
+        .expect("a request to sk steps")
 }
 
 fn propose(app: &mut App, serial: u64, steps: Value) {
@@ -112,7 +112,7 @@ fn chat_request(app: &App) -> (u64, Vec<String>, String) {
             Job::RunInput(Helper::Chat(id), argv, data) => Some((*id, argv.clone(), data.clone())),
             _ => None,
         })
-        .expect("a question to spark")
+        .expect("a question to sk")
 }
 
 fn tool_names(payload: &Value) -> Vec<&str> {
@@ -133,7 +133,7 @@ fn an_ask_carries_the_words_alone() {
     type_words(&mut app, "make this quieter");
     app.ask();
     let (_, argv, stdin) = chat_request(&app);
-    assert_eq!(argv, ["/bin/sh", "make this quieter"], "the words as one argument, never a command of spark's");
+    assert_eq!(argv, ["/bin/sh", "make this quieter"], "the words as one argument, never a command of sk's");
     assert_eq!(stdin, "", "no tool, no row, no view goes with them");
     assert!(
         !app.jobs.iter().any(|j| matches!(j, Job::RunInput(Helper::Want(_) | Helper::Fill(_), ..))),
@@ -407,7 +407,7 @@ fn the_words_come_back_when_spark_does_not_answer() {
     type_words(&mut app, "is the sound on");
     app.ask();
     let (serial, _, _) = chat_request(&app);
-    app.helper(Helper::Chat(serial), Err("spark did not answer within 75 seconds".into()));
+    app.helper(Helper::Chat(serial), Err("sk did not answer within 75 seconds".into()));
     assert_eq!(app.input, "is the sound on");
     assert!(app.pending.is_none());
     assert!(
@@ -415,7 +415,7 @@ fn the_words_come_back_when_spark_does_not_answer() {
         "the refusal is the reply row's"
     );
     let (serial, _, _) = fill_request(&mut app, "make it quieter", "output_volume");
-    app.helper(Helper::Fill(serial), Err("spark did not answer within 75 seconds".into()));
+    app.helper(Helper::Fill(serial), Err("sk did not answer within 75 seconds".into()));
     assert_eq!(app.input, "make it quieter");
     assert!(app.pending.is_none() && app.filling.is_none());
     assert!(app.reply.as_ref().is_some_and(|r| r.text.contains("did not answer")), "{:?}", app.reply);
@@ -719,11 +719,11 @@ fn a_raw_error_of_the_system_is_said_in_plain_words() {
     app.ask();
     let (serial, _, _) = chat_request(&app);
     app.helper(Helper::Chat(serial), Err("No such file or directory (os error 2)".into()));
-    assert_eq!(app.reply.as_ref().unwrap().text, "spark did not answer: spark is not installed here");
+    assert_eq!(app.reply.as_ref().unwrap().text, "sk did not answer: sk is not installed here");
     assert_eq!(app.input, "is the sound on", "the words come back");
     let (serial, _, _) = fill_request(&mut app, "make it quieter", "output_volume");
     app.helper(Helper::Fill(serial), Err("No such file or directory (os error 2)".into()));
-    assert_eq!(app.reply.as_ref().unwrap().text, "spark did not answer: spark is not installed here");
+    assert_eq!(app.reply.as_ref().unwrap().text, "sk did not answer: sk is not installed here");
     assert_eq!(app.input, "make it quieter", "the words come back");
 }
 
@@ -742,7 +742,7 @@ fn a_persons_step_is_never_found_by_meaning_and_a_plan_that_names_one_is_refused
         {"name": "tools_find", "title": "tools find NAME", "description": "Find a running program by its name.",
          "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "minLength": 1}}, "required": ["name"]},
          "annotations": {"readOnlyHint": true, "destructiveHint": false}},
-        {"name": "system_update", "title": "tools update", "description": "Run spark-shell update in a terminal window.", "inputSchema": {"type": "object", "properties": {}},
+        {"name": "system_update", "title": "tools update", "description": "Run sks update in a terminal window.", "inputSchema": {"type": "object", "properties": {}},
          "annotations": {"readOnlyHint": false, "destructiveHint": false}, "_meta": {"spark-shell/opens": true, "spark-shell/person": true}}
     ]);
     let rows = json!({"title": "system", "state": "", "rows": [

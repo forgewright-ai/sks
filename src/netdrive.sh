@@ -53,7 +53,7 @@ netdrive_keep() {   # netdrive_keep ADDRESS USER login|-|no -> its saved line se
     else netdrive_py save "$NETDRIVES" "$1" --user="$2" --login="$3" > /dev/null 2>&1; fi
 }
 netdrive_act() {   # netdrive_act connect|disconnect|forget|login|restore|open STEP -> one line; false when not done
-    netdrive_here || { echo "$(tl 'network drives need gvfs (spark-shell on desktop installs it)')"; return 1; }
+    netdrive_here || { echo "$(tl 'network drives need gvfs (sks on desktop installs it)')"; return 1; }
     _na=$1; shift; _narg=$*; _nl=''; _nsv=''; _ncn=''; _nfg=''
     case $_na in   # the address, then the settings the gate put at its end
         connect) case $_narg in *' login=on'|*' login=off') _nl=${_narg##* login=}; _narg=${_narg% login=*} ;; esac ;;
@@ -125,7 +125,7 @@ netdrive_act() {   # netdrive_act connect|disconnect|forget|login|restore|open S
     esac
 }
 netdrive_gate() {   # netdrive_gate STEP any|known|disconnect|forget|login|restore -> the canonical step (exit 0), or why not
-    netdrive_here || { echo "$(tl 'network drives need gvfs (spark-shell on desktop installs it)')"; return 1; }
+    netdrive_here || { echo "$(tl 'network drives need gvfs (sks on desktop installs it)')"; return 1; }
     _gt=$1; _gu=''; _gx=''   # the settings a call puts at the end of its step, in its order: their own words alone
     case $2 in
         any) case $_gt in *' login=on'|*' login=off') _gx=" login=${_gt##* login=}"; _gt=${_gt% login=*} ;; esac

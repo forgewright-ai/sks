@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.254
+
+- Every screen, message and document says `sks` where it said
+  `spark-shell`, and `sk` where it said `spark`, in English, Brazilian
+  Portuguese and Spanish. `spark-shell` still works as a command, and
+  every folder, setting and service keeps its name.
+- Settings, system shows the version of sk v1.138 and later.
+
 ## v0.253
 
 - On Ubuntu and wherever GDM is the login screen, `sks on desktop` adds

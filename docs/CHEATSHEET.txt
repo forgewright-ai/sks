@@ -24,7 +24,7 @@ Keys
     Super+period held listens too, with your prefix and suffix around the words.
     Super+Alt+Space switches focus between floating and tiled windows.
     Super+q closes the window.
-    Super+Shift+c reloads the desktop after spark-shell on.
+    Super+Shift+c reloads the desktop after sks on.
     Super+Shift+e leaves the desktop.
     Super+arrow moves the focus to the window in sight, and Super+h/j/k/l too.
     Super+Tab goes back to the window before, and again to the one before that.

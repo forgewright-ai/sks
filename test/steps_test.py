@@ -242,7 +242,7 @@ case "$*" in
     *) exec /usr/bin/id "$@" ;;
 esac
 """
-ROWS_BAD = ("spark-shell ", "sudo ", "run:")
+ROWS_BAD = ("sks ", "spark-shell ", "sudo ", "run:")
 
 
 class Wifi(unittest.TestCase):

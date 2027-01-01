@@ -49,7 +49,7 @@ rc=0; out=$(XS keep low-tide) || rc=$?
 [ "$rc" = 0 ] && cmp -s "$X/works/low-tide/low-tide-landscape-1.png" "$xd/works/low-tide/low-tide-landscape-1.png" && [ "$(ls "$xd/works")" = low-tide ] && cmp -s "$U/cfg" "$cfg" \
     && ok "theme keep WORK: that work alone, its files as the release has them, every setting as it was" || bad "keep a work" "rc=$rc $out"
 rc=0; out=$(XS keep dawn) || rc=$?
-[ "$rc" = 0 ] && [ "$(printf '%s\n' "$out" | tail -1)" = "Dawn is kept, signed and its sha256s checked, the look as it was -- spark-shell theme let go dawn lets it go" ] && [ "$(ls "$xd/works" | tr '\n' ' ')" = 'first-light low-tide ' ] && [ ! -e "$xd/.new" ] && cmp -s "$U/cfg" "$cfg" \
+[ "$rc" = 0 ] && [ "$(printf '%s\n' "$out" | tail -1)" = "Dawn is kept, signed and its sha256s checked, the look as it was -- sks theme let go dawn lets it go" ] && [ "$(ls "$xd/works" | tr '\n' ' ')" = 'first-light low-tide ' ] && [ ! -e "$xd/.new" ] && cmp -s "$U/cfg" "$cfg" \
     && XS list | grep -q '^  first-light ' && ok "theme keep EXHIBITION: what was missing is fetched, checked and kept, and the works are bundled themes" || bad "keep the exhibition" "rc=$rc $out $(ls -R "$xd" | head -20)"
 out=$(XS keep dawn) || :
 [ "$out" = 'Dawn is here already: nothing was fetched' ] && ok "theme keep: one kept already fetches nothing" || bad "keep twice" "$out"
@@ -93,7 +93,7 @@ cp "$U/list" "$X/exhibitions.tsv"; xpage '../dawn'; xtag 11; xno "an exhibition'
 xpage dawn open '"first-light"'; xtag 12; xno "a work the page does not name" "own page does not name the works its list does"
 xpage dawn closed; xtag 13; xno "an exhibition that is closed" "has no exhibition or work named dawn"
 mv "$X/works/low-tide" "$X/works/nord"; mv "$X/works/nord/low-tide-landscape-1.png" "$X/works/nord/nord-landscape-1.png"; mv "$X/posters/low-tide.jpg" "$X/posters/nord.jpg"; xlist; xpage dawn open '"first-light", "nord"'; xtag 14
-xno "a work by the name of a theme of spark-shell's own" "nord is the name of something of spark-shell's own"
+xno "a work by the name of a theme of spark-shell's own" "nord is the name of something of sks's own"
 mv "$X/works/nord" "$X/works/low-tide"; mv "$X/works/low-tide/nord-landscape-1.png" "$X/works/low-tide/low-tide-landscape-1.png"; mv "$X/posters/nord.jpg" "$X/posters/low-tide.jpg"; xpage
 rm -f "$X/works/low-tide/palette.env"; xlist; ln -s /etc/passwd "$X/works/low-tide/palette.env"; xtag 15; xno "a link in a work" 'its files in the signed release are not the ones the list names' low-tide
 rm -f "$X/works/low-tide/palette.env"; cp "$G/themes/harbor/palette.env" "$X/works/low-tide/palette.env"; xlist; xtag 16
@@ -101,7 +101,7 @@ rm -rf "$xd"; mkdir -p "$U/elsewhere" "$xd"; ln -s "$U/elsewhere" "$xd/works"; r
 [ "$rc" = 1 ] && [ -z "$(ls -A "$U/elsewhere")" ] && ok "theme keep: a link in the place of its folder is not followed" || bad "keep through a link" "rc=$rc $out"; rm -rf "$xd"
 git clone -q --bare "$X" "$U/oldshows" && git -C "$U/oldshows" config uploadpack.allowFilter true; git -C "$U/oldshows" tag -d exhibition-v16 >/dev/null
 rc=0; out=$(X=$U/oldshows; XS keep low-tide) || rc=$?
-[ "$rc" = 1 ] && [ "$out" = 'spark-shell theme: the gallery offers exhibition-v15, older than the exhibition-v16 seen before: not taken' ] && ok "theme keep: a release older than one seen before is refused" || bad "exhibition older" "rc=$rc $out"
+[ "$rc" = 1 ] && [ "$out" = 'sks theme: the gallery offers exhibition-v15, older than the exhibition-v16 seen before: not taken' ] && ok "theme keep: a release older than one seen before is refused" || bad "exhibition older" "rc=$rc $out"
 mkdir -p "$X/works/many"; i=0; while [ "$i" -lt 30 ]; do dd if=/dev/urandom of="$X/works/many/$i" bs=1024 count=90 2>/dev/null; i=$((i + 1)); done; xtag 17
 rc=0; out=$(XS keep low-tide) || rc=$?
 case $out in *"the gallery's exhibition-v17 could not be fetched"*) ;; *) rc=said ;; esac

@@ -44,7 +44,7 @@ font_apply() {
     [ -n "$CONSOLE_FONT" ] || { skip font "CONSOLE_FONT unset: the console keeps its font"; return 0; }
     is_wsl && { skip font "WSL has no console: the font is Windows Terminal's"; return 0; }
     shape=$(console_shape)
-    [ -n "$shape" ] || { row todo font "no console-setup, vconsole.conf or rc.conf here -- spark-shell font none"; return 0; }
+    [ -n "$shape" ] || { row todo font "no console-setup, vconsole.conf or rc.conf here -- sks font none"; return 0; }
     file=$(font_file "$shape"); face=${CONSOLE_FONT%% *}; size=${CONSOLE_FONT#* }
     if [ "$(font_now "$shape")" = "$(font_want "$shape")" ]; then ok font "$CONSOLE_FONT ($file)"; return 0; fi
     changes=$((changes + 1))
@@ -69,9 +69,9 @@ font_off() {   # the font lines back from every .spark-shell-orig
         [ -e "$file.spark-shell-orig" ] || continue
         if [ "$MODE" = dry ]; then row would font "the font lines of $file back from ${file##*/}.spark-shell-orig (sudo)"; continue; fi
         root_ready font || continue
-        root_read "$file.spark-shell-orig" > "$TMP/font.orig" || { row todo font "root could not read ${file##*/}.spark-shell-orig -- spark-shell off again"; continue; }
+        root_read "$file.spark-shell-orig" > "$TMP/font.orig" || { row todo font "root could not read ${file##*/}.spark-shell-orig -- sks off again"; continue; }
         if [ -e "$file" ]; then
-            root_read "$file" > "$TMP/font.cur" || { row todo font "root could not read $file -- spark-shell off again"; continue; }
+            root_read "$file" > "$TMP/font.cur" || { row todo font "root could not read $file -- sks off again"; continue; }
             font_restored "$TMP/font.cur" "$TMP/font.orig" "$(font_keys "$shape")" = > "$TMP/font"
         else cp "$TMP/font.orig" "$TMP/font"; fi
         root_put "$TMP/font" "$file" && root_do rm -f "$file.spark-shell-orig"
@@ -163,28 +163,28 @@ font_notice() { notice_put "$REPO/LICENSES/Monaspace.txt" "$1/spark-shell-Monasp
 neon_install() {   # the font row of `on`
     if ! desktop_wanted && ! login_wanted; then skip font "DESKTOP=none: Monaspace Neon is for $TERM_NAME, the desktop's terminal"; return 0; fi
     if neon_ours; then
-        font_notice "$NEON_DIR" || { row todo font "could not write $NEON_DIR -- spark-shell on again"; return 0; }
+        font_notice "$NEON_DIR" || { row todo font "could not write $NEON_DIR -- sks on again"; return 0; }
         ok font "$NEON is in $NEON_DIR"; return 0; fi
     if ! neon_wanted; then skip font "FONT=$FONT is yours: $NEON is not fetched"; return 0; fi
     if neon_here; then ok font "$NEON is installed$(_np=$(neon_pkg) && printf ' (%s)' "$_np")"; return 0; fi
     _nkeep="$TERM_NAME draws $NEON_OLD"
     [ "$NEON_URL" != none ] || { skip font "no release to fetch $NEON from (SPARK_SHELL_FONT_URL=none): $_nkeep"; return 0; }
-    command -v curl >/dev/null 2>&1 || { row todo font "curl is not installed, so $NEON cannot be fetched: $_nkeep -- spark-shell on desktop installs curl"; return 0; }
+    command -v curl >/dev/null 2>&1 || { row todo font "curl is not installed, so $NEON cannot be fetched: $_nkeep -- sks on desktop installs curl"; return 0; }
     need font "fetch $NEON $NEON_VERSION from GitHub ($(size_mb "$NEON_SIZE")), check its sha256 and put its four faces in $NEON_DIR" || { NEON_WOULD=1; return 0; }
     fetching font "$NEON $NEON_VERSION from GitHub" "$NEON_SIZE"
     _nz=$TMP/monaspace.zip; _nd=$TMP/monaspace; mkdir -p "$_nd"
     if ! fetch_to "$NEON_URL" "$_nz"; then
-        rm -f "$_nz"; row todo font "could not fetch $NEON: $_nkeep until spark-shell on fetches it"; acting=0; return 0
+        rm -f "$_nz"; row todo font "could not fetch $NEON: $_nkeep until sks on fetches it"; acting=0; return 0
     fi
     if [ "$(sha256_of "$_nz")" != "$NEON_SHA256" ]; then
-        rm -f "$_nz"; row todo font "the file fetched is not the $NEON $NEON_VERSION spark-shell pins: nothing installed, $_nkeep"; acting=0; return 0
+        rm -f "$_nz"; row todo font "the file fetched is not the $NEON $NEON_VERSION sks pins: nothing installed, $_nkeep"; acting=0; return 0
     fi
     neon_unzip "$_nz" "$_nd" || { row todo font "could not open $NEON's zip (python3 or unzip): nothing installed, $_nkeep"; acting=0; return 0; }
     mkdir -p "$NEON_DIR"
-    font_notice "$NEON_DIR" || { row todo font "could not write $NEON_DIR -- spark-shell on again"; acting=0; return 0; }
+    font_notice "$NEON_DIR" || { row todo font "could not write $NEON_DIR -- sks on again"; acting=0; return 0; }
     for _s in $NEON_STYLES; do
         cp "$_nd/MonaspaceNeon-$_s.otf" "$NEON_DIR/MonaspaceNeon-$_s.otf.new" && chmod 0644 "$NEON_DIR/MonaspaceNeon-$_s.otf.new" && mv -f "$NEON_DIR/MonaspaceNeon-$_s.otf.new" "$NEON_DIR/MonaspaceNeon-$_s.otf" \
-            || { row todo font "could not write $NEON_DIR -- spark-shell on again"; acting=0; return 0; }
+            || { row todo font "could not write $NEON_DIR -- sks on again"; acting=0; return 0; }
     done
     ! command -v fc-cache >/dev/null 2>&1 || fc-cache -f "$NEON_DIR" >/dev/null 2>&1 || :
     ok font "$NEON $NEON_VERSION installed in $NEON_DIR, its sha256 checked"
@@ -245,27 +245,27 @@ faces_install() {   # the faces row of `on`
     if faces_ours; then
         for _fo in $FACES_OTHER; do
             _fdir=$(face_dir "$_fo")
-            font_notice "$_fdir" || { row todo faces "could not write $_fdir -- spark-shell on again"; return 0; }
+            font_notice "$_fdir" || { row todo faces "could not write $_fdir -- sks on again"; return 0; }
         done
         ok faces "Monaspace Argon, Xenon, Radon and Krypton are in $(dirname "$(face_dir argon)")"; return 0; fi
     [ "$NEON_URL" != none ] || { skip faces "no release to fetch them from (SPARK_SHELL_FONT_URL=none): theme face takes neon alone"; return 0; }
-    command -v curl >/dev/null 2>&1 || { row todo faces "curl is not installed, so Monaspace Argon, Xenon, Radon and Krypton cannot be fetched -- spark-shell on desktop installs curl"; return 0; }
+    command -v curl >/dev/null 2>&1 || { row todo faces "curl is not installed, so Monaspace Argon, Xenon, Radon and Krypton cannot be fetched -- sks on desktop installs curl"; return 0; }
     need faces "put Monaspace Argon, Xenon, Radon and Krypton, four styles each, in $(dirname "$(face_dir argon)"), from the zip the font row checks" || return 0
     _nz=$TMP/monaspace.zip; _fd=$TMP/faces; mkdir -p "$_fd"
     if [ ! -s "$_nz" ] || [ "$(sha256_of "$_nz")" != "$NEON_SHA256" ]; then   # unless the font row fetched it
         fetching faces "Monaspace $NEON_VERSION from GitHub" "$NEON_SIZE"
         if ! fetch_to "$NEON_URL" "$_nz"; then
-            rm -f "$_nz"; row todo faces "could not fetch the faces: theme face takes neon until spark-shell on fetches them"; acting=0; return 0
+            rm -f "$_nz"; row todo faces "could not fetch the faces: theme face takes neon until sks on fetches them"; acting=0; return 0
         fi
-        [ "$(sha256_of "$_nz")" = "$NEON_SHA256" ] || { rm -f "$_nz"; row todo faces "the file fetched is not the zip spark-shell pins: nothing installed"; acting=0; return 0; }
+        [ "$(sha256_of "$_nz")" = "$NEON_SHA256" ] || { rm -f "$_nz"; row todo faces "the file fetched is not the zip sks pins: nothing installed"; acting=0; return 0; }
     fi
     faces_unzip "$_nz" "$_fd" || { row todo faces "could not open the faces in the zip (python3 or unzip): nothing installed"; acting=0; return 0; }
     for _fo in $FACES_OTHER; do
         _fdir=$(face_dir "$_fo"); mkdir -p "$_fdir"
-        font_notice "$_fdir" || { row todo faces "could not write $_fdir -- spark-shell on again"; acting=0; return 0; }
+        font_notice "$_fdir" || { row todo faces "could not write $_fdir -- sks on again"; acting=0; return 0; }
         for _s in $NEON_STYLES; do
             _ff=$(face_file "$_fo" "$_s")
-            cp "$_fd/$_ff" "$_fdir/$_ff.new" && chmod 0644 "$_fdir/$_ff.new" && mv -f "$_fdir/$_ff.new" "$_fdir/$_ff" || { row todo faces "could not write $_fdir -- spark-shell on again"; acting=0; return 0; }
+            cp "$_fd/$_ff" "$_fdir/$_ff.new" && chmod 0644 "$_fdir/$_ff.new" && mv -f "$_fdir/$_ff.new" "$_fdir/$_ff" || { row todo faces "could not write $_fdir -- sks on again"; acting=0; return 0; }
         done
         ! command -v fc-cache >/dev/null 2>&1 || fc-cache -f "$_fdir" >/dev/null 2>&1 || :
     done
@@ -286,16 +286,16 @@ cmd_font() {   # font [FACE SIZE|list|none]
             font_off
             verb_close "The console keeps its own font."; return ;;
     esac
-    [ $# -eq 2 ] || refuse_in font "a face and a size: spark-shell font FACE SIZE (spark-shell font list shows them)"
+    [ $# -eq 2 ] || refuse_in font "a face and a size: sks font FACE SIZE (sks font list shows them)"
     face=$1; size=$2
-    printf '%s' "$face" | grep -qE '^[A-Za-z0-9._-]+$' || refuse_in font "$face is not a font name (spark-shell font list shows them)"
+    printf '%s' "$face" | grep -qE '^[A-Za-z0-9._-]+$' || refuse_in font "$face is not a font name (sks font list shows them)"
     is_wsl && refuse_in font "WSL has no console: the font is Windows Terminal's."
     printf '%s' "$size" | grep -qE '^[0-9]+x[0-9]+$' || refuse_in font "$size is not a size: WxH on the console (16x32)"
     if [ -z "$(console_shape)" ] && console_bring font && [ "$MODE" = dry ]; then dry_close; return; fi   # Debian's console settings come with the console's package
     [ -n "$(console_shape)" ] || refuse_in font "this Linux has no console-setup, vconsole.conf or rc.conf."
     console_fonts > "$TMP/fonts"
     if [ -s "$TMP/fonts" ]; then
-        grep -q "^$face " "$TMP/fonts" || refuse_in font "no console font named $face here (spark-shell font list shows them)"
+        grep -q "^$face " "$TMP/fonts" || refuse_in font "no console font named $face here (sks font list shows them)"
         grep -qx "$face $size" "$TMP/fonts" || refuse_in font "$face comes in $(sed -n "s/^$face //p" "$TMP/fonts" | paste -sd' ' -), not $size"
     fi
     [ "$MODE" = dry ] || [ "$CONSOLE_FONT" = "$face $size" ] || config_set CONSOLE_FONT "$face $size"
@@ -306,25 +306,25 @@ cmd_font() {   # font [FACE SIZE|list|none]
 font_show() {
     if is_wsl; then echo "$(tl "font  WSL has no console: the font is Windows Terminal's")"
     elif [ -z "$(console_shape)" ]; then echo "$(tl 'font  there is no console-setup, vconsole.conf or rc.conf here')"
-    elif [ -z "$CONSOLE_FONT" ]; then echo "$(tl 'font  unset: the console keeps its font (spark-shell font list shows the faces)')"
+    elif [ -z "$CONSOLE_FONT" ]; then echo "$(tl 'font  unset: the console keeps its font (sks font list shows the faces)')"
     else echo "font  $CONSOLE_FONT ($(font_file "$(console_shape)"))"; fi
 }
 font_list() {
     is_wsl && { echo "$(tl "WSL has no console: the font is Windows Terminal's.")"; return 0; }
     shape=$(console_shape)
-    [ -n "$shape" ] || [ "$PM" != apt ] || pkg_installed "$PKG_CONSOLE" || { echo "$(tl 'no console fonts yet: setting one installs them (%s)' 'spark-shell font Terminus 16x32')"; return 0; }
+    [ -n "$shape" ] || [ "$PM" != apt ] || pkg_installed "$PKG_CONSOLE" || { echo "$(tl 'no console fonts yet: setting one installs them (%s)' 'sks font Terminus 16x32')"; return 0; }
     [ -n "$shape" ] || { echo "$(tl 'There is no console-setup, vconsole.conf or rc.conf here.')"; return 0; }
     console_fonts > "$TMP/fonts"
     if [ ! -s "$TMP/fonts" ]; then echo "$(tl 'No console fonts under /usr/share/kbd/consolefonts or /usr/share/consolefonts.')"; return 0; fi
-    echo "$(tl 'The console fonts in %s, as spark-shell font takes them:' "$(consolefonts_dir)")"
+    echo "$(tl 'The console fonts in %s, as sks font takes them:' "$(consolefonts_dir)")"
     awk '{ s[$1] = s[$1] " " $2 } END { for (f in s) printf "  %-24s%s\n", f, s[f] }' "$TMP/fonts" | sort
-    echo "$(tl 'spark-shell font FACE SIZE puts one in %s.' "$(font_file "$shape")")"
+    echo "$(tl 'sks font FACE SIZE puts one in %s.' "$(font_file "$shape")")"
 }
 check_font() {
     if [ -z "$CONSOLE_FONT" ]; then chk font ok "na (CONSOLE_FONT unset: the console keeps its font)"; return; fi
     if is_wsl; then chk font ok "na (WSL has no console)"; return; fi
     shape=$(console_shape)
-    if [ -z "$shape" ]; then chk font warn "no console-setup, vconsole.conf or rc.conf here" "spark-shell font none"; return; fi
+    if [ -z "$shape" ]; then chk font warn "no console-setup, vconsole.conf or rc.conf here" "sks font none"; return; fi
     if [ "$(font_now "$shape")" = "$(font_want "$shape")" ]; then chk font ok "$CONSOLE_FONT ($(font_file "$shape"))"
-    else chk font fail "$(font_file "$shape") says $(font_now "$shape")" "spark-shell on (sudo once)"; fi
+    else chk font fail "$(font_file "$shape") says $(font_now "$shape")" "sks on (sudo once)"; fi
 }

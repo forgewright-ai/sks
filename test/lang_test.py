@@ -225,7 +225,7 @@ def check_po(code):
             fail("%s: empty msgstr for %r" % (path, current))
     # a translation that is its message word for word, two English words or more: left untranslated;
     # these few are command words and names, the same in every language
-    same_ok = {"animation %s %s none, %s", "spark-shell %s", "spark-shell panel: %s", "caps lock"}   # caps lock: the keycap's label
+    same_ok = {"animation %s %s none, %s", "sks %s", "sks panel: %s", "caps lock"}   # caps lock: the keycap's label
     for msgid, strs in forms.items():
         if strs == [msgid] and msgid not in same_ok and len(re.findall(r"\b[a-z]{3,}\b", re.sub(r"%[A-Za-z]", " ", msgid))) >= 2:
             fail("%s: %r is not translated: its msgstr is the message" % (path, msgid))

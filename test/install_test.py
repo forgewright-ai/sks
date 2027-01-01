@@ -228,7 +228,7 @@ fi
         path.chmod(0o755)
 
     def run_shell(self, *args, answer="", terminal=True, **env):
-        """spark-shell with a person at a terminal: a pty on its input, ANSWER typed there. terminal=False: nobody, a pipe."""
+        """sks with a person at a terminal: a pty on its input, ANSWER typed there. terminal=False: nobody, a pipe."""
         argv = ["/bin/sh", str(REPO / "spark-shell"), *args]
         if not terminal:
             return subprocess.run(argv, env={**self.env, **env}, input=answer, text=True, capture_output=True, timeout=30)
@@ -334,7 +334,7 @@ fi
     def test_the_failure_row_names_the_packages_and_pacmans_reason_then_the_next_step(self):
         (self.root / "fail").touch()
         reason = "(error: failed retrieving file: The requested URL returned error: 404) -- once that is fixed, "
-        for args, again in ((("on",), "spark-shell on"), (("on", "desktop"), "spark-shell on desktop"), (("apply",), "spark-shell on")):
+        for args, again in ((("on",), "sks on"), (("on", "desktop"), "sks on desktop"), (("apply",), "sks on")):
             with self.subTest(args=args):
                 result = self.run_shell(*args, "--yes")
                 row = next(line for line in result.stdout.splitlines() if line.startswith("todo   packages"))
@@ -371,7 +371,7 @@ fi
         self.assertFalse((self.root / "installed").exists())
         row = next(line for line in result.stdout.splitlines() if line.startswith("todo   packages"))
         self.assertRegex(row, r"^todo   packages     pacman could not install: \S")
-        self.assertTrue(row.endswith("-- once that is fixed, spark-shell on"), row)
+        self.assertTrue(row.endswith("-- once that is fixed, sks on"), row)
         self.assertNotIn("setup stopped before", result.stderr)
         self.assertTrue((self.root / ".bash_profile").exists(), "the links and renders went on")
         self.assert_rows_tidy(result.stdout)
@@ -407,8 +407,8 @@ fi
         self.assertFalse(self.transactions(), "nobody can answer the package manager")
         row = next(line for line in result.stdout.splitlines() if line.startswith("todo   packages"))
         self.assertRegex(row, r"^todo   packages     still to install: \S")
-        self.assertTrue(row.endswith(" -- spark-shell on at a terminal (%s)" % why), row)
-        self.assertIn("spark-shell: the packages are not in; setup stopped before changing shell or desktop files.", result.stderr)
+        self.assertTrue(row.endswith(" -- sks on at a terminal (%s)" % why), row)
+        self.assertIn("sks: the packages are not in; setup stopped before changing shell or desktop files.", result.stderr)
         for never in ("Set up:", "Restart to reach the login screen", "the large downloads", "open a new shell", "Log out and log in"):
             self.assertNotIn(never, said)
         self.assertFalse((self.root / "fetches").exists(), "nothing is fetched for a run that cannot finish")
@@ -495,7 +495,7 @@ fi
         (self.root / "installed").touch()   # every package but greetd's own file: its row says what is left (#496)
         result = self.plain_on_over_ssh()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("todo   login        greetd is not installed -- spark-shell on login (the packages)\n", result.stdout)
+        self.assertIn("todo   login        greetd is not installed -- sks on login (the packages)\n", result.stdout)
         self.assertNotIn("restart", result.stdout)
         self.assertTrue(result.stdout.endswith(self.DESKTOP_ENDING), result.stdout)
 
@@ -603,7 +603,7 @@ printf '%s\\n' "$*" >> "$HOME/services"
                 self.assertFalse(self.lines("upgrades"), "an upgrade on a status that is no answer to upgrade")
                 row = next(line for line in result.stdout.splitlines() if line.startswith("todo   packages"))
                 self.assertRegex(row, r"^todo   packages     %s could not install: \S" % self.MANAGER[name])
-                self.assertTrue(row.endswith("(it said why it failed) -- once that is fixed, spark-shell on desktop"), row)
+                self.assertTrue(row.endswith("(it said why it failed) -- once that is fixed, sks on desktop"), row)
                 self.assertNotIn("upgrade", row)
                 self.assertNotIn("run it now", result.stdout)
                 (self.root / "fail").unlink()
@@ -666,7 +666,7 @@ printf '%s\\n' "$*" >> "$HOME/services"
                 self.assert_nothing_done(result)
                 self.assertFalse(self.transactions(), "the package manager was asked")
                 row = next(line for line in result.stdout.splitlines() if line.startswith("todo   packages"))
-                self.assertEqual(row, "todo   packages     the firewall check stopped the install before %s was asked -- once it passes, spark-shell on desktop" % self.MANAGER[name])
+                self.assertEqual(row, "todo   packages     the firewall check stopped the install before %s was asked -- once it passes, sks on desktop" % self.MANAGER[name])
                 self.assertNotIn("could not install", result.stdout)
                 self.assertIn("firewall: native service preset verification is unavailable", result.stderr)
 
@@ -694,7 +694,7 @@ printf '%s\\n' "$*" >> "$HOME/services"
                     self.assert_nothing_done(result)
                     self.assertFalse(self.lines("upgrades"))
                     self.assertNotIn("run it now", result.stdout)
-                    self.assertIn("-- %s brings this system up to its repository; spark-shell on desktop at a terminal, without --yes, offers it" % said, result.stdout)
+                    self.assertIn("-- %s brings this system up to its repository; sks on desktop at a terminal, without --yes, offers it" % said, result.stdout)
 
     def test_a_no_to_the_upgrade_changes_nothing(self):
         for name, status, _, _ in self.BEHIND:
@@ -706,7 +706,7 @@ printf '%s\\n' "$*" >> "$HOME/services"
                     self.assert_nothing_done(result)
                     self.assertFalse(self.lines("upgrades"))
                     self.assertEqual(len(self.transactions()), 1)
-                    self.assertIn("spark-shell: nothing was changed.", result.stdout)
+                    self.assertIn("sks: nothing was changed.", result.stdout)
 
     def test_an_upgrade_that_fails_stops_with_its_own_reason_and_the_install_is_not_tried_again(self):
         for name, status, _, said in self.BEHIND:
@@ -717,7 +717,7 @@ printf '%s\\n' "$*" >> "$HOME/services"
                 result = self.run_shell("on", "desktop", answer="y\nn\nn\ny\n")
                 self.assert_nothing_done(result)
                 self.assertEqual(len(self.transactions()), 1)
-                self.assertIn("%s did not finish (the upgrade stopped: no room on the disk) -- nothing of spark-shell's was changed; once that is fixed, spark-shell on desktop" % said, result.stdout)
+                self.assertIn("%s did not finish (the upgrade stopped: no room on the disk) -- nothing of sks's was changed; once that is fixed, sks on desktop" % said, result.stdout)
 
     def test_after_the_upgrade_the_install_is_tried_once_never_in_a_loop(self):
         for name, status, upgrades, _ in self.BEHIND:

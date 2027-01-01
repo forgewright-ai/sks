@@ -31,14 +31,14 @@ memory_install() {   # the guard's row of on desktop: in place as pinned, or fet
     if memory_ok; then ok guard "$MEMORY_BIN, the sha256 $_mgr pins"; return 0; fi
     [ "$DIALOG_URL" != none ] || { skip guard "no release to fetch it from (SPARK_SHELL_DIALOG_URL=none)"; return 0; }
     tag_signed "$_mgr" || { row todo guard "$_mgr is not signed by a key in allowed-signers: spark-guard not installed"; return 0; }
-    command -v curl >/dev/null 2>&1 || { row todo guard "curl is not installed: spark-guard cannot be fetched (spark-shell on installs it)"; return 0; }
+    command -v curl >/dev/null 2>&1 || { row todo guard "curl is not installed: spark-guard cannot be fetched (sks on installs it)"; return 0; }
     need guard "fetch spark-guard for $_mgr and check its sha256: when memory runs out it stops one of your programs, never the desktop ($(memory_floor_said))" || return 0
     _mgf=$TMP/spark-guard
     fetching guard "spark-guard for $_mgr"
-    fetch_to "$DIALOG_URL/$_mgr/spark-guard-$_mgt" "$_mgf" || { row todo guard "could not fetch spark-guard for $_mgr -- spark-shell on desktop again"; return 0; }
+    fetch_to "$DIALOG_URL/$_mgr/spark-guard-$_mgt" "$_mgf" || { row todo guard "could not fetch spark-guard for $_mgr -- sks on desktop again"; return 0; }
     [ "$(sha256_of "$_mgf")" = "$_mgw" ] || { rm -f "$_mgf"; row todo guard "the spark-guard fetched for $_mgr is not the one the tree pins: not installed"; return 0; }
     mkdir -p "$(dirname "$MEMORY_BIN")" && cp "$_mgf" "$MEMORY_BIN.new" && chmod 755 "$MEMORY_BIN.new" && mv "$MEMORY_BIN.new" "$MEMORY_BIN" \
-        || { rm -f "$MEMORY_BIN.new"; row todo guard "could not write $MEMORY_BIN -- spark-shell on again"; acting=0; return 0; }
+        || { rm -f "$MEMORY_BIN.new"; row todo guard "could not write $MEMORY_BIN -- sks on again"; acting=0; return 0; }
     row ok guard "spark-guard installed for $_mgr ($MEMORY_BIN), sha256 checked"
     ! memory_pid >/dev/null || memory_stop   # a guard running the build before ends: memory_session starts this one
 }
@@ -54,7 +54,7 @@ memory_here() { grep -q '^MemAvailable:' "$BAR_PROC/meminfo" 2>/dev/null; }   # 
 memory_can() { [ "$OS" != Darwin ] && [ "$MEMORY_GUARD" = yes ] && memory_here && memory_cmd >/dev/null; }   # the guard is on and can run here
 memory_why() {   # -> why the guard cannot run here though it is on; nothing when it can
     if ! memory_here; then echo "$(tl 'this kernel does not say how much memory is available')"
-    elif ! memory_cmd >/dev/null; then echo "$(tl 'spark-guard is not installed (spark-shell on desktop)')"; fi
+    elif ! memory_cmd >/dev/null; then echo "$(tl 'spark-guard is not installed (sks on desktop)')"; fi
 }
 memory_state() { if [ "$MEMORY_GUARD" = yes ]; then echo on; else echo off; fi; }   # -> on|off, the setting
 memory_floor_said() {   # -> the floor in words: "acts under 5%, 0.8 GB"; nothing where the kernel does not say the total
@@ -124,7 +124,7 @@ memory_tell() {   # memory_tell COUNT NAME -- the notification, sent from inside
 memory_notice() {   # memory_notice COUNT NAME | gone -- COUNT programs were stopped, NAME the first; 0: nothing of yours is left to stop; gone: the guard itself could not be kept running. It stays until dismissed, and a click on it opens System
     _mnk=--critical
     case $1 in
-        gone) _mns=$(tl 'The memory guard stopped'); _mnb=$(tl 'It ended five times and was not started again. Nothing stops a program when memory runs out: spark-shell check says more.') ;;
+        gone) _mns=$(tl 'The memory guard stopped'); _mnb=$(tl 'It ended five times and was not started again. Nothing stops a program when memory runs out: sks check says more.') ;;
         0) _mns=$(tl 'Memory is running out'); _mnb=$(tl 'Nothing of yours is left to stop.'); _mnk=--s1 ;;   # S1: over a full-screen window
         1) _mns=$(tl 'Memory ran out'); _mnb=$(tl 'Stopped %s to keep the desktop running.' "$2") ;;
         *) _mns=$(tl 'Memory ran out'); _mnb=$(tl 'Stopped %s and %s more to keep the desktop running.' "$2" "$(($1 - 1))") ;;
@@ -154,11 +154,11 @@ memory_check() {   # the memory row of check
     elif [ "$MEMORY_GUARD" != yes ]; then chk memory ok "off (MEMORY_GUARD=no)"
     elif ! memory_here; then chk memory warn "the kernel does not say how much memory is available, so the guard cannot run" "a kernel with MemAvailable in /proc/meminfo"
     elif [ -z "${SPARK_SHELL_GUARD:-}" ] && ! memory_pinned; then chk memory ok "na (no release build here)"
-    elif [ -z "${SPARK_SHELL_GUARD:-}" ] && [ -e "$MEMORY_BIN" ] && ! memory_ok; then chk memory warn "spark-guard is not the build its release pins, so nothing stops a program when memory runs out" "spark-shell on desktop"
-    elif ! memory_cmd >/dev/null; then chk memory warn "spark-guard is not installed, so nothing stops a program when memory runs out" "spark-shell on desktop"
+    elif [ -z "${SPARK_SHELL_GUARD:-}" ] && [ -e "$MEMORY_BIN" ] && ! memory_ok; then chk memory warn "spark-guard is not the build its release pins, so nothing stops a program when memory runs out" "sks on desktop"
+    elif ! memory_cmd >/dev/null; then chk memory warn "spark-guard is not installed, so nothing stops a program when memory runs out" "sks on desktop"
     elif ! wm_session; then chk memory ok "on: $(in_english memory_floor_said), from the next login"
     elif memory_pid >/dev/null; then chk memory ok "on: $(in_english memory_floor_said)"
-    else chk memory warn "the memory guard is not running" "spark-shell on desktop"; fi
+    else chk memory warn "the memory guard is not running" "sks on desktop"; fi
 }
 memory_off() {   # off, off desktop: the guard ended, its binary and its key gone
     memory_pid >/dev/null || [ -e "$MEMORY_BIN" ] || grep -q '^MEMORY_GUARD=' "$CONFIG" 2>/dev/null || return 0

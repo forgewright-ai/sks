@@ -20,9 +20,9 @@
   desktop                                                   
     sway          1.10                                      
     screens       eDP-1 1920x1200, HDMI-A-1 2560x1440       
-    spark-shell   v0.128                                    
+    sks           v0.128                                    
     spark-dialog  v0.128.0                                  
-    spark         1.113.1                                   
+    sk            1.113.1                                   
                                                             
     copy details                                            
                                                             

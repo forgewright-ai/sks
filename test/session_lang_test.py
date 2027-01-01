@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The session speaks spark-shell's language: the apps sway starts get LANGUAGE (and LC_MESSAGES where its locale is
-installed), spark-shell itself keeps the system's, and a change reaches the apps started after it (src/lang.sh lang_env,
+"""The session speaks sks's language: the apps sway starts get LANGUAGE (and LC_MESSAGES where its locale is
+installed), sks itself keeps the system's, and a change reaches the apps started after it (src/lang.sh lang_env,
 lang_sys_words, lang_session; src/compositor.sh wm_exec; lib/spark_lang.py session_env).
 
     python3 -I test/session_lang_test.py
@@ -72,7 +72,7 @@ class Shell(unittest.TestCase):
         self.assertEqual(said, "SPARK_SYS_LOCALE=1 SPARK_SYS_LANGUAGE=es SPARK_SESSION_ENV=LANGUAGE=pt_BR,LC_MESSAGES=pt_BR.UTF-8")
 
     def test_inside_the_session_spark_shell_runs_in_the_systems_language(self):
-        """sway's environment has the chosen language; spark-shell started there puts the system's back, so the tools it
+        """sway's environment has the chosen language; sks started there puts the system's back, so the tools it
         reads speak as before and auto follows the system, not the session."""
         out = self.sh('printf "%s|%s|%s" "${LANGUAGE-unset}" "${LC_MESSAGES-unset}" "$LANG_NOW"', ui="auto",
                       SPARK_SYS_LOCALE="1", LANGUAGE="pt_BR", LC_MESSAGES="pt_BR.UTF-8", LANG="es_ES.UTF-8")
@@ -80,7 +80,7 @@ class Shell(unittest.TestCase):
         out = self.sh('printf "%s" "$LANGUAGE"', SPARK_SYS_LOCALE="1", SPARK_SYS_LANGUAGE="es", LANGUAGE="pt_BR")
         self.assertEqual(out, "es")
         out = self.sh('printf "%s" "$LANGUAGE"', LANGUAGE="pt_BR")
-        self.assertEqual(out, "pt_BR", "outside a session spark-shell started, the environment is left as it is")
+        self.assertEqual(out, "pt_BR", "outside a session sks started, the environment is left as it is")
 
     def test_a_change_is_written_for_the_apps_started_after_it(self):
         self.sh("lang_session", ui="pt_BR")

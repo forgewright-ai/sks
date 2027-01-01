@@ -76,7 +76,7 @@ pub fn keys() -> Vec<Key> {
     vec![
         k("general", "open the selected row", &[HintKey::Enter]),
         k("general", "go back or close", &[HintKey::Escape]),
-        k("general", "ask spark", &[HintKey::Ask]),
+        k("general", "ask sk", &[HintKey::Ask]),
         k("general", "new line in the prompt", &[HintKey::Newline]),
         k("general", "open or close the conversation", &[HintKey::Conversation]),
         k("general", "move between attach, model, talk", &[HintKey::Tab]),
@@ -219,7 +219,7 @@ pub fn opens() -> Vec<Open> {
         task(machine, "log out or shut down", Go::Section("power")),
         task(machine, "add an account", Go::Section("accounts")),
         task(machine, "save a password", Go::Section("passwords")),
-        task(machine, "update spark-shell", Go::Section("system")),
+        task(machine, "update sks", Go::Section("system")),
         check("no sound: check the output and its level", Go::Section("output")),
         check("no network: check the cable or the wi-fi", Go::Section("wired")),
         check("a screen is wrong: check its size, scale and place", Go::Section("display")),

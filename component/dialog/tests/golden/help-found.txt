@@ -30,7 +30,7 @@
     open the row under it; a file, a window or…    click    
     move a window by its title, or a module of…     drag    
                                                             
-    ask spark      window                                   
+    ask sk         window                                   
                                                             
                                                             
     open an app                                             

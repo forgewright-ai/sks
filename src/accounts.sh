@@ -57,7 +57,7 @@ ACCOUNTS_MARK='spark-shell accounts'   # the helper's stdin begins with it: what
 accounts_ready() { [ -x "$ROOT/$ACCOUNTS_HELPER" ]; }   # the sudo rule beside it is root's alone to read: sudo itself says when it is missing
 accounts_root() {   # accounts_root PASSWORD VERB ARG... -- the helper as root; the password, where sudo asks one, then what the verb reads, on stdin. Its last line out, and its status
     _arp=$1; shift
-    accounts_ready || { echo "$(tl 'no accounts helper -- run spark-shell on desktop')"; return 1; }
+    accounts_ready || { echo "$(tl 'no accounts helper -- run sks on desktop')"; return 1; }
     if accounts_sudo_asks; then
         [ -n "$_arp" ] || { echo "$(tl 'your password is needed for this change')"; return 1; }
         _ars=0; { printf '%s\n%s\n' "$_arp" "$ACCOUNTS_MARK"; cat; } | sudo -S -k -p '' "/$ACCOUNTS_HELPER" "$@" > "$TMP/accounts.out" 2>&1 || _ars=$?   # under set -e: the status kept, never an exit
@@ -203,12 +203,12 @@ accounts_apply() {   # on desktop's accounts row: the helper and the sudo rule t
     if root_try "$TMP/accounts.helper" "$ROOT/$ACCOUNTS_HELPER" 0755 && root_do chmod 0755 "$ROOT/$ACCOUNTS_HELPER" && root_sudoers "$TMP/accounts.sudoers" "$ROOT/$ACCOUNTS_SUDOERS"; then
         mkdir_private "$STATE_DIR"; printf '%s\n' "$_aac" > "$STATE_DIR/accounts.root"
         ok accounts "administrators change accounts from the dialog (/$ACCOUNTS_HELPER)"
-    else row todo accounts "the accounts helper could not be written${root_why:+: $root_why} -- spark-shell on desktop again"; acting=0; fi
+    else row todo accounts "the accounts helper could not be written${root_why:+: $root_why} -- sks on desktop again"; acting=0; fi
 }
 accounts_off() {   # by the record only
     [ -e "$STATE_DIR/accounts.root" ] || return 0
-    need accounts "the accounts helper and its sudo rule removed, as spark-shell wrote them (sudo)" || return 0
+    need accounts "the accounts helper and its sudo rule removed, as sks wrote them (sudo)" || return 0
     seat_root off "the accounts" || return 0
     if root_do rm -f "$ROOT/$ACCOUNTS_SUDOERS" "$ROOT/$ACCOUNTS_HELPER"; then rm -f "$STATE_DIR/accounts.root"; row ok accounts "the accounts helper and its sudo rule are gone"
-    else row todo accounts "/$ACCOUNTS_HELPER stays -- spark-shell off desktop again"; fi
+    else row todo accounts "/$ACCOUNTS_HELPER stays -- sks off desktop again"; fi
 }

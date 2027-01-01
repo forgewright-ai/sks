@@ -27,8 +27,9 @@ machine_keys() {   # -> the key table's sentences a request asks about, each to 
 # the commands that read and list, named to spark; a change goes through a setting's MCP tool
 MACHINE_READS='theme:font list:layout:notes:reminders:desktop keys:desktop display'   # a colon between (awk -v takes no new line)
 MACHINE_NO_TOOL='font FACE:dialog:desktop idle'   # the changes no MCP tool makes: the console's font, the dialog opened, the idle screen now
+machine_help() { usage | sed 's/^\( *\)sks /\1spark-shell /'; }   # the help under the name the facts have always given spark's model
 machine_usage() {   # -> SYNOPSIS<tab>WORDS per command of the help; the words on the next line when the synopsis fills its own
-    usage | awk '
+    machine_help | awk '
         function out() { if (syn != "") print syn "\t" desc; syn = "" }
         /^ *spark-shell / { out(); l = $0; sub(/^ */, "", l); if (match(l, /  +/)) { syn = substr(l, 1, RSTART - 1); desc = substr(l, RSTART + RLENGTH) } else { syn = l; desc = "" }; next }
         syn != "" && desc == "" && /^ +[^ ]/ { desc = $0; sub(/^ +/, "", desc); next }
@@ -53,7 +54,7 @@ machine_no_tool() {   # -> MACHINE_NO_TOOL as the help writes them, one line
         END { s = ""; for (i = 1; i <= n; i++) if (i in w) s = s (s == "" ? "" : "; ") w[i]; if (s != "") print s }'
 }
 machine_cmds() {   # -> spark-shell's commands as the help says them, a line a verb; the keys and idle left out
-    usage | sed -n 's/^ *\(spark-shell [^ ].*\)$/\1/p' | sed 's/   *.*$//' \
+    machine_help | sed -n 's/^ *\(spark-shell [^ ].*\)$/\1/p' | sed 's/   *.*$//' \
         | grep -E '^spark-shell (theme|font|layout|notes|reminders|desktop [a-z]+|bar|dialog)( |$)' | grep -vxE 'spark-shell desktop (portals|keys|idle .*|network .*|keyboard add .*|keyboard osk .*|keyboard compose .*)|spark-shell theme (variant .*|check .*|publish .*|online .*|screens|rename .*|duplicate .*|color .*|colors .*|pointer .*|clock .*|pair .*|portrait .*|panel .*|loop .*|reel .*|install FILE|exhibition|keep NAME|let go NAME|export NAME spark-theme)' \
         | awk '
             { n = split($0, w, " "); key = w[2]; s = 3; if (key == "desktop") { key = key " " w[3]; s = 4 }
@@ -290,7 +291,7 @@ machine_there() { _mtd=$(machine_dir); for _mtf in facts now; do [ ! -e "$_mtd/$
 machine_off() {   # the two files and the lock removed; a row when there were any
     _mof=''; ! machine_there || _mof=1
     machine_rm facts now; rmdir "$(machine_dir)/.$MACHINE_NAME.lock" 2>/dev/null || :
-    [ -z "$_mof" ] || row ok machine "what the desktop told spark's prompt line is gone ($(files_home "$(machine_dir)"))"
+    [ -z "$_mof" ] || row ok machine "what the desktop told sk's prompt line is gone ($(files_home "$(machine_dir)"))"
 }
 
 # ================================================================ the panel

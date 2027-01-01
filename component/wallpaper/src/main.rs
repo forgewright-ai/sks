@@ -5,7 +5,7 @@
 use spark_wallpaper::domain::{Assignment, Config, Scaling};
 use std::process::ExitCode;
 
-const USAGE: &str = "spark-wallpaper -- a looping video as the wallpaper of each screen (run by spark-shell)
+const USAGE: &str = "spark-wallpaper -- a looping video as the wallpaper of each screen (run by sks)
 
   spark-wallpaper [--scale smooth|nearest] [--verbose] --all FILE
   spark-wallpaper [--scale smooth|nearest] [--verbose] --screen NAME=FILE...

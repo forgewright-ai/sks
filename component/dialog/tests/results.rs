@@ -74,7 +74,7 @@ fn a_search_finds_settings_first_then_pages_then_things_to_do_and_the_ask_last()
         picks.iter().any(|it| matches!(it, Item::HelpGo(_, w, _) if w == "switch between windows")),
         "help's tasks: {picks:?}"
     );
-    assert_eq!(picks.last(), Some(&Item::Ask), "ask spark is last");
+    assert_eq!(picks.last(), Some(&Item::Ask), "ask sk is last");
     picture(&a, W, H, "115-results");
 }
 
@@ -108,8 +108,8 @@ fn words_no_row_answers_give_one_note_then_the_ask_lit_and_spark_off_says_so() {
     picture(&a, W, H, "118-nothing-found");
     a.model_on = false;
     let s = scene::build(&a, &nord(), &M, W, H, &[]);
-    word(&s, "spark is off");
-    assert_eq!(a.picks().last(), Some(&Item::Ask), "the ask row stays with spark off (line 124)");
+    word(&s, "sk is off");
+    assert_eq!(a.picks().last(), Some(&Item::Ask), "the ask row stays with sk off (line 124)");
     picture(&a, W, H, "124-spark-off");
 }
 

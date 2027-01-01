@@ -124,7 +124,7 @@ provide_netdrive_page() {   # provide_netdrive_page ADDRESS -> a network drive's
 storage_find() { TARGET=$2 awk -F '\037' -v k="$1" '$1 == k && $8 == ENVIRON["TARGET"] { print }' "$TMP/storage.l"; }   # only an exact native selection, never a label
 storage_act() {   # storage_act mount|unmount|open|eject|unlock|lock ID -> verified native result (unlock reads PANEL_PASS); connect|disconnect|forget|login|restore ADDRESS and open ADDRESS: a network drive
     case $1:$2 in connect:*|disconnect:*|forget:*|login:*|restore:*|open:smb://*|open:nfs://*) netdrive_act "$@"; return ;; esac
-    udisks_here || { echo "$(tl 'udisks is not installed -- run spark-shell on desktop')"; return 1; }
+    udisks_here || { echo "$(tl 'udisks is not installed -- run sks on desktop')"; return 1; }
     _sr=0
     if [ "$1" = unlock ]; then printf '%s\n' "${PANEL_PASS:-}" | python3 -I "$REPO/lib/storage.py" unlock "$2" > "$TMP/storage.result" || _sr=$?   # the passphrase on stdin: never an argument, never a file
     else python3 -I "$REPO/lib/storage.py" "$1" "$2" > "$TMP/storage.result" || _sr=$?; fi
@@ -188,14 +188,14 @@ storage_apply() {   # on desktop's storage row: the polkit rule
     if root_try "$TMP/storage.rules" "$ROOT/$STORAGE_RULE" 0644; then   # it makes the folder too
         mkdir_private "$STATE_DIR"; printf '%s\n' "$_rs" > "$STATE_DIR/storage.polkit"
         ok storage "you mount and eject drives (/$STORAGE_RULE)"
-    else row todo storage "the polkit rule could not be written${root_why:+: $root_why} -- spark-shell on desktop again"; acting=0; fi
+    else row todo storage "the polkit rule could not be written${root_why:+: $root_why} -- sks on desktop again"; acting=0; fi
 }
 storage_rule_said() {   # storage_rule_said keep|adopt|preserved|look [CKSUM] -- the row of a rule left as it is. One that is this code's with no record (adopt: as an off before v0.184 left it where the folder is closed to you) gets its record, so off takes it back
     case $1 in
         adopt) [ "$MODE" = dry ] || { mkdir_private "$STATE_DIR"; printf '%s\n' "$2" > "$STATE_DIR/storage.polkit"; }
             ok storage "you mount and eject drives (/$STORAGE_RULE)" ;;
         keep) ok storage "you mount and eject drives (/$STORAGE_RULE)" ;;
-        look) row todo storage "/$STORAGE_RULE could not be looked at -- spark-shell on desktop again"; acting=0 ;;
+        look) row todo storage "/$STORAGE_RULE could not be looked at -- sks on desktop again"; acting=0 ;;
         *) row todo storage "the native storage policy changed; it is preserved (/$STORAGE_RULE)"; acting=0 ;;
     esac
 }
@@ -207,13 +207,13 @@ storage_off() {   # by the record only
         hidden|"$_recorded") ;;   # closed to you: looked at below, with the root you give; or there, as this code wrote it
         *) storage_rule_said preserved; return 0 ;;
     esac
-    need storage "the polkit rule for your drives removed, as spark-shell wrote it (sudo)" || return 0
+    need storage "the polkit rule for your drives removed, as sks wrote it (sudo)" || return 0
     seat_root off "the drives" || return 0
     case $(rule_take "$ROOT/$STORAGE_RULE" "$_recorded") in
         gone) rm -f "$STATE_DIR/storage.polkit"; row ok storage "the polkit rule for your drives is gone" ;;
         none) rm -f "$STATE_DIR/storage.polkit" ;;
         changed) storage_rule_said preserved ;;
-        *) row todo storage "/$STORAGE_RULE stays -- spark-shell off desktop again" ;;
+        *) row todo storage "/$STORAGE_RULE stays -- sks off desktop again" ;;
     esac
 }
 

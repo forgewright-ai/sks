@@ -303,18 +303,18 @@ time_setting() {
         format) config_set CLOCK_FORMAT "$2" ;;
         week) config_set WEEK_START "$2" ;;
         zone)
-            root_can || { echo "$(tl 'changing the time zone needs system permission: run spark-shell desktop time zone at a terminal')"; return 1; }
+            root_can || { echo "$(tl 'changing the time zone needs system permission: run sks desktop time zone at a terminal')"; return 1; }
             if [ "$(init_shape)" = systemd ] && command -v timedatectl >/dev/null 2>&1; then
                 root_do timedatectl set-timezone "$2" || return 1
             else root_do ln -sfn "$ROOT/usr/share/zoneinfo/$2" "$ROOT/etc/localtime" || return 1; fi ;;
         auto)
             [ "$(time_auto_now)" != none ] || { echo "$(tl 'this machine has no way to sync its clock')"; return 1; }
-            root_can || { echo "$(tl 'setting the time needs system permission: run spark-shell desktop time at a terminal')"; return 1; }
+            root_can || { echo "$(tl 'setting the time needs system permission: run sks desktop time at a terminal')"; return 1; }
             time_auto_set "$2" || return 1
             panel_forget time_sync; bar_redraw; time_auto_said "$2"; return 0 ;;
         date|time)
             [ "$(time_auto_now)" != on ] || { echo "$(tl 'turn off "set automatically" first')"; return 1; }
-            root_can || { echo "$(tl 'setting the time needs system permission: run spark-shell desktop time at a terminal')"; return 1; }
+            root_can || { echo "$(tl 'setting the time needs system permission: run sks desktop time at a terminal')"; return 1; }
             time_set_now "$_tst" || return 1
             bar_redraw; echo "$(tl 'time set to %s' "$_tst")"; return 0 ;;
     esac
@@ -393,7 +393,7 @@ look_font_size() { case $FONT in *size=[0-9]*) _lfs=${FONT##*size=}; printf '%s'
 # --- the gate
 panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0), or why not (exit 1)
     [ "$1:$2" != theme:see-through ] || set -- theme transparency "${3:-}"   # synonym
-    case $1:$2 in output:use|microphone:use) SND=${SND:-$(snd_tool)}; if [ "$SND" = alsa ] && _tf=$(al_theirs); then echo "$(tl '%s: spark-shell leaves it to that file' "$(al_theirs_said "$_tf")")"; return 1; fi ;; esac   # your own ALSA file picks the device
+    case $1:$2 in output:use|microphone:use) SND=${SND:-$(snd_tool)}; if [ "$SND" = alsa ] && _tf=$(al_theirs); then echo "$(tl '%s: sks leaves it to that file' "$(al_theirs_said "$_tf")")"; return 1; fi ;; esac   # your own ALSA file picks the device
     if ! panel_section_ok "$1" || [ "$1" = glance ] || [ "$1" = chat ]; then if [ -n "$1" ]; then echo "$(tl 'no %s here' "$1")"; else echo "$(tl 'a step with no section')"; fi; return 1; fi
     case $1:$2 in
         display:scale|display:mode|display:position|display:place|display:transform|display:screen-on|display:screen-off|display:main|display:vrr|display:hdr|display:mirror)

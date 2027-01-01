@@ -628,7 +628,7 @@ layout_key_lock() {
     _klf=$(layout_key_lockfile); _kli=0
     while :; do
         _klr=0; lock_make "$_klf" "$$" || _klr=$?
-        case $_klr in 0) break ;; 2) echo "$(tl "spark-shell: the %s's lock could not be written, so nothing was (%s)" window "$_klf")"; exit 1 ;; esac
+        case $_klr in 0) break ;; 2) echo "$(tl "sks: the %s's lock could not be written, so nothing was (%s)" window "$_klf")"; exit 1 ;; esac
         [ "$(lock_state "$_klf")" != gone ] || ! lock_clear "$_klf" gone "$$" || continue
         _kli=$((_kli + 1)); [ "$_kli" -lt 75 ] || { lock_drop "$_klf"; _kli=0; }
         sleep 0.02

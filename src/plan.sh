@@ -62,7 +62,7 @@ plan_bytes() {   # -> what the marks fetch, the packages aside
     printf '%s\n' "$_pb"
 }
 plan_rows() {   # the screen: the seven rows, then the download, the password, the way back
-    printf '%s\n\n' "$(tl 'spark-shell on sets up these parts of this machine:')"
+    printf '%s\n\n' "$(tl 'sks on sets up these parts of this machine:')"
     # the columns follow the longest label in this language, a space after it (#499)
     PLAN_W=$(label_width 16 "$(tl terminal)" "$(tl desktop)" "$(tl 'login screen')" "$(tl 'quiet boot')" "$(tl 'voice input')" "$(tl 'local AI')" "$(tl "the AI's voice")")
     _plu=''; [ "$PLAN_D" != yes ] || [ -n "$(plan_why 2)" ] || _plu=$(tl utilities)
@@ -70,7 +70,7 @@ plan_rows() {   # the screen: the seven rows, then the download, the password, t
     WARN_W=$(label_width 13 "$_plu" "$(tl 'in all')" "$(tl password)" "$(tl 'way back')" "$_plg")
     if plan_font; then plan_line 1 "$(tl terminal)" "$(tl 'your shell files and the prompt in your colors; the console colors; Monaspace, %s' "$(size_mb "$NEON_SIZE")")"
     else plan_line 1 "$(tl terminal)" "$(tl 'prompt and command-line tools'), $(size_mb "$TOOLS_SIZE")"; fi
-    _plp=''; ! wallpaper_target >/dev/null 2>&1 || _plp="; $(tl "spark-shell's own programs, about %s" "$(size_mb "$PROGRAMS_SIZE")")"
+    _plp=''; ! wallpaper_target >/dev/null 2>&1 || _plp="; $(tl "sks's own programs, about %s" "$(size_mb "$PROGRAMS_SIZE")")"
     ! ( config_load; semantic_fetches ) >/dev/null 2>&1 || _plp="$_plp; $(tl 'the search model, %s' "$(size_mb "$SEMANTIC_SIZE")")"
     if gdm_here; then _pld=$(tl 'sway and %s: to start, choose sks on the login screen' "$TERM_NAME"); else _pld=$(tl 'sway and %s; logging in on tty1 starts it' "$TERM_NAME"); fi
     plan_line 2 "$(tl desktop)" "$(plan_says 2 "$_pld$_plp")"
@@ -85,7 +85,7 @@ plan_rows() {   # the screen: the seven rows, then the download, the password, t
     printf '\n'
     [ "$(plan_bytes)" = 0 ] || warn_wrap "$(tl 'in all')" "$(tl 'about %s to fetch, the packages aside' "$(lang_num "$(LC_ALL=C awk -v b="$(plan_bytes)" 'BEGIN { if (b < 950000000) printf "%d MB", (b + 500000) / 1000000; else printf "%.1f GB", b / 1000000000 }')")")"
     [ "$OS" = Darwin ] || warn_wrap "$(tl password)" "$(tl 'one password (sudo)')"
-    warn_wrap "$(tl 'way back')" "$(tl 'spark-shell off puts back what this run sets up; packages stay')"
+    warn_wrap "$(tl 'way back')" "$(tl 'sks off puts back what this run sets up; packages stay')"
     [ -z "$_plg" ] || warn_wrap "$_plg" "$(tl 'missing packages require a full system upgrade; pacman asks first')"
     unset WARN_W
 }
@@ -124,9 +124,9 @@ plan_unseen() {   # on --yes or --dry-run: the screen's marks, no screen; a part
         if [ -z "$_puw" ] && [ "$OS" != Darwin ] && ! plan_screen_here; then
             plan_set "$_pu" no
             case $_pu in
-                2) _puw=$(tl 'no screen is connected here: spark-shell on desktop sets it up') ;;
-                3) _puw=$(tl 'no screen is connected here: spark-shell on login sets it up') ;;
-                4) _puw=$(tl 'no screen is connected here: spark-shell quiet boot on sets it up') ;;
+                2) _puw=$(tl 'no screen is connected here: sks on desktop sets it up') ;;
+                3) _puw=$(tl 'no screen is connected here: sks on login sets it up') ;;
+                4) _puw=$(tl 'no screen is connected here: sks quiet boot on sets it up') ;;
             esac
         fi
         [ -n "$_puw" ] || continue

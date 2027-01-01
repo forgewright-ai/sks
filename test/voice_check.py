@@ -145,7 +145,7 @@ def read_never(path=NEVER):
 
 
 def verbs():
-    """the verbs spark-shell's main takes: `spark-shell VERB ...` in a message is a command"""
+    """the verbs spark-shell's main takes: `sks VERB ...` in a message is a command"""
     found = set()
     for line in read(os.path.join(REPO, "spark-shell")).splitlines():
         m = re.match(r"^\s+([a-z][a-z|-]*)\) .*(?:cmd_|usage)", line)
@@ -155,7 +155,7 @@ def verbs():
 
 
 VERBS = verbs()
-COMMAND = re.compile(r"\bspark-shell (?:%s)\b.*?(?=\s--\s|[,;()]|\. |$)" % "|".join(sorted(VERBS)), re.M)
+COMMAND = re.compile(r"\bsks (?:%s)\b.*?(?=\s--\s|[,;()]|\. |$)" % "|".join(sorted(VERBS)), re.M)
 LITERAL = re.compile(
     r"`[^`]*`"                                  # backticks
     r"|(?<!\S)--?[A-Za-z][\w-]*"                 # a flag
@@ -167,7 +167,7 @@ LITERAL = re.compile(
 
 
 def prose(text):
-    """text with its literals blanked: a command (spark-shell and one of its verbs, to the end of the clause), a word
+    """text with its literals blanked: a command (sks and one of its verbs, to the end of the clause), a word
     in backticks, a flag, a path, a KEY=value, a placeholder. What is left is what a person reads as words"""
     return LITERAL.sub(" ", COMMAND.sub(" ", text))
 

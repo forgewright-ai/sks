@@ -7,7 +7,7 @@
 use std::process::ExitCode;
 
 const USAGE: &str =
-    "spark-winpad -- the windows of a sway desktop: the pad for the minimized ones, the buttons on every title band, the focus order (run by spark-shell)
+    "spark-winpad -- the windows of a sway desktop: the pad for the minimized ones, the buttons on every title band, the focus order (run by sks)
 
   spark-winpad [--keys | --keys-to ID]
 
@@ -15,8 +15,8 @@ const USAGE: &str =
   --keys-to ID  the same, the entry of window ID picked: a key minimized it
   --version     the version
 
-The windows are the ones spark-shell put in sway's scratchpad with its mark,
-an icon each. A click on one, or Enter, brings it back through spark-shell
+The windows are the ones sks put in sway's scratchpad with its mark,
+an icon each. A click on one, or Enter, brings it back through sks
 desktop window restore. When the pad is too small for them, the windows of
 one app fold into one icon, the app with the most first; a click on it, or
 Enter, opens its list.
@@ -37,7 +37,7 @@ or shows it, SIGHUP reads the look again (WINPAD_LOOK_FILE), SIGTERM or SIGINT e
 start of every title are sway's own text: the pad tells sway how each
 window's are drawn, by its focus and the pointer, and takes their clicks.
 It keeps the
-order the windows were focused in, and the tick spark-winpad.back (spark-shell
+order the windows were focused in, and the tick spark-winpad.back (sks
 desktop window back, Super+Tab) focuses the window before.
 
 The window keys send their orders as ticks too, each with a token:
@@ -52,7 +52,7 @@ the compositor's keyboard enter on that pad; keyboard 0 means it has not
 acquired or has released it. A window's focus takes the
 keyboard back from the pad; Esc gives it back while a window is in sight.
 
-spark-shell sets the look and the place in the environment: WINPAD_FG,
+sks sets the look and the place in the environment: WINPAD_FG,
 WINPAD_ACCENT, WINPAD_MUTED, WINPAD_DIM (the grip's line, the bar's dim tone;
 none: WINPAD_MUTED's), WINPAD_SURFACE, WINPAD_LIT, WINPAD_BAND_HEX (rrggbb),
 WINPAD_CLOSE, WINPAD_MIN, WINPAD_FILL and WINPAD_GROUND (the buttons' colors and the
@@ -72,11 +72,11 @@ and the files WINPAD_LOCK, WINPAD_STATE, WINPAD_BAR_PID and
 WINPAD_BAR_STATE. WINPAD_LOOK_FILE names a file of KEY=VALUE lines of the
 look's variables, read at the start and on SIGHUP over the environment's:
 a new theme is worn in place, with no pad started again. SPARK_SHELL names
-spark-shell itself, and the assets beside it give the dialog spark's S,
+sks itself, and the assets beside it give the dialog spark's S,
 the dark one or the light one by WINPAD_SURFACE. After a drag or a resize it
-runs spark-shell desktop pad place PLACE WIDTH SIDE_WIDTH HEIGHT, and each
+runs sks desktop pad place PLACE WIDTH SIDE_WIDTH HEIGHT, and each
 time the strip it keeps appears, goes, moves to another edge or changes
-its thickness, spark-shell desktop window refit.
+its thickness, sks desktop window refit.
 ";
 
 #[derive(Debug, PartialEq)]

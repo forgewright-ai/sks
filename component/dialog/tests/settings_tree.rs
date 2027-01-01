@@ -146,7 +146,7 @@ fn the_settings_foot_names_the_pages_cut() {
     let (count, names) = foot.0.split_once(" more: ").unwrap_or_else(|| panic!("no names: {:?}", foot.0));
     let names: Vec<&str> = names.split(", ").collect();
     assert_eq!(count.parse::<usize>().unwrap(), names.len());
-    assert_eq!(names.last(), Some(&"spark"), "the last page is the last named");
+    assert_eq!(names.last(), Some(&"sk"), "the last page is the last named");
     let drawn = words(&s);
     assert!(
         names.iter().all(|n| !drawn.iter().any(|w| w.0 == *n && w.3 == Size::Main)),
@@ -163,15 +163,15 @@ fn spark_holds_the_connections_and_the_model() {
         Item::Setting(i) => Some(SETTINGS[i].1),
         _ => None,
     });
-    assert_eq!(last, Some("spark"));
+    assert_eq!(last, Some("sk"));
     a.view = View::Connections;
-    assert_eq!(a.title(), "spark");
+    assert_eq!(a.title(), "sk");
     assert!(a.items().iter().any(|it| matches!(it, Item::OpenModels)));
     // the model's page and talk's read "spark / model" and "spark / talk" on the path line
     for (view, here) in [(View::Models, "model"), (View::Talk, "talk")] {
         a.view = view;
         let p = a.path().expect("a path line");
-        assert_eq!((p.parent.as_str(), p.here.as_str()), ("spark", here));
+        assert_eq!((p.parent.as_str(), p.here.as_str()), ("sk", here));
     }
 }
 
@@ -317,7 +317,7 @@ fn group_six_pages_open_on_their_first_row() {
     assert_eq!(home.providers[p].rows.rows[r].text, "text size", "home dialog");
     let mut spark = page_app("home", &std::fs::read_to_string(format!("{PAGES}/home.json")).unwrap(), 600.0, 834.0);
     spark.view = View::Connections;
-    assert_eq!(spark.picks()[spark.sel], Item::OpenModels, "spark");
+    assert_eq!(spark.picks()[spark.sel], Item::OpenModels, "sk");
     let mut help = App::new(Config::default(), &[]);
     help.view = View::Help;
     help.came_from = vec![View::Home];

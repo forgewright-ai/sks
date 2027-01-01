@@ -53,7 +53,7 @@ fn pictures() {
         ("input", View::Section(at(&a, "keyboard")), 1),
         ("printing", View::Section(at(&a, "printers")), 0),
         ("accounts", View::Section(at(&a, "passwords")), 0),
-        ("spark", View::Connections, 0),
+        ("sk", View::Connections, 0),
         ("system", View::Section(at(&a, "system")), 0),
     ];
     for (name, view, sel) in pages {

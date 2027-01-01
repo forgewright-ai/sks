@@ -88,7 +88,7 @@ def hand_back(home, state, act):
         plugin = root / "plug" / "sparknotes" / "sparknotes.lua"
         if (not linked(root / "plug", plugin.parent, plugin) and plugin.is_file()
                 and digest(plugin.read_bytes()) == record.get("plugin")):
-            said.append((plugin.parent, "removed (spark-shell made it)"))
+            said.append((plugin.parent, "removed (sks made it)"))
             if act:
                 plugin.unlink()
                 try:
@@ -100,7 +100,7 @@ def hand_back(home, state, act):
             if isinstance(before, dict):
                 current = without_prose(before, record)
                 if current != before:
-                    said.append((settings, "the prose settings spark-shell added removed, the rest yours"))
+                    said.append((settings, "the prose settings sks added removed, the rest yours"))
                     if act:
                         write_json(settings, current)
     if act and notes_record.is_file():
@@ -114,7 +114,7 @@ def hand_back(home, state, act):
                 current = read_json(settings)
             if isinstance(current, dict) and current.get("colorscheme") == SCHEME:
                 if made and current == {"colorscheme": SCHEME}:
-                    said.append((settings, "removed (spark-shell made it)"))
+                    said.append((settings, "removed (sks made it)"))
                     if act:
                         settings.unlink()
                 else:
@@ -130,7 +130,7 @@ def hand_back(home, state, act):
     if spell_record.is_file() and not linked(root, root / "plug", spell, spell_record):
         record = read_json(spell_record)
         if spell.is_dir() and record and spell_manifest(spell) == record:
-            said.append((spell, "removed (spark-shell made it)"))
+            said.append((spell, "removed (sks made it)"))
             if act:
                 shutil.rmtree(spell)
         if act:

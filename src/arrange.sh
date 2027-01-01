@@ -273,7 +273,7 @@ arrange_move() {   # arrange_move NAME first|last|left|right | NAME before|after
         echo "$(tl 'bar order reset')"; return 0
     fi
     _amn=${1:-}; _amw=${2:-}; _amo=${3:-}
-    _amsay=$(tl 'spark-shell bar move NAME first, last, left, right, before NAME or after NAME; a NAME is a module (%s) or a group (%s)' "$BAR_STATUS" "$BAR_GROUPS")
+    _amsay=$(tl 'sks bar move NAME first, last, left, right, before NAME or after NAME; a NAME is a module (%s) or a group (%s)' "$BAR_STATUS" "$BAR_GROUPS")
     case $_amw in first|last|left|right) [ "$#" = 2 ] || refuse_in bar "$_amsay" ;; before|after) [ "$#" = 3 ] || refuse_in bar "$_amsay" ;; *) refuse_in bar "$_amsay" ;; esac
     _amg=''   # the group that moves, where NAME is one or a step takes a module past its group's end
     if arrange_is_group "$_amn"; then _amg=$_amn
@@ -287,7 +287,7 @@ arrange_move() {   # arrange_move NAME first|last|left|right | NAME before|after
                 if [ -n "$_beside" ]; then _amo=$_beside; _amw=before; [ "$2" = left ] || _amw=after; else _amg=$_amgr; fi ;;
             before|after)
                 [ "$_amo" != "$_amn" ] || refuse_in bar "$(tl '%s cannot stand %s itself' "$_amn" "$_amw")"
-                arrange_group "$_amo" && [ "$_ag" = "$_amgr" ] || refuse_in bar "$(tl '%s moves inside its group, %s (%s) -- run spark-shell bar move %s %s GROUP' "$_amn" "$_amgr" "$_amof" "$_amgr" "$_amw")" ;;
+                arrange_group "$_amo" && [ "$_ag" = "$_amgr" ] || refuse_in bar "$(tl '%s moves inside its group, %s (%s) -- run sks bar move %s %s GROUP' "$_amn" "$_amgr" "$_amof" "$_amgr" "$_amw")" ;;
         esac
     fi
     arrange_groups
@@ -367,7 +367,7 @@ arrange_step() {   # arrange_step "NAME to=WHERE [other=OTHER]" | default -> the
     _stn=${1%% *}; _stw=''; _sto=''
     case $1 in *' to='*) _stw=${1#* to=}; _stw=${_stw%% *} ;; esac
     case $1 in *' other='*) _sto=${1#* other=}; _sto=${_sto%% *} ;; esac
-    if _stl=$(arrange_move "$_stn" ${_stw:+"$_stw"} ${_sto:+"$_sto"} 2>&1); then printf '%s\n' "$_stl"; else printf '%s\n' "${_stl#spark-shell bar: }"; return 1; fi
+    if _stl=$(arrange_move "$_stn" ${_stw:+"$_stw"} ${_sto:+"$_sto"} 2>&1); then printf '%s\n' "$_stl"; else printf '%s\n' "${_stl#sks bar: }"; return 1; fi
 }
 arrange_words() { _words=''; _awr=$1; while [ -n "$_awr" ]; do _aw1=${_awr%%,*}; [ "$_aw1" = - ] || _words="${_words:+$_words }$_aw1"; case $_awr in *,*) _awr=${_awr#*,} ;; *) _awr='' ;; esac; done; }   # arrange_words A,B|- -> _words
 # an arrangement put back as it was kept (arrange_kept): what an undo runs. Each of the four is - or modules' names, a

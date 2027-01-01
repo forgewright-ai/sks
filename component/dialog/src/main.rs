@@ -22,7 +22,7 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-const USAGE: &str = "spark-dialog -- the spark dialog, one window for every domain (run by spark-shell dialog)
+const USAGE: &str = "spark-dialog -- the spark dialog, one window for every domain (run by sks dialog)
 
   spark-dialog [--provider \"PATH WORDS\"]... [--home SECTION] [--title TEXT]
                [--window] [--font \"FACE SIZE\"]

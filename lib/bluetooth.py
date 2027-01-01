@@ -558,7 +558,7 @@ def main():
             raise Rejected("choose a Bluetooth device first")
         return pair(args.address, args.bridge)
     except ImportError:
-        print(tr("pairing needs Python D-Bus -- run spark-shell on desktop"), file=sys.stderr)
+        print(tr("pairing needs Python D-Bus -- run sks on desktop"), file=sys.stderr)
     except (Rejected, OSError) as exc:
         print(tr(str(exc)), file=sys.stderr)
     except Exception:

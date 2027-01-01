@@ -48,7 +48,7 @@ clipboard_off() {   # off, off desktop: the watcher ends and the history is dele
 cmd_clipboard() {   # desktop clipboard start -- sway's: the watcher up when the history is on
     case ${1:-} in
         start) config_load; clipboard_start ;;
-        *) refuse_in clipboard "start is its one word: spark-shell home clipboard on|off turns the history on or off" ;;
+        *) refuse_in clipboard "start is its one word: sks home clipboard on|off turns the history on or off" ;;
     esac
 }
 

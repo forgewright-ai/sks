@@ -56,9 +56,9 @@ layout_apps() {   # layout_apps NEED -> the lines
       | sort -t: -s -u -k1,1   # the desktop itself: not apps
 }
 REFUSE_AS=desktop   # the verb a refusal names
-refuse() { echo "spark-shell $REFUSE_AS: $1"; exit 1; }
+refuse() { echo "sks $REFUSE_AS: $1"; exit 1; }
 cmd_apps() {   # the picker: fzf over the apps and tools
-    command -v fzf >/dev/null 2>&1 || refuse "$(tl 'fzf is not installed (spark-shell on)')"
+    command -v fzf >/dev/null 2>&1 || refuse "$(tl 'fzf is not installed (sks on)')"
     [ -t 0 ] || refuse "the picker needs a terminal -- the file is $APPS (name[: your words], one per line)"
     sbom_collect
     # apps, chosen tools, dependency tools; an allowed row wears a *
@@ -103,10 +103,10 @@ Allowed now: ${marks:-no list, so every app with a desktop entry}") || { echo "$
 cmd_notes() {   # spark-shell notes [new | NAME | open NAME | add WORDS | find WORDS]
     config_load
     case ${1:-} in
-        '') _nlf=$(notes_floor) && notes_newest > "$TMP/notes.l" && [ -s "$TMP/notes.l" ] || { echo "no notes yet in ~/notes (spark-shell notes new writes one)"; return 0; }
+        '') _nlf=$(notes_floor) && notes_newest > "$TMP/notes.l" && [ -s "$TMP/notes.l" ] || { echo "no notes yet in ~/notes (sks notes new writes one)"; return 0; }
             awk -F "$US" -v OFS="$TAB" '{ print $3, substr($0, length($1 $2 $3 $4 $5) + 6) }' "$TMP/notes.l" \
                 | while IFS="$TAB" read -r _e _f; do printf '  %-14s %s\n' "$(files_when "$_e")" "${_f#"$_nlf"/}"; done ;;   # by path under the notes folder, the newest first
-        new) [ $# -eq 1 ] || refuse_in notes "new takes no words (spark-shell notes add WORDS writes them)"
+        new) [ $# -eq 1 ] || refuse_in notes "new takes no words (sks notes add WORDS writes them)"
             if [ -t 0 ] && [ -t 1 ]; then editor_pick >/dev/null || refuse_in notes "$(editor_none_said)"; fi   # no editor: no empty file
             _f=$(notes_new_file '' "$(date '+%Y-%m-%d %H%M').md") || refuse_in notes "$_f"
             note_here "$_f" "a new note" ;;
@@ -114,7 +114,7 @@ cmd_notes() {   # spark-shell notes [new | NAME | open NAME | add WORDS | find W
             _l=$(notes_act "$_a" "$*") || refuse_in notes "$_l"; echo "$_l" ;;
         -*) refuse_in notes "$1 is not an option here: new, a note's name, add WORDS or find WORDS" ;;
         *) [ "$1" != open ] || shift; [ $# -gt 0 ] || refuse_in notes "open takes a note's name"
-            _f=$(notes_note "$*") || _f=$(notes_note "$*.md") || refuse_in notes "no note is called $* in ~/notes (spark-shell notes lists them)"
+            _f=$(notes_note "$*") || _f=$(notes_note "$*.md") || refuse_in notes "no note is called $* in ~/notes (sks notes lists them)"
             note_here "$_f" "${_f##*/}" ;;
     esac
 }
@@ -132,7 +132,7 @@ cmd_reminders() {   # spark-shell reminders [add DAY TIME WORDS | done NAME | sn
     config_load
     case ${1:-} in
         '') _now=$(date +%Y%m%d%H%M); rem_list > "$TMP/rem.l"
-            [ -s "$TMP/rem.l" ] || { echo "$(tl 'no reminders ahead (spark-shell reminders add tomorrow 9:00 call the dentist sets one)')"; return 0; }
+            [ -s "$TMP/rem.l" ] || { echo "$(tl 'no reminders ahead (sks reminders add tomorrow 9:00 call the dentist sets one)')"; return 0; }
             _gp=''
             while IFS="$TAB" read -r _s _u _t _f; do   # a shared name carries its UID
                 _g=$(rem_group "$_s" "$_now")
@@ -141,7 +141,7 @@ cmd_reminders() {   # spark-shell reminders [add DAY TIME WORDS | done NAME | sn
                 printf '  %-16s %s%s\n' "$(rem_column "$_s" "$_g")" "$_t" "$_tw"
             done < "$TMP/rem.l" ;;
         add|done|snooze|delete|restore) _a=$1; shift
-            [ $# -gt 0 ] || [ "$_a" = add ] || refuse_in reminders "$_a takes the reminder's name (spark-shell reminders lists them)"
+            [ $# -gt 0 ] || [ "$_a" = add ] || refuse_in reminders "$_a takes the reminder's name (sks reminders lists them)"
             _l=$(rem_act "$_a" "$*") || refuse_in reminders "$_l"; echo "$_l" ;;
         *) refuse_in reminders "$1 is not something reminders does: add, done, snooze, delete or restore" ;;
     esac
@@ -225,7 +225,7 @@ layout_gate() {   # the gate: layout_gate LINE -> '' or why not
 layout_gate_model() {   # layout_gate_model APP WORD... -> '' when a window of the model's may open so, else why not
     if ! layout_app_known "$1"; then
         if layout_not_app "$1"; then echo "$(tl '%s is not an app' "$1")"
-        elif layout_on_path "$1"; then echo "$(tl '%s is not one of the allowed apps (spark-shell apps adds it)' "$1")"
+        elif layout_on_path "$1"; then echo "$(tl '%s is not one of the allowed apps (sks apps adds it)' "$1")"
         else echo "$(tl '%s is not on this machine' "$1")"; fi
         return
     fi
@@ -247,7 +247,7 @@ layout_bare_why() {   # layout_bare_why APP -> why a model's window of it takes 
     if layout_not_app "$1" || [ "$1" = tmux ]; then echo "$(tl '%s opens with nothing after its name' "$1")"   # tmux runs what follows its name
     elif [ "$1" = "${_lbe%% *}" ]; then :
     elif [ -n "$_lbx" ]; then case $_lbx in *%[fFuU]*) ;; *) echo "$(tl '%s opens with nothing after its name' "$1")" ;; esac
-    elif [ "$(layout_app_line "$1")" = "$1: $LAYOUT_NAMED" ]; then echo "$(tl '%s is not one of the allowed apps, so it opens bare (spark-shell apps adds it)' "$1")"; fi
+    elif [ "$(layout_app_line "$1")" = "$1: $LAYOUT_NAMED" ]; then echo "$(tl '%s is not one of the allowed apps, so it opens bare (sks apps adds it)' "$1")"; fi
 }
 
 # `workspace number N`, never `workspace N output`, which would pin
@@ -514,9 +514,9 @@ layout_play() {   # layout_play FILE -> the lines sent to sway
 }
 
 layout_make() {   # layout_make NEED -> the layout laid out
-    command -v jq >/dev/null 2>&1 || refuse "$(tl 'jq is not installed (spark-shell on desktop)')"
+    command -v jq >/dev/null 2>&1 || refuse "$(tl 'jq is not installed (sks on desktop)')"
     spark=$(spark_bin)
-    [ -n "$spark" ] || refuse "spark is not installed -- spark picks the apps for a layout (github.com/forgewright-ai/sk)"
+    [ -n "$spark" ] || refuse "sk is not installed -- sk picks the apps for a layout (github.com/forgewright-ai/sk)"
     layout_apps "$1" > "$TMP/apps"
     [ -s "$TMP/apps" ] || refuse "$(tl 'no apps found on this machine (no desktop entries, no chosen packages)')"
     [ "$LAYOUT_ON" = terminal ] || layout_screens
@@ -525,8 +525,8 @@ layout_make() {   # layout_make NEED -> the layout laid out
     layout_pulse
     st=0; "$spark" edit --type json --name layout.json --about "$about" -- "write the layout for this need: $1" </dev/null > "$TMP/layout.json" 2>"$TMP/layout.err" || st=$?
     layout_pulse_stop
-    [ "$st" -eq 0 ] || refuse "$(tl 'spark did not answer: %s' "$(head -1 "$TMP/layout.err")")"
-    jq -e '.main.app | strings' "$TMP/layout.json" >/dev/null 2>&1 || refuse "$(tl 'the answer was not a layout (spark-shell layout -v shows it)')"
+    [ "$st" -eq 0 ] || refuse "$(tl 'sk did not answer: %s' "$(head -1 "$TMP/layout.err")")"
+    jq -e '.main.app | strings' "$TMP/layout.json" >/dev/null 2>&1 || refuse "$(tl 'the answer was not a layout (sks layout -v shows it)')"
     # never the model's: the need's words, the mark, what was suggested, window rules and minimum sizes; each of its texts is one plain line
     jq 'def window: del(.floating, .border, .min_columns, .min_rows);
         (.. | strings) |= (gsub("[\t\n]"; " ") | '"$SCRUB_JQ"') | del(.words, .by, .suggested) | .main |= window | .side = [.side[]? | objects | window]' "$TMP/layout.json" > "$TMP/layout.clean"
@@ -540,7 +540,7 @@ layout_make() {   # layout_make NEED -> the layout laid out
     for a in $(jq -r '[.main] + (.side // []) | .[].app' "$TMP/layout.json"); do
         [ "$a" != editor ] || continue   # a layout word, not an app
         layout_app_known "$a" && continue
-        if layout_on_path "$a"; then printf '  %s is not one of the allowed apps -- laid out without it (spark-shell apps adds it)\n' "$a"
+        if layout_on_path "$a"; then printf '  %s is not one of the allowed apps -- laid out without it (sks apps adds it)\n' "$a"
         else printf '  %s is not on this machine -- laid out without it\n' "$a"; fi
     done
     cat "$TMP/named.say"
@@ -551,7 +551,7 @@ layout_make() {   # layout_make NEED -> the layout laid out
         || refuse "$(tl 'could not save %s' "$LAYOUT_LAST")"   # never on with the layout before, shown as if new
     layout_render "$LAYOUT_LAST"
     layout_keep "$1"
-    if [ -n "${ASKED:-}" ]; then layout_show ''; else layout_show "spark-shell layout save NAME saves it"; fi   # the panel has its save row
+    if [ -n "${ASKED:-}" ]; then layout_show ''; else layout_show "sks layout save NAME saves it"; fi   # the panel has its save row
 }
 layout_keep() {   # layout_keep WORDS
     _kn=$(layout_name_of "$1"); [ -n "$_kn" ] || return 0
@@ -614,8 +614,8 @@ layout_words() { jq -r '.words // ""' "$1" 2>/dev/null; }   # layout_words FILE
 layout_why() { jq -r '.why // "" | gsub("[\\n\\r]"; " ")' "$1" 2>/dev/null; }
 layout_open() {   # layout_open FILE -> '' or why not
     if layout_old_shape "$1"; then
-        echo "$1 is a layout of the old shape (sway lines). spark-shell layout \"$(sed -n 's/^# desk: \(.*\) -- rendered by spark-shell.*/\1/p' "$1" | head -1)\" makes it again, then spark-shell layout save saves it."
-    elif ! layout_json_ok "$1"; then echo "$1 is not a layout spark-shell made (one JSON object: words, why, main, side) -- left alone."; fi
+        echo "$1 is a layout of the old shape (sway lines). sks layout \"$(sed -n 's/^# desk: \(.*\) -- rendered by spark-shell.*/\1/p' "$1" | head -1)\" makes it again, then sks layout save saves it."
+    elif ! layout_json_ok "$1"; then echo "$1 is not a layout sks made (one JSON object: words, why, main, side) -- left alone."; fi
 }
 layout_name_of() {   # layout_name_of WORDS... -> a file name, 40 at most
     printf '%s' "$*" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9' '-' | sed 's/--*/-/g; s/^-//; s/-$//' | cut -c1-40
@@ -624,21 +624,21 @@ layout_ws_label() {   # layout_ws_label WORDS... -> whole words up to 24
     printf '%s' "$*" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9\n' ' ' | awk '{ s = ""; for (i = 1; i <= NF; i++) { t = (s == "" ? $i : s " " $i); if (length(t) > 24 && s != "") break; s = t } print s }' | cut -c1-24
 }
 layout_list() {
-    [ -d "$LAYOUTS_DIR" ] && [ -n "$(ls -A "$LAYOUTS_DIR" 2>/dev/null)" ] || { echo "no saved layouts yet -- try: spark-shell layout \"focused news reading and music\""; return 0; }
+    [ -d "$LAYOUTS_DIR" ] && [ -n "$(ls -A "$LAYOUTS_DIR" 2>/dev/null)" ] || { echo "no saved layouts yet -- try: sks layout \"focused news reading and music\""; return 0; }
     for f in "$LAYOUTS_DIR"/*; do
         printf '  %-24s %s\n' "${f##*/}" "$(layout_words "$f")"
     done
-    echo "spark-shell layout NAME opens one -- layout save [NAME] saves the last layout, layout delete NAME deletes one"
+    echo "sks layout NAME opens one -- layout save [NAME] saves the last layout, layout delete NAME deletes one"
 }
 layout_save() {   # layout_save [NAME...] -- under its words by default
-    [ -f "$LAYOUT_LAST" ] || refuse "no layout to save yet -- spark-shell layout \"WORDS\" makes one"
+    [ -f "$LAYOUT_LAST" ] || refuse "no layout to save yet -- sks layout \"WORDS\" makes one"
     why=$(layout_open "$LAYOUT_LAST"); [ -z "$why" ] || refuse "$why"
     name=$(layout_name_of "$*")
     [ -n "$name" ] || name=$(layout_name_of "$(layout_words "$LAYOUT_LAST")")
     [ -n "$name" ] || refuse "save NAME -- a name for it"
     mkdir -p "$LAYOUTS_DIR"; layout_copy "$LAYOUT_LAST" "$LAYOUTS_DIR/$name" || refuse "$(tl 'could not save %s' "$name")"
     kept_note layout "$name"
-    echo "saved $name -- spark-shell layout $name opens it ($LAYOUTS_DIR/$name)"
+    echo "saved $name -- sks layout $name opens it ($LAYOUTS_DIR/$name)"
 }
 layout_delete() {   # layout_delete NAME...
     name=$(layout_name_of "$*"); [ -n "$name" ] || refuse "delete NAME -- which layout?"
@@ -692,12 +692,12 @@ layout_label() {   # layout_label FILE -> its words when the name is only those
     if [ -n "$_dw" ] && [ "$(layout_name_of "$_dw")" = "$_dn" ]; then printf '%s' "$_dw"; else printf '%s' "$_dn"; fi
 }
 layout_need() {   # layout_need WORDS... -- a saved layout first, else the model
-    command -v jq >/dev/null 2>&1 || refuse "$(tl 'jq is not installed (spark-shell on desktop)')"
-    case " $* " in *" -"*|" layout "*|" help "|" save "*|" delete "*|" rename "*|" back "*) refuse "\"$*\" is a command, not what a layout is for (spark-shell layout save|delete|rename|back)" ;; esac
+    command -v jq >/dev/null 2>&1 || refuse "$(tl 'jq is not installed (sks on desktop)')"
+    case " $* " in *" -"*|" layout "*|" help "|" save "*|" delete "*|" rename "*|" back "*) refuse "\"$*\" is a command, not what a layout is for (sks layout save|delete|rename|back)" ;; esac
     LAYOUT_ON=$(layout_on)
     if [ "$LAYOUT_ON" = desktop ] && ! wm_up; then layout_start "$*"; return; fi
     [ "$LAYOUT_ON" = terminal ] || [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own desktop')"
-    [ "$LAYOUT_ON" = terminal ] || [ "$DESKTOP" = sway ] || refuse "DESKTOP=$DESKTOP -- spark-shell on desktop first"
+    [ "$LAYOUT_ON" = terminal ] || [ "$DESKTOP" = sway ] || refuse "DESKTOP=$DESKTOP -- sks on desktop first"
     kept=$(layout_name_of "$*")
     if [ -n "$kept" ] && [ -f "$LAYOUTS_DIR/$kept" ]; then layout_replay "$kept"
     elif [ -n "$kept" ] && [ -f "$KEPT_LAYOUTS/$kept" ] && { [ -n "${KEPT_ALSO:-}" ] || [ "$kept" = "$*" ]; }; then layout_replay "$kept"   # by its name alone, or from back
@@ -716,7 +716,7 @@ cmd_layout() {   # cmd_layout [save [NAME] | delete NAME | rename NAME NEW | NAM
         back) [ $# -le 1 ] || refuse "$(tl 'back takes no word')"; layout_back ;;
         --ask) cmd_panel layout ;;
         --pending) layout_pending ;;
-        -*) refuse "$(tl '%s is not an option here (spark-shell -h)' "$1")" ;;
+        -*) refuse "$(tl '%s is not an option here (sks -h)' "$1")" ;;
         *) layout_need "$@" ;;
     esac
 }

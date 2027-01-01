@@ -10,7 +10,7 @@
 
 use std::process::ExitCode;
 
-const USAGE: &str = "spark-ear -- the microphone's sound to the words spoken, as they are spoken (run by spark-shell)
+const USAGE: &str = "spark-ear -- the microphone's sound to the words spoken, as they are spoken (run by sks)
 
   spark-ear [--from WAV] [--device NAME] [--max SECONDS]
   spark-ear --help | --version

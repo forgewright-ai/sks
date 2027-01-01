@@ -23,7 +23,7 @@ use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-pub const USAGE: &str = "spark-dialog login -- the login screen greetd shows on tty1 (set up by spark-shell on login)
+pub const USAGE: &str = "spark-dialog login -- the login screen greetd shows on tty1 (set up by sks on login)
 
   spark-dialog login [--window] [--font \"FACE SIZE\"] [--last FILE]
                      [--restart \"PATH WORDS\"] [--shutdown \"PATH WORDS\"]

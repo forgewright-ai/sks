@@ -142,7 +142,7 @@ provide_main() {   # provide_main SECTION
     provide_person_init
     case " $PROVIDE_SECTIONS $PROVIDE_DIALOG_SECTIONS " in *" $sec "*) ;; *) refuse_in provide "${sec:-a section} is not one: $(printf '%s' "$PROVIDE_SECTIONS $PROVIDE_DIALOG_SECTIONS" | sed 's/ /, /g')" >&2 ;; esac   # stdout is the wire
     [ "$sec" != clipboard ] || clipboard_private_tmp
-    command -v jq >/dev/null 2>&1 || refuse_in provide "jq is not installed (spark-shell on desktop)" >&2
+    command -v jq >/dev/null 2>&1 || refuse_in provide "jq is not installed (sks on desktop)" >&2
     command -v mkfifo >/dev/null 2>&1 || refuse_in provide "mkfifo is not installed" >&2
     case $sec in theme|bar|home) config_mend ;; esac   # pages that set a look's key again: a bad value of one is its default there (v0.193: home and bar hold the icons, spacing and labels)
     : > "$TMP/config.mark"   # before the settings are read: one written while they are is read again (provide_fresh)
@@ -659,7 +659,7 @@ provide_device() {
         provide_refuse "$1" "$(tl 'appearance changed or unavailable; reopen and try again')"; return
     fi
     if ! greetd_ours || [ ! -f "$ROOT/$LOGIN_ETC/apply.py" ]; then
-        provide_refuse "$1" "$(tl 'run spark-shell on login before changing system appearance')"; return
+        provide_refuse "$1" "$(tl 'run sks on login before changing system appearance')"; return
     fi
     device_admin || { provide_refuse "$1" "$(tl 'only an administrator can change the login screen')"; return; }
     if term_device_sudo "$_dc" "$_rev" </dev/null >/dev/null 2>&1 && (device_read "$ROOT/$LOGIN_ETC"; [ "$DEVICE_CHOICE" = "$_dc" ]); then

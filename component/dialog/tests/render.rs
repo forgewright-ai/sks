@@ -620,8 +620,8 @@ fn help_is_a_list_by_subject_with_key_chips() {
             "prompt"
         ]
     );
-    app.sel = app.picks().iter().position(|it| matches!(it, Item::Key(w, ..) if w == "ask spark")).unwrap();
-    assert_eq!(app.selected_line().as_deref(), Some("ask spark \u{b7} Ctrl+Enter"));
+    app.sel = app.picks().iter().position(|it| matches!(it, Item::Key(w, ..) if w == "ask sk")).unwrap();
+    assert_eq!(app.selected_line().as_deref(), Some("ask sk \u{b7} Ctrl+Enter"));
     // words typed on help keep the rows they name, under their subjects
     app.view = View::Help;
     app.came_from = vec![View::Home];

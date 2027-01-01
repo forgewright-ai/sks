@@ -760,7 +760,7 @@ bar_click_notifications() { [ "$3" != 1 ] || { notify_seen; bar_panel_open notif
 bar_moved() {   # bar_moved WHAT:before|after:OTHER
     _bmw=${1%%:*}; _bmr=${1#*:}; _bms=${_bmr%%:*}; _bmo=${_bmr#*:}
     case $_bms in before|after) ;; *) return 0 ;; esac
-    _bmx=$(arrange_move "$_bmw" "$_bms" "$_bmo" 2>&1) || notify_send bar 'Bar: the move was not made' "${_bmx#spark-shell bar: }"
+    _bmx=$(arrange_move "$_bmw" "$_bms" "$_bmo" 2>&1) || notify_send bar 'Bar: the move was not made' "${_bmx#sks bar: }"
 }
 bar_click() {   # bar_click NAME INSTANCE BUTTON RELX WIDTH X [OUTPUT]; 4 and 5 are the wheel; OUTPUT the screen whose bar it is, - for none
     bar_whole "$4" && bar_whole "$5" || return 0
@@ -811,7 +811,7 @@ bar_status() {   # bar_status [--once]
     _bar_pipe=''; [ ! -p /dev/stdin ] || _bar_pipe=1   # the clicks come on a pipe from the bar: its end is the bar's
     theme_load; al_mend_file
     if [ "${1:-}" = --once ]; then bar_line | sed 's/,$//'; return 0; fi
-    command -v jq >/dev/null 2>&1 || echo "$(tl 'spark-shell bar status: jq is not installed, so the bar takes no clicks (spark-shell on)')" >&2
+    command -v jq >/dev/null 2>&1 || echo "$(tl 'sks bar status: jq is not installed, so the bar takes no clicks (sks on)')" >&2
     # This process takes the signals and, from its first trap on, expands no command substitution: the lines are a
     # child's work, and the child holds no trap. bash 5.2 runs a pending trap inside the parse of a command substitution,
     # the trap's text fails to parse there and the shell ends (5.3 does not): a loop that took its redraw as a trap
@@ -956,17 +956,17 @@ bar_names() {   # -> the block names present, without the ones hidden on spark's
     REM_LOOK=1 bar_status --once 2>/dev/null | jq -r --arg h " div menu $_hidden " '[.[].name | select(. as $n | $h | contains(" \($n) ") | not)] | unique | join(", ")' 2>/dev/null || :
 }
 bar_desktop() {   # bar_desktop [on|off] WHICH
-    if [ "$OS" = Darwin ] || [ "$DESKTOP" != sway ]; then [ "$2" = both ] || refuse_in bar "no desktop here (spark-shell on desktop)"; return 0; fi
+    if [ "$OS" = Darwin ] || [ "$DESKTOP" != sway ]; then [ "$2" = both ] || refuse_in bar "no desktop here (sks on desktop)"; return 0; fi
     case $1 in
         on|off) want=yes; [ "$1" = on ] || want=no
             _bdb=$(bar_shape)
             config_set DESKTOP_BAR "$want"; DESKTOP_BAR=$want; export DESKTOP_BAR
             bar_follow "$_bdb"
-            if [ "$want" = yes ]; then echo "bar: shown $(bar_place_words "$BAR_POSITION") (spark-shell bar off --desktop hides it)"; else echo "bar: hidden (spark-shell bar on --desktop shows it)"; fi ;;
-        *) if [ "$DESKTOP_BAR" = yes ]; then echo "bar: shown $(bar_place_words "$BAR_POSITION") -- $(bar_names) (spark-shell bar off --desktop hides it)"; else echo "bar: hidden (spark-shell bar on --desktop shows it)"; fi ;;
+            if [ "$want" = yes ]; then echo "bar: shown $(bar_place_words "$BAR_POSITION") (sks bar off --desktop hides it)"; else echo "bar: hidden (sks bar on --desktop shows it)"; fi ;;
+        *) if [ "$DESKTOP_BAR" = yes ]; then echo "bar: shown $(bar_place_words "$BAR_POSITION") -- $(bar_names) (sks bar off --desktop hides it)"; else echo "bar: hidden (sks bar on --desktop shows it)"; fi ;;
     esac
 }
-bar_desktop_here() { [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] || refuse_in bar "no desktop here (spark-shell on desktop)"; }
+bar_desktop_here() { [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] || refuse_in bar "no desktop here (sks on desktop)"; }
 bar_shape() { printf '%s %s' "$(bar_place)" "$BAR_TRAY"; }   # -> the bar's place and its tray, what bar_follow brings the session to
 # off, on, top, bottom and tray never reload sway: a reload draws every wallpaper again, runs each window's rules again
 # and starts the bar and the pad again. The files are written for the next start, and the running session is brought to them
@@ -1014,7 +1014,7 @@ bar_where() {   # bar_where top|bottom|left|right
         bar_follow "$_bwf"
         refuse_in bar "$(tl 'the side bar or its tray could not start; the previous placement was restored')"
     fi
-    echo "bar: shown $(bar_place_words "$1") (spark-shell bar off --desktop hides it)"
+    echo "bar: shown $(bar_place_words "$1") (sks bar off --desktop hides it)"
 }
 bar_size() {   # bar_size [auto|N|bigger|smaller]: the bar's text size, its height with it (bar text before v0.193)
     bar_desktop_here

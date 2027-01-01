@@ -243,7 +243,7 @@ fn esc_and_f1_go_back_to_the_same_words_row_and_scroll() {
 #[test]
 fn every_key_is_the_binding_in_use_and_an_unbound_one_says_so() {
     let mut app = help_app(None);
-    let ask = |a: &App| a.help_rows().into_iter().find(|(_, w, _)| w == "ask spark").unwrap().2;
+    let ask = |a: &App| a.help_rows().into_iter().find(|(_, w, _)| w == "ask sk").unwrap().2;
     let was = ask(&app);
     app.cfg.keys = spark_dialog::keys::Bindings::from_json(r#"{"ask": "F12"}"#).unwrap();
     assert_ne!(was, "F12");
@@ -293,7 +293,7 @@ fn a_filter_finds_in_every_part_and_says_so_when_nothing_is_found() {
     assert!(
         items
             .iter()
-            .any(|it| matches!(it, Item::Note(n) if n.starts_with("help says nothing of that:") && n.ends_with("asks spark"))),
+            .any(|it| matches!(it, Item::Note(n) if n.starts_with("help says nothing of that:") && n.ends_with("asks sk"))),
         "{items:?}"
     );
     // typing and Enter on the no-topic row queue nothing: no job, no step, no model

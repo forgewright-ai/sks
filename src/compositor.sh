@@ -317,11 +317,11 @@ wm_erase() {   # wm_erase N -- N characters back
 }
 wm_missing() {   # wm_missing lock|capture|pick|copy|capture-failed -> the line that says so
     case $1 in
-        lock) echo "$(tl 'no lock here: neither spark-shell on desktop nor swaylock (spark-shell on desktop)')" ;;
-        capture) echo "$(tl 'grim is not installed: run spark-shell on desktop')" ;;
-        pick) echo "$(tl 'slurp is not installed: run spark-shell on desktop')" ;;
-        copy) echo "$(tl 'cannot copy: wl-copy is not installed (spark-shell on desktop)')" ;;
-        type) echo "$(tl 'wtype is not installed (spark-shell on desktop)')" ;;
+        lock) echo "$(tl 'no lock here: neither sks on desktop nor swaylock (sks on desktop)')" ;;
+        capture) echo "$(tl 'grim is not installed: run sks on desktop')" ;;
+        pick) echo "$(tl 'slurp is not installed: run sks on desktop')" ;;
+        copy) echo "$(tl 'cannot copy: wl-copy is not installed (sks on desktop)')" ;;
+        type) echo "$(tl 'wtype is not installed (sks on desktop)')" ;;
         capture-failed) echo "$(tl 'grim could not take the picture')" ;;
     esac
 }
