@@ -11618,6 +11618,7 @@ printf '// words\n{\n\t// "a": 1,\n\t"b": true\n}' > "$VAULT_CODE"; cp "$VAULT_C
 vault_code; vault_code; grep -v '^[[:space:]]*//' "$VAULT_CODE" | jq -c .; vault_code_off; echo >> "$2/before"; cmp -s "$2/before" "$VAULT_CODE" && echo as it was
 printf '{\n\t"password-store": "basic"\n}\n' > "$VAULT_CODE"; vault_code; jq -c . "$VAULT_CODE"
 rm "$VAULT_CODE"; vault_code; jq -c . "$VAULT_CODE"
+rm "$VAULT_CODE"; ln -s "$2/none/argv.json" "$VAULT_CODE"; mkdir "$2/bin"; printf '#!/bin/sh\n' > "$2/bin/gnome-keyring-daemon"; chmod +x "$2/bin/gnome-keyring-daemon"; PATH=$2/bin:$PATH; set -e; vault_session; echo went on
 STUB
 _gcw=$(sh "$H/gdmcode.sh" "$REPO" "$H/gdmcode" 2>&1)
 [ "$_gcw" = 'listed
@@ -11625,7 +11626,8 @@ gone
 {"password-store":"gnome-libsecret","b":true}
 as it was
 {"password-store":"basic"}
-{"password-store":"gnome-libsecret"}' ] && ok "GDM's gear lists sks and off takes it out; VS Code is told the keyring once, a choice of yours stays, and off takes the line out" || bad "gdm and code" "$_gcw"
+{"password-store":"gnome-libsecret"}
+went on' ] && ok "GDM's gear lists sks and off takes it out; VS Code is told the keyring once, a choice of yours stays, off takes the line out, and a file that cannot be written stops nothing" || bad "gdm and code" "$_gcw"
 # the memory guard (v0.200): its notification's words, critical and one of its category; its check row; the names it
 # is handed never to stop; a guard's lines counted into one notification. A stand-in for notify-send keeps its words,
 # a notification a line in one write: several are sent at once, each by a process of its own, and two writes a

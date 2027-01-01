@@ -14,7 +14,7 @@ vault_state() { _vs=$(vault_py state 2>/dev/null) || _vs=none; case $_vs in lock
 vault_session() {   # at the desktop's start: the keyring PAM started at sign-in (or a new one) answers on this session's bus
     command -v gnome-keyring-daemon >/dev/null 2>&1 || return 0
     gnome-keyring-daemon --start --components=secrets >/dev/null 2>&1 || :
-    vault_code
+    vault_code 2>/dev/null || :   # a file that cannot be written stops no login step
 }
 vault_code() {   # VS Code picks a keyring by the desktop's name and knows none for sway: unless told, it asks to store passwords with weak encryption. A choice already in its file stays
     command -v code >/dev/null 2>&1 && ! grep -q '"password-store"' "$VAULT_CODE" 2>/dev/null && [ "$(vault_state)" != none ] || return 0
