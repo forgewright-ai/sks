@@ -31,6 +31,8 @@
 - `sks off` lists the packages sks added and the command that removes
   them.
 - Setup says when Firefox or Thunderbird is already installed.
+- On a small Debian or Ubuntu, sks brings the tool that sets the light or
+  dark look of your programs.
 - The install guide starts with two pages: a new computer, and a computer
   in use.
 
