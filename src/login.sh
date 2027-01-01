@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # the gsettings color-scheme is yours: put back only while spark-shell's
-# sets: DEVICE_REFRESH GDM_SESSION GREETD_CONF GREETD_GREETER_PAM GREETD_PAM LOGIN_ETC LOGIN_FILES LOGIN_FONTS LOGIN_ICONS LOGIN_KEYRING_MARK LOGIN_LANGS LOGIN_LIB LOGIN_LOCALE LOGIN_LOCALE_MARK LOGIN_MARK LOGIN_SCREEN_LINES LOGIN_STATE LOGIN_SUDOERS LOGIN_SV OLD_GREETD_CONF OLD_GREETD_DIRS OLD_GREETD_FILES TEXT_LOGIN_DROPIN TEXT_LOGIN_UNIT
+# sets: DEVICE_REFRESH GREETD_CONF GREETD_GREETER_PAM GREETD_PAM LOGIN_ETC LOGIN_FILES LOGIN_FONTS LOGIN_ICONS LOGIN_KEYRING_MARK LOGIN_LANGS LOGIN_LIB LOGIN_LOCALE LOGIN_LOCALE_MARK LOGIN_MARK LOGIN_SCREEN_LINES LOGIN_STATE LOGIN_SUDOERS LOGIN_SV OLD_GREETD_CONF OLD_GREETD_DIRS OLD_GREETD_FILES TEXT_LOGIN_DROPIN TEXT_LOGIN_UNIT
 # reads: DIALOG_BIN DISTRO FACES_OTHER FAMILIES_SAID MODE NEON_DIR NEON_STYLES NL OS POINTER_DIR POINTER_THEMES QUIET_MARK RENDERED REPO ROOT SCREENS_CONF SOUND_CONF SOUND_SV SPARK_CONFIG_DIR STATE_DIR TERM_LOGIN_CONF THUMB_DIR TMP WM_LOGIN_CONF WM_NAME
 # last value still holds; an outside change takes it back
 portal_ready() {
@@ -9,6 +9,7 @@ portal_ready() {
 }
 portal_look() (
     [ "$MODE" = apply ] && [ "$DESKTOP" = sway ] && portal_ready || exit 0
+    wm_session || ! machine_used || exit 0   # beside another desktop: inside sks alone, and its end puts it back (layout_cleanup)
     wanted="'prefer-light'"; ! theme_is_dark || wanted="'prefer-dark'"
     current=$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null) || exit 0
     [ "$current" != "$wanted" ] || exit 0
@@ -115,31 +116,6 @@ sound_check() {   # the sound rows of check, on a desktop machine
 }
 
 # the old login screen (greetd with tuigreet, systemd): on and off hand
-# GDM, the login screen Ubuntu and Fedora bring: its gear lists sks beside the system's own desktops, and nothing else of it changes
-GDM_SESSION=usr/share/wayland-sessions/sks.desktop
-gdm_here() { case $(readlink "$ROOT/etc/systemd/system/display-manager.service" 2>/dev/null) in */gdm.service|*/gdm3.service) return 0 ;; *) return 1 ;; esac; }
-gdm_lists() { gdm_here && [ -f "$ROOT/$GDM_SESSION" ]; }
-login_where() { if gdm_lists; then echo "$(tl 'to start sks, choose it on the login screen')"; else echo "$(tl 'to start sks, log in on tty1')"; fi; }
-gdm_how() {   # the whole way in, a line each: the gear shows only after the name, and GDM remembers the choice
-    printf '%s\n' "$(tl 'to start sks, log out and click your name')" "$(tl 'click the gear icon at the bottom right and choose sks')" "$(tl 'you only do this once')"
-}
-gdm_apply() {   # on desktop's row: the gear's entry, where GDM is the login screen
-    gdm_here || return 0
-    _gdc=$(cksum < "$REPO/template/$GDM_SESSION")
-    if [ "$(cat "$STATE_DIR/gdm.session" 2>/dev/null)" = "$_gdc" ] && [ -f "$ROOT/$GDM_SESSION" ]; then ok login "$(tl 'sks is on the login screen') (/$GDM_SESSION)"; return 0; fi
-    need login "$(tl 'add sks to the login screen (sudo)'): /$GDM_SESSION" && seat_root on GDM || return 0
-    if root_try "$REPO/template/$GDM_SESSION" "$ROOT/$GDM_SESSION" 0644; then
-        mkdir_private "$STATE_DIR"; printf '%s\n' "$_gdc" > "$STATE_DIR/gdm.session"
-        ok login "$(tl 'sks is on the login screen') (/$GDM_SESSION)"
-    else row todo login "$(tl 'sks is not on the login screen -- run sks on desktop')${root_why:+ ($root_why)}"; acting=0; fi
-}
-gdm_off() {   # by the record only
-    [ -e "$STATE_DIR/gdm.session" ] || return 0
-    need login "$(tl 'remove sks from the login screen (sudo)')" || return 0
-    seat_root off GDM || return 0
-    if root_do rm -f "$ROOT/$GDM_SESSION"; then rm -f "$STATE_DIR/gdm.session"; row ok login "$(tl 'sks is no longer on the login screen')"
-    else row todo login "/$GDM_SESSION -- sks off desktop"; fi
-}
 # tty1 back to getty for the next boot where spark-shell's files for it
 # remain, never stopping greetd live (that would end this session)
 OLD_GREETD_CONF=etc/greetd/config.toml
@@ -188,7 +164,7 @@ LOGIN_SUDOERS=etc/sudoers.d/spark-shell-login
 LOGIN_MARK=' #spark-shell-login#'
 LOGIN_LANGS=''   # the catalogs, beside the screen's files: it speaks the system's language (device_lang)
 for _llp in "${REPO:-.}"/lang/*.po; do [ ! -f "$_llp" ] || LOGIN_LANGS="$LOGIN_LANGS ${_llp##*/}"; done
-LOGIN_FILES="session window run device keyboard layout apply.py $WM_LOGIN_CONF $TERM_LOGIN_CONF screens.conf recover.jq lost owner$LOGIN_LANGS"
+LOGIN_FILES="session window run start device keyboard layout apply.py $WM_LOGIN_CONF $TERM_LOGIN_CONF screens.conf recover.jq lost owner$LOGIN_LANGS"
 LOGIN_STATE=var/lib/spark-shell-login   # the login screen's own folder, its account's alone (a folder of its own: /var/lib/spark-shell is root's): the account that signed in last
 login_wanted() { [ -z "$(login_na)" ] && [ "$LOGIN" = yes ]; }
 # the login screen follows the account that set it up (#513): its name is the one line of owner, beside the files. Read as
@@ -300,7 +276,7 @@ login_screens_follow() {   # only display geometry, never an account's artwork
     if [ -n "$ROOT" ] || [ "$(id -u)" -eq 0 ] || sudo -n true 2>/dev/null; then root_put "$TMP/login/screens.conf" "$ROOT/$LOGIN_ETC/screens.conf"
     else echo "$(tl 'the login screen takes the screens at sks on login (sudo)')"; fi
 }
-login_mode() { case $1 in session|window|run|login-boot) echo 0755 ;; sudoers) echo 0440 ;; *) echo 0644 ;; esac; }
+login_mode() { case $1 in session|window|run|start|login-boot) echo 0755 ;; sudoers) echo 0440 ;; *) echo 0644 ;; esac; }
 login_pointer_put() {   # the two spark themes copied under /usr/share/icons, where the login screen's account finds them
     for _t in $POINTER_THEMES; do
         [ -d "$POINTER_DIR/$_t" ] || continue
@@ -606,17 +582,23 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
         fi
     fi
     # the default target only once greetd has tty1: where its enable fails (another display manager), the boot stays as it was
-    if login_switched; then ok login "the login screen takes tty1 at boot (tty2 keeps the console login)"; login_target_apply; return 0; fi
+    if login_switched && ! dm_here; then ok login "the login screen takes tty1 at boot (tty2 keeps the console login)"; login_target_apply; return 0; fi
+    _dmn=$(dm_name)
+    # another login screen gives its place on a yes of this run alone: one installed since, or an update, never takes it
+    if [ -n "$_dmn" ] && [ -z "${LOGIN_ASKED:-}" ]; then row todo login "$(tl '%s is the login screen -- sks on login replaces it' "$_dmn")"; acting=0; return 0; fi
+    [ -z "$_dmn" ] || [ "$MODE" != dry ] || row would login "$(tl 'in place of %s, for every account (sudo)' "$_dmn")"
     need login "the login screen on tty1 from the next boot, tty2 keeps the console login (sudo)" || { login_target_apply; return 0; }   # a dry run says both
     login_root on || return 0
     if [ "$(init_shape)" = systemd ]; then
         # greetd first: tty1 never loses its login
+        dm_give || { row todo login "$(tl '%s keeps the login -- sks on login tries again' "$_dmn")"; acting=0; return 0; }
         if ! unit_enabled greetd.service; then
-            root_do systemctl enable greetd.service >/dev/null 2>&1 || { row todo login "systemctl could not enable greetd -- another display manager may hold tty1"; acting=0; return 0; }
+            root_do systemctl enable greetd.service >/dev/null 2>&1 || { dm_back; row todo login "systemctl could not enable greetd -- another display manager may hold tty1"; acting=0; return 0; }
             login_record greetd.on; root_turned greetd.service on
         fi
         if unit_enabled getty@tty1.service && root_do systemctl disable getty@tty1.service >/dev/null 2>&1; then login_record getty.off; root_turned getty@tty1.service off; fi
     else
+        dm_give || { row todo login "$(tl '%s keeps the login -- sks on login tries again' "$_dmn")"; acting=0; return 0; }
         printf 'on\n' > "$TMP/login/boot"
         root_put "$TMP/login/boot" "$ROOT/$LOGIN_ETC/boot"
         login_line > "$TMP/line"; echo >> "$TMP/line"
@@ -792,10 +774,12 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
         if login_rec getty.off && root_do systemctl enable getty@tty1.service >/dev/null 2>&1; then login_unrecord getty.off; root_turned getty@tty1.service on; fi
         if login_rec greetd.on && root_do systemctl disable greetd.service >/dev/null 2>&1; then login_unrecord greetd.on; root_turned greetd.service off; fi
         login_target_off
+        dm_back || :
         _pending=0
     else
         if [ -d "$ROOT/$LOGIN_ETC" ]; then
             printf 'off\n' > "$TMP/boot"; root_put "$TMP/boot" "$ROOT/$LOGIN_ETC/boot"
+            dm_back || :
             [ ! -x "$ROOT/$LOGIN_SV/run" ] || root_turned spark-shell-login off
         fi
         _pending=0; if login_rec getty.off || login_rec greetd.on; then _pending=1; fi

@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------------- renders
-# sets: DESKTOP_RENDERED MICRO_RENDERED MIMEAPPS PICTURES_APP PICTURE_TYPES RENDERED USER_DIRS USER_DIRS_ROLES
+# sets: DESKTOP_RENDERED MICRO_RENDERED MIMEAPPS MIMEAPPS_SWAY PICTURES_APP PICTURE_TYPES RENDERED USER_DIRS USER_DIRS_ROLES
 # reads: ART_STILLS_CONF CONFIG_DIR DIALOG_BIN DIALOG_URL HEX_KEYS INPUT_KEYS LANG_NOW MEMORY_BIN MODE NEON NEON_OLD NL OS PANEL_KEYS POINTER_DIR POINTER_KEYS POINTER_SEEN POINTER_THEMES REPO ROOT SCREENS_CONF SLOT_KEYS SPARKBAR_BIN STATE_DIR TAB TERM_APP_RE TERM_CONFIG_REL TERM_DIALOG_REL TERM_NAME THEME_KEYS TMP WALLPAPER_BIN WALL_COVER WALL_KEYS WINPAD_BIN WIN_KEYS WM_CONFIG_REL WM_LINE WM_NAME
 # a symlink for a file used as-is, a rendered file where a value is baked
 # in. A file marked `rendered by spark-shell` is ours to render again; any
@@ -191,6 +191,12 @@ rc_tree() { echo "$REPO/template/linux"; }
 # the desktop's renders, only with DESKTOP=sway on Linux; off hands them
 # back whatever the config says
 DESKTOP_RENDERED="$TERM_CONFIG_REL $TERM_DIALOG_REL $WM_CONFIG_REL .local/share/applications/spark-shell-pictures.desktop .config/fontconfig/conf.d/50-spark-shell.conf .local/share/dbus-1/services/org.freedesktop.Notifications.service .local/share/dbus-1/services/org.freedesktop.ScreenSaver.service .config/xdg-desktop-portal/sway-portals.conf"   # fontconfig: the wifi bars' family, unhinted; the service file: the bus starts the notifications' server
+desktop_rendered() {   # -> the renders this computer gets. Beside another desktop the bus keeps its services: sway starts sks's at the login
+    for _drr in $DESKTOP_RENDERED; do
+        case $_drr in */dbus-1/services/*) [ -f "$HOME/$_drr" ] || ! machine_used || continue ;; esac
+        printf '%s ' "$_drr"
+    done
+}
 desktop_na() {   # -> why this machine has no desktop of spark-shell's, or nothing: macOS draws its own, WSL has no seat and Windows draws it
     if [ "$OS" = Darwin ]; then echo "$(tl 'not on macOS, which has its own desktop')"; elif is_wsl; then echo "$(tl 'not on WSL, where Windows draws the desktop')"; fi
 }
@@ -265,6 +271,8 @@ user_dir_of() {   # user_dir_of NAME -> the folder for its role: the first there
 }
 user_dirs_apply() {   # on desktop: ours rendered where no file is, its folders made where missing; one of yours kept whole
     if [ -f "$USER_DIRS" ] && ! grep -q 'rendered by spark-shell' "$USER_DIRS"; then ok folders "$USER_DIRS is yours: kept as it is"; return 0; fi
+    # a computer in use keeps the folders it has: none is named or made
+    if [ ! -f "$USER_DIRS" ] && machine_used; then ok folders "$(tl 'the folders here stay as they are')"; return 0; fi
     { echo '# rendered by spark-shell: the user folders (#119)'
       echo 'XDG_DESKTOP_DIR="$HOME"'
       for _ur in $USER_DIRS_ROLES; do printf 'XDG_%s_DIR="$HOME/%s"\n' "${_ur%%:*}" "$(user_dir_of "${_ur#*:}")"; done
@@ -286,22 +294,26 @@ user_dirs_off() {   # off desktop: ours goes, the folders stay (there was no fil
 PICTURES_APP=spark-shell-pictures.desktop
 PICTURE_TYPES='image/png image/jpeg image/gif image/webp image/bmp image/tiff'
 MIMEAPPS=${XDG_DATA_HOME:-$HOME/.local/share}/applications/mimeapps.list
+MIMEAPPS_SWAY=${MIMEAPPS%/*}/sway-mimeapps.list   # the same, for sks's sessions alone: beside another desktop, whose own choice stays
 mimeapps_apply() {   # on desktop: ours rendered where no file is; one of yours kept whole (then your defaults there decide)
-    if [ -f "$MIMEAPPS" ] && ! grep -q 'rendered by spark-shell' "$MIMEAPPS"; then ok pictures "$MIMEAPPS is yours: kept as it is"; return 0; fi
+    _maf=$MIMEAPPS; [ -f "$MIMEAPPS" ] || ! machine_used || _maf=$MIMEAPPS_SWAY
+    if [ -f "$_maf" ] && ! grep -q 'rendered by spark-shell' "$_maf"; then ok pictures "$(tl '%s is yours: kept as it is' "$_maf")"; return 0; fi
     { echo '# rendered by spark-shell: home views pictures, where ~/.config/mimeapps.list names no app for them'
       echo '[Default Applications]'
       for _mt in $PICTURE_TYPES; do printf '%s=%s\n' "$_mt" "$PICTURES_APP"; done
     } > "$TMP/mimeapps"
-    if [ -f "$MIMEAPPS" ] && cmp -s "$TMP/mimeapps" "$MIMEAPPS"; then ok pictures "$MIMEAPPS"; return 0; fi
+    if [ -f "$_maf" ] && cmp -s "$TMP/mimeapps" "$_maf"; then ok pictures "$_maf"; return 0; fi
     changes=$((changes + 1))
-    if [ "$MODE" = dry ]; then row would pictures "$MIMEAPPS: home views pictures"; return 0; fi
-    mkdir -p "${MIMEAPPS%/*}" && cp "$TMP/mimeapps" "$MIMEAPPS" && chmod 0644 "$MIMEAPPS"
-    row render pictures "$MIMEAPPS: home views pictures"
+    if [ "$MODE" = dry ]; then row would pictures "$(tl '%s: home views pictures' "$_maf")"; return 0; fi
+    mkdir -p "${_maf%/*}" && cp "$TMP/mimeapps" "$_maf" && chmod 0644 "$_maf"
+    row render pictures "$(tl '%s: home views pictures' "$_maf")"
 }
 mimeapps_off() {   # off desktop: ours goes; yours stays whole
-    [ -f "$MIMEAPPS" ] && grep -q 'rendered by spark-shell' "$MIMEAPPS" || return 0
-    if [ "$MODE" = dry ]; then row would pictures "$MIMEAPPS removed"; return 0; fi
-    rm -f "$MIMEAPPS"; row ok pictures "$MIMEAPPS removed"
+    for _maf in "$MIMEAPPS" "$MIMEAPPS_SWAY"; do
+        [ -f "$_maf" ] && grep -q 'rendered by spark-shell' "$_maf" || continue
+        if [ "$MODE" = dry ]; then row would pictures "$(tl '%s is removed' "$_maf")"; continue; fi
+        rm -f "$_maf"; row ok pictures "$(tl '%s is removed' "$_maf")"
+    done
 }
 user_pictures() {   # -> the pictures folder the file names under your home (~/pictures, ~/Pictures), else ~/pictures: a screenshot's
     _up=$(sed -n 's|^XDG_PICTURES_DIR="\$HOME/\([A-Za-z0-9._ -]*\)"$|\1|p' "$USER_DIRS" 2>/dev/null | head -1)
@@ -319,7 +331,7 @@ desktop_files() {   # the desktop's renders: foot's, the dialog's, sway's, the n
             else restore_one "$_old_entry"; fi
         fi
     fi
-    for rel in $DESKTOP_RENDERED; do
+    for rel in $(desktop_rendered); do
         render_one "$REPO/template/$rel" "$HOME/$rel"
     done
     user_dirs_apply
@@ -387,7 +399,7 @@ desktop_root_apply() {   # on's desktop, second part: the steps that ask root, b
     power_apply
     power_sleep_apply
     lock_pam_apply
-    gdm_apply
+    dm_apply
     accounts_apply
 }
 desktop_models_apply() {   # on's desktop, last part: the big fetches after every root step, then what reads them

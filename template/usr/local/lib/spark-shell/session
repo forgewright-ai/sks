@@ -1,0 +1,5 @@
+#!/bin/sh
+# written by spark-shell on desktop -- spark-shell off desktop removes it
+# What a login screen starts when sks is chosen in its list: the desktop of
+# the account that logs in. An account without sks goes back to the list.
+exec "$HOME/.local/bin/spark-shell" desktop

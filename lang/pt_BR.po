@@ -13286,6 +13286,10 @@ msgid "FAIL"
 msgstr "FALHA"
 
 msgctxt "part"
+msgid "shell"
+msgstr "shell"
+
+msgctxt "part"
 msgid "accounts"
 msgstr "contas"
 
@@ -15301,6 +15305,84 @@ msgstr "adicionar o sks à tela de login (sudo)"
 
 msgid "remove sks from the login screen (sudo)"
 msgstr "remover o sks da tela de login (sudo)"
+
+msgid "sks's .bashrc and .bash_profile, yours kept as .bak"
+msgstr "os .bashrc e .bash_profile do sks, os seus ficam como .bak"
+
+msgid "%s is the login screen again from the next boot"
+msgstr "%s volta a ser a tela de login a partir da próxima inicialização"
+
+msgid "%s is the login screen -- sks on login replaces it"
+msgstr "%s é a tela de login -- sks on login substitui"
+
+msgid "%s keeps the login -- sks on login tries again"
+msgstr "%s continua com o login -- sks on login tenta de novo"
+
+msgid "%s stays the login screen: sks on login changes it"
+msgstr "%s continua como tela de login: sks on login muda isso"
+
+msgid "In sks:"
+msgstr "No sks:"
+
+msgid "It opens sks alone. To keep your other desktop, leave it off."
+msgstr "Ela abre só o sks. Para manter seu outro desktop, deixe desligada."
+
+msgid "Shell files"
+msgstr "Arquivos do shell"
+
+msgid "shell files"
+msgstr "arquivos do shell"
+
+msgid "This computer is in use: your apps, files, folders and settings stay."
+msgstr "Este computador está em uso: seus apps, arquivos, pastas e ajustes ficam."
+
+msgid "choose sks in the list of desktops, then log in"
+msgstr "escolha sks na lista de desktops e faça login"
+
+msgid "command-line tools"
+msgstr "ferramentas de linha de comando"
+
+msgid "in place of %s, for every account (sudo)"
+msgstr "no lugar de %s, para todas as contas (sudo)"
+
+msgid "replaces %s for every account"
+msgstr "substitui %s em todas as contas"
+
+msgid "the boot stays as it is: sks quiet boot on changes it"
+msgstr "a inicialização fica como está: sks quiet boot on muda isso"
+
+msgid "the packages sks added stay installed:"
+msgstr "os pacotes que o sks adicionou continuam instalados:"
+
+msgid "to remove them: %s"
+msgstr "para removê-los: %s"
+
+msgid "to start sks, log out"
+msgstr "para abrir o sks, encerre a sessão"
+
+msgid "to type sks in a terminal, add %s to your PATH"
+msgstr "para digitar sks em um terminal, adicione %s ao seu PATH"
+
+msgid "your .bashrc is kept as .bashrc.bak"
+msgstr "seu .bashrc fica como .bashrc.bak"
+
+msgid "your shell files stay yours: %s changes that"
+msgstr "seus arquivos do shell continuam seus: %s muda isso"
+
+msgid "the folders here stay as they are"
+msgstr "as pastas daqui ficam como estão"
+
+msgid "%s is yours: kept as it is"
+msgstr "%s é seu: fica como está"
+
+msgid "%s: home views pictures"
+msgstr "%s: a home mostra as imagens"
+
+msgid "%s is removed"
+msgstr "%s foi removido"
+
+msgid "your shell files stay yours"
+msgstr "seus arquivos do shell continuam seus"
 
 msgid "to start sks, choose it on the login screen"
 msgstr "para abrir o sks, escolha sks na tela de login"

@@ -308,6 +308,8 @@ fi
 . "$REPO/src/seat.sh"
 # shellcheck source=src/sound.sh
 . "$REPO/src/sound.sh"
+# shellcheck source=src/used.sh
+. "$REPO/src/used.sh"
 # shellcheck source=src/login.sh
 . "$REPO/src/login.sh"
 # shellcheck source=src/console.sh

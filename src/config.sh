@@ -30,7 +30,7 @@ load_env() {
     done < "$1"
 }
 # the keys spark-shell exports; a shell or desktop it starts gets them unset
-CONFIG_UNSET='-u GALLERY_ONLINE -u THEME_OWN -u BAR_SHOW -u HOME_SHOW -u PAD_SHOW -u HOME_TEXT -u WINPAD_PINS -u PROMPT -u PROMPT_STYLE -u DESKTOP -u FONT -u WALLPAPER -u POINTER -u POINTER_TAP -u POINTER_SCROLL -u POINTER_SPEED -u MOUSE_SPEED -u MOUSE_ACCEL -u MOUSE_SCROLL -u MOUSE_SCROLL_SPEED -u MOUSE_PRIMARY -u TOUCHPAD_SPEED -u TOUCHPAD_TAP -u TOUCHPAD_SCROLL -u TOUCHPAD_SCROLL_SPEED -u TOUCHPAD_CLICK -u TOUCHPAD_TYPING_OFF -u TOUCHPAD_MOUSE_OFF -u KEY_REPEAT_DELAY -u KEY_REPEAT_RATE -u KEY_CAPS -u KEY_COMPOSE -u ALPHA -u THEME -u CONSOLE_FONT -u QUIET_LOGIN -u QUIET_BOOT -u BOOT_SCREEN -u DESKTOP_BAR -u BAR_POSITION -u BAR_TEXT -u BAR_TRAY -u BAR_PINS -u BAR_HIDE -u BAR_ORDER -u BAR_GAUGES -u BAR_OVERFLOW -u BAR_MOTION -u WINDOWS -u LOGIN -u DIALOG_SEMANTIC -u DIALOG_PREVIEWS -u CLIPBOARD_HISTORY -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u KEYBOARD_INDEX -u KEYBOARD_BAND -u DO_NOT_DISTURB -u MEMORY_GUARD -u BATTERY_WARNING -u BATTERY_SHUTDOWN -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS -u LANG_UI'
+CONFIG_UNSET='-u GALLERY_ONLINE -u THEME_OWN -u BAR_SHOW -u HOME_SHOW -u PAD_SHOW -u HOME_TEXT -u WINPAD_PINS -u PROMPT -u PROMPT_STYLE -u DESKTOP -u SHELL_FILES -u FONT -u WALLPAPER -u POINTER -u POINTER_TAP -u POINTER_SCROLL -u POINTER_SPEED -u MOUSE_SPEED -u MOUSE_ACCEL -u MOUSE_SCROLL -u MOUSE_SCROLL_SPEED -u MOUSE_PRIMARY -u TOUCHPAD_SPEED -u TOUCHPAD_TAP -u TOUCHPAD_SCROLL -u TOUCHPAD_SCROLL_SPEED -u TOUCHPAD_CLICK -u TOUCHPAD_TYPING_OFF -u TOUCHPAD_MOUSE_OFF -u KEY_REPEAT_DELAY -u KEY_REPEAT_RATE -u KEY_CAPS -u KEY_COMPOSE -u ALPHA -u THEME -u CONSOLE_FONT -u QUIET_LOGIN -u QUIET_BOOT -u BOOT_SCREEN -u DESKTOP_BAR -u BAR_POSITION -u BAR_TEXT -u BAR_TRAY -u BAR_PINS -u BAR_HIDE -u BAR_ORDER -u BAR_GAUGES -u BAR_OVERFLOW -u BAR_MOTION -u WINDOWS -u LOGIN -u DIALOG_SEMANTIC -u DIALOG_PREVIEWS -u CLIPBOARD_HISTORY -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u KEYBOARD_INDEX -u KEYBOARD_BAND -u DO_NOT_DISTURB -u MEMORY_GUARD -u BATTERY_WARNING -u BATTERY_SHUTDOWN -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS -u LANG_UI'
 
 # short_host -> this machine's short name; on a Mac LocalHostName, by
 # scutil's full path (/usr/sbin is not on every PATH; hostname -s moves)
@@ -124,7 +124,7 @@ config_chose() {   # config_chose KEY -- this account chose KEY: its line in the
     # load_env skips an empty value. Only a yes or no here is a choice about the shared screen.
     if [ "$1" = BOOT_SCREEN ]; then grep -Eq '^BOOT_SCREEN=(yes|no|"yes"|"no")[[:space:]]*$' "$CONFIG" 2>/dev/null; return; fi
     grep -q "^$1=" "$CONFIG" 2>/dev/null && return 0
-    case $1 in LOGIN) _ccr=3 ;; QUIET_LOGIN|QUIET_BOOT) _ccr=4 ;; *) return 1 ;; esac
+    case $1 in LOGIN) _ccr=3 ;; SHELL_FILES) _ccr=8 ;; QUIET_LOGIN|QUIET_BOOT) _ccr=4 ;; *) return 1 ;; esac
     grep -qs "^$_ccr " "$TMP/plan.rows"
 }
 config_load() {
@@ -135,6 +135,7 @@ config_load() {
     : "${PROMPT:=starship}"
     : "${PROMPT_STYLE:=minimal}"
     : "${DESKTOP:=none}"
+    : "${SHELL_FILES:=yes}"                 # the shell files: sks's (yes) or the person's (no)
     : "${FONT:=Monaspace Neon:size=11}"     # foot's spec, verbatim; drawn as font_spec says until the font is installed
     : "${WALLPAPER:=default}"               # the desktop's background: default (the forge), none, a full path or #rrggbb
     : "${POINTER:=}"                        # the pointer: "NAME [SIZE]", a cursor theme's name and its size in pixels (24); empty: the spark pointer by palette

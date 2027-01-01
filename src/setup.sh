@@ -103,6 +103,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
         [ "$PM" != pacman ] || warn_wrap upgrade 'missing packages require a full system upgrade; pacman asks before applying it'
         warn_wrap login 'tty1 shows the login screen from the next boot'
         warn_wrap '' 'tty2 keeps the console login (Alt+F2)'
+        ! dm_here || warn_wrap '' "$(tl 'in place of %s, for every account (sudo)' "$(dm_name)")"
         warn_wrap files "/$LOGIN_ETC, greetd's config.toml (sudo)"
         if [ "$DISTRO" = void ]; then
             warn_wrap groups "adds $LOGIN_ACCOUNT to _seatd (sudo)"
@@ -125,7 +126,8 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
     # own line here, before the move: the screen reads it with no voice
     if [ $# -eq 0 ]; then _owc=$(config_load 2>&1 >/dev/null) || { printf '%s\n' "$_owc" >&2; exit 1; }; on_move; plan_screen; ask_continue; apps_ask; return 0; fi
     [ "$VERBOSE" = 1 ] || { on_screen "$1"; return 0; }   # the screen's rows; -v says the lists below as before (#514)
-    if [ "${1:-}" = desktop ]; then
+    if machine_first_used; then plan_used_said | wrap_text 76
+    elif [ "${1:-}" = desktop ]; then
         printf '%s\n' 'sks replaces your shell files, installs packages' \
             'and changes the console colors.' 'sks on desktop --dry-run shows every change.'
     else
@@ -137,7 +139,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
         # shellcheck disable=SC2086
         [ -z "$PKG_DESKTOP$PKG_SOUND" ] || warn_wrap packages $PKG_DESKTOP $PKG_SOUND '(sudo)'
         on_warning_fetches
-        if gdm_here; then warn_wrap login "$(tl 'to start sks, choose it on the login screen')"; else warn_wrap login 'logging in on tty1 starts the desktop'; fi
+        if dm_here; then warn_wrap login "$(tl 'to start sks, choose it on the login screen')"; else warn_wrap login 'logging in on tty1 starts the desktop'; fi
         warn_wrap '' 'Alt+F2 is a plain shell'
         if [ "$DISTRO" = void ]; then
             warn_wrap groups 'adds you to _seatd and audio (sudo)'
@@ -184,7 +186,7 @@ on_apps() {   # the apps said yes to, after the packages. One that does not inst
     for _oa in $APPS_WANTED; do
         case $_oa in firefox) _oap=$PKG_BROWSER ;; *) _oap=$PKG_MAIL ;; esac
         need apps "$(tl 'install %s (%s, sudo)' "$_oap" "$PM")" || continue
-        if pkg_run pkg_install "$_oap"; then ok apps "$(tl '%s is installed' "$_oap")"
+        if pkg_run pkg_install "$_oap"; then pkg_added "$_oap"; ok apps "$(tl '%s is installed' "$_oap")"
         else _oas=$(pkg_said); row todo apps "$(tl '%s could not install %s -- fix that, then install it with %s' "$PM" "$_oap${_oas:+ ($_oas)}" "$PM")"; continue; fi
         [ "$_oa" != thunderbird ] || mail_links
     done
@@ -245,6 +247,7 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     kb_keep   # the keyboard this account had, recorded before anything of this run (#502)
     [ $# -gt 0 ] || [ -n "$_ont" ] || [ -n "$PLAN_SHOWN" ] || plan_unseen   # a plain on with no screen: the screen's marks
     plan_take
+    LOGIN_ASKED=''; if [ "${1:-}" = login ] || grep -qs '^3 yes' "$TMP/plan.rows"; then LOGIN_ASKED=1; fi
     on_config "$@"
     if [ "$YES" = 1 ] && wiz_here; then wiz_begin; [ -n "$_onu" ] || wiz_banner; fi
     sudo_upfront
@@ -283,7 +286,8 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     on_prompt
     loud && printf '\n== files\n'
     tree=$(rc_tree)
-    for f in $(rc_files); do
+    rc_wanted || rc_back
+    ! rc_wanted || for f in $(rc_files); do
         # An update may replace a missing link, but only an explicit on takes over a personal file.
         if [ -n "$_onu" ] && { [ -e "$HOME/$f" ] || [ -L "$HOME/$f" ]; } && ! link_ours "$HOME/$f"; then continue; fi
         link_one "$tree/$f" "$HOME/$f"
@@ -302,6 +306,7 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
         fi
         link_one "$REPO/spark-shell" "$HOME/.local/bin/$_onn"
     done
+    rc_path_said
     loud && printf '\n== console\n'
     if [ "$THEME" = none ]; then palette_off on; fi
     console_apply
@@ -334,9 +339,9 @@ on_update_builds() {   # update's on, at its end: a build the release pins that 
     exit 1
 }
 on_next() {   # on_next [desktop|login] -- on's last words, apart from what ran above: the next step, said whole
-    printf '\n%s\n' "$(tl 'open a new shell (exec $SHELL): it reads your new shell files')"
+    if rc_wanted; then printf '\n%s\n' "$(tl 'open a new shell (exec $SHELL): it reads your new shell files')"; else echo; fi
     [ "${1:-}" = desktop ] && [ "$OS" != Darwin ] && ! wm_session || return 0
-    if gdm_lists; then gdm_how; else echo "$(tl 'then log out and log in on the first console (tty1) to start the desktop')"; fi
+    if dm_lists; then dm_how; else echo "$(tl 'then log out and log in on the first console (tty1) to start the desktop')"; fi
 }
 on_config() {   # on_config [desktop|login] -- LOGIN=yes or DESKTOP=sway for this run; the config is written after the packages install
     if [ "${1:-}" = login ]; then
@@ -486,7 +491,7 @@ cmd_off() {   # cmd_off [desktop|login]
         power_off
         power_sleep_off
         lock_pam_off
-        gdm_off
+        dm_off
         vault_code_off
         accounts_off
         mcp_off
@@ -525,7 +530,7 @@ cmd_off() {   # cmd_off [desktop|login]
     power_off
     power_sleep_off
     lock_pam_off
-    gdm_off
+    dm_off
     vault_code_off
     accounts_off
     mcp_off
@@ -559,7 +564,13 @@ cmd_off() {   # cmd_off [desktop|login]
 }
 
 off_keeps() {   # an off's last words: what it leaves on purpose, the packages and the person's own settings
-    echo "packages stay installed -- the package manager removes them if you want"
+    _okl=$(pkg_added_here)
+    if [ -z "$_okl" ]; then echo "packages stay installed -- the package manager removes them if you want"
+    else
+        echo "$(tl 'the packages sks added stay installed:')"
+        printf '%s\n' "$_okl" | wrap_text 76 | sed 's/^/  /'
+        echo "$(tl 'to remove them: %s' "$(pkg_remove_said) \$(cat $(files_home "$STATE_DIR/packages"))")"
+    fi
     _okk=$CONFIG; [ ! -f "$SCREENS_CONF" ] || _okk=$(tl '%s and %s (your screens as you arranged them)' "$_okk" "$SCREENS_CONF")
     [ ! -f "$CONFIG" ] && [ ! -f "$SCREENS_CONF" ] || echo "$(tl 'your settings stay: %s' "$_okk")"
 }
@@ -646,7 +657,7 @@ off_would() {   # off_would [desktop|login]
     power_off
     power_sleep_off
     lock_pam_off
-    gdm_off
+    dm_off
     vault_code_off
     accounts_off
     if [ "${1:-}" != desktop ]; then off_boot_keys LOGIN QUIET_LOGIN QUIET_BOOT BOOT_SCREEN; off_desktop_key; off_voice_key; pm_detect; console_off; fi
@@ -666,7 +677,7 @@ cmd_follow() {
     for rel in $RENDERED; do render_one "$REPO/template/$rel" "$HOME/$rel" >/dev/null; done
     prompt_render >/dev/null
     if desktop_wanted; then
-        for rel in $DESKTOP_RENDERED; do render_one "$REPO/template/$rel" "$HOME/$rel" >/dev/null; done
+        for rel in $(desktop_rendered); do render_one "$REPO/template/$rel" "$HOME/$rel" >/dev/null; done
         desktop_reload >/dev/null
     fi
     n=$changes
@@ -700,6 +711,7 @@ cmd_status() {
         elif [ -L "$p" ]; then s="a symlink elsewhere"
         elif [ -f "$p" ]; then grep -q 'config/spark/hook\.' "$p" 2>/dev/null && s="yours, with sk's hook" || s="yours"
         else s="absent"; fi
+        rc_wanted || [ "$s" = absent ] || s="$s (SHELL_FILES=no)"
         # shellcheck disable=SC2088   # the tilde is display, not a path
         printf '  rc    %-16s %s\n' "~/$f" "$s"
     done
@@ -820,6 +832,7 @@ cmd_check_lines() {   # the checks, a row each
     if [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ]; then check_graphics; sound_check; media_check; notify_check; portal_check; bt_check; storage_check; wifi_keys_check; firewall_check; power_check; fi
 }
 check_rc() {   # the rc files are spark-shell's links
+    rc_wanted || { chk -t rc ok 'your shell files stay yours'; return 0; }
     tree=$(rc_tree)
     rc_ok=1
     for f in $(rc_files); do
@@ -855,7 +868,7 @@ check_desktop() {   # the desktop's tools and rendered files, the seat, the font
     elif [ -n "$(desktop_tools)" ]; then chk desktop fail "missing:$(desktop_tools)" "sks on"
     else
         stale=''; render_failed=''
-        for rel in $DESKTOP_RENDERED; do
+        for rel in $(desktop_rendered); do
             [ -f "$HOME/$rel" ] || { stale="$stale $rel"; continue; }
             # a broken renderer is a check result, not a stop
             if ! (render_tmp "$REPO/template/$rel" "$TMP/chk"); then
@@ -876,7 +889,7 @@ check_desktop() {   # the desktop's tools and rendered files, the seat, the font
 check_compositor() {   # the compositor answers
     if [ "$OS" = Darwin ] || [ "$DESKTOP" = none ]; then chk compositor ok "na (no desktop)"
     elif ! wm_here; then chk compositor fail "$WM_NAME is not installed" "sks on desktop"
-    elif ! wm_session && gdm_lists; then chk -t compositor ok 'sks is ready: choose it on the login screen'
+    elif ! wm_session && dm_lists; then chk -t compositor ok 'sks is ready: choose it on the login screen'
     elif ! wm_session; then chk compositor ok "$WM_NAME: no session here (log in on tty1)"
     elif _wv=$(wm_version | jq -r '.human_readable // empty' 2>/dev/null) && [ -n "$_wv" ]; then chk compositor ok "$WM_NAME $_wv answers"
     else chk compositor warn "$WM_NAME does not answer" "log in again"; fi

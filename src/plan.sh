@@ -11,13 +11,14 @@
 # start (the owner, 2026-12-15: the designed experience from the start). on
 # terminal takes none: the terminal, and the parts the config already holds.
 PLAN_SHOWN=''
-plan_base() {   # -> the four bases from the config, yes or no: desktop login quiet voice
+plan_base() {   # -> the five bases from the config, yes or no: desktop login quiet voice shell
     ( config_load >/dev/null 2>&1
       _pd=no; [ "$DESKTOP" != sway ] || _pd=yes
       _pl=no; [ "$LOGIN" != yes ] || _pl=yes
       _pq=no; [ "${QUIET_BOOT:-no}" != yes ] || _pq=yes
       _pv=yes; [ "${VOICE:-yes}" != no ] || _pv=no
-      printf '%s %s %s %s\n' "$_pd" "$_pl" "$_pq" "$_pv" )
+      _ps=yes; rc_wanted || _ps=no
+      printf '%s %s %s %s %s\n' "$_pd" "$_pl" "$_pq" "$_pv" "$_ps" )
 }
 plan_why() {   # plan_why N -> why row N cannot be had here, or nothing
     case $1 in
@@ -36,9 +37,9 @@ plan_voice_na() {   # -> why voice cannot be had here, whatever the desktop's ma
     elif ! ( config_load; voice_available ) >/dev/null 2>&1; then voice_missing; fi
 }
 plan_voice_bytes() { ( config_load >/dev/null 2>&1; voice_bytes ); }
-plan_based() { case $1 in 2) echo "$PLAN_BD" ;; 3) echo "$PLAN_BL" ;; 4) echo "$PLAN_BQ" ;; 5) echo "$PLAN_BV" ;; esac; }   # plan_based N -> yes or no, row N's base: what the config says
-plan_get() { case $1 in 2) echo "$PLAN_D" ;; 3) echo "$PLAN_L" ;; 4) echo "$PLAN_Q" ;; 5) echo "$PLAN_V" ;; esac; }   # plan_get N -> yes or no, row N's mark
-plan_set() { case $1 in 2) PLAN_D=$2 ;; 3) PLAN_L=$2 ;; 4) PLAN_Q=$2 ;; 5) PLAN_V=$2 ;; esac; }   # plan_set N yes|no
+plan_based() { case $1 in 2) echo "$PLAN_BD" ;; 3) echo "$PLAN_BL" ;; 4) echo "$PLAN_BQ" ;; 5) echo "$PLAN_BV" ;; 8) echo "$PLAN_BS" ;; esac; }   # plan_based N -> yes or no, row N's base: what the config says
+plan_get() { case $1 in 2) echo "$PLAN_D" ;; 3) echo "$PLAN_L" ;; 4) echo "$PLAN_Q" ;; 5) echo "$PLAN_V" ;; 8) echo "$PLAN_S" ;; esac; }   # plan_get N -> yes or no, row N's mark
+plan_set() { case $1 in 2) PLAN_D=$2 ;; 3) PLAN_L=$2 ;; 4) PLAN_Q=$2 ;; 5) PLAN_V=$2 ;; 8) PLAN_S=$2 ;; esac; }   # plan_set N yes|no
 plan_flip() {   # plan_flip N -- row N's mark the other way; voice brings the desktop, a dropped desktop takes its mark off the screen
     case $1 in 5) [ "$PLAN_D" = yes ] || { PLAN_D=yes; plan_set "$1" yes; return 0; } ;; esac
     if [ "$(plan_get "$1")" = yes ]; then plan_set "$1" no; else plan_set "$1" yes; fi
@@ -63,24 +64,27 @@ plan_bytes() {   # -> what the marks fetch, the packages aside
 }
 plan_rows() {   # the screen: the seven rows, then the download, the password, the way back
     printf '%s\n\n' "$(tl 'sks on sets up these parts of this machine:')"
+    ! machine_first_used || { plan_used_said | wrap_text 76; echo; }
     # the columns follow the longest label in this language, a space after it (#499)
-    PLAN_W=$(label_width 16 "$(tl terminal)" "$(tl desktop)" "$(tl 'login screen')" "$(tl 'quiet boot')" "$(tl 'voice input')" "$(tl 'local AI')" "$(tl "the AI's voice")")
+    PLAN_W=$(label_width 16 "$(tl terminal)" "$(tl desktop)" "$(tl 'login screen')" "$(tl 'quiet boot')" "$(tl 'voice input')" "$(tl 'local AI')" "$(tl "the AI's voice")" "$(tl 'shell files')")
     _plu=''; [ "$PLAN_D" != yes ] || [ -n "$(plan_why 2)" ] || _plu=$(tl utilities)
     _plg=''; [ "$PM" != pacman ] || _plg=$(tl upgrade)
     WARN_W=$(label_width 13 "$_plu" "$(tl 'in all')" "$(tl password)" "$(tl 'way back')" "$_plg")
-    if plan_font; then plan_line 1 "$(tl terminal)" "$(tl 'your shell files and the prompt in your colors; the console colors; Monaspace, %s' "$(size_mb "$NEON_SIZE")")"
+    if [ "$PLAN_S" = no ]; then plan_line 1 "$(tl terminal)" "$(tl 'command-line tools'), $(size_mb "$TOOLS_SIZE")$(! plan_font || printf '; %s' "$(tl 'Monaspace font'), $(size_mb "$NEON_SIZE")")"
+    elif plan_font; then plan_line 1 "$(tl terminal)" "$(tl 'your shell files and the prompt in your colors; the console colors; Monaspace, %s' "$(size_mb "$NEON_SIZE")")"
     else plan_line 1 "$(tl terminal)" "$(tl 'prompt and command-line tools'), $(size_mb "$TOOLS_SIZE")"; fi
     _plp=''; ! wallpaper_target >/dev/null 2>&1 || _plp="; $(tl "sks's own programs, about %s" "$(size_mb "$PROGRAMS_SIZE")")"
     ! ( config_load; semantic_fetches ) >/dev/null 2>&1 || _plp="$_plp; $(tl 'the search model, %s' "$(size_mb "$SEMANTIC_SIZE")")"
-    if gdm_here; then _pld=$(tl 'sway and %s: to start, choose sks on the login screen' "$TERM_NAME"); else _pld=$(tl 'sway and %s; logging in on tty1 starts it' "$TERM_NAME"); fi
+    if dm_here; then _pld=$(tl 'sway and %s: to start, choose sks on the login screen' "$TERM_NAME"); else _pld=$(tl 'sway and %s; logging in on tty1 starts it' "$TERM_NAME"); fi
     plan_line 2 "$(tl desktop)" "$(plan_says 2 "$_pld$_plp")"
-    plan_line 3 "$(tl 'login screen')" "$(plan_says 3 "$(tl 'on tty1 from the next boot (sudo)')")"
+    plan_line 3 "$(tl 'login screen')" "$(plan_says 3 "$(if dm_here; then tl 'in place of %s, for every account (sudo)' "$(dm_name)"; else tl 'on tty1 from the next boot (sudo)'; fi)")"
     plan_line 4 "$(tl 'quiet boot')" "$(plan_says 4 "$(tl 'no boot menu, no kernel or login messages, from the next boot (sudo)')")"
     _plv=$(plan_voice_bytes)
     if [ "$_plv" = 0 ]; then _plv=$(tl 'use your local engine'); else _plv=$(tl 'dictation; the speech models, %s' "$(voice_transfer_size "$_plv")"); fi
     plan_line 5 "$(tl 'voice input')" "$(plan_says 5 "$_plv")"
     plan_line 6 "$(tl 'local AI')" "$(plan_why 6)"
     plan_line 7 "$(tl "the AI's voice")" "$(plan_why 7)"
+    ! plan_shell_row || plan_line 8 "$(tl 'shell files')" "$(tl "sks's .bashrc and .bash_profile, yours kept as .bak")"
     [ -z "$_plu" ] || warn_wrap "$_plu" "$(tl '%s, mpv' "$TERM_NAME")"
     printf '\n'
     [ "$(plan_bytes)" = 0 ] || warn_wrap "$(tl 'in all')" "$(tl 'about %s to fetch, the packages aside' "$(lang_num "$(LC_ALL=C awk -v b="$(plan_bytes)" 'BEGIN { if (b < 950000000) printf "%d MB", (b + 500000) / 1000000; else printf "%.1f GB", b / 1000000000 }')")")"
@@ -89,23 +93,31 @@ plan_rows() {   # the screen: the seven rows, then the download, the password, t
     [ -z "$_plg" ] || warn_wrap "$_plg" "$(tl 'missing packages require a full system upgrade; pacman asks first')"
     unset WARN_W
 }
+# row 8, the shell files, is there on a computer in use and where the person kept theirs: a new one gets sks's
+plan_shell_row() { [ "$PLAN_BS$PLAN_S" != yesyes ] || machine_used; }
+plan_used_marks() {   # a computer in use: the desktop is added, and what would take the place of something there starts at no
+    machine_first_used || return 0
+    PLAN_L=no; PLAN_Q=no; PLAN_S=no
+}
 machine_fresh() { [ ! -f "$CONFIG" ] && [ "$OS" != Darwin ] && ! seat_on; }   # true where spark-shell was never set up
 plan_marks() {   # the rows' bases from the config, and their marks as the screen starts them
     PLAN_SHOWN=1
     if [ "$OS" = Darwin ]; then GPU_SAID=''; else pm_detect; gpu_ask; fi
     set -- $(plan_base)
-    PLAN_BD=$1; PLAN_BL=$2; PLAN_BQ=$3; PLAN_BV=$4
+    PLAN_BD=$1; PLAN_BL=$2; PLAN_BQ=$3; PLAN_BV=$4; PLAN_BS=$5; PLAN_S=$5
     # a machine set up before (a config, or the seat on with none: an update execs on --yes there): what it has
     if ! machine_fresh; then PLAN_D=$1; PLAN_L=$2; PLAN_Q=$3; PLAN_V=$4
     else PLAN_D=yes; PLAN_L=yes; PLAN_Q=yes; PLAN_V=yes; fi   # a fresh machine: every part it can have kept
+    plan_used_marks
 }
 plan_named() {   # plan_named desktop|login|terminal -- the marks of a named on's screen: what the config holds, and the part it names (#514)
     PLAN_SHOWN=1
     if [ "$OS" = Darwin ]; then GPU_SAID=''; else pm_detect; gpu_ask; fi
-    # shellcheck disable=SC2046   # four words
+    # shellcheck disable=SC2046   # five words
     set -- "$1" $(plan_base)
-    PLAN_BD=$2; PLAN_BL=$3; PLAN_BQ=$4; PLAN_BV=$5
-    PLAN_D=$2; PLAN_L=$3; PLAN_Q=$4; PLAN_V=$5
+    PLAN_BD=$2; PLAN_BL=$3; PLAN_BQ=$4; PLAN_BV=$5; PLAN_BS=$6
+    PLAN_D=$2; PLAN_L=$3; PLAN_Q=$4; PLAN_V=$5; PLAN_S=$6
+    plan_used_marks
     case $1 in desktop) PLAN_D=yes ;; login) PLAN_L=yes ;; esac
 }
 plan_screen_here() {   # a screen a desktop can show on: a connected display (a DRM connector), or a graphical session already
@@ -133,7 +145,12 @@ plan_unseen() {   # on --yes or --dry-run: the screen's marks, no screen; a part
         case $_pu in 2) skip desktop "$_puw" ;; 3) skip login "$_puw" ;; 4) skip boot "$_puw" ;; esac
     done
     [ -z "$WIZ_WITH$WIZ_WITHOUT" ] || { wiz_ready; wiz_chosen; }
+    machine_first_used || return 0   # what stays as it is, and the way to change it
+    [ "$PLAN_L" = yes ] || ! dm_here || row_always skip login "$(tl '%s stays the login screen: sks on login changes it' "$(dm_name)")"
+    [ "$PLAN_Q" = yes ] || row_always skip boot "$(tl 'the boot stays as it is: sks quiet boot on changes it')"
+    [ "$PLAN_S" = yes ] || row_always skip shell "$(tl 'your shell files stay yours: %s changes that' 'sks on --yes --with shell')"
 }
+plan_used_said() { echo "$(tl 'This computer is in use: your apps, files, folders and settings stay.')"; }
 plan_part() { case $1 in 2) echo desktop ;; 3) echo login ;; 4) echo boot ;; esac; }   # plan_part N -> the row's name on the command line
 plan_screen() {   # the rows, then a number to change one or Enter to go on; EOF stops with nothing changed
     plan_marks
@@ -144,7 +161,8 @@ plan_screen() {   # the rows, then a number to change one or Enter to go on; EOF
         case $_pa in
             '') return 0 ;;
             1) echo "$(tl 'the terminal is always set up')" ;;
-            [2-7])
+            [2-8])
+                if [ "$_pa" = 8 ] && ! plan_shell_row; then echo "$(tl '%s is not a row: type a number from 1 to 7, or Enter alone' "$_pa")"; continue; fi
                 if [ "$_pa" = 5 ]; then _paw=$(plan_voice_na); else _paw=$(plan_why "$_pa"); fi
                 if [ -n "$_paw" ]; then echo "$(tl '%s cannot be changed here: %s' "$_pa" "$_paw")"
                 else plan_flip "$_pa"; printf '\n'; plan_rows; fi ;;
@@ -153,8 +171,9 @@ plan_screen() {   # the rows, then a number to change one or Enter to go on; EOF
     done
 }
 plan_rows_kept() {   # -> the rows whose mark differs from their base, each "N yes|no", one a line
-    [ -n "$PLAN_SHOWN" ] || return 0
-    for _pk in 2 3 4 5; do
+    # a named part with --yes asks nothing: on a computer in use the shell files stay theirs there too
+    [ -n "$PLAN_SHOWN" ] || { ! machine_first_used || echo '8 no'; return 0; }
+    for _pk in 2 3 4 5 8; do
         [ -z "$(plan_why "$_pk")" ] || continue
         [ "$(plan_get "$_pk")" = "$(plan_based "$_pk")" ] || printf '%s %s\n' "$_pk" "$(plan_get "$_pk")"
     done
@@ -167,9 +186,10 @@ plan_take() {   # after config_load: the values the screen changed, for this run
             3) LOGIN=$_ptv ;;
             4) QUIET_BOOT=$_ptv; QUIET_LOGIN=$_ptv ;;
             5) VOICE=$_ptv ;;
+            8) SHELL_FILES=$_ptv ;;
         esac
     done < "$TMP/plan.rows"
-    export DESKTOP LOGIN QUIET_BOOT QUIET_LOGIN VOICE
+    export DESKTOP LOGIN QUIET_BOOT QUIET_LOGIN VOICE SHELL_FILES
 }
 PLAN_STEP=0
 plan_step() {   # plan_step WORDS -- after the screen, the line before a group: "step 2 of 5: the terminal"
@@ -209,8 +229,9 @@ plan_end() {   # after the screen: one line of what was set up, then the one nex
         # a restart refused (polkit over ssh) or failed leaves a finished setup: its line, then the way to restart (#498)
         if [ -z "$_per" ] || answer_yes "$_per"; then power_now restart || echo "$(tl 'Restart to reach the login screen.')"; fi
     elif desktop_wanted && plan_part_in desktop && ! wm_session; then
-        if gdm_lists; then gdm_how; else echo "$(tl 'Log out and log in on the first console (tty1) to start the desktop.')"; fi
-    else echo "$(tl 'open a new shell (exec $SHELL): it reads your new shell files')"; fi
+        if dm_lists; then dm_how; else echo "$(tl 'Log out and log in on the first console (tty1) to start the desktop.')"; fi
+    elif rc_wanted; then echo "$(tl 'open a new shell (exec $SHELL): it reads your new shell files')"
+    else echo "$(tl 'open a new terminal')"; fi
 }
 plan_write() {   # after the packages: the values the screen changed, written to the config
     while read -r _pwn _pwv; do
@@ -219,6 +240,7 @@ plan_write() {   # after the packages: the values the screen changed, written to
             3) config_set LOGIN "$_pwv" ;;
             4) config_set QUIET_BOOT "$_pwv"; config_set QUIET_LOGIN "$_pwv" ;;
             5) config_set VOICE "$_pwv" ;;
+            8) config_set SHELL_FILES "$_pwv" ;;
         esac
     done < "$TMP/plan.rows"
 }

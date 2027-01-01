@@ -25,9 +25,14 @@ It checks that the newest release is signed and published, puts it in
 missing, it stops and prints the line that installs them.
 
 Setup asks for your language and the parts to install, with their size
-and license, before it changes anything. It replaces your shell files and
-keeps yours as `.bak` files. `sks off` undoes the setup; the packages
-stay installed. [The install guide](docs/INSTALL.md) lists every change.
+and license, before it changes anything. `sks off` undoes the setup; the
+packages stay installed.
+
+- **A new computer**: sks sets it up whole, with its login screen and
+  quiet boot. [Start here](docs/INSTALL.md#a-new-computer).
+- **A computer in use**: your apps, files, folders, settings and login
+  screen stay. sks is one more choice when you log in.
+  [Start here](docs/INSTALL.md#a-computer-in-use).
 
 For a script, `--yes` asks nothing:
 
@@ -35,8 +40,8 @@ For a script, `--yes` asks nothing:
 curl -fsSL https://github.com/forgewright-ai/sks/releases/latest/download/get | sh -s -- --yes
 ```
 
-With a screen connected, `--yes` adds the desktop, the login screen and
-quiet boot. On Arch, it includes the full system upgrade.
+With a screen connected, `--yes` adds the desktop, and on a new computer
+the login screen and quiet boot. On Arch, it includes the full system upgrade.
 [The install guide](docs/INSTALL.md#install-from-a-script) shows how to
 choose the parts.
 

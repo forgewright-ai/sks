@@ -1057,6 +1057,7 @@ layout_cleanup() {
     notify_stop
     jobs_end
     machine_rm now
+    ! machine_used || (MODE=apply; portal_off) || :   # the other desktop's light or dark, as it was
 }
 # Open the log once, before sway. Its directory can disappear while the desktop
 # is locked. Never reopen that path on the way out or return a cleanup error to tty1.

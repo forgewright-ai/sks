@@ -176,6 +176,18 @@ enum Reply {
     Start(Vec<String>, Vec<String>),
 }
 
+/// What the desktop's session runs where the login screen's files have it (template/login/start): it knows an account
+/// that kept its own shell files. greetd joins a command's words with spaces for a shell, so this is a path alone.
+const START: &str = "/etc/spark-shell/login/start";
+
+/// The command of a session: the login shell, through `start` where that file is there.
+pub fn start_of(session: Session, shell: String, start: &std::path::Path) -> Vec<String> {
+    match session {
+        Session::Desktop if start.is_file() => vec!["/bin/sh".into(), start.to_string_lossy().into_owned(), shell],
+        _ => vec![shell, "-l".into()],
+    }
+}
+
 /// The user's shell from the password database, else /bin/sh.
 fn shell_of(user: &str) -> String {
     let Ok(name) = std::ffi::CString::new(user) else { return "/bin/sh".into() };
@@ -608,7 +620,7 @@ pub fn main() {
                 }
                 Action::GoOn => tell(&live, Reply::GoOn),
                 Action::Start => {
-                    let cmd = vec![shell_of(&l.user), "-l".to_string()];
+                    let cmd = start_of(l.session(), shell_of(&l.user), std::path::Path::new(START));
                     let env: Vec<String> = match l.session() {
                         Session::Desktop => vec![],
                         Session::Shell => vec!["SPARK_SHELL_SESSION=shell".into()],
@@ -848,4 +860,21 @@ pub fn main() {
     }
     face.close();
     std::process::exit(code.unwrap_or(0));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_desktop_starts_through_the_login_screens_file_where_it_is_there() {
+        let here = std::env::current_exe().unwrap();
+        let gone = std::path::Path::new("/nowhere/start");
+        assert_eq!(
+            start_of(Session::Desktop, "/bin/zsh".into(), &here),
+            ["/bin/sh", here.to_str().unwrap(), "/bin/zsh"]
+        );
+        assert_eq!(start_of(Session::Desktop, "/bin/zsh".into(), gone), ["/bin/zsh", "-l"]);
+        assert_eq!(start_of(Session::Shell, "/bin/zsh".into(), &here), ["/bin/zsh", "-l"]);
+    }
 }

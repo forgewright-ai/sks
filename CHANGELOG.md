@@ -16,6 +16,20 @@
 - A video in Home plays exactly over its picture at every screen scale.
 - The about row in Home leads with the sks release, and a row whose
   value takes two lines keeps its icon on the first.
+- Setup knows a computer in use, one with a login screen or another
+  desktop. There sks adds the desktop and the tools, and your apps,
+  files, folders, settings, login screen, boot and shell files stay. Each
+  of the last three has its own part, and starts at no.
+- sks is a choice on the login screens of KDE, Xfce and others, not only
+  on GDM.
+- `sks on login` can take the place of GDM, SDDM and other login screens.
+  `sks off login` brings yours back.
+- Beside another desktop, sks no longer changes its light or dark look,
+  its picture viewer or its notifications.
+- `sks off` lists the packages sks added and the command that removes
+  them.
+- The install guide starts with two pages: a new computer, and a computer
+  in use.
 
 ## v0.254
 

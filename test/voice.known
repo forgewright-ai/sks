@@ -103,6 +103,7 @@ A	1 change · nothing done yet
 4	Flatpak installed metadata; application behavior is not inferred
 2,3	Hiding only changes the launcher. Confirm in Flatpak.
 2	In a terminal, type one of these, then press [ENTER]:
+2	In sks:
 2	Install Firefox for the web? [y/N] 
 2	Install Thunderbird for email? [y/N] 
 2	Installing %s
@@ -111,6 +112,7 @@ A	1 change · nothing done yet
 2,3	It edits the GRUB settings and the runit boot files (sudo).
 2,3	It edits the kernel command line and runs mkinitcpio -P (sudo).
 2,3	It ended five times and was not started again. Nothing stops a program when memory runs out: sks check says more.
+2,3	It opens sks alone. To keep your other desktop, leave it off.
 2	Language
 2	Left for you to do:
 2	Licenses
@@ -171,6 +173,7 @@ A	1 change · nothing done yet
 2	Saved themes (folders in %s):
 2,3	Set up: %s.
 2	Settings
+2	Shell files
 2,3,4,10	Start a timer: length is like 10m, 1h30m or 90s (24 hours at most), then its words; five at once at most. It rings at its end where our bar runs.
 2,3	Stopped %s and %s more to keep the desktop running.
 2,3	Stopped %s to keep the desktop running.
@@ -195,6 +198,7 @@ A	1 change · nothing done yet
 2,3	There is no GRUB with update-grub here, so the boot loader stays as it is.
 2,3	There is no console-setup, vconsole.conf or rc.conf here.
 2,3	This Arch has no unified kernel image, so its kernel line is the boot loader's and stays as it is.
+2,3	This computer is in use: your apps, files, folders and settings stay.
 2,3	To upgrade or uninstall, check ownership in your system software manager.
 2	Updating %s
 A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved

@@ -4,6 +4,54 @@
 `spark-shell` are the same command. If another program already has the
 name `sks` or `fsks`, setup leaves it alone.
 
+## A new computer
+
+Any [supported system](../README.md#where-it-runs) works, and sks sets
+it up whole: the desktop, sound, the login screen and quiet boot, your
+shell files, and five folders named in your language. Debian 13 is a good
+first choice. On a computer so new that Debian lacks its drivers, use
+Arch.
+
+1. Install the system with no desktop. In Debian's installer, clear every
+   desktop on the software selection page and keep "standard system
+   utilities". Make one account for yourself and leave root's password
+   empty, which gives your account sudo.
+2. Restart and log in. Install what the one command needs:
+
+   ```sh
+   sudo apt install -y git openssh-client curl
+   ```
+
+3. Run [the one command](../README.md#install), then restart.
+
+sks never divides or erases a disk, and never makes an account: the
+system's installer does both.
+
+## A computer in use
+
+sks adds the terminal tools, the desktop and sound. Your apps, files,
+folders and settings stay, and so do your login screen, your boot and
+your shell files. To start sks, choose it on your login screen. Your
+other desktop stays in the same list.
+
+sks takes a computer as in use when it finds a login screen or another
+desktop. There, three parts start at no:
+
+- **Login screen** replaces yours for every account, and opens sks alone.
+  `sks off login` brings yours back.
+- **Quiet boot** changes how the computer starts.
+- **Shell files** puts sks's `.bashrc` and `.bash_profile` in place of
+  yours, which stay beside them as `.bak` files.
+
+`--yes` leaves these three out. To take one anyway, name it, as in
+`--yes --with shell`.
+
+## Remove sks
+
+`sks off` takes out what sks set up and puts back your files and your
+login screen. Packages and folders stay. It lists the packages that sks
+added and the command that removes them.
+
 ## Check the script yourself
 
 The one command downloads a short script, `get`, and runs it. The script
@@ -36,7 +84,8 @@ Then run `sh get`.
     --quiet            say only what goes wrong
     --plain            plain lines at a terminal, no drawn screens
 
-The parts are terminal, desktop, login, boot, firefox and thunderbird.
+The parts are terminal, desktop, login, boot, shell, firefox and
+thunderbird.
 The terminal is always included. For the terminal alone:
 
 ```sh
@@ -55,19 +104,20 @@ Thunderbird. The arrow keys move, Space changes a part and Enter
 installs. A window under 56 columns shows numbered rows instead: a number
 and Enter change a row.
 
-On a new machine, the desktop, the login screen and quiet boot start
-selected. `sks on --yes` takes them too where a screen is connected.
+On a new computer, the desktop, the login screen and quiet boot start
+selected. `sks on --yes` takes them too where a screen is connected. On
+[a computer in use](#a-computer-in-use), only the desktop does.
 `sks on terminal` sets up the terminal and no part your config does not
 already hold. Before the parts, a clean clone moves to the newest signed
 release.
 
-`sks on` replaces your shell files and the settings of the tools it sets
+On a new computer, `sks on` replaces your shell files and the settings of the tools it sets
 up (yours are saved as `.bak` files) and installs packages (sudo). With
 a color theme, it also sets the console colors, at boot too.
-`sks on desktop` makes a login on tty1 start the desktop. Where GDM is
-the login screen, as on Ubuntu, log out and click your name instead.
-Then click the gear icon at the bottom right and choose sks. You only
-do this once.
+`sks on desktop` makes a login on tty1 start the desktop. Where you
+have another login screen, log out and choose sks there instead. On GDM,
+as on Ubuntu, click your name first, then the gear icon at the bottom
+right. You only do this once.
 `sks on login` puts a login screen on tty1 from the next boot.
 `sks quiet boot on` changes how the machine boots: GRUB's two
 lines, "loading operating system" in the system's language, for two

@@ -3,7 +3,11 @@
 # sets: MOTION_DIR MOTION_NOW THEME_COLOR_WORDS THEME_WORDS WORDS_TAKE
 # reads: ANIMATION_NAMES CONFIG CONFIG_DIR CONSOLE_AGAIN CONSOLE_COLORS CONSOLE_RGB CONSOLE_UNIT FONT_FACES GALLERY_KEYS GLYPH_FAMILIES LOOKS_DIR LOOK_FORMAT MODE NEON NEON_OLD NL OS PALETTE_DIR PALETTE_MARK PALETTE_WHY PANEL_SEP PANEL_TICK PATH_REFUSED PM RENDERED REPO ROOT SCENE_MAKE SHOW_KEYS STATE_DIR TAB TERM_PALETTE_FORMATS THEME_ENV THEME_FILE_PICTURE_MAX THEME_KEYS THEME_OWN_KEYS THEME_TRASH TMP WALL_NAMES WALL_SCENES WALL_SHIPPED
 refuse_in() { echo "sks $1: $2"; exit 1; }   # refuse_in VERB SENTENCE
-seat_on() { _r=$(rc_files); _r=${_r%% *}; [ -L "$HOME/$_r" ] && [ "$(readlink "$HOME/$_r")" = "$(rc_tree)/$_r" ]; }
+seat_on() {   # sks is set up for this account: its shell files are sks's, or the person kept theirs and the command is in place
+    _r=$(rc_files); _r=${_r%% *}
+    if [ -L "$HOME/$_r" ] && [ "$(readlink "$HOME/$_r")" = "$(rc_tree)/$_r" ]; then return 0; fi
+    grep -Eqs '^SHELL_FILES="?no"?[[:space:]]*$' "$CONFIG" && link_ours "$HOME/.local/bin/spark-shell"
+}
 look_now() {   # after a palette change
     for _k in $THEME_KEYS; do unset "$_k"; done; theme_load   # never the palette loaded before
     wall_follow
@@ -16,7 +20,7 @@ look_now() {   # after a palette change
     [ "$MODE" = dry ] || theme_seen
 }
 prompt_render() {   # starship's config and its foot twin (16, 17: accent, muted)
-    [ "$PROMPT" = starship ] || return 0
+    [ "$PROMPT" = starship ] && rc_wanted || return 0   # with their shell files, the prompt is theirs
     render_one "$REPO/template/.config/starship.toml.$PROMPT_STYLE" "$HOME/.config/starship.toml"
     desktop_wanted || return 0
     _ex=$EXPR; EXPR="s|@ACCENT_STAR@|16|g${NL}s|@MUTED_STAR@|17|g${NL}$EXPR"

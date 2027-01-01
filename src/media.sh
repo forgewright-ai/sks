@@ -85,6 +85,8 @@ media_off() {   # off, off desktop: the link on desktop made goes, by its record
 MPV_LOOK_PY=$REPO/lib/mpv_look.py
 mpv_look() {   # on desktop and a theme change, where mpv is installed
     command -v mpv >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 || return 0
+    # a computer in use keeps its mpv as it is, unless sks's colors are in it already
+    ! machine_used || grep -qsr 'rendered by spark-shell' "${XDG_CONFIG_HOME:-$HOME/.config}/mpv" || return 0
     _mlv=on; [ "$MODE" != dry ] || _mlv=dry
     python3 -I "$MPV_LOOK_PY" "$_mlv" "${XDG_CONFIG_HOME:-$HOME/.config}/mpv" --bg="#${HEX_BG:-}" --fg="#${HEX_FG:-}" \
         --accent="#${HEX_ACCENT:-}" --muted="#${HEX_MUTED:-}" > "$TMP/mpv.look" 2>/dev/null \

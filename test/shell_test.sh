@@ -8468,7 +8468,7 @@ Restart to reach the login screen.
 restart now? [Y/n] rc=0" ] && ok "restart offer: a restart logind refuses ends the run as finished, its reason then the way to restart, 0; a no ends as before" || bad "restart refused" "$_rs | $_rsn"
 rm -f "$H/rs0/systemctl"
 # #504: the login screen took tty1 and a later step of it failed (a todo row under login): the restart line still, never tty1's login
-_rsl() { env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK REPO="$REPO" PATH="$H/rs0:$PATH" sh -c ". '$REPO/test/lang_fixture.sh'; . '$REPO/src/compositor.sh'; . '$REPO/src/setup.sh'; . '$REPO/src/plan.sh'; YES=1; plan_parts_said() { echo 'Set up: the terminal and the desktop.'; }; login_wanted() { :; }; gdm_lists() { return 1; }; desktop_wanted() { :; }; wm_session() { return 1; }; plan_part_in() { [ \"\$1\" != login ]; }; login_switched() { $1; }; plan_end" 2>&1; }
+_rsl() { env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK REPO="$REPO" PATH="$H/rs0:$PATH" sh -c ". '$REPO/test/lang_fixture.sh'; . '$REPO/src/compositor.sh'; . '$REPO/src/setup.sh'; . '$REPO/src/plan.sh'; YES=1; plan_parts_said() { echo 'Set up: the terminal and the desktop.'; }; login_wanted() { :; }; dm_lists() { return 1; }; desktop_wanted() { :; }; wm_session() { return 1; }; plan_part_in() { [ \"\$1\" != login ]; }; login_switched() { $1; }; plan_end" 2>&1; }
 _rs=$(_rsl true); _rsn=$(_rsl false)
 [ "$_rs" = "
 Set up: the terminal and the desktop.
@@ -11608,15 +11608,18 @@ st2=0; _sl=$(python3 -I "$REPO/lib/sleep_lock.py" 2>&1) || st2=$?
 [ "${#_vg}" = 20 ] && printf '%s' "$_vg" | grep -q '[a-z]' && printf '%s' "$_vg" | grep -q '[A-Z]' && printf '%s' "$_vg" | grep -q '[0-9]' && printf '%s' "$_vg" | grep -q '[!#$%&*+=?@^_-]' \
     && [ "$_vs" = none ] && [ "$st" = 2 ] && [ "$_ve" = 'no session bus here' ] && [ "$st2" = 2 ] && [ "$_sl" = 'sleep_lock.py LOCK OWED WAKE' ] \
     && ok "vault.py: a made password is 20 characters of every kind; with no session bus the state is none and a step is refused in one line, exit 2; sleep_lock.py with no command says its usage, exit 2 (A2)" || bad "vault.py" "$_vg | $_vs | $st $_ve | $st2 $_sl"
-# GDM's gear: sks is listed where GDM is the login screen, and off takes it out by its record
+# the login screen that is here lists sks, and off takes it out by its record
 # VS Code's own file: the keyring named once, beside what the file holds; a choice in it stays; off takes the line out
 cat > "$H/gdmcode.sh" <<'STUB'
 REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null
 ROOT=$2/root; STATE_DIR=$2/state; TMP=$2/tmp; MODE=apply; VAULT_CODE=$2/argv.json
 mkdir -p "$ROOT/etc/systemd/system" "$STATE_DIR" "$TMP"; seat_root() { :; }; root_do() { "$@"; }; row() { :; }; ok() { :; }; code() { :; }; vault_state() { echo unlocked; }
-gdm_apply; gdm_lists && echo listed without GDM
+dm_apply; dm_lists && echo listed without a login screen
 ln -s /lib/systemd/system/gdm3.service "$ROOT/etc/systemd/system/display-manager.service"
-gdm_apply; cmp -s "$REPO/template/$GDM_SESSION" "$ROOT/$GDM_SESSION" && gdm_lists && echo listed; gdm_off; gdm_lists || echo gone
+for _dm in gdm3:GDM sddm:SDDM lightdm:LightDM; do
+    ln -sfn "/lib/systemd/system/${_dm%%:*}.service" "$ROOT/etc/systemd/system/display-manager.service"; [ "$(dm_name)" = "${_dm#*:}" ] || echo "named $(dm_name)"
+    dm_apply; cmp -s "$REPO/template/$DM_SESSION" "$ROOT/$DM_SESSION" && [ -x "$ROOT/$DM_START" ] && dm_lists && printf 'listed '; dm_off; dm_lists || [ -e "$ROOT/$DM_START" ] || echo gone
+done
 printf '// words\n{\n\t// "a": 1,\n\t"b": true\n}' > "$VAULT_CODE"; cp "$VAULT_CODE" "$2/before"
 vault_code; vault_code; grep -v '^[[:space:]]*//' "$VAULT_CODE" | jq -c .; vault_code_off; echo >> "$2/before"; cmp -s "$2/before" "$VAULT_CODE" && echo as it was
 printf '{\n\t"password-store": "basic"\n}\n' > "$VAULT_CODE"; vault_code; jq -c . "$VAULT_CODE"
@@ -11624,13 +11627,14 @@ rm "$VAULT_CODE"; vault_code; jq -c . "$VAULT_CODE"
 rm "$VAULT_CODE"; ln -s "$2/none/argv.json" "$VAULT_CODE"; mkdir "$2/bin"; printf '#!/bin/sh\n' > "$2/bin/gnome-keyring-daemon"; chmod +x "$2/bin/gnome-keyring-daemon"; PATH=$2/bin:$PATH; set -e; vault_session; echo went on
 STUB
 _gcw=$(sh "$H/gdmcode.sh" "$REPO" "$H/gdmcode" 2>&1)
-[ "$_gcw" = 'listed
-gone
+[ "$_gcw" = 'listed gone
+listed gone
+listed gone
 {"password-store":"gnome-libsecret","b":true}
 as it was
 {"password-store":"basic"}
 {"password-store":"gnome-libsecret"}
-went on' ] && ok "GDM's gear lists sks and off takes it out; VS Code is told the keyring once, a choice of yours stays, off takes the line out, and a file that cannot be written stops nothing" || bad "gdm and code" "$_gcw"
+went on' ] && ok "GDM, SDDM and LightDM list sks and off takes it out; VS Code is told the keyring once, a choice of yours stays, off takes the line out, and a file that cannot be written stops nothing" || bad "gdm and code" "$_gcw"
 # the memory guard (v0.200): its notification's words, critical and one of its category; its check row; the names it
 # is handed never to stop; a guard's lines counted into one notification. A stand-in for notify-send keeps its words,
 # a notification a line in one write: several are sent at once, each by a process of its own, and two writes a

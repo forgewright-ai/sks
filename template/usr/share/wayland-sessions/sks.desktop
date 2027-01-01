@@ -3,6 +3,6 @@
 Type=Application
 Name=sks
 Comment=The sks desktop of the account that logs in
-# GDM puts this line between double quotes, so it can hold none
-Exec=sh -c 'exec ~/.local/bin/spark-shell desktop'
+# one path with no quotes: GDM quotes this line, and SDDM splits it at each space
+Exec=/usr/local/lib/spark-shell/session
 DesktopNames=sway

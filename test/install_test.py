@@ -535,6 +535,110 @@ fi
         self.assertEqual(self.transactions(), [])
 
 
+class Used(unittest.TestCase):
+    """A computer in use: a login screen and another desktop are there, and sks is new on it. The desktop is added;
+    the login screen, the boot, the shell files, the folders and the other programs' settings stay unless asked for."""
+    stub, run_shell, lines, transactions, assert_rows_tidy = Install.stub, Install.run_shell, Install.lines, Install.transactions, Install.assert_rows_tidy
+    BASHRC = "# mine\nexport MINE=1\n"
+
+    def setUp(self):
+        Install.setUp(self)
+        (self.root / "installed").touch()
+        status = self.root / "sys/class/drm/card0-HDMI-A-1/status"
+        status.parent.mkdir(parents=True)
+        status.write_text("connected\n")
+        self.env["SPARK_SHELL_SYS"] = str(self.root / "sys")
+        self.units = self.native / "etc/systemd/system"
+        self.units.mkdir(parents=True)
+        self.link = self.units / "display-manager.service"
+        self.link.symlink_to("/usr/lib/systemd/system/gdm.service")
+        sessions = self.native / "usr/share/wayland-sessions"
+        sessions.mkdir(parents=True)
+        (sessions / "gnome.desktop").write_text("[Desktop Entry]\nName=GNOME\n")
+        (self.root / ".bashrc").write_text(self.BASHRC)
+        self.entry = sessions / "sks.desktop"
+        self.start = self.native / "usr/local/lib/spark-shell/session"
+
+    def good(self, *args, **env):
+        result = self.run_shell(*args, **env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result
+
+    def assert_theirs(self):
+        self.assertEqual(self.link.readlink().name, "gdm.service")
+        self.assertEqual((self.root / ".bashrc").read_text(), self.BASHRC)
+        self.assertFalse((self.root / ".bashrc").is_symlink())
+        self.assertFalse((self.root / ".bash_profile").exists())
+        for name in ("documents", "downloads", "music", "pictures", "videos", ".config/user-dirs.dirs", ".local/share/applications/mimeapps.list",
+                     ".local/share/dbus-1/services/org.freedesktop.Notifications.service"):
+            self.assertFalse((self.root / name).exists(), name)
+
+    def test_yes_adds_the_desktop_alone_and_off_leaves_what_was_there(self):
+        for args in (("on",), ("on", "desktop")):
+            with self.subTest(args=args):
+                self.setUp()
+                result = self.good(*args, "--yes")
+                config = self.config.read_text()
+                self.assertIn("DESKTOP=sway\n", config)
+                self.assertIn("SHELL_FILES=no\n", config)
+                self.assertNotIn("LOGIN=yes", config)
+                self.assert_theirs()
+                self.assertTrue((self.root / ".config/sway/config").exists())
+                self.assertIn("\nExec=/usr/local/lib/spark-shell/session\n", self.entry.read_text())
+                self.assertTrue(os.access(self.start, os.X_OK))
+                self.assertNotIn("your new shell files", result.stdout)
+                if args == ("on",):
+                    self.assertIn("GDM stays the login screen: sks on login changes it", result.stdout)
+                self.assert_rows_tidy(result.stdout)
+                self.good("on", "--yes")   # the next on changes none of it
+                self.assertIn("SHELL_FILES=no\n", self.config.read_text())
+                self.assert_theirs()
+                self.good("off", "--yes")
+                self.assert_theirs()
+                self.assertFalse(self.entry.exists() or self.start.exists())
+
+    def test_a_yes_to_the_shell_files_takes_them_and_a_no_hands_them_back(self):
+        self.good("on", "--yes", "--with", "shell")
+        self.assertTrue((self.root / ".bashrc").is_symlink())
+        self.assertEqual((self.root / ".bashrc.bak").read_text(), self.BASHRC)
+        self.good("on", "--yes", "--without", "shell")
+        self.assert_theirs()
+
+    def test_their_login_screen_comes_back(self):
+        """The change of login screen (src/used.sh): their service's link is kept, and off or a greetd that cannot start puts it back."""
+        script = '''REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null
+ROOT=$2; TMP=$3; MODE=apply; row() { :; }; ok() { :; }; root_do() { "$@"; }; root_put() { mkdir -p "${2%/*}"; cp "$1" "$2"; }
+said() { printf '%s|%s|%s ' "$(readlink "$ROOT/etc/systemd/system/display-manager.service")" "$(dm_unit)" "$(login_rec dm && echo kept)"; }
+init_shape() { echo systemd; }
+dm_give; said; ln -s /usr/lib/systemd/system/greetd.service "$ROOT/etc/systemd/system/display-manager.service"; said; machine_used && printf 'used '
+rm "$ROOT/etc/systemd/system/display-manager.service"; dm_back; said
+dm_give; ln -s /x/other.service "$ROOT/etc/systemd/system/display-manager.service"; dm_back; said
+rm "$ROOT/etc/systemd/system/display-manager.service"; init_shape() { echo runit; }; mkdir -p "$ROOT/var/service" "$ROOT/etc/sv/sddm"; ln -s /etc/sv/sddm "$ROOT/var/service/sddm"
+dm_give; said; dm_back; said
+'''
+        for target in ("/usr/lib/systemd/system/gdm.service", "/lib/systemd/system/gdm3.service", "/usr/lib/systemd/system/sddm.service"):
+            with self.subTest(target=target):
+                self.setUp()
+                self.link.unlink()
+                self.link.symlink_to(target)
+                (self.root / "tmp").mkdir()
+                result = subprocess.run(["/bin/sh", "-c", script, "sh", str(REPO), str(self.native), str(self.root / "tmp")],
+                                        env=self.env, capture_output=True, text=True, timeout=30)
+                unit = Path(target).stem
+                self.assertEqual(result.stdout, "||kept /usr/lib/systemd/system/greetd.service||kept used %s|%s| "
+                                 "/x/other.service|other| ||kept |sddm| " % (target, unit), result.stderr)
+
+    def test_a_new_computer_gets_the_whole(self):
+        self.link.unlink()
+        (self.entry.parent / "gnome.desktop").unlink()
+        self.good("on", "--yes")
+        config = self.config.read_text()
+        self.assertIn("LOGIN=yes\n", config)
+        self.assertNotIn("SHELL_FILES=no", config)
+        self.assertTrue((self.root / ".bashrc").is_symlink())
+        self.assertTrue((self.root / "documents").is_dir())
+        self.assertFalse(self.entry.exists())
+
 class Families(Install):
     """The shared install path off Arch (#a6-setup-install): a failed install stops every family, and where the
     package manager's own status says the system must be upgraded first (xbps 16 and 8, zypper 4), the upgrade is

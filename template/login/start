@@ -1,0 +1,12 @@
+#!/bin/sh
+# rendered by spark-shell from template/login/start -- spark-shell off login removes it
+# What a login runs, as the person, with their login shell as its one word.
+# sks's own shell files start the desktop on tty1. An account that kept its
+# shell files (SHELL_FILES=no) has nothing there that would, so it starts
+# here. Where it cannot start, its reason stays on the screen and the shell
+# goes on.
+c=${XDG_CONFIG_HOME:-$HOME/.config}/spark-shell/config
+if [ -x "$HOME/.local/bin/spark-shell" ] && grep -Eqx 'SHELL_FILES="?no"?' "$c" 2>/dev/null && grep -Eqx 'DESKTOP="?sway"?' "$c"; then
+    "$1" -l -c 'exec "$HOME/.local/bin/spark-shell" desktop' && exit
+fi
+exec "$1" -l

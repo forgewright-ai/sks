@@ -15,6 +15,11 @@ PROMPT_STYLE=minimal
 # desktop sets this to sway, and sks off desktop sets it to none.
 DESKTOP=none
 
+# The shell files: yes, sks's .bashrc and .bash_profile, yours kept beside
+# them as .bak; no, yours stay and sks links none. The first sks on writes
+# no on a computer in use, one with a login screen or another desktop.
+SHELL_FILES=yes
+
 # The font in foot, the desktop's terminal, in foot's own form (the
 # font name, then :size=N). The size is the text size everywhere: the
 # bar, the dialog, the login, the lock and the idle screen take it, and

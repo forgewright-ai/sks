@@ -126,17 +126,19 @@ wiz_language() {
 # --- the parts
 wiz_label() {
     case $1 in
-        desktop) tl Desktop ;; login) tl 'Login screen' ;; boot) tl 'Quiet boot' ;; firefox) printf Firefox ;; thunderbird) printf Thunderbird ;;
+        desktop) tl Desktop ;; login) tl 'Login screen' ;; boot) tl 'Quiet boot' ;; shell) tl 'Shell files' ;; firefox) printf Firefox ;; thunderbird) printf Thunderbird ;;
         packages) tl Packages ;; downloads) tl Downloads ;; settings) tl Settings ;; check) tl Check ;; release) tl Release ;;
     esac
 }
 wiz_words() {
     case $1 in
-        desktop) tl 'windows, bar, apps and font' ;; login|boot) tl 'from the next restart' ;;
+        desktop) tl 'windows, bar, apps and font' ;;
+        login) if dm_here; then tl 'replaces %s for every account' "$(dm_name)"; else tl 'from the next restart'; fi ;;
+        boot) tl 'from the next restart' ;; shell) tl 'your .bashrc is kept as .bashrc.bak' ;;
         firefox) printf '%s, %s' "$(tl 'web browser')" "$(tl 'needs Desktop')" ;; thunderbird) printf '%s, %s' "$(tl email)" "$(tl 'needs Desktop')" ;;
     esac
 }
-wiz_row() { case $1 in desktop) echo 2 ;; login) echo 3 ;; boot) echo 4 ;; esac; }   # -> plan.sh's row of a part
+wiz_row() { case $1 in desktop) echo 2 ;; login) echo 3 ;; boot) echo 4 ;; shell) echo 8 ;; esac; }   # -> plan.sh's row of a part
 wiz_app() { case $1 in firefox|thunderbird) return 0 ;; esac; return 1; }
 wiz_has() { if wiz_app "$1"; then case " $APPS_WANTED " in *" $1 "*) return 0 ;; esac; return 1; else [ -z "$(wiz_na "$1")" ] && [ "$(plan_get "$(wiz_row "$1")")" = yes ]; fi; }
 wiz_na() { eval "printf '%s' \"\${_wna_$1:-}\""; }   # wiz_na PART -> why it cannot be had here
@@ -145,6 +147,7 @@ wiz_why() {   # each part's reason, read once for the marks as they are: every r
 }
 wiz_names() {   # -> the parts to choose from: an app already here is not one
     printf 'desktop login boot'
+    [ -z "${_wsh:-}" ] || printf ' shell'
     [ -n "${_wna_desktop:-}" ] || printf '%s' "$WIZ_APPS"
 }
 wiz_apps_find() {
@@ -163,6 +166,7 @@ wiz_flip() {   # wiz_flip PART -- the other mark, and what depends on it, said i
     _wsaid=$(wiz_na "$1"); [ -z "$_wsaid" ] || return 0
     if wiz_has "$1"; then wiz_set "$1" no; else wiz_set "$1" yes; fi
     if wiz_app "$1" && wiz_has "$1" && ! wiz_has desktop; then wiz_set desktop yes; _wsaid=$(tl 'Desktop is on too: %s needs it.' "$(wiz_label "$1")"); fi
+    [ "$1" != login ] || ! wiz_has login || ! dm_here || _wsaid=$(tl 'It opens sks alone. To keep your other desktop, leave it off.')
     [ "$1" != desktop ] || wiz_has desktop || for _wfa in $APPS_WANTED; do
         wiz_set "$_wfa" no
         _wsaid="${_wsaid:+$_wsaid }$(tl '%s is off too: it needs Desktop.' "$(wiz_label "$_wfa")")"
@@ -172,7 +176,8 @@ wiz_flip() {   # wiz_flip PART -- the other mark, and what depends on it, said i
 wiz_semantic() { wiz_has desktop && [ -n "$_wsem" ]; }
 wiz_parts_page() {
     printf '  '; wiz_c 1 "$(tl 'What to install')"; wiz_nl; wiz_nl
-    printf '    %s' "$(tl 'Always included')"; wiz_beside; wiz_under "$(tl 'prompt and command-line tools'), $(size_mb "$TOOLS_SIZE")"; wiz_nl
+    ! machine_first_used || { wiz_para "$(plan_used_said)"; wiz_nl; }
+    printf '    %s' "$(tl 'Always included')"; wiz_beside; wiz_under "$(if wiz_has shell; then tl 'prompt and command-line tools'; else tl 'command-line tools'; fi), $(size_mb "$TOOLS_SIZE")"; wiz_nl
     for _wpn in $(wiz_names); do
         if [ "$_wpn" = "$_whr" ]; then printf '  '; wiz_c '1;33' "> $(wiz_label "$_wpn")"; else printf '    %s' "$(wiz_label "$_wpn")"; fi
         _wpr=$(wiz_na "$_wpn")
@@ -209,6 +214,7 @@ wiz_parts() {
 }
 wiz_ready() {   # what the pages read, once
     wiz_apps_find; wiz_why
+    _wsh=''; ! plan_shell_row || _wsh=1
     _wprog=''; ! wallpaper_target >/dev/null 2>&1 || _wprog=1
     _wsem=''; ! ( config_load; semantic_fetches ) >/dev/null 2>&1 || _wsem=1
 }
@@ -229,7 +235,7 @@ wiz_option() {   # wiz_option FLAG VALUE -- kept, or refused before anything
     case $1 in
         --lang) WIZ_LANG=$(wiz_lang_code "$2") || wiz_stop "$(tl 'no language %s: one of en pt es' "$2")" ;;
         *) for _wox in $(printf '%s' "$2" | tr , ' '); do
-               case $_wox in terminal|desktop|login|boot|firefox|thunderbird) ;; *) wiz_stop "$(tl 'no part named %s: one of %s' "$_wox" 'terminal desktop login boot firefox thunderbird')" ;; esac
+               case $_wox in terminal|desktop|login|boot|shell|firefox|thunderbird) ;; *) wiz_stop "$(tl 'no part named %s: one of %s' "$_wox" 'terminal desktop login boot shell firefox thunderbird')" ;; esac
                [ "$1 $_wox" != '--without terminal' ] || wiz_stop "$(tl 'the terminal is always included')"
                if [ "$1" = --with ]; then WIZ_WITH="$WIZ_WITH $_wox"; else WIZ_WITHOUT="$WIZ_WITHOUT $_wox"; fi
            done ;;
@@ -379,7 +385,11 @@ wiz_finish() {   # the last screen: what is left, what to try, the licenses, the
     wiz_nl; printf '  '; wiz_c 1 "$(tl 'sks is ready.')"; wiz_nl; wiz_nl
     wiz_left
     if desktop_wanted && ! wm_session; then
-        printf '  %s' "$(tl 'After the restart:')"; wiz_nl; wiz_nl
+        if dm_lists; then
+            dm_how | while IFS= read -r _wfh; do printf '  - %s' "$_wfh"; wiz_nl; done
+            wiz_nl; printf '  %s' "$(tl 'In sks:')"
+        else printf '  %s' "$(tl 'After the restart:')"; fi
+        wiz_nl; wiz_nl
         printf '    '; wiz_t '[SUPER] + [SPACE]'; wiz_beside; wiz_under "$(tl 'opens home: apps, files and settings')"
         printf '    '; wiz_t '[SUPER] + [ENTER]'; wiz_beside; wiz_under "$(tl 'opens a terminal window')"; wiz_nl
     fi
@@ -395,7 +405,7 @@ wiz_finish() {   # the last screen: what is left, what to try, the licenses, the
         wiz_nl
     fi
     printf '  %s %s' "$(tl 'Every change:')" "$(files_home "$STATE_DIR/setup.log")"; wiz_nl; wiz_nl
-    desktop_wanted && [ "$YES" = 0 ] && plan_restart_can || return 0
+    desktop_wanted && ! dm_lists && [ "$YES" = 0 ] && plan_restart_can || return 0
     printf '  '; wiz_t "$(tl 'Restart now to open the desktop?   [ENTER] yes   [N] no ')"
     IFS= read -r _wfr || { echo; return 0; }
     if [ -z "$_wfr" ] || answer_yes "$_wfr"; then power_now restart || echo "$(tl 'Restart to reach the login screen.')"; fi
@@ -457,7 +467,7 @@ wiz_rows() {   # the end of on --yes in a pipe: a row for each thing a script ma
     if desktop_wanted; then for _wrx in $WIZ_APPS; do row_always skip "$_wrx" "$(tl 'add it with: %s' "sks on --yes --with $_wrx")"; done; fi
     if login_wanted && { plan_part_in login || login_switched; }; then row_always next restart "$(tl 'it opens the login screen')"
     elif desktop_wanted && plan_part_in desktop && ! wm_session; then
-        if gdm_lists; then gdm_how | while IFS= read -r _wrg; do row_always next login "$_wrg"; done; else row_always next login "$(tl 'log in on the first console (tty1) to start the desktop')"; fi
+        if dm_lists; then dm_how | while IFS= read -r _wrg; do row_always next login "$_wrg"; done; else row_always next login "$(tl 'log in on the first console (tty1) to start the desktop')"; fi
     else row_always next shell "$(tl 'open a new terminal')"; fi
 }
 

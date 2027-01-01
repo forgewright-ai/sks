@@ -428,9 +428,6 @@ src/render.sh	$(wall_path) is missing -- a plain background instead (sks theme w
 src/render.sh	$1 -- kept already, as $_bo
 src/render.sh	$2 could not be made$(store_said)
 src/render.sh	$2 could not be written$(store_said)
-src/render.sh	$MIMEAPPS is yours: kept as it is
-src/render.sh	$MIMEAPPS removed
-src/render.sh	$MIMEAPPS: home views pictures
 src/render.sh	$USER_DIRS is yours: kept as it is
 src/render.sh	$USER_DIRS removed
 src/render.sh	$USER_DIRS removed (the folders stay)

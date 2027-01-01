@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # -------------------------------------------------------------- packages
 # sets: DISTRO FAMILIES FAMILIES_SAID PKG_GUARD PKG_TRIED PM TOOLS_SIZE
-# reads: MODE REPO ROOT TMP YES
+# reads: MODE REPO ROOT STATE_DIR TMP YES
 PM=
 DISTRO=
 PKG_GUARD=   # before|after when the firewall check, not the package manager, ended an install (pkg_install_on): the packages row says so
@@ -54,6 +54,17 @@ pkg_installed() {   # pkg_installed NAME -- the manager's own database; rpm coun
         *) return 1 ;;
     esac
 }
+pkg_added() {   # pkg_added NAME... -- the packages sks brought, a line each: off names them and how to remove them
+    mkdir_private "$STATE_DIR"
+    for _pad in "$@"; do grep -qxF "$_pad" "$STATE_DIR/packages" 2>/dev/null || printf '%s\n' "$_pad" >> "$STATE_DIR/packages"; done
+}
+pkg_added_here() {   # -> those still installed, on one line; the list keeps them alone
+    [ -s "$STATE_DIR/packages" ] || return 0
+    while IFS= read -r _pah; do ! pkg_installed "$_pah" || printf '%s\n' "$_pah"; done < "$STATE_DIR/packages" > "$TMP/packages.here"
+    cat "$TMP/packages.here" > "$STATE_DIR/packages"
+    paste -sd' ' - < "$TMP/packages.here"
+}
+pkg_remove_said() { case $PM in apt) echo 'sudo apt remove' ;; pacman) echo 'sudo pacman -Rs' ;; xbps) echo 'sudo xbps-remove -R' ;; dnf) echo 'sudo dnf remove' ;; zypper) echo 'sudo zypper remove' ;; esac; }   # -> the command that takes packages away
 pkg_install() {   # pkg_install NAME... -- as root, the manager's own way
     case $PM in
         apt) as_root apt-get update -qq || return $?
@@ -121,6 +132,7 @@ pkg_install_on() {
         march_ask; _pio=0; pkg_run as_root pacman -Syu --needed "$@" || _pio=$?; march_back
         [ "$_pio" = 0 ] || return "$_pio"
     else pkg_run pkg_install "$@" || return $?; fi
+    pkg_added "$@"
     [ -z "$_firewall_new" ] || pkg_firewall_inactive || { PKG_GUARD=after; return 1; }
 }
 TOOLS_SIZE=24000000   # the terminal's packages on the disk: bat, eza, fzf, zoxide, fd and starship on Debian 13, 23.6 MB, a round figure for the setup screens
