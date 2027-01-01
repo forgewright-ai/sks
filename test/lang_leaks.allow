@@ -17,6 +17,7 @@ re:^(sudo |sks |xbps-)[a-z-]+( [-A-Za-z]+)*$ -- a command to type
 =the tools it runs -- a provider contract note or protocol log line, not drawn
 =the language of its words -- a provider contract note or protocol log line, not drawn
 =the same -- a provider contract note or protocol log line, not drawn
+=how the place of a video is counted -- a provider contract note or protocol log line, not drawn
 =what a tool it runs may ask of the terminal -- a provider contract note or protocol log line, not drawn
 =its config -- a provider contract note or protocol log line, not drawn
 =its state -- a provider contract note or protocol log line, not drawn

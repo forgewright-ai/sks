@@ -450,9 +450,15 @@ files_play_video() {   # files_play_video PATH AT X Y W H -- X Y W H in terminal
     fi
     # shellcheck disable=SC2086   # four numbers
     set -- $_fvg
-    _fvi=0; while [ "$_fvi" -lt 30 ] && ! wm_tree | jq -e 'any(.. | objects; .app_id? == "spark-preview")' >/dev/null 2>&1; do sleep 0.1; _fvi=$((_fvi + 1)); done
+    # this player's own window, by its pid: the one a quick seek just ended may still stand
+    _fvi=0; _fvw=''
+    while [ "$_fvi" -lt 30 ]; do
+        _fvw=$(wm_tree | jq -r --argjson p "$_fvm" 'first(.. | objects | select(.app_id? == "spark-preview" and .pid? == $p) | .id) // empty' 2>/dev/null) || _fvw=''
+        [ -z "$_fvw" ] || break
+        sleep 0.1; _fvi=$((_fvi + 1))
+    done
     # mapped unseen; placed and shown in one command
-    wm_act "app_id=\"spark-preview\"" "floating enable, border none, resize set $3 $4, move absolute position $1 $2, opacity 1" >/dev/null 2>&1 || :
+    [ -z "$_fvw" ] || wm_act "con_id=$_fvw" "floating enable, border none, resize set $3 $4, move absolute position $1 $2, opacity 1" >/dev/null 2>&1 || :
 }
 pid_running() { kill -0 "$1" 2>/dev/null && ! grep -qs '^State:[[:space:]]*Z' "/proc/$1/status"; }   # pid_running PID -- a zombie is ended; a container may never reap
 files_full_watch() {   # files_full_watch PID "ID W H BORDER WIDTH BAND" DIR -- desktop --full-back: when the player PID has ended and DIR holds no newer one, full screen again

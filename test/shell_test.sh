@@ -12630,7 +12630,7 @@ echo "$*" >> "$HOME/mpv.log"; us=$(printf '\037')
 case $* in *--lavfi-complex=*) [ -z "${SLOW_WAVE:-}" ] || sleep 60.25 ;; esac   # a long sound's waveform (#124); a time no other test sleeps, to find it by
 for a; do case $a in --vo-image-outdir=*) cp "$REPO_PNG" "${a#*=}/00000001.png" ;; --no-video) exec sleep 41 ;; esac; done
 for a; do f=$a; done
-case $* in *--wayland-app-id=spark-preview*) [ -z "${VIDEO_PLAYS:-}" ] || sleep "$VIDEO_PLAYS" ;; esac   # a video that plays on (#172)
+case $* in *--wayland-app-id=spark-preview*) echo $$ > "$HOME/mpv.pid"; [ -z "${VIDEO_PLAYS:-}" ] || sleep "$VIDEO_PLAYS" ;; esac   # a video that plays on (#172)
 # what mpv says of a file, a field a line as the provider asks: length, width, height, rate, channels, format, codec, turn,
 # title, artist, album. A control character in the words asked for comes back a question mark, as mpv 0.42 prints it
 case $* in *--term-playing-msg=*"$us"*) echo '0?0?0'; exit 0 ;; esac
@@ -12821,7 +12821,7 @@ case "$*" in
     "-t get_version") echo '{"human_readable":"sway-stub"}' ;;
     "-t get_bar_config") echo '["bar-0"]' ;;
     "-t get_outputs") printf '[{"name":"HDMI-A-1","scale":%s,"rect":{"x":0,"y":0,"width":1920,"height":1080}}]\n' "${SCALE:-1}" ;;
-    "-t get_tree") printf '{"nodes":[{"type":"output","name":"HDMI-A-1","nodes":[{"app_id":"spark-dialog","id":42,"focused":true,"fullscreen_mode":%s,"border":"normal","current_border_width":1,"rect":{"x":100,"y":50},"window_rect":{"x":0,"y":0},"geometry":{"width":600,"height":800}},{"app_id":"spark-preview"},{"app_id":"foot","deco_rect":{"height":28}}]}]}\n' "${FULL:-0}" ;;
+    "-t get_tree") printf '{"nodes":[{"type":"output","name":"HDMI-A-1","nodes":[{"app_id":"spark-dialog","id":42,"focused":true,"fullscreen_mode":%s,"border":"normal","current_border_width":1,"rect":{"x":100,"y":50},"window_rect":{"x":0,"y":0},"geometry":{"width":600,"height":800}},{"app_id":"spark-preview","id":7,"pid":1},{"app_id":"spark-preview","id":77,"pid":%s},{"app_id":"foot","deco_rect":{"height":28}}]}]}\n' "${FULL:-0}" "$(cat "$HOME/mpv.pid" 2>/dev/null || echo 0)" ;;
 esac
 STUB
 chmod +x "$H/pvsw/swaymsg"
@@ -12835,14 +12835,14 @@ full_back() { _fb=0; while [ "$_fb" -lt 50 ] && ! tail -n 1 "$F2/swaymsg.log" 2>
 printf '%s' "$_p2" | jq -e '.play.name == "files_play" and .stop.name == "files_stop" and .seconds == 4.5' >/dev/null \
     && [ "$(printf '%s' "$_a3" | jq -r '.result.structuredContent.receipt')" = 'playing clip.webm' ] \
     && grep -qF -- '--wayland-app-id=spark-preview --no-border --osc=no' "$F2/mpv.log" && grep -qF -- '--geometry=640x360 --start=+1.5 -- ' "$F2/mpv.log" \
-    && grep -qxF '[app_id="spark-preview"] floating enable, border none, resize set 640 360, move absolute position 144 269, opacity 1' "$F2/swaymsg.log" \
+    && grep -qxF '[con_id=77] floating enable, border none, resize set 640 360, move absolute position 144 269, opacity 1' "$F2/swaymsg.log" \
     && [ "$(printf '%s' "$_a4" | jq -r '.result.content[0].text')" = 'files: a video plays over its view: the dialog gives the box' ] \
-    && ok "provide files: a video plays over its frame where sway is: mpv with no border laid at the window's corner, foot's padding and the frame's box, shown in the same command that places it (#157); no box says why (#125)" \
+    && ok "provide files: a video plays over its frame where sway is: mpv with no border laid at the window's corner, foot's padding and the frame's box, shown in the same command that places it (#157), by its own pid and never another player's window; no box says why (#125)" \
     || bad "preview video over" "$_p2 | $_a3 | $_a4 | $(cat "$F2/swaymsg.log" 2>&1) | $(grep spark-preview "$F2/mpv.log" 2>&1)"
 # a window the dialog draws itself has no terminal's padding: the player is laid from the window's corner and the frame's box alone
 rm -f "$F2/swaymsg.log"
 ( SPARK_DIALOG_OWN_WINDOW=1; export SPARK_DIALOG_OWN_WINDOW; mcpw "$(call 6 files_play "$(jq -cn --arg p "$PVR/clip.webm" '{path: $p, x: 20, y: 200, w: 640, h: 360}')")" )
-grep -qxF '[app_id="spark-preview"] floating enable, border none, resize set 640 360, move absolute position 120 250, opacity 1' "$F2/swaymsg.log" \
+grep -qxF '[con_id=77] floating enable, border none, resize set 640 360, move absolute position 120 250, opacity 1' "$F2/swaymsg.log" \
     && ok "provide files: in a window the dialog draws itself the video is laid from the window's corner and the frame's box, with no terminal's padding" \
     || bad "preview video own window" "$(cat "$F2/swaymsg.log" 2>&1)"
 rm -f "$F2/swaymsg.log"
@@ -12850,8 +12850,8 @@ rm -f "$F2/swaymsg.log"
 _vbox=$(jq -cn --arg p "$PVR/clip.webm" '{path: $p, x: 20, y: 200, w: 640, h: 360}')
 ( SCALE=1.5; export SCALE; mcpw "$(call 7 files_play "$_vbox")" ); _vterm=$(cat "$F2/swaymsg.log" 2>&1); rm -f "$F2/swaymsg.log"
 ( SPARK_DIALOG_OWN_WINDOW=1; SCALE=1.5; export SPARK_DIALOG_OWN_WINDOW SCALE; mcpw "$(call 8 files_play "$_vbox")" )
-printf '%s\n' "$_vterm" | grep -qxF '[app_id="spark-preview"] floating enable, border none, resize set 426 240, move absolute position 137 202, opacity 1' \
-    && grep -qxF '[app_id="spark-preview"] floating enable, border none, resize set 640 360, move absolute position 120 250, opacity 1' "$F2/swaymsg.log" \
+printf '%s\n' "$_vterm" | grep -qxF '[con_id=77] floating enable, border none, resize set 426 240, move absolute position 137 202, opacity 1' \
+    && grep -qxF '[con_id=77] floating enable, border none, resize set 640 360, move absolute position 120 250, opacity 1' "$F2/swaymsg.log" \
     && ok "provide files: at scale 1.5 a video is laid where its frame is: a terminal's box is scaled, a window's of the dialog's own is sway's units already" \
     || bad "preview video scale" "$_vterm | $(cat "$F2/swaymsg.log" 2>&1)"
 rm -f "$F2/swaymsg.log"
@@ -12865,7 +12865,7 @@ rm -f "$F2/swaymsg.log"
 [ "$(ans 5 | jq -r '.result.structuredContent.receipt')" = 'playing clip.webm' ] \
     && [ "$(grep -n -e '^-- bar bar-0 mode invisible$' -e 'fullscreen disable' "$F2/swaymsg.log" | cut -d: -f2- | head -2 | paste -sd '|' -)" = '-- bar bar-0 mode invisible|[con_id=42] fullscreen disable, border none, resize set 1920 1080, move absolute position 0 0' ] \
     && [ "$(grep -n -e 'fullscreen enable' -e '^-- bar bar-0 mode' "$F2/swaymsg.log" | cut -d: -f2- | tail -2 | paste -sd '|' -)" = '[con_id=42] border normal 1, resize set 602 829, move position center, fullscreen enable|-- bar bar-0 mode dock' ] \
-    && [ "$(grep -n 'fullscreen disable' "$F2/swaymsg.log" | cut -d: -f1)" -lt "$(grep -n 'spark-preview' "$F2/swaymsg.log" | tail -1 | cut -d: -f1)" ] \
+    && [ "$(grep -n 'fullscreen disable' "$F2/swaymsg.log" | cut -d: -f1)" -lt "$(grep -n 'con_id=77' "$F2/swaymsg.log" | tail -1 | cut -d: -f1)" ] \
     && ok "provide files: full screen, a video plays in its frame too: the dialog floats on the same pixels for the play, its band and border off, and is full screen again with them, its box sized for its content, its border and its band (#158)" \
     || bad "preview video full screen" "$(ans 5) | $(cat "$F2/swaymsg.log" 2>&1)"
 # the wait for the play's end is a program of its own (desktop --full-back PID WORDS DIR); it acts on no word off its pattern

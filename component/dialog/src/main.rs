@@ -945,6 +945,8 @@ fn main() {
     // it is counted from its corner, with no terminal's padding. Said before any thread starts
     if a.window {
         std::env::set_var("SPARK_DIALOG_OWN_WINDOW", "1");
+    } else {
+        std::env::remove_var("SPARK_DIALOG_OWN_WINDOW"); // a terminal started from a home window holds it too
     }
     // a terminal's slots recolor with the terminal; a window of the dialog's own has none, and wears the colors
     let slots = slots_here() && !a.window;

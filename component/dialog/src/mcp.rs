@@ -54,6 +54,7 @@ pub const ENV_KEEP: &[(&str, &str)] = &[
     ("WAYLAND_DISPLAY", "the desktop"),
     ("SWAYSOCK", "sway's own socket, for the windows"),
     ("DBUS_SESSION_BUS_ADDRESS", "the session bus"),
+    ("SPARK_DIALOG_OWN_WINDOW", "how the place of a video is counted"),
 ];
 /// Prefixes passed whole: the palette spark-shell hands down, and the seams its tests set.
 pub const ENV_KEEP_PREFIX: &[(&str, &str)] = &[
@@ -821,6 +822,7 @@ mod tests {
         for k in ["HOME", "PATH", "SWAYSOCK", "HEX_ACCENT", "PANEL_BG", "XDG_STATE_HOME"] {
             assert!(env_kept(k), "{}", k);
         }
+        assert!(env_kept("SPARK_DIALOG_OWN_WINDOW"), "a video's place is counted from it");
         for k in ["SSH_AUTH_SOCK", "SPARK_API_KEY_FILE", "GITHUB_TOKEN", "LD_PRELOAD", "AWS_SECRET_ACCESS_KEY"] {
             assert!(!env_kept(k), "{}", k);
         }
