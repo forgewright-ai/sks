@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # the gsettings color-scheme is yours: put back only while spark-shell's
-# sets: DEVICE_REFRESH GREETD_CONF GREETD_GREETER_PAM GREETD_PAM LOGIN_ETC LOGIN_FILES LOGIN_FONTS LOGIN_ICONS LOGIN_KEYRING_MARK LOGIN_LANGS LOGIN_LIB LOGIN_LOCALE LOGIN_LOCALE_MARK LOGIN_MARK LOGIN_SCREEN_LINES LOGIN_STATE LOGIN_SUDOERS LOGIN_SV OLD_GREETD_CONF OLD_GREETD_DIRS OLD_GREETD_FILES TEXT_LOGIN_DROPIN TEXT_LOGIN_UNIT
+# sets: DEVICE_REFRESH GDM_SESSION GREETD_CONF GREETD_GREETER_PAM GREETD_PAM LOGIN_ETC LOGIN_FILES LOGIN_FONTS LOGIN_ICONS LOGIN_KEYRING_MARK LOGIN_LANGS LOGIN_LIB LOGIN_LOCALE LOGIN_LOCALE_MARK LOGIN_MARK LOGIN_SCREEN_LINES LOGIN_STATE LOGIN_SUDOERS LOGIN_SV OLD_GREETD_CONF OLD_GREETD_DIRS OLD_GREETD_FILES TEXT_LOGIN_DROPIN TEXT_LOGIN_UNIT
 # reads: DIALOG_BIN DISTRO FACES_OTHER FAMILIES_SAID MODE NEON_DIR NEON_STYLES NL OS POINTER_DIR POINTER_THEMES QUIET_MARK RENDERED REPO ROOT SCREENS_CONF SOUND_CONF SOUND_SV SPARK_CONFIG_DIR STATE_DIR TERM_LOGIN_CONF THUMB_DIR TMP WM_LOGIN_CONF WM_NAME
 # last value still holds; an outside change takes it back
 portal_ready() {
@@ -115,6 +115,28 @@ sound_check() {   # the sound rows of check, on a desktop machine
 }
 
 # the old login screen (greetd with tuigreet, systemd): on and off hand
+# GDM, the login screen Ubuntu and Fedora bring: its gear lists sks beside the system's own desktops, and nothing else of it changes
+GDM_SESSION=usr/share/wayland-sessions/sks.desktop
+gdm_here() { case $(readlink "$ROOT/etc/systemd/system/display-manager.service" 2>/dev/null) in */gdm.service|*/gdm3.service) return 0 ;; *) return 1 ;; esac; }
+gdm_lists() { gdm_here && [ -f "$ROOT/$GDM_SESSION" ]; }
+login_where() { if gdm_lists; then echo "$(tl 'pick sks on the login screen to start it')"; else echo "$(tl 'log in on tty1 to start it')"; fi; }
+gdm_apply() {   # on desktop's row: the gear's entry, where GDM is the login screen
+    gdm_here || return 0
+    _gdc=$(cksum < "$REPO/template/$GDM_SESSION")
+    if [ "$(cat "$STATE_DIR/gdm.session" 2>/dev/null)" = "$_gdc" ] && [ -f "$ROOT/$GDM_SESSION" ]; then ok login "$(tl 'the login screen lists sks') (/$GDM_SESSION)"; return 0; fi
+    need login "$(tl 'sks on the login screen (sudo)'): /$GDM_SESSION" && seat_root on GDM || return 0
+    if root_try "$REPO/template/$GDM_SESSION" "$ROOT/$GDM_SESSION" 0644; then
+        mkdir_private "$STATE_DIR"; printf '%s\n' "$_gdc" > "$STATE_DIR/gdm.session"
+        ok login "$(tl 'the login screen lists sks') (/$GDM_SESSION)"
+    else row todo login "$(tl 'sks not on the login screen -- spark-shell on desktop')${root_why:+ ($root_why)}"; acting=0; fi
+}
+gdm_off() {   # by the record only
+    [ -e "$STATE_DIR/gdm.session" ] || return 0
+    need login "$(tl 'sks off the login screen (sudo)')" || return 0
+    seat_root off GDM || return 0
+    if root_do rm -f "$ROOT/$GDM_SESSION"; then rm -f "$STATE_DIR/gdm.session"; row ok login "$(tl 'the login screen no longer lists sks')"
+    else row todo login "/$GDM_SESSION -- spark-shell off desktop"; fi
+}
 # tty1 back to getty for the next boot where spark-shell's files for it
 # remain, never stopping greetd live (that would end this session)
 OLD_GREETD_CONF=etc/greetd/config.toml

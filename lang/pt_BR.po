@@ -10554,6 +10554,9 @@ msgstr "o início fica onde foi colocado"
 msgid "open a new shell (exec $SHELL): it reads your new shell files"
 msgstr "abra um novo shell (exec $SHELL): ele lê seus novos arquivos de shell"
 
+msgid "then log out and pick sks from the gear on the login screen"
+msgstr "depois saia e escolha sks na engrenagem da tela de login"
+
 msgid "then log out and log in on the first console (tty1) to start the desktop"
 msgstr "depois saia e entre no primeiro console (tty1) para iniciar o desktop"
 msgid "was due %s"
@@ -10831,6 +10834,9 @@ msgstr "os programas próprios do spark-shell, cerca de %s"
 msgid "the search model, %s"
 msgstr "o modelo de busca, %s"
 
+msgid "sway and %s, started by sks on the login screen"
+msgstr "sway e %s, pelo sks na tela de login"
+
 msgid "sway and %s; logging in on tty1 starts it"
 msgstr "sway e %s; entrar no tty1 o inicia"
 
@@ -10983,6 +10989,9 @@ msgstr "os links de e-mail ainda não abrem o Thunderbird -- %s"
 
 msgid "restart now? [Y/n] "
 msgstr "reiniciar agora? [S/n] "
+
+msgid "log out and pick sks from the gear on the login screen"
+msgstr "saia e escolha sks na engrenagem da tela de login"
 
 msgid "Log out and log in on the first console (tty1) to start the desktop."
 msgstr "Saia e entre no primeiro console (tty1) para iniciar a área de trabalho."
@@ -13743,6 +13752,9 @@ msgstr "não foi possível ler as redes ao alcance"
 msgid "nftables is not installed"
 msgstr "nftables não está instalado"
 
+msgid "bluetooth not answering -- shut down, then start"
+msgstr "bluetooth não responde -- desligue e ligue de novo"
+
 msgid "no adapter"
 msgstr "nenhum adaptador"
 
@@ -15229,6 +15241,36 @@ msgstr "adicione com: %s"
 
 msgid "it opens the login screen"
 msgstr "abre a tela de login"
+
+msgid "the login screen lists sks"
+msgstr "a tela de login mostra sks"
+
+msgid "sks not on the login screen -- spark-shell on desktop"
+msgstr "a tela de login não mostra sks -- spark-shell on desktop"
+
+msgid "the login screen no longer lists sks"
+msgstr "a tela de login não mostra mais sks"
+
+msgid "sks on the login screen (sudo)"
+msgstr "sks na tela de login (sudo)"
+
+msgid "sks off the login screen (sudo)"
+msgstr "sks fora da tela de login (sudo)"
+
+msgid "sks on the login screen starts the desktop"
+msgstr "sks na tela de login abre a área de trabalho"
+
+msgid "pick sks on the login screen to start it"
+msgstr "escolha sks na tela de login para abrir"
+
+msgid "log in on tty1 to start it"
+msgstr "faça login no tty1 para abrir"
+
+msgid "no session here, pick sks on the login screen"
+msgstr "nenhuma sessão aqui, escolha sks na tela de login"
+
+msgid "pick sks from the gear on the login screen to start the desktop"
+msgstr "escolha sks na engrenagem da tela de login para abrir a área de trabalho"
 
 msgid "log in on the first console (tty1) to start the desktop"
 msgstr "faça login no primeiro console (tty1) para abrir a área de trabalho"

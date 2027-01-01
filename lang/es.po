@@ -10552,6 +10552,9 @@ msgstr "el inicio se queda donde se puso"
 msgid "open a new shell (exec $SHELL): it reads your new shell files"
 msgstr "abre una shell nueva (exec $SHELL): lee tus nuevos archivos de shell"
 
+msgid "then log out and pick sks from the gear on the login screen"
+msgstr "después cierra sesión y elige sks en el engranaje de la pantalla de inicio"
+
 msgid "then log out and log in on the first console (tty1) to start the desktop"
 msgstr "después cierra sesión y entra en la primera consola (tty1) para iniciar el escritorio"
 msgid "was due %s"
@@ -10829,6 +10832,9 @@ msgstr "los programas propios de spark-shell, unos %s"
 msgid "the search model, %s"
 msgstr "el modelo de búsqueda, %s"
 
+msgid "sway and %s, started by sks on the login screen"
+msgstr "sway y %s, desde sks en la pantalla de inicio"
+
 msgid "sway and %s; logging in on tty1 starts it"
 msgstr "sway y %s; iniciar sesión en tty1 lo arranca"
 
@@ -10981,6 +10987,9 @@ msgstr "los enlaces de correo todavía no abren Thunderbird -- %s"
 
 msgid "restart now? [Y/n] "
 msgstr "¿reiniciar ahora? [S/n] "
+
+msgid "log out and pick sks from the gear on the login screen"
+msgstr "cierra la sesión y elige sks en el engranaje de la pantalla de inicio"
 
 msgid "Log out and log in on the first console (tty1) to start the desktop."
 msgstr "Cierra la sesión e inicia sesión en la primera consola (tty1) para arrancar el escritorio."
@@ -13739,6 +13748,9 @@ msgstr "no se pudieron leer las redes al alcance"
 msgid "nftables is not installed"
 msgstr "nftables no está instalado"
 
+msgid "bluetooth not answering -- shut down, then start"
+msgstr "bluetooth no responde -- apaga y enciende el equipo"
+
 msgid "no adapter"
 msgstr "ningún adaptador"
 
@@ -15225,6 +15237,36 @@ msgstr "se agrega con: %s"
 
 msgid "it opens the login screen"
 msgstr "abre el inicio de sesión"
+
+msgid "the login screen lists sks"
+msgstr "la pantalla de inicio muestra sks"
+
+msgid "sks not on the login screen -- spark-shell on desktop"
+msgstr "la pantalla de inicio no muestra sks -- spark-shell on desktop"
+
+msgid "the login screen no longer lists sks"
+msgstr "la pantalla de inicio ya no muestra sks"
+
+msgid "sks on the login screen (sudo)"
+msgstr "sks en la pantalla de inicio (sudo)"
+
+msgid "sks off the login screen (sudo)"
+msgstr "sks fuera de la pantalla de inicio (sudo)"
+
+msgid "sks on the login screen starts the desktop"
+msgstr "sks en la pantalla de inicio abre el escritorio"
+
+msgid "pick sks on the login screen to start it"
+msgstr "elige sks en la pantalla de inicio para abrirlo"
+
+msgid "log in on tty1 to start it"
+msgstr "inicia sesión en tty1 para abrirlo"
+
+msgid "no session here, pick sks on the login screen"
+msgstr "ninguna sesión aquí, elige sks en la pantalla de inicio"
+
+msgid "pick sks from the gear on the login screen to start the desktop"
+msgstr "elige sks en el engranaje de la pantalla de inicio para abrir el escritorio"
 
 msgid "log in on the first console (tty1) to start the desktop"
 msgstr "inicia sesión en la primera consola (tty1) para abrir el escritorio"

@@ -107,6 +107,8 @@ the lock, whose own PAM service opens it again. Passwords, in
 removes entries; a copied password leaves the clipboard after 30
 seconds, and no clipboard history keeps it. A model learns whether the
 keyring is locked and nothing else: no entry's name reaches it.
+VS Code is told to use the keyring too, in `~/.vscode/argv.json`, unless
+that file already says where its passwords go.
 
 Clipboard history is off until you turn it on in **settings > home dialog** or
 with `sks home clipboard on`. It keeps the last 50 texts you

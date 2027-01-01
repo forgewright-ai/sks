@@ -64,7 +64,8 @@ release.
 `sks on` replaces your shell files and the settings of the tools it sets
 up (yours are saved as `.bak` files) and installs packages (sudo). With
 a color theme, it also sets the console colors, at boot too.
-`sks on desktop` makes a login on tty1 start the desktop.
+`sks on desktop` makes a login on tty1 start the desktop. Where GDM is
+the login screen, as on Ubuntu, pick sks from its gear instead.
 `sks on login` puts a login screen on tty1 from the next boot.
 `sks quiet boot on` changes how the machine boots: GRUB's two
 lines, "loading operating system" in the system's language, for two

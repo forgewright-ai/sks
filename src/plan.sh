@@ -72,7 +72,8 @@ plan_rows() {   # the screen: the seven rows, then the download, the password, t
     else plan_line 1 "$(tl terminal)" "$(tl 'prompt and command-line tools'), $(size_mb "$TOOLS_SIZE")"; fi
     _plp=''; ! wallpaper_target >/dev/null 2>&1 || _plp="; $(tl "spark-shell's own programs, about %s" "$(size_mb "$PROGRAMS_SIZE")")"
     ! ( config_load; semantic_fetches ) >/dev/null 2>&1 || _plp="$_plp; $(tl 'the search model, %s' "$(size_mb "$SEMANTIC_SIZE")")"
-    plan_line 2 "$(tl desktop)" "$(plan_says 2 "$(tl 'sway and %s; logging in on tty1 starts it' "$TERM_NAME")$_plp")"
+    if gdm_here; then _pld=$(tl 'sway and %s, started by sks on the login screen' "$TERM_NAME"); else _pld=$(tl 'sway and %s; logging in on tty1 starts it' "$TERM_NAME"); fi
+    plan_line 2 "$(tl desktop)" "$(plan_says 2 "$_pld$_plp")"
     plan_line 3 "$(tl 'login screen')" "$(plan_says 3 "$(tl 'on tty1 from the next boot (sudo)')")"
     plan_line 4 "$(tl 'quiet boot')" "$(plan_says 4 "$(tl 'no boot menu, no kernel or login messages, from the next boot (sudo)')")"
     _plv=$(plan_voice_bytes)
@@ -207,7 +208,8 @@ plan_end() {   # after the screen: one line of what was set up, then the one nex
         IFS= read -r _per || { echo; return 0; }
         # a restart refused (polkit over ssh) or failed leaves a finished setup: its line, then the way to restart (#498)
         if [ -z "$_per" ] || answer_yes "$_per"; then power_now restart || echo "$(tl 'Restart to reach the login screen.')"; fi
-    elif desktop_wanted && plan_part_in desktop && ! wm_session; then echo "$(tl 'Log out and log in on the first console (tty1) to start the desktop.')"
+    elif desktop_wanted && plan_part_in desktop && ! wm_session; then
+        if gdm_lists; then echo "$(tl 'log out and pick sks from the gear on the login screen')"; else echo "$(tl 'Log out and log in on the first console (tty1) to start the desktop.')"; fi
     else echo "$(tl 'open a new shell (exec $SHELL): it reads your new shell files')"; fi
 }
 plan_write() {   # after the packages: the values the screen changed, written to the config

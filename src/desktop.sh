@@ -1,8 +1,8 @@
 # shellcheck extended-analysis=false
-# on_console -> 0 on /dev/tty1 and up (not XDG_VTNR: Void has no logind)
+# on_console -> 0 on /dev/tty1 and up (not XDG_VTNR: Void has no logind), and in a session GDM starts: a Wayland one, no terminal, no desktop in it yet
 # sets: IDLE_ALPHA IDLE_APP IDLE_FROM IDLE_HUSH IDLE_STILL INPUT_KEYS KB_MAX LOCK_SIDE_MOST LOCK_WAIT POINTER_SPEEDS
 # reads: BAR_PROC BAR_SYS BAR_WS_ORDER CONFIG_UNSET CONSOLE_COLORS DISTRO KB_RE LANG_NOW LAYOUT_PENDING LAYOUT_SEEN MODE OS PANEL_SEP PANEL_TICK REPO ROOT SAVER_NAMES SAVER_OWN SCREENS_CONF STATE_DIR TAB TERM_NAME TMP US VAULT_PY WALL_CACHE WM_NAME
-on_console() { case $(tty 2>/dev/null) in /dev/tty[1-9]*) return 0 ;; *) return 1 ;; esac; }
+on_console() { case $(tty 2>/dev/null) in /dev/tty[1-9]*) return 0 ;; /dev/*) return 1 ;; *) [ "${XDG_SESSION_TYPE:-}" = wayland ] && [ -z "${WAYLAND_DISPLAY:-}" ] ;; esac; }
 # runtime_dir -- XDG_RUNTIME_DIR when unset (Void has no logind)
 runtime_dir() {
     [ -z "${XDG_RUNTIME_DIR:-}" ] || return 0

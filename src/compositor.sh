@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the compositor: the one module that names it (sway)
 # sets: LOCK_PAM WM_CONFIG_REL WM_LINE WM_LOGIN_CONF WM_NAME WM_OVER WM_OWN WM_TRAY
-# reads: BAR_PROC DIALOG_BIN REPO ROOT TAB TMP VAULT_PY
+# reads: BAR_PROC BAR_SYS DIALOG_BIN REPO ROOT TAB TMP VAULT_PY
 WM_NAME=sway
 WM_OWN='sway swaybar swaybg swaymsg swaylock swayidle'   # its own processes: never apps, never ended
 WM_CONFIG_REL=.config/sway/config
@@ -80,15 +80,17 @@ wm_proc_has() {   # wm_proc_has /proc/PID NAME=VALUE... -> 0 when that process w
 wm_config_file() { printf '%s\n' "$HOME/$WM_CONFIG_REL"; }
 wm_config_template() { printf '%s\n' "$REPO/template/$WM_CONFIG_REL"; }
 wm_portals_conf() { printf '%s\n' "$HOME/.config/xdg-desktop-portal/sway-portals.conf"; }
+wm_flags() { [ ! -d "$BAR_SYS/module/nvidia_drm" ] || echo --unsupported-gpu; }   # NVIDIA's own driver: sway leaves at once without the flag, before 1.12
 # shellcheck disable=SC2046   # the language's words, split on purpose (lang_env)
-wm_start() { XDG_CURRENT_DESKTOP=sway PATH=$HOME/.local/bin:$PATH env $(lang_env) $(lang_sys_words) $(kb_env) env "$@" sway; }   # wm_start ENV-WORDS...; the log is the caller's. It names no app: an app's own switches are the person's. Every app the session starts speaks the chosen language (lang_env) and, with no layout of yours, types in the system's (kb_env)
+wm_start() { XDG_CURRENT_DESKTOP=sway PATH=$HOME/.local/bin:$PATH env $(lang_env) $(lang_sys_words) $(kb_env) env "$@" sway $(wm_flags); }   # wm_start ENV-WORDS...; the log is the caller's. It names no app: an app's own switches are the person's. Every app the session starts speaks the chosen language (lang_env) and, with no layout of yours, types in the system's (kb_env)
 wm_no_draw() {   # wm_no_draw NODE -> 0 when sway itself says it has no renderer on that card. It runs with no screen taken (wlroots' headless output, in
     # a folder of its own) and ends at once; whatever else stops it says nothing of the card. The renderer is named:
     # left to choose, wlroots falls back to pixman on that output, and on a real screen of a card with a render node it does not
     command -v sway >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1 || return 1
     mkdir -p "$TMP/draw" && chmod 700 "$TMP/draw" && printf '%s %s %s\n' exec swaymsg exit > "$TMP/draw/config" || return 1
+    # shellcheck disable=SC2046   # no flag is no word
     env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK XDG_RUNTIME_DIR="$TMP/draw" WLR_BACKENDS=headless WLR_RENDERER="${WLR_RENDERER:-gles2}" WLR_RENDER_DRM_DEVICE="$1" \
-        timeout -k 2 10 sway -c "$TMP/draw/config" > "$TMP/draw/log" 2>&1 && return 1
+        timeout -k 2 10 sway $(wm_flags) -c "$TMP/draw/config" > "$TMP/draw/log" 2>&1 && return 1
     grep -Eq 'renderer|allocator|Nvidia' "$TMP/draw/log"
 }
 

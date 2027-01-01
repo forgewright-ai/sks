@@ -387,6 +387,7 @@ desktop_root_apply() {   # on's desktop, second part: the steps that ask root, b
     power_apply
     power_sleep_apply
     lock_pam_apply
+    gdm_apply
     accounts_apply
 }
 desktop_models_apply() {   # on's desktop, last part: the big fetches after every root step, then what reads them

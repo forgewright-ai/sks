@@ -137,7 +137,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
         # shellcheck disable=SC2086
         [ -z "$PKG_DESKTOP$PKG_SOUND" ] || warn_wrap packages $PKG_DESKTOP $PKG_SOUND '(sudo)'
         on_warning_fetches
-        warn_wrap login 'logging in on tty1 starts the desktop'
+        if gdm_here; then warn_wrap login "$(tl 'sks on the login screen starts the desktop')"; else warn_wrap login 'logging in on tty1 starts the desktop'; fi
         warn_wrap '' 'Alt+F2 is a plain shell'
         if [ "$DISTRO" = void ]; then
             warn_wrap groups 'adds you to _seatd and audio (sudo)'
@@ -335,7 +335,8 @@ on_update_builds() {   # update's on, at its end: a build the release pins that 
 }
 on_next() {   # on_next [desktop|login] -- on's last words, apart from what ran above: the next step, said whole
     printf '\n%s\n' "$(tl 'open a new shell (exec $SHELL): it reads your new shell files')"
-    [ "${1:-}" != desktop ] || [ "$OS" = Darwin ] || wm_session || echo "$(tl 'then log out and log in on the first console (tty1) to start the desktop')"
+    [ "${1:-}" = desktop ] && [ "$OS" != Darwin ] && ! wm_session || return 0
+    if gdm_lists; then echo "$(tl 'then log out and pick sks from the gear on the login screen')"; else echo "$(tl 'then log out and log in on the first console (tty1) to start the desktop')"; fi
 }
 on_config() {   # on_config [desktop|login] -- LOGIN=yes or DESKTOP=sway for this run; the config is written after the packages install
     if [ "${1:-}" = login ]; then
@@ -485,6 +486,8 @@ cmd_off() {   # cmd_off [desktop|login]
         power_off
         power_sleep_off
         lock_pam_off
+        gdm_off
+        vault_code_off
         accounts_off
         mcp_off
         semantic_off
@@ -522,6 +525,8 @@ cmd_off() {   # cmd_off [desktop|login]
     power_off
     power_sleep_off
     lock_pam_off
+    gdm_off
+    vault_code_off
     accounts_off
     mcp_off
     semantic_off
@@ -641,6 +646,8 @@ off_would() {   # off_would [desktop|login]
     power_off
     power_sleep_off
     lock_pam_off
+    gdm_off
+    vault_code_off
     accounts_off
     if [ "${1:-}" != desktop ]; then off_boot_keys LOGIN QUIET_LOGIN QUIET_BOOT BOOT_SCREEN; off_desktop_key; off_voice_key; pm_detect; console_off; fi
     dry_close
@@ -706,7 +713,7 @@ cmd_status() {
     elif [ "$DESKTOP" = none ]; then s="none (spark-shell on desktop)"
     elif [ -n "$(desktop_tools)" ]; then s="$WM_NAME: not installed --$(desktop_tools) (spark-shell on desktop)"
     elif [ ! -f "$(wm_config_file)" ] || [ ! -f "$(term_config_file)" ]; then s="$WM_NAME: settings not written (spark-shell on)"
-    else _fs=$(font_spec); s="$WM_NAME: ready, $TERM_NAME uses $(fc-match -f '%{family}' "$_fs" 2>/dev/null || printf '%s' "${_fs%%:*}") (log in on tty1 to start it)"; fi
+    else _fs=$(font_spec); s="$WM_NAME: ready, $TERM_NAME uses $(fc-match -f '%{family}' "$_fs" 2>/dev/null || printf '%s' "${_fs%%:*}") ($(login_where))"; fi
     printf '  desktop %-14s %s\n' "$DESKTOP" "$s"
     status_login
     n=$(ls -A "$LAYOUTS_DIR" 2>/dev/null | wc -l | tr -d ' ')   # a saved layout opens in a terminal
@@ -844,6 +851,7 @@ check_desktop() {   # the desktop's tools and rendered files, the seat, the font
 check_compositor() {   # the compositor answers
     if [ "$OS" = Darwin ] || [ "$DESKTOP" = none ]; then chk compositor ok "na (no desktop)"
     elif ! wm_here; then chk compositor fail "$WM_NAME is not installed" "spark-shell on desktop"
+    elif ! wm_session && gdm_lists; then chk -t compositor ok 'no session here, pick sks on the login screen'
     elif ! wm_session; then chk compositor ok "$WM_NAME: no session here (log in on tty1)"
     elif _wv=$(wm_version | jq -r '.human_readable // empty' 2>/dev/null) && [ -n "$_wv" ]; then chk compositor ok "$WM_NAME $_wv answers"
     else chk compositor warn "$WM_NAME does not answer" "log in again"; fi

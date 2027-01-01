@@ -3,15 +3,30 @@
 # password opens it at sign-in (greetd's PAM, login.sh), the desktop's lock closes it and the lock's PAM opens it again.
 # A password moves on stdin and stdout alone: never an argument, a log line, a receipt or a row. A model sees whether
 # the keyring is locked, nothing more: no entry's name, user or site, and no step of the section.
-# sets: VAULT_COPY_SECONDS VAULT_PY
-# reads: DIALOG_BIN PANEL_SEP REPO TMP
+# sets: VAULT_CODE VAULT_CODE_LINE VAULT_COPY_SECONDS VAULT_PY
+# reads: DIALOG_BIN MODE PANEL_SEP REPO STATE_DIR TMP
 VAULT_PY=$REPO/lib/vault.py
 VAULT_COPY_SECONDS=30
+VAULT_CODE=$HOME/.vscode/argv.json
+VAULT_CODE_LINE='	"password-store": "gnome-libsecret",'
 vault_py() { python3 -I "$VAULT_PY" "$@"; }
 vault_state() { _vs=$(vault_py state 2>/dev/null) || _vs=none; case $_vs in locked|unlocked) printf '%s\n' "$_vs" ;; *) echo none ;; esac; }   # -> locked | unlocked | none
 vault_session() {   # at the desktop's start: the keyring PAM started at sign-in (or a new one) answers on this session's bus
     command -v gnome-keyring-daemon >/dev/null 2>&1 || return 0
     gnome-keyring-daemon --start --components=secrets >/dev/null 2>&1 || :
+    vault_code
+}
+vault_code() {   # VS Code picks a keyring by the desktop's name and knows none for sway: unless told, it asks to store passwords with weak encryption. A choice already in its file stays
+    command -v code >/dev/null 2>&1 && ! grep -q '"password-store"' "$VAULT_CODE" 2>/dev/null && [ "$(vault_state)" != none ] || return 0
+    if [ -s "$VAULT_CODE" ]; then
+        awk -v line="$VAULT_CODE_LINE" '{ print } !done && /^[ \t]*\{[ \t\r]*$/ { print line; done = 1 } done && /^[ \t]*"/ { more = 1 } END { exit !(done && more) }' "$VAULT_CODE" > "$TMP/argv.json" || return 0   # no shape it writes itself: left alone
+    else mkdir -p "${VAULT_CODE%/*}" && printf '{\n%s\n}\n' "${VAULT_CODE_LINE%,}" > "$TMP/argv.json" || return 0; fi
+    cat "$TMP/argv.json" > "$VAULT_CODE" && : > "$STATE_DIR/vscode.keyring"
+}
+vault_code_off() {   # off desktop: that line goes, by the record only
+    [ "$MODE" = apply ] && [ -e "$STATE_DIR/vscode.keyring" ] || return 0
+    grep -vxF -e "$VAULT_CODE_LINE" -e "${VAULT_CODE_LINE%,}" "$VAULT_CODE" > "$TMP/argv.json" 2>/dev/null && cat "$TMP/argv.json" > "$VAULT_CODE"
+    rm -f "$STATE_DIR/vscode.keyring"
 }
 vault_close() {   # the desktop locked: the keyring with it, its PAM opens it again with the password
     [ "$(vault_state)" = unlocked ] || return 0

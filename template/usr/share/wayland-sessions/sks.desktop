@@ -1,0 +1,8 @@
+# written by spark-shell on desktop -- spark-shell off desktop removes it
+[Desktop Entry]
+Type=Application
+Name=sks
+Comment=The sks desktop of the account that logs in
+# GDM puts this line between double quotes, so it can hold none
+Exec=sh -c 'exec ~/.local/bin/spark-shell desktop'
+DesktopNames=sway

@@ -5560,7 +5560,7 @@ _li=$(SPARK_BAR=1 L bar status --once 2>/dev/null | jq -r '.[0].ink')
 fresh
 console_stubs Linux
 desktop_stubs
-printf '#!/bin/sh\necho "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" >&2\necho "MOZ_GTK_TITLEBAR_DECORATION=$MOZ_GTK_TITLEBAR_DECORATION" >&2\n' > "$H/.local/bin/sway"
+printf '#!/bin/sh\necho "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" >&2\necho "MOZ_GTK_TITLEBAR_DECORATION=$MOZ_GTK_TITLEBAR_DECORATION" >&2\necho "sway $*" >&2\n' > "$H/.local/bin/sway"
 mkdir -p "$HOME/.config/spark-shell"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 L on terminal --yes >/dev/null </dev/null
 slog=$HOME/.local/state/spark-shell/sway.log
@@ -5568,6 +5568,14 @@ mkdir -p "$H/tmp"
 rc=0; out=$(TEST_TTY=/dev/pts/3 XDG_VTNR=1 env -u WAYLAND_DISPLAY PATH="$H/lx:$PATH" sh "$SH" desktop 2>&1) || rc=$?
 [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: needs a console login (tty1 to tty9): ssh and terminal windows cannot start sway' ] \
     && ok "desktop: a terminal window (/dev/pts) is refused even with XDG_VTNR set" || bad "desktop pts" "rc=$rc $out"
+# GDM starts a session with no terminal; NVIDIA's own driver, loaded, asks for sway's flag
+_gds=''; mkdir -p "$H/nvsys/module" "$H/gdmrun"; chmod 700 "$H/gdmrun"
+for _gdt in tty wayland; do
+    [ "$_gdt" = tty ] || mkdir "$H/nvsys/module/nvidia_drm"
+    rc=0; TEST_TTY='not a tty' XDG_SESSION_TYPE=$_gdt XDG_RUNTIME_DIR=$H/gdmrun SPARK_SHELL_SYS=$H/nvsys env -u WAYLAND_DISPLAY PATH="$H/lx:$PATH" sh "$SH" desktop >/dev/null 2>&1 || rc=$?
+    _gds="$_gds$_gdt $rc $(grep '^sway' "$slog" 2>/dev/null);"
+done
+[ "$_gds" = 'tty 1 ;wayland 0 sway --unsupported-gpu;' ] && ok "desktop: a session GDM starts runs sway, with the flag NVIDIA's driver needs; ssh, with no terminal either, is refused" || bad "desktop gdm" "$_gds"
 rc=0; out=$(TEST_TTY=/dev/tty2 env -u XDG_VTNR -u WAYLAND_DISPLAY -u XDG_RUNTIME_DIR -u MOZ_GTK_TITLEBAR_DECORATION TMPDIR="$H/tmp/" PATH="$H/lx:$PATH" sh "$SH" desktop 2>&1) || rc=$?
 rd=$H/tmp/$(id -u)-runtime-dir
 [ "$rc" = 0 ] && grep -qx "XDG_RUNTIME_DIR=$rd" "$slog" && ok "desktop: by hand on tty2 with no XDG_VTNR, sway starts" || bad "desktop tty2" "rc=$rc $out $(cat "$slog" 2>&1)"
@@ -8941,7 +8949,7 @@ if [ "$(uname -s)" != Darwin ]; then
     [ "$(t bluetooth)" = "<span foreground='#555555'>$(printf '\342\234\246')</span>" ] && ok "bt with nothing connected: the star alone, muted" || bad "bt idle" "$(t bluetooth)"
     rm -f "$H/bt-none"
     echo 0 > "$S/class/net/eth0/carrier"; line=$(sh "$SH" bar status --once)
-    [ "$(t wired)" = "<span foreground='#aa0000'>$(printf '\342\207\205') $(printf '\342\232\240')</span>" ] && ok "lan with no carrier: the arrows and a warning sign, in red" || bad "lan down" "$(t wired)"
+    [ "$(t wired)" = "<span foreground='#555555'>$(printf '\342\207\205')</span>" ] && ok "lan with no carrier: the arrows alone, muted: no cable is no fault" || bad "lan down" "$(t wired)"
     echo 1 > "$S/class/net/eth0/carrier"
     echo down > "$S/class/net/wlan0/operstate"; line=$(sh "$SH" bar status --once)
     [ "$(t wifi name)" = "<span foreground='#555555'>$(printf '\342\227\240')</span>" ] && [ -z "$(t wifi gauge)" ] && ok "wifi off: the half circle alone, muted, no gauge" || bad "wifi off" "$(t wifi name) / $(t wifi gauge)"
@@ -9126,19 +9134,19 @@ if [ "$(uname -s)" != Darwin ]; then
         && ok "facts, the clock: the time alone in five cells, bold, the one bold module, no sign and no date; sway's bar keeps the date in its block" || bad "facts clock" "$(frow time) | $line"
     # the words set: the sign is the word, the same in every state; the state says the rest. Muted, recording, the wire down
     line=$l3
-    [ "$(frow wired)" = 'wired|network|wired||0|false|wrong|-|false|false|lan not connected' ] && [ "$(frow bluetooth)" = 'bluetooth|network|bt||0|false|ok|-|false|false|bluetooth MANGO Q connected' ] \
+    [ "$(frow wired)" = 'wired|network|wired||0|false|off|-|false|false|lan not connected' ] && [ "$(frow bluetooth)" = 'bluetooth|network|bt||0|false|ok|-|false|false|bluetooth MANGO Q connected' ] \
         && [ "$(frow wifi)" = 'wifi|network|wi-fi||0|false|ok|70|false|false|wifi 70%' ] && [ "$(frow volume)" = 'volume|sound|vol||0|false|off|40|true|true|output muted' ] \
         && [ "$(frow microphone)" = 'microphone|sound|mic||0|false|records|50|true|false|microphone 50%, recording' ] && [ "$(frow battery)" = 'battery|time|bat|80%|5|false|ok|-|false|false|battery 80%' ] && [ "$(fics)" = 'wired= bluetooth= wifi= microphone= volume= battery= time=' ] \
-        && ok "facts in words (bar words rows 95 to 100): wired, bt, wi-fi, vol, mic and bat are their words and none has an icon, in every state; the wire down is wrong; out muted is off, since no word is hollow, and keeps its level; the mic recording is records" || bad "facts words" "$line"
+        && ok "facts in words (bar words rows 95 to 100): wired, bt, wi-fi, vol, mic and bat are their words and none has an icon, in every state; the wire down is off; out muted is off, since no word is hollow, and keeps its level; the mic recording is records" || bad "facts words" "$line"
     # the states, in signs. Muted: the hollow sign, the level remembered; in words, where no word is hollow, muted is
-    # sent as off, so the tone says it. A wire down: wrong. Recording: the dot, records
+    # sent as off, so the tone says it. A wire down: off, as no cable is no fault. Recording: the dot, records
     touch "$H/muted" "$H/cmuted"; echo 0 > "$S/class/net/eth0/carrier"; line=$(sb)
     cp "$cfg" "$H/config.keep"; printf 'BAR_GLYPHS=words\n' >> "$cfg"; _fw=$(sb | jq -r '[.[1:][] | select(.name == "volume" or .name == "microphone") | [.name, .sign, .state, .level, .set] | map(tostring) | join("|")] | join(" ")' || echo unread); mv "$H/config.keep" "$cfg"
     rm -f "$H/muted" "$H/cmuted"; echo 1 > "$S/class/net/eth0/carrier"
     [ "$(frow volume)" = "volume|sound|$g_out_off||0|false|muted|40|true|true|output muted" ] && [ "$(frow microphone)" = "microphone|sound|$g_mic_off||0|false|muted|50|true|false|microphone muted" ] \
-        && [ "$(frow wired)" = "wired|network|$g_lan||0|false|wrong|-|false|false|lan not connected" ] && [ -z "$(fbad "$line")" ] && [ "$_fw" = 'microphone|mic|off|50|true volume|vol|off|40|true' ] \
+        && [ "$(frow wired)" = "wired|network|$g_lan||0|false|off|-|false|false|lan not connected" ] && [ -z "$(fbad "$line")" ] && [ "$_fw" = 'microphone|mic|off|50|true volume|vol|off|40|true' ] \
         && [ "$(fics)" = 'wired=lan bluetooth=bt wifi=wifi microphone=mic-muted volume=out-muted battery=battery-full time=' ] \
-        && ok "facts, muted: out and mic wear their hollow signs and their hollow icons in state muted, each with the level it keeps, and can still be set; in words both are off, their words (mic, vol) and levels as they were; the wire down is the same sign in state wrong" || bad "facts muted" "$line | $_fw"
+        && ok "facts, muted: out and mic wear their hollow signs and their hollow icons in state muted, each with the level it keeps, and can still be set; in words both are off, their words (mic, vol) and levels as they were; the wire down is the same sign in state off" || bad "facts muted" "$line | $_fw"
     echo 'state: RUNNING' > "$P/asound/card0/pcm0c/sub0/status"; touch "$H/cmuted"; line=$(sb); echo closed > "$P/asound/card0/pcm0c/sub0/status"; rm -f "$H/cmuted"
     [ "$(frow microphone)" = "microphone|sound|$g_rec||0|false|records|50|true|false|microphone muted, recording" ] && [ "$(frow volume)" = "volume|sound|$g_out||0|false|ok|40|true|true|output 40%" ] \
         && [ "$(printf '%s' "$line" | jq -r '.[1:][] | select(.name == "microphone") | .icon')" = mic ] \
@@ -11596,6 +11604,27 @@ st2=0; _sl=$(python3 -I "$REPO/lib/sleep_lock.py" 2>&1) || st2=$?
 [ "${#_vg}" = 20 ] && printf '%s' "$_vg" | grep -q '[a-z]' && printf '%s' "$_vg" | grep -q '[A-Z]' && printf '%s' "$_vg" | grep -q '[0-9]' && printf '%s' "$_vg" | grep -q '[!#$%&*+=?@^_-]' \
     && [ "$_vs" = none ] && [ "$st" = 2 ] && [ "$_ve" = 'no session bus here' ] && [ "$st2" = 2 ] && [ "$_sl" = 'sleep_lock.py LOCK OWED WAKE' ] \
     && ok "vault.py: a made password is 20 characters of every kind; with no session bus the state is none and a step is refused in one line, exit 2; sleep_lock.py with no command says its usage, exit 2 (A2)" || bad "vault.py" "$_vg | $_vs | $st $_ve | $st2 $_sl"
+# GDM's gear: sks is listed where GDM is the login screen, and off takes it out by its record
+# VS Code's own file: the keyring named once, beside what the file holds; a choice in it stays; off takes the line out
+cat > "$H/gdmcode.sh" <<'STUB'
+REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null
+ROOT=$2/root; STATE_DIR=$2/state; TMP=$2/tmp; MODE=apply; VAULT_CODE=$2/argv.json
+mkdir -p "$ROOT/etc/systemd/system" "$STATE_DIR" "$TMP"; seat_root() { :; }; root_do() { "$@"; }; row() { :; }; ok() { :; }; code() { :; }; vault_state() { echo unlocked; }
+gdm_apply; gdm_lists && echo listed without GDM
+ln -s /lib/systemd/system/gdm3.service "$ROOT/etc/systemd/system/display-manager.service"
+gdm_apply; cmp -s "$REPO/template/$GDM_SESSION" "$ROOT/$GDM_SESSION" && gdm_lists && echo listed; gdm_off; gdm_lists || echo gone
+printf '// words\n{\n\t// "a": 1,\n\t"b": true\n}' > "$VAULT_CODE"; cp "$VAULT_CODE" "$2/before"
+vault_code; vault_code; grep -v '^[[:space:]]*//' "$VAULT_CODE" | jq -c .; vault_code_off; echo >> "$2/before"; cmp -s "$2/before" "$VAULT_CODE" && echo as it was
+printf '{\n\t"password-store": "basic"\n}\n' > "$VAULT_CODE"; vault_code; jq -c . "$VAULT_CODE"
+rm "$VAULT_CODE"; vault_code; jq -c . "$VAULT_CODE"
+STUB
+_gcw=$(sh "$H/gdmcode.sh" "$REPO" "$H/gdmcode" 2>&1)
+[ "$_gcw" = 'listed
+gone
+{"password-store":"gnome-libsecret","b":true}
+as it was
+{"password-store":"basic"}
+{"password-store":"gnome-libsecret"}' ] && ok "GDM's gear lists sks and off takes it out; VS Code is told the keyring once, a choice of yours stays, and off takes the line out" || bad "gdm and code" "$_gcw"
 # the memory guard (v0.200): its notification's words, critical and one of its category; its check row; the names it
 # is handed never to stop; a guard's lines counted into one notification. A stand-in for notify-send keeps its words,
 # a notification a line in one write: several are sent at once, each by a process of its own, and two writes a

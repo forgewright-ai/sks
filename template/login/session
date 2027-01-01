@@ -33,9 +33,10 @@ fi
 if [ -t 1 ]; then printf '\033[2J\033[H\033[?25l'; fi
 # sway runs under this script, so a screen it could not start says so in
 # words. greetd's own signal reaches it, and it keeps tty1 as its input.
+gpu=''; [ ! -d /sys/module/nvidia_drm ] || gpu=--unsupported-gpu   # NVIDIA's own driver: sway leaves at once without it
 started=$(date +%s)
 exec 3<&0
-sway -c /@LOGIN_ETC@/sway.conf <&3 3<&- >"$XDG_RUNTIME_DIR/login.log" 2>&1 &
+sway $gpu -c /@LOGIN_ETC@/sway.conf <&3 3<&- >"$XDG_RUNTIME_DIR/login.log" 2>&1 &
 sway=$!
 ended=''
 trap 'ended=1; kill "$sway" 2>/dev/null' TERM HUP INT
