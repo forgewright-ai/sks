@@ -10552,8 +10552,14 @@ msgstr "el inicio se queda donde se puso"
 msgid "open a new shell (exec $SHELL): it reads your new shell files"
 msgstr "abre una shell nueva (exec $SHELL): lee tus nuevos archivos de shell"
 
-msgid "then log out and pick sks from the gear on the login screen"
-msgstr "después cierra sesión y elige sks en el engranaje de la pantalla de inicio"
+msgid "to start sks, log out and click your name"
+msgstr "para abrir sks, cierra la sesión y haz clic en tu nombre"
+
+msgid "click the gear icon at the bottom right and choose sks"
+msgstr "haz clic en el engranaje de abajo a la derecha y elige sks"
+
+msgid "you only do this once"
+msgstr "solo tienes que hacerlo una vez"
 
 msgid "then log out and log in on the first console (tty1) to start the desktop"
 msgstr "después cierra sesión y entra en la primera consola (tty1) para iniciar el escritorio"
@@ -10832,8 +10838,8 @@ msgstr "los programas propios de spark-shell, unos %s"
 msgid "the search model, %s"
 msgstr "el modelo de búsqueda, %s"
 
-msgid "sway and %s, started by sks on the login screen"
-msgstr "sway y %s, desde sks en la pantalla de inicio"
+msgid "sway and %s: to start, choose sks on the login screen"
+msgstr "sway y %s: para abrirlo, elige sks en la pantalla de inicio de sesión"
 
 msgid "sway and %s; logging in on tty1 starts it"
 msgstr "sway y %s; iniciar sesión en tty1 lo arranca"
@@ -10987,9 +10993,6 @@ msgstr "los enlaces de correo todavía no abren Thunderbird -- %s"
 
 msgid "restart now? [Y/n] "
 msgstr "¿reiniciar ahora? [S/n] "
-
-msgid "log out and pick sks from the gear on the login screen"
-msgstr "cierra la sesión y elige sks en el engranaje de la pantalla de inicio"
 
 msgid "Log out and log in on the first console (tty1) to start the desktop."
 msgstr "Cierra la sesión e inicia sesión en la primera consola (tty1) para arrancar el escritorio."
@@ -13748,8 +13751,11 @@ msgstr "no se pudieron leer las redes al alcance"
 msgid "nftables is not installed"
 msgstr "nftables no está instalado"
 
-msgid "bluetooth not answering -- shut down, then start"
-msgstr "bluetooth no responde -- apaga y enciende el equipo"
+msgid "bluetooth is not responding"
+msgstr "el bluetooth no responde"
+
+msgid "shut down the computer, then turn it on again"
+msgstr "apaga el equipo y vuelve a encenderlo"
 
 msgid "no adapter"
 msgstr "ningún adaptador"
@@ -15238,35 +15244,29 @@ msgstr "se agrega con: %s"
 msgid "it opens the login screen"
 msgstr "abre el inicio de sesión"
 
-msgid "the login screen lists sks"
-msgstr "la pantalla de inicio muestra sks"
+msgid "sks is on the login screen"
+msgstr "sks está en la pantalla de inicio de sesión"
 
-msgid "sks not on the login screen -- spark-shell on desktop"
-msgstr "la pantalla de inicio no muestra sks -- spark-shell on desktop"
+msgid "sks is not on the login screen -- run sks on desktop"
+msgstr "sks no está en la pantalla de inicio de sesión -- ejecuta sks on desktop"
 
-msgid "the login screen no longer lists sks"
-msgstr "la pantalla de inicio ya no muestra sks"
+msgid "sks is no longer on the login screen"
+msgstr "sks ya no está en la pantalla de inicio de sesión"
 
-msgid "sks on the login screen (sudo)"
-msgstr "sks en la pantalla de inicio (sudo)"
+msgid "add sks to the login screen (sudo)"
+msgstr "añadir sks a la pantalla de inicio de sesión (sudo)"
 
-msgid "sks off the login screen (sudo)"
-msgstr "sks fuera de la pantalla de inicio (sudo)"
+msgid "remove sks from the login screen (sudo)"
+msgstr "quitar sks de la pantalla de inicio de sesión (sudo)"
 
-msgid "sks on the login screen starts the desktop"
-msgstr "sks en la pantalla de inicio abre el escritorio"
+msgid "to start sks, choose it on the login screen"
+msgstr "para abrir sks, elígelo en la pantalla de inicio de sesión"
 
-msgid "pick sks on the login screen to start it"
-msgstr "elige sks en la pantalla de inicio para abrirlo"
+msgid "to start sks, log in on tty1"
+msgstr "para abrir sks, inicia sesión en tty1"
 
-msgid "log in on tty1 to start it"
-msgstr "inicia sesión en tty1 para abrirlo"
-
-msgid "no session here, pick sks on the login screen"
-msgstr "ninguna sesión aquí, elige sks en la pantalla de inicio"
-
-msgid "pick sks from the gear on the login screen to start the desktop"
-msgstr "elige sks en el engranaje de la pantalla de inicio para abrir el escritorio"
+msgid "sks is ready: choose it on the login screen"
+msgstr "sks está listo: elígelo en la pantalla de inicio de sesión"
 
 msgid "log in on the first console (tty1) to start the desktop"
 msgstr "inicia sesión en la primera consola (tty1) para abrir el escritorio"

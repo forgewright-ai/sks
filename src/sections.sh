@@ -311,7 +311,7 @@ panel_rows_bluetooth() {   # the switch first, then the devices, then find new d
         printf -- '-\t%s\tshow\n' "$(jq -r '.receipt // empty' "$TMP/bt.targets" 2>/dev/null | scrub_text | grep . || tl 'bluetooth devices could not be read')"; return 0
     fi
     [ "$(jq '.adapters | length' "$TMP/bt.targets")" -gt 0 ] || {   # the kernel has a chip that bluetooth lists nowhere: it hung, and only a loss of power starts it again
-        if bar_here_bt; then _brw=$(tl 'bluetooth not answering -- shut down, then start'); printf -- '-\t%s\tshow\t||||fault\n' "$_brw"; else net_fact bluetooth 'no adapter' adapter; fi; return 0; }
+        if bar_here_bt; then for _brw in "fault $(tl 'bluetooth is not responding')" "why $(tl 'shut down the computer, then turn it on again')"; do printf -- '-\t%s\tshow\t||||%s\n' "${_brw#* }" "${_brw%% *}"; done; else net_fact bluetooth 'no adapter' adapter; fi; return 0; }
     # one adapter: no heading; two or more: each under its name and address, the machine's own words
     jq -r --arg dot "$PANEL_DOT" --arg ring "$PANEL_RING" --arg on "$(tl 'turn off')" --arg off "$(tl 'turn on')" --arg paired "$(tl 'paired')" '
         def c: gsub("[\u0000-\u001f\u007f|]"; " ");   # a name keeps out of the line'"'"'s fields

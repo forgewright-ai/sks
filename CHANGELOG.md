@@ -2,8 +2,9 @@
 
 ## v0.253
 
-- On Ubuntu and wherever GDM is the login screen, its gear lists sks
-  after the next `sks on desktop`. Pick it once: GDM remembers it.
+- On Ubuntu and wherever GDM is the login screen, `sks on desktop` adds
+  sks to it. Log out and click your name, then click the gear icon at
+  the bottom right and choose sks. You only do this once.
 - The desktop starts where NVIDIA's own driver runs the screen.
 - VS Code keeps its passwords in the system's keyring, and no longer
   asks about weaker encryption at every start. If you chose that once,
@@ -15,7 +16,7 @@
   this computer, the adapter reported an error, or it did not answer in
   time (#24).
 - A Bluetooth chip that hangs is no longer called missing: settings says
-  to shut down, then start.
+  to shut down the computer, then turn it on again.
 - The wired icon is gray with no cable, not red, and raises no alarm.
 - After you log out while logged in elsewhere, as over SSH, nothing of
   the desktop keeps holding the machine's sleep or the screen.

@@ -119,22 +119,25 @@ sound_check() {   # the sound rows of check, on a desktop machine
 GDM_SESSION=usr/share/wayland-sessions/sks.desktop
 gdm_here() { case $(readlink "$ROOT/etc/systemd/system/display-manager.service" 2>/dev/null) in */gdm.service|*/gdm3.service) return 0 ;; *) return 1 ;; esac; }
 gdm_lists() { gdm_here && [ -f "$ROOT/$GDM_SESSION" ]; }
-login_where() { if gdm_lists; then echo "$(tl 'pick sks on the login screen to start it')"; else echo "$(tl 'log in on tty1 to start it')"; fi; }
+login_where() { if gdm_lists; then echo "$(tl 'to start sks, choose it on the login screen')"; else echo "$(tl 'to start sks, log in on tty1')"; fi; }
+gdm_how() {   # the whole way in, a line each: the gear shows only after the name, and GDM remembers the choice
+    printf '%s\n' "$(tl 'to start sks, log out and click your name')" "$(tl 'click the gear icon at the bottom right and choose sks')" "$(tl 'you only do this once')"
+}
 gdm_apply() {   # on desktop's row: the gear's entry, where GDM is the login screen
     gdm_here || return 0
     _gdc=$(cksum < "$REPO/template/$GDM_SESSION")
-    if [ "$(cat "$STATE_DIR/gdm.session" 2>/dev/null)" = "$_gdc" ] && [ -f "$ROOT/$GDM_SESSION" ]; then ok login "$(tl 'the login screen lists sks') (/$GDM_SESSION)"; return 0; fi
-    need login "$(tl 'sks on the login screen (sudo)'): /$GDM_SESSION" && seat_root on GDM || return 0
+    if [ "$(cat "$STATE_DIR/gdm.session" 2>/dev/null)" = "$_gdc" ] && [ -f "$ROOT/$GDM_SESSION" ]; then ok login "$(tl 'sks is on the login screen') (/$GDM_SESSION)"; return 0; fi
+    need login "$(tl 'add sks to the login screen (sudo)'): /$GDM_SESSION" && seat_root on GDM || return 0
     if root_try "$REPO/template/$GDM_SESSION" "$ROOT/$GDM_SESSION" 0644; then
         mkdir_private "$STATE_DIR"; printf '%s\n' "$_gdc" > "$STATE_DIR/gdm.session"
-        ok login "$(tl 'the login screen lists sks') (/$GDM_SESSION)"
-    else row todo login "$(tl 'sks not on the login screen -- spark-shell on desktop')${root_why:+ ($root_why)}"; acting=0; fi
+        ok login "$(tl 'sks is on the login screen') (/$GDM_SESSION)"
+    else row todo login "$(tl 'sks is not on the login screen -- run sks on desktop')${root_why:+ ($root_why)}"; acting=0; fi
 }
 gdm_off() {   # by the record only
     [ -e "$STATE_DIR/gdm.session" ] || return 0
-    need login "$(tl 'sks off the login screen (sudo)')" || return 0
+    need login "$(tl 'remove sks from the login screen (sudo)')" || return 0
     seat_root off GDM || return 0
-    if root_do rm -f "$ROOT/$GDM_SESSION"; then rm -f "$STATE_DIR/gdm.session"; row ok login "$(tl 'the login screen no longer lists sks')"
+    if root_do rm -f "$ROOT/$GDM_SESSION"; then rm -f "$STATE_DIR/gdm.session"; row ok login "$(tl 'sks is no longer on the login screen')"
     else row todo login "/$GDM_SESSION -- spark-shell off desktop"; fi
 }
 # tty1 back to getty for the next boot where spark-shell's files for it

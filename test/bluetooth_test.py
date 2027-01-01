@@ -217,7 +217,7 @@ panel_rows_bluetooth; mkdir -p "$2/class/bluetooth/hci0"; panel_rows_bluetooth
         with tempfile.TemporaryDirectory() as folder:
             result = subprocess.run(["sh", "-c", script, "bt", str(REPO), folder], capture_output=True, text=True, timeout=10)
         self.assertEqual([row.split("\t")[1] for row in result.stdout.splitlines()],
-                         ["no adapter", "bluetooth not answering -- shut down, then start"], result.stderr)
+                         ["no adapter", "bluetooth is not responding", "shut down the computer, then turn it on again"], result.stderr)
 
     def test_friendly_messages_have_all_translations(self):
         messages = {
