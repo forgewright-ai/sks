@@ -71,11 +71,11 @@ class System(hc.Pages):
     # --- about
     def test_about_is_one_page_spark_shell_first_then_the_machine(self):
         rows = self.rows("system", "spark-shell://system/rows/details")
-        own = [r["id"] for r in rows if r.get("group") == "spark-shell"]
+        own = [r["id"] for r in rows if r.get("group") == "sks"]
         self.assertEqual(own[0], "system:fact:version", own)
         self.assertEqual(own[-3:], ["system:project", "system:license", "system:credits"], own)
         names = [r["text"] for r in rows]
-        for gone in ("battery", "screens", "spark-shell", "spark-dialog", "license and credits", "system", "packages"):
+        for gone in ("battery", "screens", "sks", "spark-dialog", "license and credits", "system", "packages"):
             self.assertNotIn(gone, names, rows)
         for here in ("name", "kernel", "install folder"):
             self.assertIn(here, names, rows)
@@ -112,7 +112,7 @@ class System(hc.Pages):
             said = p.call("system_copy_details")
         self.assertFalse(said.get("isError"), said)
         out = (self.root / "copied").read_text()
-        for word in ("spark-shell", "version", "hardware", "operating system", "desktop", "spark-dialog", "Fixture Linux"):
+        for word in ("sks", "version", "hardware", "operating system", "desktop", "spark-dialog", "Fixture Linux"):
             self.assertIn(word, out)
 
     # --- the clipboard
@@ -319,7 +319,7 @@ class System(hc.Pages):
                                 ("the cleaning ended early", "jq", 'head -n 5 "$in"'.join(clean)),
                                 ("the cleaning left nothing", "jq", ":".join(clean)),
                                 ("the text failed after a part", "awk", "echo part; exit 2".join(write)),
-                                ("the text ended early", "awk", 'printf "spark-shell\\n  version 1\\n"; exit 0'.join(write)),
+                                ("the text ended early", "awk", 'printf "sks\\n  version 1\\n"; exit 0'.join(write)),
                                 ("the text is empty", "awk", "exit 0".join(write))):
             with self.subTest(why=why):
                 self.stand_in(tool, text)
@@ -333,7 +333,7 @@ class System(hc.Pages):
 
     def test_facts_that_stop_before_the_last_are_not_the_details(self):
         # a read that says it went well and left some out, or all: no tool does that to the provider, so the facts are given here
-        first, last = r"printf 'spark-shell\tversion\t1\n'", r"printf 'desktop\tscreens\t\ndesktop\tspark\t\n'"
+        first, last = r"printf 'sks\tversion\t1\n'", r"printf 'desktop\tscreens\t\ndesktop\tsk\t\n'"
         run = ('for m in "$REPO"/src/*.sh; do . "$m"; done; wm_copy_here() { :; }; wm_copy() { cat > "$HOME/taken"; }; tl() { echo "$1"; }; '
                'system_project_facts() { %s; }; system_details_facts() { %s; }; system_act copy-details')
         for project, machine, whole in ((first, last, True), (first, ":", False), (first, r"printf 'hardware\tmodel\tx\n'", False), (":", ":", False), ("false", last, False)):
@@ -343,7 +343,7 @@ class System(hc.Pages):
                 self.assertEqual(got.stdout, "details copied\n" if whole else "cannot copy: the clipboard did not take it\n", got.stderr)
                 self.assertEqual((self.root / "taken").exists(), whole)
                 if whole:
-                    self.assertEqual((self.root / "taken").read_text(), "spark-shell\n  version          1\n")
+                    self.assertEqual((self.root / "taken").read_text(), "sks\n  version          1\n")
 
     @unittest.skipUnless(Path("/proc/self/stat").exists(), "whether the copy still runs is read by /proc, Linux's")
     def test_the_details_read_are_the_person_s_alone_and_go_with_the_provider(self):

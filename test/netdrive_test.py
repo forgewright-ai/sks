@@ -191,7 +191,7 @@ class Rules(unittest.TestCase):
         self.assertEqual(self.run_main("connect", "smb://nas/nothing")[1]["receipt"],
                          "nothing on nas could not be connected: Failed to mount Windows share: No such file or directory")
         w = world(); w["missing"] = ["nfs"]; self.state.write_text(json.dumps(w))
-        self.assertEqual(self.run_main("connect", "nfs://nas/srv")[1]["receipt"], "NFS shares need gvfs (spark-shell on desktop installs it)")
+        self.assertEqual(self.run_main("connect", "nfs://nas/srv")[1]["receipt"], "NFS shares need gvfs (sks on desktop installs it)")
 
     def test_a_share_named_in_another_case_is_found_as_gvfs_holds_it(self):
         rc, got = self.run_main("connect", "smb://NAS/Public")
@@ -477,7 +477,7 @@ class StorageProvider(unittest.TestCase):
         self.assertEqual((got.returncode, got.stdout), (1, "photos on nas is neither saved nor connected: connect to it first\n"))
         (self.home / "root/usr/share/gvfs/mounts/smb.mount").unlink()
         got = self.shell("desktop", "storage", "connect", "smb://nas/public")
-        self.assertEqual((got.returncode, got.stdout), (1, "network drives need gvfs (spark-shell on desktop installs it)\n"))
+        self.assertEqual((got.returncode, got.stdout), (1, "network drives need gvfs (sks on desktop installs it)\n"))
         with Provider(self, section="storage") as p:
             self.assertEqual(self.rows(p), [], "no gvfs, no network drive rows")
 

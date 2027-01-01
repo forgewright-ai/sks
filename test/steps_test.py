@@ -1480,7 +1480,7 @@ class Discovery(unittest.TestCase):
         self.assertEqual([l for l in self.log() if not l.startswith("firewall")], [])
         self.assertFalse((self.native / "etc/spark-shell").exists())
         code, out = self.on()
-        self.assertIn("firewall helper out of date: nothing was changed\nrun spark-shell on desktop", out)
+        self.assertIn("firewall helper out of date: nothing was changed\nrun sks on desktop", out)
 
     def test_a_firewall_change_pending_changes_nothing_and_says_where_to_finish_it(self):
         for status, said in (("left", ["@discovery-pending", "@discovery-finish"]), ("changed", ["@discovery-pending"])):

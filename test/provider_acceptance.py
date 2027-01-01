@@ -4795,7 +4795,7 @@ class ArchiveJobs(unittest.TestCase):
         print("  ok   a keep says how far it is; its stop ends its git and leaves what was kept", flush=True)
 
     def test_a_keep_refused_says_the_commands_own_reason(self):
-        _, proc, job = self.keeping("echo 'keeping Dawn: 1 KB'; echo 'spark-shell theme: two was not kept: its sha256 differs' >&2; exit 1\n")
+        _, proc, job = self.keeping("echo 'keeping Dawn: 1 KB'; echo 'sks theme: two was not kept: its sha256 differs' >&2; exit 1\n")
         proc.wait(timeout=15)
         rec = self.cli("status", self.jobs, job)[1]
         self.assertEqual((rec["state"], rec["why"].split("\t")[-1]), ("failed", "two was not kept: its sha256 differs"))

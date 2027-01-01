@@ -263,7 +263,7 @@ root_try() { root_do mkdir -p "$(dirname "$2")" && cp "$1" "$2" && chmod "${3:-0
         # the page was one line (v0.179 to v0.183). The rule lets the desktop's user read; a change still asks.
         self.assertEqual(self.said('firewall_setup_need'), "the firewall helper is missing or old")
         self.assertEqual(self.said('firewall_check'),
-            "warn firewall the firewall is not set up: the firewall helper is missing or old -- spark-shell on desktop")
+            "warn firewall the firewall is not set up: the firewall helper is missing or old -- sks on desktop")
         self.call()
         self.assertTrue(all(path.is_file() for path in self.files))
         rule = self.rule.read_text()
@@ -321,7 +321,7 @@ root_try() { root_do mkdir -p "$(dirname "$2")" && cp "$1" "$2" && chmod "${3:-0
         self.assertEqual(self.said('firewall_setup_need'), "the firewall helper is missing or old")
         state = self.fixture.base / 'answer.json'
         # a helper that is not installed: the page offers the way, system's check, and says the reason whole
-        state.write_text(json.dumps({'status': 'failed', 'receipt': 'install the native firewall permission helper with spark-shell on desktop'}))
+        state.write_text(json.dumps({'status': 'failed', 'receipt': 'install the native firewall permission helper with sks on desktop'}))
         page = json.loads(self.said('firewall_unavailable', str(state)))
         self.assertEqual(page['state'], 'not set up')
         self.assertEqual([(row['id'], row.get('children')) for row in page['rows']],

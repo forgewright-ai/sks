@@ -770,7 +770,7 @@ rm -f "$T/asked"
                 self.run_step(apply)
                 written, recorded = self.inside()[name], record.read_text()
                 said = self.run_step(off, answers=["no"])
-                self.assertEqual((said[0], said[-1]), ("asked", "row todo %s: /%s/%s stays -- spark-shell off desktop again"
+                self.assertEqual((said[0], said[-1]), ("asked", "row todo %s: /%s/%s stays -- sks off desktop again"
                                                        % (part, str(self.rules).lstrip("/"), name)))
                 self.assertEqual((record.read_text(), self.inside()[name]), (recorded, written), "the rule and its record both stay")
                 # on, with a record of another release's rule: not known to be as the new one, so looked at, and no answer
@@ -787,7 +787,7 @@ rm -f "$T/asked"
         # on takes the firewall's rule back where a logind came to say who sits at the screen: its rows name on, not off
         self.run_step("firewall_rule_apply")
         said = self.run_step("firewall_rule_needed() { return 1; }; firewall_rule_apply", answers=["no"])
-        self.assertEqual(said, ["asked", "row todo firewall: /%s/50-spark-shell-firewall.rules stays -- spark-shell on desktop again"
+        self.assertEqual(said, ["asked", "row todo firewall: /%s/50-spark-shell-firewall.rules stays -- sks on desktop again"
                                 % str(self.rules).lstrip("/")])
         self.assertEqual(self.run_step("firewall_rule_needed() { return 1; }; firewall_rule_apply")[-1], "row ok firewall: the polkit rule for the firewall's status is gone")
 

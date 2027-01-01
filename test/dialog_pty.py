@@ -1115,7 +1115,7 @@ def minimize(binary, env, home):
     stub = os.path.join(home, "spark-shell-stub")
     with open(stub, "w") as f:
         f.write("#!/bin/sh\nprintf '%%s\\n' \"$*\" >> %s\n"
-                "[ ! -e %s ] || { echo \"spark-shell desktop: moves the desktop's windows: run it inside it\"; exit 1; }\n"
+                "[ ! -e %s ] || { echo \"sks desktop: moves the desktop's windows: run it inside it\"; exit 1; }\n"
                 "[ \"$*\" = 'desktop window min' ] || exit 1\n"
                 "echo 'the window is on the pad: a click or Super+minus brings it back'\n" % (shlex.quote(log), shlex.quote(refuse)))
     os.chmod(stub, 0o755)

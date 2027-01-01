@@ -341,7 +341,7 @@ system_details_page() {   # -> about's page, one page that scrolls: spark-shell 
 system_details_text() {   # -> $TMP/details, the system's facts as text, a group under its heading, for a bug report: spark-shell's, then the machine's, every one
     # false when a step failed or left some out, never a part said to be the whole; a fact this machine has none of is a line with no value
     _tdt=$TMP/details
-    ( system_project_facts && system_details_facts ) > "$_tdt.facts" && tail -n 1 "$_tdt.facts" | grep -q "^desktop${TAB}spark${TAB}" || return 1   # to the last fact
+    ( system_project_facts && system_details_facts ) > "$_tdt.facts" && tail -n 1 "$_tdt.facts" | grep -q "^desktop${TAB}sk${TAB}" || return 1   # to the last fact
     # scrub_text's own jq, asked here for its status, which scrub_text hides; and a line in, a line out
     if command -v jq >/dev/null 2>&1; then jq -Rr "$SCRUB_JQ"; else scrub_text; fi < "$_tdt.facts" > "$_tdt.clean" \
         && [ "$(wc -l < "$_tdt.clean")" = "$(wc -l < "$_tdt.facts")" ] || return 1

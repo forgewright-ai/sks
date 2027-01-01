@@ -1396,8 +1396,8 @@ python3() {   # the real one, but a look a test answers itself ($T/says-keys, $T
         self.service()
         self.assertEqual(self.step("wifi_keys_check"), [
             "chk wifi warn: a Wi-Fi network you join lasts until wpa_supplicant restarts: saving it %s open the file of keys "
-            "to other accounts -- %s" % (("would", "spark-shell on desktop") if self.LINUX else
-                                         ("could", "keep its one file in /etc/wpa_supplicant, then spark-shell on desktop"))])
+            "to other accounts -- %s" % (("would", "sks on desktop") if self.LINUX else
+                                         ("could", "keep its one file in /etc/wpa_supplicant, then sks on desktop"))])
         self.assertEqual(self.step("wifi_keys_apply", mode="dry")[0].split(":")[0] if self.LINUX else "would wifi", "would wifi")
         self.assertEqual((self.asked_root(), self.made()), ([], 0o644), "a dry run changes nothing")
         if not self.LINUX:
@@ -1477,13 +1477,13 @@ python3() {   # the real one, but a look a test answers itself ($T/says-keys, $T
                 ("noacl", "chk wifi warn: " + saved + "saving it would open the file of keys to other accounts, and /etc/wpa_supplicant "
                           "takes no default ACL -- start wpa_supplicant with umask 077"),
                 ("exposed\t", "chk wifi warn: every account on this machine can read wpa_supplicant's file of Wi-Fi keys -- close it to "
-                              "other accounts (chmod 600, as root), then spark-shell on desktop"),
+                              "other accounts (chmod 600, as root), then sks on desktop"),
                 ("exposed\t/etc/wpa_supplicant/wpa_supplicant.conf", "chk wifi warn: every account on this machine can read wpa_supplicant's file of "
-                 "Wi-Fi keys -- close it (sudo chmod 600 /etc/wpa_supplicant/wpa_supplicant.conf), then spark-shell on desktop"),
+                 "Wi-Fi keys -- close it (sudo chmod 600 /etc/wpa_supplicant/wpa_supplicant.conf), then sks on desktop"),
                 ("left\t/etc/wpa_supplicant/wpa_supplicant.conf.tmp", "chk wifi warn: a file left beside wpa_supplicant's file of Wi-Fi keys would open "
-                 "the keys to other accounts at the next save -- remove it (sudo rm /etc/wpa_supplicant/wpa_supplicant.conf.tmp), then spark-shell on desktop"),
+                 "the keys to other accounts at the next save -- remove it (sudo rm /etc/wpa_supplicant/wpa_supplicant.conf.tmp), then sks on desktop"),
                 ("left\t", "chk wifi warn: a file left beside wpa_supplicant's file of Wi-Fi keys would open the keys to other accounts at the "
-                           "next save -- remove the .tmp beside it (as root), then spark-shell on desktop"),
+                           "next save -- remove the .tmp beside it (as root), then sks on desktop"),
                 ("unseen", "chk wifi warn: " + saved + "this account is not shown its process, so a save is not known to keep the keys closed -- "
                            "let this account see other accounts' processes (the gid option of /proc's hidepid)")):
             with self.subTest(word):
@@ -1504,14 +1504,14 @@ python3() {   # the real one, but a look a test answers itself ($T/says-keys, $T
         self.assertEqual((self.step("wifi_keys_apply"), self.asked_root()), ([], []), "a file in /etc itself: that folder is never changed")
         self.assertEqual(self.step("wifi_keys_check"), [
             "chk wifi warn: a Wi-Fi network you join lasts until wpa_supplicant restarts: saving it could open the file of keys "
-            "to other accounts -- keep its one file in /etc/wpa_supplicant, then spark-shell on desktop"])
+            "to other accounts -- keep its one file in /etc/wpa_supplicant, then sks on desktop"])
         self.assertIsNone(wifi_live.default_acl(self.base / "root/etc"))
         # a file every account reads now: its admin's to close, with the command; on changes nothing
         self.service()
         self.file.chmod(0o644)
         self.assertEqual(self.step("wifi_keys_check"), [
             "chk wifi warn: every account on this machine can read wpa_supplicant's file of Wi-Fi keys -- close it (sudo chmod 600 %s), "
-            "then spark-shell on desktop" % self.file])
+            "then sks on desktop" % self.file])
         self.assertEqual((self.step("wifi_keys_apply"), self.asked_root(), stat.S_IMODE(self.file.stat().st_mode)), ([], [], 0o644))
         self.file.chmod(0o600)
         # no wpa_supplicant with a file (NetworkManager's, iwd, none): no row, nothing asked

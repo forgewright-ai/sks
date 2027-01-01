@@ -4225,7 +4225,10 @@ fn a_facts_long_name_wraps_never_cut() {
     let s = scene(&mut a, 600.0, 800.0);
     let ws = words(&s);
     assert!(!ws.iter().any(|w| w.0.contains('\u{2026}')), "{ws:?}");
-    let name = ws.iter().find(|w| w.0 == "search by what it means across every page here").expect("the name whole");
+    let name = ws
+        .iter()
+        .find(|w| w.0 == "search by what it means across every page here")
+        .expect("the name whole");
     let value = ws.iter().find(|w| w.0 == "needs sk").expect("its value");
     assert!(value.2 > name.2, "the value under the name: {name:?} {value:?}");
 }
