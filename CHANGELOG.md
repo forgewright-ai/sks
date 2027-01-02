@@ -3,7 +3,7 @@
 ## v0.256
 
 - `sks do` opens an app only when you ask it to. Asking to pause or mute
-  a player no longer opens it.
+  an app no longer opens it.
 - Emoji show in the bar, Home and the terminal on a small installation
   too. They were empty boxes.
 - Pinned apps that do not fit on the bar move into the last icon, "more".
