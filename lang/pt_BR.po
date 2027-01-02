@@ -15204,6 +15204,9 @@ msgstr "Fonte Monaspace"
 msgid "by %s"
 msgstr "da %s"
 
+msgid "by Twitter"
+msgstr "do Twitter"
+
 msgid "Missing packages need a full system upgrade. pacman asks first."
 msgstr "Os pacotes que faltam pedem uma atualização completa do sistema. O pacman pergunta antes."
 

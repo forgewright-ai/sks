@@ -197,7 +197,7 @@ wiz_parts_page() {
         wiz_nl; printf '    %s' "$(tl Downloads)"; [ "$WIZ_COLS" -ge 80 ] || wiz_nl
         ! wiz_has desktop || [ -z "$_wprog" ] || wiz_under "$(tl 'sks programs'), $(size_mb "$PROGRAMS_SIZE"), AGPL-3.0-only"
         wiz_under "$(tl 'Monaspace font'), $(size_mb "$NEON_SIZE"), $(tl 'by %s' GitHub), OFL-1.1"
-        [ -z "$_wemo" ] || emoji_terms | { IFS='|' read -r _wen _weo _wel _; wiz_under "$_wen, $(size_mb "$(emoji_size)"), $(tl 'by %s' "$_weo"), $_wel"; }
+        [ -z "$_wemo" ] || emoji_terms | { IFS='|' read -r _wen _weo _wel _; wiz_under "$_wen, $(size_mb "$(emoji_size)"), $(wiz_by "$_weo"), $_wel"; }
         ! wiz_semantic || wiz_under "EmbeddingGemma 2, $(size_mb "$SEMANTIC_SIZE"), $(tl 'by %s' Google), Apache-2.0"
         ! wiz_has firefox || wiz_under "Firefox, $(tl 'by %s' Mozilla), MPL-2.0"
         ! wiz_has thunderbird || wiz_under "Thunderbird, $(tl 'by %s' Mozilla), MPL-2.0"
@@ -386,6 +386,7 @@ march_stopped() {   # from the EXIT trap: a run that ends while the steps are dr
 }
 
 # --- the end
+wiz_by() { case $1 in Twitter) tl 'by Twitter' ;; *) tl 'by %s' "$1" ;; esac; }   # wiz_by OWNER -> "by OWNER"; Portuguese says do Twitter and da Google
 wiz_terms() {   # wiz_terms -> NAME, OWNER, LICENSE and LINK of what was downloaded, a line each
     ! desktop_wanted && ! login_wanted || ! neon_ours || printf '%s\n' "$(tl 'Monaspace font')|GitHub|OFL-1.1|openfontlicense.org"
     ! desktop_wanted && ! login_wanted || ! _wte=$(emoji_pkg) || ! pkg_installed "$_wte" || emoji_terms
@@ -412,7 +413,7 @@ wiz_finish() {   # the last screen: what is left, what to try, the licenses, the
     if [ -n "$_wft" ]; then
         printf '  '; wiz_c 1 "$(tl Licenses)"; wiz_nl
         printf '%s\n' "$_wft" | while IFS='|' read -r _wfa _wfb _wfc _wfd; do
-            printf '  %s, %s: %s' "$_wfa" "$(tl 'by %s' "$_wfb")" "$_wfc"; if [ "$WIZ_COLS" -lt 80 ]; then wiz_nl; printf '    '; else printf ', '; fi; printf '%s' "$_wfd"; wiz_nl
+            printf '  %s, %s: %s' "$_wfa" "$(wiz_by "$_wfb")" "$_wfc"; if [ "$WIZ_COLS" -lt 80 ]; then wiz_nl; printf '    '; else printf ', '; fi; printf '%s' "$_wfd"; wiz_nl
         done
         wiz_nl
     fi
@@ -471,7 +472,7 @@ wiz_lang_keep() {   # after the person's yes: the language picked is spark-shell
     lang_settle
 }
 wiz_rows() {   # the end of on --yes in a pipe: a row for each thing a script may look for
-    wiz_terms | while IFS='|' read -r _wra _wrb _wrc _wrd; do row_always note license "$_wra, $(tl 'by %s' "$_wrb"): $_wrc, $_wrd"; done
+    wiz_terms | while IFS='|' read -r _wra _wrb _wrc _wrd; do row_always note license "$_wra, $(wiz_by "$_wrb"): $_wrc, $_wrd"; done
     ! plan_part_in packages || row_always ok packages "$(tl installed)"
     [ -s "$TMP/todo.parts" ] || row_always ok settings "$(tl saved)"
     wiz_apps_find

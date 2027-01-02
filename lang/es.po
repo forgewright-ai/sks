@@ -15200,6 +15200,9 @@ msgstr "Fuente Monaspace"
 msgid "by %s"
 msgstr "de %s"
 
+msgid "by Twitter"
+msgstr "de Twitter"
+
 msgid "Missing packages need a full system upgrade. pacman asks first."
 msgstr "Los paquetes que faltan piden actualizar todo el sistema. pacman pregunta antes."
 

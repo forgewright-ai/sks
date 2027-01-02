@@ -10406,7 +10406,8 @@ EOF
     # only an app's name, or a word for opening and the name, opens it: "pause mpv" opened mpv and no model was asked
     printf '[Desktop Entry]\nName=Visual Studio Code\nExec=studio %%F\nType=Application\n\n[Desktop Action new]\nName=New Window\nExec=studio -n\n' > "$apps/studio.desktop"
     printf '[Desktop Entry]\nName=Easy Camera\nName[pt_BR]=C\303\242mera F\303\241cil\nExec=camera\nType=Application\n' > "$apps/camera.desktop"
-    for _wow in studio camera; do cp "$H/.local/bin/firefox" "$H/.local/bin/$_wow"; done
+    printf '[Desktop Entry]\nName=Hey! You?\nExec=heyyou\nType=Application\n' > "$apps/heyyou.desktop"
+    for _wow in studio camera heyyou; do cp "$H/.local/bin/firefox" "$H/.local/bin/$_wow"; done
     want_said() { rm -f "$H/.local/state/swaymsg.log" "$HOME/spark.argv"; SWAYSOCK=/tmp/x sh "$SH" panel "$1" </dev/null >/dev/null 2>&1 || :   # want_said WORDS -> model, the program opened, or both
         { [ ! -e "$HOME/spark.argv" ] || echo model; sed -n 's/^exec \([a-z]*\).*/\1/p' "$H/.local/state/swaymsg.log" 2>/dev/null; } | paste -sd ' ' -; }
     _wob=''; while IFS='|' read -r _wow _woe; do _wog=$(want_said "$_wow"); [ "$_wog" = "$_woe" ] || _wob="$_wob [$_wow: $_wog]"; done <<EOF
@@ -10429,9 +10430,27 @@ abra c$(printf '\303\242')mera f$(printf '\303\241')cil|camera
 inicie camera facil|camera
 ABRE C$(printf '\303\202')MERA F$(printf '\303\201')CIL|camera
 open easy camera|camera
+executar firefox|firefox
+Executa Firefox|firefox
+execute firefox|firefox
+ejecutar firefox|firefox
+Ejecuta Firefox|firefox
+ejecute firefox|firefox
+Open Firefox!|firefox
+abra Firefox.|firefox
+open firefox?|firefox
+Firefox !!|firefox
+$(printf '\302\241')Abre Firefox!|firefox
+$(printf '\302\277')Firefox?|firefox
+open Hey! You?|heyyou
+open Hey! You?!|heyyou
+open Hey You|model
+pause firefox!|model
+show firefox|model
+open firefox! please|model
 EOF
-    rm -f "$apps/studio.desktop" "$apps/camera.desktop" "$H/.local/bin/studio" "$H/.local/bin/camera"
-    [ -z "$_wob" ] && ok "panel WORDS: an app's name alone, or after a word for opening in the three languages, opens it, whatever its words, capitals and accents; any other words about an app go to spark" || bad "want opens only when told" "$_wob"
+    rm -f "$apps/studio.desktop" "$apps/camera.desktop" "$apps/heyyou.desktop" "$H/.local/bin/studio" "$H/.local/bin/camera" "$H/.local/bin/heyyou"
+    [ -z "$_wob" ] && ok "panel WORDS: an app's name alone, or after a word for opening in the three languages, opens it, whatever its words, capitals, accents and the sign at its end; any other words about an app go to spark" || bad "want opens only when told" "$_wob"
     printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$HOME/spark.argv"\nprintf "{\\"why\\": \\"no\\", \\"steps\\": []}\\n"\n' > "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"; rm -f "$H/.local/state/swaymsg.log"
     st=0; out=$(SWAYSOCK=/tmp/x sh "$SH" panel quit firefox 2>&1) || st=$?
     printf '%s\n' "$out" | grep -q "^  $CROSS no step on the panel does that$" && ! grep -q '^exec firefox' "$H/.local/state/swaymsg.log" 2>/dev/null \

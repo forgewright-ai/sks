@@ -33,11 +33,12 @@ want_names_app() {   # want_names_app WORDS -> the first word that names an app 
     done
     return 1
 }
-want_opens_app() {   # want_opens_app WORDS -> the app to open at once, as the list has it: WORDS are its whole name (its program's, or its entry's in any language), alone or after a word for opening
+want_opens_app() {   # want_opens_app WORDS -> the app to open at once, as the list has it: WORDS are its whole name (its program's, or its entry's in any language), alone or after a word for opening, whatever !, . or ? ends them
     panel_apps_known > "$TMP/want.apps" 2>/dev/null && [ -s "$TMP/want.apps" ] || return 1   # and $TMP/entries
     python3 -I -c 'import re, sys, unicodedata
 OPENS = {"open", "launch", "start", "run",   # English; then Portuguese and Spanish
-         "abrir", "abre", "abra", "iniciar", "inicia", "inicie", "lanzar", "lanza", "lance"}
+         "abrir", "abre", "abra", "iniciar", "inicia", "inicie", "executar", "executa", "execute",
+         "ejecutar", "ejecuta", "ejecute", "lanzar", "lanza", "lance"}
 def flat(text):   # capitals and accents aside
     return " ".join("".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c)).casefold().split())
 def lines(path):
@@ -54,10 +55,15 @@ for app in lines(sys.argv[3]):
         name = re.match(r"Name(\[[^]]*\])?\s*=(.*)", line)
         if name and group == "[Desktop Entry]": names.setdefault(flat(name[2]), set()).add(app[0])
 words = flat(sys.argv[1])
-first, _, rest = words.partition(" ")
-for name in [words] + [rest] * (first in OPENS and rest != ""):
-    found = [a for a in known if flat(a) == name] or sorted(names.get(name, ()))
-    if len(found) == 1: sys.exit(print(found[0]))   # two apps of one name: the model asks which
+while words:
+    first, _, rest = words.partition(" ")
+    for name in [words] + [rest] * (first in OPENS and rest != ""):
+        found = [a for a in known if flat(a) == name] or sorted(names.get(name, ()))
+        if len(found) == 1: sys.exit(print(found[0]))   # two apps of one name: the model asks which
+    # one sign less at an end, and again: a name that ends in one was tried whole first
+    if words[0] in "\u00a1\u00bf": words = words[1:].strip()
+    elif words[-1] in "!.?": words = words[:-1].strip()
+    else: break
 sys.exit(1)' "$1" "$TMP/want.apps" "$TMP/entries"
 }
 want_says_close() { printf '%s\n' "$1" | grep -qiwE 'close|quit|kill|exit|stop|hide|minimi[sz]e|fech(a|e|ar)|encerr(a|e|ar)|cierr(a|e)|cerrar|minimi[sz]ar?|escond(a|e|er)|ocult(a|e|ar)'; }   # want_says_close WORDS -> 0 when the words end something, in the languages sks speaks
@@ -80,8 +86,8 @@ want_plan() {   # want_plan WORDS -> $TMP/plan; exit 1 when the words could not 
     command -v jq >/dev/null 2>&1 || { want_put no "jq is not installed (sks on desktop)"; return 1; }
     spark=$(spark_bin); [ -n "$spark" ] || { want_put no "sk is not installed -- sk reads what you want (github.com/forgewright-ai/sk)"; return 1; }
     SND=${SND:-$(snd_tool)}
+    if ! want_says_close "$1" && _app=$(want_opens_app "$1"); then WANT_Q=''; want_step apps open "$_app"; return 0; fi   # its name, or open and its name, a question mark after it or not: the app itself, at once
     if [ -z "$WANT_Q" ] && ! want_says_close "$1"; then
-        if _app=$(want_opens_app "$1"); then want_step apps open "$_app"; return 0; fi   # its name, or open and its name: the app itself, at once
         if want_names_app "$1" >/dev/null && { [ "$(printf '%s\n' "$1" | wc -w | tr -d ' ')" -gt 2 ] || [ "$(layout_words_full "$1")" = true ] || [ -n "$(layout_words_ws "$1")" ]; }; then   # an app named in a task, or with a layout word: a layout; "pause mpv" is neither
             if "$spark" help </dev/null 2>/dev/null | grep -q -E '^ *f?(sk|spark) steps '; then want_steps "$1"   # a compound want may include settings as well as the app
             else want_put step layout new "$1" "$1"; fi   # an older spark: the layout's model reads the whole sentence

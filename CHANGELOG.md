@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.256
+
+- `sks do` opens an app only when you ask it to. Asking to pause or mute
+  a player no longer opens it.
+- Emoji show in the bar, Home and the terminal on a small installation
+  too. They were empty boxes.
+
 ## v0.255.1
 
 - Holding Backspace on the on-screen keyboard only deletes. Once the line
