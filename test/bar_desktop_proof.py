@@ -4752,6 +4752,23 @@ def docks(d):
             size = heard.stat().st_size
             time.sleep(0.3)
             ok(repeated and heard.stat().st_size == size, "a held letter repeats and stops on release", size)
+            # A terminal that is told a press from a repeat: Home goes back a page on a press of Backspace, never on a repeat.
+            told = d.work / "keyboard-events"
+            events = subprocess.Popen([d.real_foot, "--app-id", "proof-events", "sh", "-c", 'stty raw -echo && printf "\\033[>10u" && exec cat > "$1"', "sh", str(told)],
+                                      env=d.env, cwd=str(d.work), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            d.children.append(events)
+            wait_for(lambda: told.exists() and (d.node(events.pid) or {}).get("focused"), "the window that hears key events")
+            time.sleep(0.3)
+            d.move(1392, top + strip + row // 2)
+            d.button(True)
+            kinds = lambda: [int(k or 1) for k in re.findall(rb"\x1b\[127(?:;\d*(?::(\d))?)?u", told.read_bytes())]   # 1 press, 2 repeat, 3 release
+            settle(lambda: len(kinds()) > 4, 4)
+            d.button(False)
+            settle(lambda: kinds()[-1:] == [3])
+            time.sleep(0.3)
+            ok(kinds()[:1] == [1] and kinds()[-1:] == [3] and len(kinds()) > 4 and set(kinds()[1:-1]) == {2}, "a held backspace is one press that repeats, then one release", kinds())
+            events.terminate()
+            settle(lambda: d.sway_focus() == target)
             d.click(1460, top + strip // 2)
             ok(settle(lambda: d.area(space) == before) and d.sway_focus() == target, "hide restores the workspace without taking focus", d.sway_focus())
     said = d.shell("desktop", "keyboard", "osk", "off")

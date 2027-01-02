@@ -8,7 +8,7 @@ use serde_json::Value;
 #[cfg(test)]
 use spark_keyboard::standard::Layout;
 pub use spark_keyboard::standard::{hit, Act, Cap, Look, Sizing, STRIP};
-use spark_keyboard::standard::{mm_per_px, Does, Keys, Named, Repeat, Stroke, GAP};
+use spark_keyboard::standard::{mm_per_px, Does, Keys, Named, Stroke, GAP};
 
 #[cfg(any(target_os = "linux", test))]
 mod move_panel;
@@ -148,6 +148,8 @@ pub enum Out {
         sym: Sym,
         mods: u32,
     },
+    /// The key down until the press ends. The app repeats it, as a real keyboard's, so it tells a repeat from a press.
+    Hold(Sym),
     Hide,
 }
 
@@ -177,7 +179,6 @@ pub fn sizing_of(output: &Value, edid: &[u8]) -> Sizing {
 pub struct Board {
     pub sizing: Sizing,
     pub keys: Keys,
-    pub repeat: Option<Repeat<Sym>>,
     pub target: Target,
     pub focus_unseen: bool,
 }
@@ -190,13 +191,8 @@ pub struct Target {
 }
 
 impl Board {
-    pub fn release(&mut self) {
-        self.repeat = None;
-    }
-
     pub fn cancel(&mut self) {
         self.keys = Keys::default();
-        self.repeat = None;
     }
 
     pub fn caps(&self, width: f64) -> Vec<Cap> {
@@ -221,7 +217,6 @@ impl Board {
     /// A key pressed: shift, caps, fn, Ctrl and Alt change the board; any other is sent as fn, shift and caps
     /// make it, with the held Ctrl and Alt, and shift, fn, Ctrl and Alt are let go. Shift and fn are for one key.
     pub fn press(&mut self, act: Act) -> Option<Out> {
-        self.repeat = None;
         let Act::Press(does) = act else {
             self.cancel();
             return Some(Out::Hide);
@@ -240,7 +235,7 @@ impl Board {
             Stroke::Named(n) => n.into(),
         };
         if mods == 0 && stroke.repeats() && self.target.id != 0 && !self.focus_unseen {
-            self.repeat = Some(Repeat::new(sym, std::time::Instant::now()));
+            return Some(Out::Hold(sym));
         }
         Some(Out::Send { sym, mods })
     }
@@ -640,7 +635,7 @@ mod tests {
         press(&mut b, Does::Ctrl);
         b.focus(window(9, "a dialog"));
         assert!(!b.keys.ctrl);
-        assert_eq!(press(&mut b, ch('w', 'W')), sent(Sym::Char('w')));
+        assert_eq!(press(&mut b, ch('w', 'W')), Some(Out::Hold(Sym::Char('w'))));
     }
 
     #[test]
@@ -680,32 +675,24 @@ mod tests {
     }
 
     #[test]
-    fn repeats_wait_for_a_hold_and_never_outlive_the_contact_or_focus() {
-        use std::time::{Duration, Instant};
+    fn a_key_that_repeats_is_held_and_any_other_is_sent_once() {
         let mut b = Board::default();
         b.focus(window(1, "foot"));
         for n in [Named::BackSpace, Named::Right, Named::Left] {
-            let now = Instant::now();
+            assert_eq!(press(&mut b, Does::Named(n)), Some(Out::Hold(n.into())));
+        }
+        for n in [Named::Return, Named::Function(1)] {
             assert_eq!(press(&mut b, Does::Named(n)), sent(n.into()));
-            let timer = b.repeat.as_mut().unwrap();
-            assert_eq!(timer.due(now), None);
-            let late = Instant::now() + Duration::from_secs(1);
-            assert_eq!(timer.due(late), Some(n.into()));
-            assert_eq!(timer.due(late), None);
-            assert_eq!(timer.due(late + Duration::from_millis(50)), Some(n.into()));
-            b.release();
-            assert!(b.repeat.is_none());
         }
-        for d in [Does::Named(Named::Return), Does::Named(Named::Function(1)), Does::Shift] {
-            press(&mut b, d);
-            assert!(b.repeat.is_none());
-        }
+        press(&mut b, Does::Ctrl);
+        assert!(
+            matches!(press(&mut b, ch('w', 'W')), Some(Out::Send { mods: CTRL_MASK, .. })),
+            "a shortcut is sent once"
+        );
         b.cancel();
         press(&mut b, Does::Fn);
-        press(&mut b, ch('j', 'J'));
-        assert!(b.repeat.is_some());
+        assert_eq!(press(&mut b, ch('j', 'J')), Some(Out::Hold(Sym::Left)));
         b.focus(window(2, "foot"));
-        assert!(b.repeat.is_none());
         for d in [Does::Shift, Does::Caps, Does::Fn, Does::Alt, Does::Ctrl] {
             press(&mut b, d);
         }
@@ -714,7 +701,6 @@ mod tests {
         press(&mut b, Does::Caps);
         press(&mut b, Does::Named(Named::BackSpace));
         b.cancel();
-        assert!(b.repeat.is_none());
         assert_eq!(b.keys, Keys::default());
         press(&mut b, Does::Fn);
         b.press(Act::Hide);

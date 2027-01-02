@@ -121,6 +121,8 @@ pub struct App {
     touch: Option<WlTouch>,
     /// The key under a finger or the button, lit while it is down.
     held: Option<usize>,
+    /// The code of the key the compositor holds down, until the press ends.
+    pressed: Option<u32>,
     started: Instant,
     dirty: bool,
     stop: bool,
@@ -168,6 +170,7 @@ impl App {
             pointer: None,
             touch: None,
             held: None,
+            pressed: None,
             started: Instant::now(),
             dirty: true,
             stop: false,
@@ -208,6 +211,20 @@ impl App {
         }
     }
 
+    /// The key down alone: the app repeats it until `let_up`.
+    fn hold(&mut self, sym: Sym) {
+        self.let_up();
+        let (Some(keys), Some(code)) = (self.keys.as_ref(), sym.code()) else { return };
+        keys.key(self.now(), code, PRESSED);
+        self.pressed = Some(code);
+    }
+
+    fn let_up(&mut self) {
+        if let (Some(code), Some(keys)) = (self.pressed.take(), self.keys.as_ref()) {
+            keys.key(self.now(), code, RELEASED);
+        }
+    }
+
     fn down(&mut self, contact: Contact, at: (f64, f64)) {
         if self.stop || self.contact.is_some() || self.caps.is_empty() {
             return;
@@ -233,6 +250,7 @@ impl App {
         self.held = Some(i);
         match self.board.press(self.caps[i].act) {
             Some(Out::Send { sym, mods }) => self.send(sym, mods),
+            Some(Out::Hold(sym)) => self.hold(sym),
             Some(Out::Hide) => {
                 self.cancel();
                 self.stop = true;
@@ -262,7 +280,7 @@ impl App {
         }
         self.contact = None;
         self.held = None;
-        self.board.release();
+        self.let_up();
         self.preview = None;
         if let Some(place) = self.drag.take().and_then(|d| d.preview) {
             self.move_to(place);
@@ -271,6 +289,7 @@ impl App {
     }
 
     fn cancel(&mut self) {
+        self.let_up();
         self.board.cancel();
         self.contact = None;
         self.held = None;
@@ -287,16 +306,6 @@ impl App {
                 .and_then(|mut i| i.tree().ok())
                 .and_then(|tree| focused_in(&tree))
                 .is_some_and(|t| t.id == self.board.target.id)
-    }
-
-    fn pulse(&mut self) {
-        if let Some(sym) = self.board.repeat.as_mut().and_then(|r| r.due(Instant::now())) {
-            if self.same_target() {
-                self.send(sym, 0);
-            } else {
-                self.cancel();
-            }
-        }
     }
 
     fn drop_layer(&mut self) {
@@ -522,6 +531,7 @@ impl App {
     }
 
     fn free(&mut self) {
+        self.let_up();
         if let Some(keys) = self.keys.take() {
             keys.destroy();
         }
@@ -928,14 +938,12 @@ pub fn run(pidfile: &str) -> Result<(), String> {
     app.turn();
     let _ = conn.flush();
     let ran = loop {
-        let wait = app.board.repeat.as_ref().map(|timer| timer.wait());
-        if let Err(err) = event_loop.dispatch(wait, &mut app) {
+        if let Err(err) = event_loop.dispatch(None, &mut app) {
             break Err(err);
         }
         if app.stop {
             break Ok(());
         }
-        app.pulse();
         app.turn();
         let _ = conn.flush();
     };
