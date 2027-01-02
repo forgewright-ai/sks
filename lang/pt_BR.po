@@ -12504,6 +12504,51 @@ msgstr "aberta"
 msgid "bar settings updated (%s)"
 msgstr "configurações da barra atualizadas (%s)"
 
+msgid "end the clipboard's history and delete it"
+msgstr "encerrar o histórico da área de transferência e apagá-lo"
+
+msgid "end the notifications' server"
+msgstr "encerrar o servidor de notificações"
+
+msgid "remove the mako config that sks wrote"
+msgstr "remover a configuração do mako que o sks escreveu"
+
+msgid "end the screen's hold service"
+msgstr "encerrar o serviço que segura a tela"
+
+msgid "end %s and remove %s"
+msgstr "encerrar %s e remover %s"
+
+msgid "stop running PipeWire from boot, and remove %s"
+msgstr "parar de iniciar o PipeWire com o computador, e remover %s"
+
+msgid "remove the PipeWire links that sks made in %s"
+msgstr "remover os links do PipeWire que o sks criou em %s"
+
+msgid "the console login on tty1 from the next boot: removes the login screen's files%s (sudo)"
+msgstr "o login do console no tty1 a partir da próxima inicialização: remove os arquivos da tela de login%s (sudo)"
+
+msgid "boot: brings back the boot menu and the kernel's messages, and removes sks's boot lines (sudo)"
+msgstr "boot: traz de volta o menu de inicialização e as mensagens do kernel, e remove as linhas de inicialização do sks (sudo)"
+
+msgid "%s -- yours since: kept beside it by its time, not removed"
+msgstr "%s -- alterado por você: fica guardado ao lado, com a hora no nome"
+
+msgid "%s -- back from %s"
+msgstr "%s -- volta de %s"
+
+msgid "%s -- remove it (no %s: there was no file before)"
+msgstr "%s -- remover (sem %s: não havia arquivo antes)"
+
+msgid "stop dictation"
+msgstr "parar o ditado"
+
+msgid "stop the server of home's search (%s)"
+msgstr "parar o servidor da pesquisa do início (%s)"
+
+msgid "update the bar settings (%s)"
+msgstr "atualizar as configurações da barra (%s)"
+
 msgid "keyboard, mouse, touchpad"
 msgstr "teclado, mouse, touchpad"
 
@@ -15656,3 +15701,273 @@ msgstr "sem IA nesta conta"
 
 #~ msgid "nothing on this machine opens that kind of file"
 #~ msgstr "nada nesta máquina abre esse tipo de arquivo"
+
+msgid "let administrators (%s) change accounts from home: %s and %s (sudo)"
+msgstr "permitir que administradores (%s) alterem contas pelo início: %s e %s (sudo)"
+
+msgid "remove the accounts helper and its sudo rule, as sks wrote them (sudo)"
+msgstr "remover o auxiliar de contas e sua regra do sudo, como o sks os escreveu (sudo)"
+
+msgid "%s settings of minimized windows take their WINPAD_ names, PAD_ before (%s)"
+msgstr "%s configurações das janelas minimizadas passam a ter nomes WINPAD_, antes PAD_ (%s)"
+
+msgid "%s choices take their show names: icons or names (%s)"
+msgstr "%s escolhas passam a ter nomes que terminam em SHOW: ícones ou nomes (%s)"
+
+msgid "%s yours alone (0700)"
+msgstr "%s só para você (0700)"
+
+msgid "install the fixed native %s helper and polkit policy (sudo)"
+msgstr "instalar o auxiliar nativo fixo (%s) e a política do polkit (sudo)"
+
+msgid "remove the native %s helper and policy as installed (sudo)"
+msgstr "remover o auxiliar nativo (%s) e a política, como foram instalados (sudo)"
+
+msgid "save the Wi-Fi networks you join with their keys closed to other accounts: a default ACL on %s (sudo)"
+msgstr "salvar as redes Wi-Fi em que você entra com as chaves fechadas para outras contas: uma ACL padrão em %s (sudo)"
+
+msgid "remove the default ACL of %s, as sks set it (sudo)"
+msgstr "remover a ACL padrão de %s, como o sks a definiu (sudo)"
+
+msgid "let %s read the firewall's status: %s (polkit, sudo)"
+msgstr "permitir que %s leia o estado do firewall: %s (polkit, sudo)"
+
+msgid "remove the polkit rule for the firewall's status, as sks wrote it (sudo)"
+msgstr "remover a regra do polkit para o estado do firewall, como o sks a escreveu (sudo)"
+
+msgid "enable and start the native bluetooth service (sudo)"
+msgstr "ativar e iniciar o serviço nativo de bluetooth (sudo)"
+
+msgid "enable the native %s service (sudo)"
+msgstr "ativar o serviço nativo %s (sudo)"
+
+msgid "add %s to the native bluetooth group, from the next login (sudo)"
+msgstr "adicionar %s ao grupo nativo de bluetooth, a partir do próximo login (sudo)"
+
+msgid "fetch %s for %s and check its sha256"
+msgstr "buscar o %s para %s e conferir o sha256"
+
+msgid "close home, put away with the build before, so the next one opens this build"
+msgstr "fechar o início, que ainda é da versão anterior, para que o próximo abra esta versão"
+
+msgid "use %s in %s, and redraw the console (sudo)"
+msgstr "usar %s em %s, e redesenhar o console (sudo)"
+
+msgid "bring back the font lines of %s from %s (sudo)"
+msgstr "trazer de volta as linhas de fonte de %s a partir de %s (sudo)"
+
+msgid "fetch %s from GitHub (%s), check its sha256 and put its four faces in %s"
+msgstr "buscar %s no GitHub (%s), conferir o sha256 e pôr seus quatro estilos em %s"
+
+msgid "%s, the new default face at your size (%s was the old one)"
+msgstr "%s, a nova fonte padrão no seu tamanho (%s era a antiga)"
+
+msgid "put Monaspace Argon, Xenon, Radon and Krypton, four styles each, in %s, from the zip the font row checks"
+msgstr "pôr Monaspace Argon, Xenon, Radon e Krypton, quatro estilos cada, em %s, a partir do zip que a linha da fonte confere"
+
+msgid "the normal console login on tty1 from the next boot: turn the login screen off and remove its files (sudo)"
+msgstr "o login normal do console no tty1 a partir da próxima inicialização: desativar a tela de login e remover os arquivos dela (sudo)"
+
+msgid "the login screen on tty1, once greetd is installed (the packages)"
+msgstr "a tela de login no tty1, depois que o greetd for instalado (os pacotes)"
+
+msgid "the login screen on tty1, once spark-dialog is in place"
+msgstr "a tela de login no tty1, depois que o spark-dialog estiver no lugar"
+
+msgid "write the login screen's files: %s (sudo)"
+msgstr "escrever os arquivos da tela de login: %s (sudo)"
+
+msgid "add %s to the _seatd group, so the login screen can draw (sudo)"
+msgstr "adicionar %s ao grupo _seatd, para que a tela de login possa aparecer (sudo)"
+
+msgid "the login screen on tty1 from the next boot, tty2 keeps the console login (sudo)"
+msgstr "a tela de login no tty1 a partir da próxima inicialização; o tty2 mantém o login do console (sudo)"
+
+msgid "the login password opens the keyring: two lines in %s (sudo)"
+msgstr "a senha de login abre o chaveiro: duas linhas em %s (sudo)"
+
+msgid "the desktop has the language of the system: one line in %s (sudo)"
+msgstr "a área de trabalho usa o idioma do sistema: uma linha em %s (sudo)"
+
+msgid "a PAM stack for the login screen's session, with no keyring: %s (sudo)"
+msgstr "uma pilha PAM para a sessão da tela de login, sem chaveiro: %s (sudo)"
+
+msgid "the login screen's own folder, for the account that logged in last: %s (sudo)"
+msgstr "a pasta da tela de login, para a última conta que entrou: %s (sudo)"
+
+msgid "%s: its first frame as the still"
+msgstr "%s: o primeiro quadro como imagem parada"
+
+msgid "draw %s in %s (%s)"
+msgstr "desenhar %s em %s (%s)"
+
+msgid "%s: the bar shows what mpv plays, through its MPRIS plugin"
+msgstr "%s: a barra mostra o que o mpv toca, pelo plugin MPRIS dele"
+
+msgid "fetch spark-guard for %s and check its sha256: when memory runs out it stops one of your programs, never the desktop (%s)"
+msgstr "buscar o spark-guard para %s e conferir o sha256: quando a memória acaba, ele encerra um dos seus programas, nunca a área de trabalho (%s)"
+
+msgid "start the memory guard for this session: %s"
+msgstr "iniciar a guarda de memória nesta sessão: %s"
+
+msgid "remove %s (THEME=none)"
+msgstr "remover %s (THEME=none)"
+
+msgid "%s: write %s"
+msgstr "%s: escrever %s"
+
+msgid "write %s and enable it (sudo)"
+msgstr "escrever %s e ativar (sudo)"
+
+msgid "add one line at the end of /etc/rc.local, before any exit 0 (sudo)"
+msgstr "adicionar uma linha no fim de /etc/rc.local, antes de qualquer exit 0 (sudo)"
+
+msgid "setvtrgb: every console uses the palette now (sudo)"
+msgstr "setvtrgb: todos os consoles passam a usar a paleta (sudo)"
+
+msgid "the console's default colors again, nothing sets a palette at boot (sudo)"
+msgstr "as cores padrão do console de novo, e nada define uma paleta na inicialização (sudo)"
+
+msgid "remove theme.env and console-colors from ~/.config"
+msgstr "remover theme.env e console-colors de ~/.config"
+
+msgid "let %s suspend, restart and shut down with no password, nothing else: %s (sudo)"
+msgstr "permitir que %s suspenda, reinicie e desligue sem senha, e nada mais: %s (sudo)"
+
+msgid "lock the desktop before a lid or a sleep key suspends, and first on waking when it could not: %s and %s (sudo)"
+msgstr "bloquear a área de trabalho antes que a tampa ou a tecla de suspender suspenda, ou logo ao acordar, se não deu antes: %s e %s (sudo)"
+
+msgid "remove the hook that locks before a suspend, as sks wrote it (sudo)"
+msgstr "remover o gancho que bloqueia antes de suspender, como o sks o escreveu (sudo)"
+
+msgid "the lock's PAM service, your password checked through %s: %s (sudo)"
+msgstr "o serviço PAM do bloqueio, que confere sua senha por %s: %s (sudo)"
+
+msgid "remove the lock's PAM service, as sks wrote it (sudo)"
+msgstr "remover o serviço PAM do bloqueio, como o sks o escreveu (sudo)"
+
+msgid "remove the sudo rule for suspend, restart and shut down, as sks wrote it (sudo)"
+msgstr "remover a regra do sudo para suspender, reiniciar e desligar, como o sks a escreveu (sudo)"
+
+msgid "login: empty /etc/motd and /etc/issue (the cursor escape only), 10-uname off (sudo)"
+msgstr "login: esvaziar /etc/motd e /etc/issue (só o controle do cursor), 10-uname desativado (sudo)"
+
+msgid "login: bring back notice, kernel line and banner (sudo)"
+msgstr "login: trazer de volta o aviso, a linha do kernel e a faixa de login (sudo)"
+
+msgid "boot: the last rebuild failed, run it again (sudo)"
+msgstr "boot: a última reconstrução falhou; fazer de novo (sudo)"
+
+msgid "boot: write %s, then update-grub (sudo)"
+msgstr "boot: escrever %s, depois update-grub (sudo)"
+
+msgid "boot: add lines at the end of /etc/default/grub, /etc/rc.conf and %s, then update-grub (sudo)"
+msgstr "boot: adicionar linhas no fim de /etc/default/grub, /etc/rc.conf e %s, depois update-grub (sudo)"
+
+msgid "boot: write %s, turn off the preset's --splash, loader.conf timeout 0, then mkinitcpio -P (sudo)"
+msgstr "boot: escrever %s, desativar o --splash do preset, loader.conf com timeout 0, depois mkinitcpio -P (sudo)"
+
+msgid "draw the spark pointer, spark-white and spark-black, in %s"
+msgstr "desenhar o ponteiro spark, spark-white e spark-black, em %s"
+
+msgid "%s: name the downloads, pictures and other folders"
+msgstr "%s: nomear as pastas de downloads, imagens e as outras"
+
+msgid "seatd at every boot and you in its group, once the packages are in (sudo)"
+msgstr "o seatd em cada inicialização e você no grupo dele, depois dos pacotes (sudo)"
+
+msgid "seatd: link %s into /var/service, it starts now and at every boot (sudo)"
+msgstr "seatd: ligar %s em /var/service; ele inicia agora e em cada inicialização (sudo)"
+
+msgid "add %s to the _seatd group (sudo)"
+msgstr "adicionar %s ao grupo _seatd (sudo)"
+
+msgid "remove seatd's link and your _seatd membership, as sks made them (sudo)"
+msgstr "remover o link do seatd e a sua participação no grupo _seatd, como o sks os criou (sudo)"
+
+msgid "fetch EmbeddingGemma 2 (%s) for home's search by meaning and check its sha256"
+msgstr "buscar o EmbeddingGemma 2 (%s) para a pesquisa por significado do início e conferir o sha256"
+
+msgid "take %s off sk's MCP list"
+msgstr "tirar %s da lista MCP do sk"
+
+msgid "remove what the desktop told sk's prompt line (%s)"
+msgstr "remover o que a área de trabalho informou à linha de comando do sk (%s)"
+
+msgid "%s -- keep sk's hook line"
+msgstr "%s -- manter a linha do sk"
+
+msgid "ALSA programs play through PipeWire: link %s into %s (sudo)"
+msgstr "os programas ALSA tocam pelo PipeWire: ligar %s em %s (sudo)"
+
+msgid "add %s to the audio group: the sound devices open to you (sudo)"
+msgstr "adicionar %s ao grupo audio: os dispositivos de som ficam abertos para você (sudo)"
+
+msgid "remove %s: PipeWire picks the output now"
+msgstr "remover %s: o PipeWire passa a escolher a saída"
+
+msgid "remove PipeWire's ALSA links and your audio membership, as sks made them (sudo)"
+msgstr "remover os links ALSA do PipeWire e a sua participação no grupo audio, como o sks os criou (sudo)"
+
+msgid "run PipeWire from boot: write %s in %s"
+msgstr "iniciar o PipeWire com o computador: escrever %s em %s"
+
+msgid "run PipeWire from boot: %s, a service under sk's supervisor"
+msgstr "iniciar o PipeWire com o computador: %s, um serviço sob o supervisor do sk"
+
+msgid "add %s to the %s group: the screen's brightness opens to you (sudo)"
+msgstr "adicionar %s ao grupo %s: o brilho da tela fica aberto para você (sudo)"
+
+msgid "load i2c-dev now, for a screen's brightness over DDC/CI (sudo)"
+msgstr "carregar o i2c-dev agora, para o brilho de uma tela por DDC/CI (sudo)"
+
+msgid "remove your video and i2c memberships, as sks added them (sudo)"
+msgstr "remover a sua participação nos grupos video e i2c, como o sks a adicionou (sudo)"
+
+msgid "start the bar for this session, through sway as at login"
+msgstr "iniciar a barra nesta sessão, pelo sway, como no login"
+
+msgid "let %s mount and eject USB drives: %s (polkit, sudo)"
+msgstr "permitir que %s monte e ejete unidades USB: %s (polkit, sudo)"
+
+msgid "remove the polkit rule for your drives, as sks wrote it (sudo)"
+msgstr "remover a regra do polkit para as suas unidades, como o sks a escreveu (sudo)"
+
+msgid "start the pad again: it was started before the bar, and knows nothing of it"
+msgstr "iniciar de novo as janelas minimizadas: começaram antes da barra e não sabem dela"
+
+msgid "start the pad for this session, through sway as at login"
+msgstr "iniciar as janelas minimizadas nesta sessão, pelo sway, como no login"
+
+msgid "put %s on sk's MCP list"
+msgstr "pôr %s na lista MCP do sk"
+
+msgid "take %s, a section's name before, off sk's MCP list"
+msgstr "tirar %s, nome antigo de uma seção, da lista MCP do sk"
+
+msgid "full system upgrade and install %s (pacman -Syu --needed, sudo)"
+msgstr "atualizar o sistema inteiro e instalar %s (pacman -Syu --needed, sudo)"
+
+msgid "full system upgrade and install %s (pacman -Syu --needed, sudo), pacman asks first"
+msgstr "atualizar o sistema inteiro e instalar %s (pacman -Syu --needed, sudo), o pacman pergunta antes"
+
+msgid "%s -- if %s needs the system upgraded first, sks asks to run %s"
+msgstr "%s -- se o %s precisar do sistema atualizado antes, o sks pergunta se executa %s"
+
+msgid "%s -- remove it (sks made it)"
+msgstr "%s -- remover (foi o sks que criou)"
+
+msgid "%s -- remove the prose settings that sks added, and keep the rest"
+msgstr "%s -- remover as configurações de texto que o sks adicionou, e manter o resto"
+
+msgid "%s -- remove its colorscheme line, and keep the rest"
+msgstr "%s -- remover a linha colorscheme, e manter o resto"
+
+msgid "let PipeWire start WirePlumber and its PulseAudio server: link %s into %s"
+msgstr "deixar o PipeWire iniciar o WirePlumber e o servidor PulseAudio dele: ligar %s em %s"
+
+msgid "let PipeWire start WirePlumber: link %s into %s"
+msgstr "deixar o PipeWire iniciar o WirePlumber: ligar %s em %s"
+
+msgid "let PipeWire start its PulseAudio server: link %s into %s"
+msgstr "deixar o PipeWire iniciar o servidor PulseAudio dele: ligar %s em %s"

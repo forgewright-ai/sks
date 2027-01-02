@@ -362,7 +362,7 @@ dialog_install() {   # the dialog's row of on: in place as pinned, or fetched fo
     [ "$DIALOG_URL" != none ] || { skip dialog "no release to fetch it from (SPARK_SHELL_DIALOG_URL=none)"; return 0; }
     tag_signed "$_rt" || { row todo dialog "$_rt is not signed by a key in allowed-signers: no dialog installed"; return 0; }
     command -v curl >/dev/null 2>&1 || { row todo dialog "curl is not installed: the dialog cannot be fetched (sks on installs it)"; return 0; }
-    need dialog "fetch spark-dialog for $_rt and check its sha256" || return 0
+    need dialog "$(tl 'fetch %s for %s and check its sha256' "spark-dialog" "$_rt")" || return 0
     _df=$TMP/spark-dialog
     fetching dialog "spark-dialog for $_rt"
     fetch_to "$DIALOG_URL/$_rt/spark-dialog-$_dt" "$_df" || { row todo dialog "could not fetch spark-dialog for $_rt -- sks on again"; return 0; }
@@ -380,7 +380,7 @@ home_stale() {   # on desktop, after the dialog's row: a home put away (in the s
     case $_hsi in ''|*[!0-9]*) return 0 ;; esac
     case $_hsp in ''|*[!0-9]*) return 0 ;; esac
     case $(readlink "/proc/$_hsp/exe" 2>/dev/null) in *' (deleted)') ;; *) return 0 ;; esac
-    need dialog "close home, put away with the build before, so the next one opens this build" || return 0
+    need dialog "$(tl 'close home, put away with the build before, so the next one opens this build')" || return 0
     if wm_act "con_id=$_hsi" kill > /dev/null 2>&1; then ok dialog "home, put away with the build before, is closed: the next one opens this build"
     else row todo dialog "home put away runs the build before, and the compositor did not close it: close home, then open it again"; acting=0; fi
 }
@@ -407,7 +407,7 @@ wallpaper_install() {   # the wallpaper loop's row of on desktop: in place as pi
     [ "$DIALOG_URL" != none ] || { skip motion "no release to fetch it from (SPARK_SHELL_DIALOG_URL=none)"; return 0; }
     tag_signed "$_plr" || { row todo motion "$_plr is not signed by a key in allowed-signers: spark-wallpaper not installed"; return 0; }
     command -v curl >/dev/null 2>&1 || { row todo motion "curl is not installed: spark-wallpaper cannot be fetched (sks on installs it)"; return 0; }
-    need motion "fetch spark-wallpaper for $_plr and check its sha256" || return 0
+    need motion "$(tl 'fetch %s for %s and check its sha256' "spark-wallpaper" "$_plr")" || return 0
     _plf=$TMP/spark-wallpaper
     fetching motion "spark-wallpaper for $_plr"
     fetch_to "$DIALOG_URL/$_plr/spark-wallpaper-$_plt" "$_plf" || { row todo motion "could not fetch spark-wallpaper for $_plr -- sks on desktop again"; return 0; }

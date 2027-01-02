@@ -3,18 +3,65 @@
 # password opens it at sign-in (greetd's PAM, login.sh), the desktop's lock closes it and the lock's PAM opens it again.
 # A password moves on stdin and stdout alone: never an argument, a log line, a receipt or a row. A model sees whether
 # the keyring is locked, nothing more: no entry's name, user or site, and no step of the section.
-# sets: VAULT_CODE VAULT_CODE_LINE VAULT_COPY_SECONDS VAULT_PY
-# reads: DIALOG_BIN MODE PANEL_SEP REPO STATE_DIR TMP
+# sets: VAULT_CODE VAULT_CODE_LINE VAULT_COPY_SECONDS VAULT_KEYS VAULT_PY VAULT_UNITS
+# reads: DIALOG_BIN MODE PANEL_SEP REPO ROOT STATE_DIR TMP
 VAULT_PY=$REPO/lib/vault.py
 VAULT_COPY_SECONDS=30
 VAULT_CODE=$HOME/.vscode/argv.json
 VAULT_CODE_LINE='	"password-store": "gnome-libsecret",'
+VAULT_KEYS=$HOME/.local/share/keyrings
+VAULT_UNITS=$HOME/.config/systemd/user
 vault_py() { python3 -I "$VAULT_PY" "$@"; }
 vault_state() { _vs=$(vault_py state 2>/dev/null) || _vs=none; case $_vs in locked|unlocked) printf '%s\n' "$_vs" ;; *) echo none ;; esac; }   # -> locked | unlocked | none
 vault_session() {   # at the desktop's start: the keyring PAM started at sign-in (or a new one) answers on this session's bus
     command -v gnome-keyring-daemon >/dev/null 2>&1 || return 0
     gnome-keyring-daemon --start --components=secrets >/dev/null 2>&1 || :
+    [ ! -e "$VAULT_KEYS/login.keyring" ] || vault_first_off
     vault_code 2>/dev/null || :   # a file that cannot be written stops no login step
+}
+# Debian 13 starts the keyring by systemd before PAM makes an account's first one, and that daemon shows no app a keyring
+# made behind it: nothing could be saved until the next login (Debian's bug 1035061, repaired in Ubuntu). Two condition
+# files hold those units back while the account has no keyring, so PAM starts the daemon itself. They go at the first
+# desktop. A repaired daemon, an account with a keyring, units that are off and a computer with another desktop are left alone
+vault_first_due() {
+    _vfb=$(command -v gnome-keyring-daemon) && ! grep -q GkdLoginContext "$_vfb" && ! machine_used || return 1   # the repair's own name in the program
+    [ -L "$ROOT/etc/systemd/user/sockets.target.wants/gnome-keyring-daemon.socket" ] || [ -L "$VAULT_UNITS/sockets.target.wants/gnome-keyring-daemon.socket" ] || return 1
+    # a link or a file of the unit's own name is the owner's: turned off, or changed
+    for _vfk in "$ROOT/etc/systemd/user" "$VAULT_UNITS"; do [ ! -L "$_vfk/gnome-keyring-daemon.socket" ] && [ ! -e "$_vfk/gnome-keyring-daemon.socket" ] || return 1; done
+    for _vfk in "$VAULT_KEYS"/*.keyring "$HOME"/.gnome2/keyrings/*.keyring; do [ ! -e "$_vfk" ] || return 1; done
+}
+vault_first() {   # the record names what was made, a line each, before it is made
+    case $MODE in apply|dry) ;; *) return 0 ;; esac
+    [ ! -e "$STATE_DIR/keyring.first" ] && vault_first_due || return 0
+    if [ "$MODE" = dry ]; then
+        for _vfu in socket service; do
+            _vfp=$VAULT_UNITS/gnome-keyring-daemon.$_vfu.d/spark-shell.conf
+            [ -e "$_vfp" ] || row would login "$_vfp"
+        done
+        return 0
+    fi
+    mkdir -p "$STATE_DIR" "${VAULT_UNITS%/*/*}" || return 0
+    for _vfu in socket service; do
+        _vfd=$VAULT_UNITS/gnome-keyring-daemon.$_vfu.d
+        for _vfp in "${VAULT_UNITS%/*}" "$VAULT_UNITS" "$_vfd"; do
+            [ -d "$_vfp" ] || { printf '%s\n' "$_vfp" >> "$STATE_DIR/keyring.first" && mkdir "$_vfp"; } || return 0
+        done
+        [ ! -e "$_vfd/spark-shell.conf" ] || continue
+        printf '%s\n' "$_vfd/spark-shell.conf" >> "$STATE_DIR/keyring.first"
+        printf '# spark-shell: the login makes the first keyring (the first desktop removes this file)\n[Unit]\nConditionPathExists=%%h/.local/share/keyrings/login.keyring\n' > "$_vfd/spark-shell.conf" || return 0
+    done
+}
+vault_first_off() {   # by the record, the last made first; a folder with anything else in it stays
+    [ -e "$STATE_DIR/keyring.first" ] || return 0
+    if [ "$MODE" = dry ]; then
+        while IFS= read -r _vfp; do [ ! -f "$_vfp" ] || row would login "$_vfp"; done < "$STATE_DIR/keyring.first"
+        return 0
+    fi
+    [ "$MODE" = apply ] || return 0
+    awk '{ l[NR] = $0 } END { for (i = NR; i > 0; i--) print l[i] }' "$STATE_DIR/keyring.first" | while IFS= read -r _vfp; do
+        if [ -d "$_vfp" ]; then rmdir "$_vfp" 2>/dev/null || :; else rm -f "$_vfp"; fi
+    done
+    rm -f "$STATE_DIR/keyring.first"
 }
 vault_code() {   # VS Code picks a keyring by the desktop's name and knows none for sway: unless told, it asks to store passwords with weak encryption. A choice already in its file stays
     command -v code >/dev/null 2>&1 && ! grep -q '"password-store"' "$VAULT_CODE" 2>/dev/null && [ "$(vault_state)" != none ] || return 0

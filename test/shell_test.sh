@@ -658,7 +658,7 @@ _rcwalk() {
                 login:spark-shell-text-login.service:*|login:spark-shell-login:*) printf '%s\n' "$1" | grep '^would  login ' | grep -qE '(/etc/systemd/system/spark-shell-text-login.service|/etc/sv/spark-shell-login|the login screen on tty1 from the next boot)' && _rwf=1 ;;
                 login:greetd.service:*|login:getty@tty1.service:*) printf '%s\n' "$1" | grep -qE '^would  login +the (normal )?(console login|login screen) on tty1 from the next boot' && _rwf=1 ;;
                 login:*.target:*) printf '%s\n' "$1" | grep '^would  login ' | grep -qF -e "${_rwe%%:*} as the default target" -e 'the console login on tty1 from the next boot' && _rwf=1 ;;
-                login:login?screen:*) printf '%s\n' "$1" | grep -qE '^would  login +the (normal )?console login on tty1 from the next boot.* files removed' && _rwf=1 ;;
+                login:login?screen:*) printf '%s\n' "$1" | grep -qE '^would  login +the (normal )?console login on tty1 from the next boot: (turn the login screen off and remove its files|removes the login screen.s files)' && _rwf=1 ;;
                 palette:spark-shell-console.service:*) printf '%s\n' "$1" | grep -qE "^would  palette +(write /etc/systemd/system/spark-shell-console.service and enable it|the console's default colors again)" && _rwf=1 ;;
                 bluetooth:bluetooth.service:*) printf '%s\n' "$1" | grep -qE '^would  bluetooth +enable and start the native bluetooth service \(sudo\)$' && _rwf=1 ;;
             esac
@@ -1158,9 +1158,12 @@ fi
 # a login screen and a quiet boot held in the config: off takes both keys out, so a later on (--yes among them) never brings them back unasked
 mkdir -p "$HOME/.config/spark-shell"; printf 'LOGIN=yes\nQUIET_LOGIN=yes\nQUIET_BOOT=yes\nKEYBOARD=us br\n' >> "$HOME/.config/spark-shell/config"
 out=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off --dry-run); _od=$out; _offdry=$out
+_ofp=$(SPARK_LANG=pt_BR XDG_RUNTIME_DIR=$_vor sh "$SH" off --dry-run 2>&1 || :)
+printf '%s\n' "$_ofp" | grep -q 'yazi/theme\.toml -- volta de theme\.toml\.bak$' && ! printf '%s\n' "$_ofp" | grep -qE -- '-- (back from|removed|remove it|yours since)' \
+    && ok "off --dry-run: the files that come back or go are said in pt_BR" || bad "off --dry-run restore rows in pt_BR" "$_ofp"
 printf '%s\n' "$out" | grep -q '^would  rc ' && printf '%s\n' "$out" | grep -q '^would  restore .*\.config/spark-shell/sgr\.sh' && printf '%s\n' "$out" | grep -q '^would  restore .*yazi/theme\.toml -- back from theme\.toml\.bak' && printf '%s\n' "$out" | grep -Eq '^[0-9]+ to do$' \
     && ok "off --dry-run: would rows for the rc link, the renders and the .bak, then the count" || bad "off dry-run rows" "$out"
-printf '%s\n' "$out" | grep -q "^would  rc .*/$rc1 -- sk's hook line kept\$" && ok "off --dry-run: the hook line off would append is a would row" || bad "off dry-run hook row" "$out"
+printf '%s\n' "$out" | grep -q "^would  rc .*/$rc1 -- keep sk's hook line\$" && ok "off --dry-run: the hook line off would append is a would row" || bad "off dry-run hook row" "$out"
 [ -L "$HOME/$rc1" ] && [ -f "$HOME/.config/spark-shell/sgr.sh" ] && [ -f "$HOME/.config/yazi/theme.toml.bak" ] \
     && ok "off --dry-run: touched nothing (the rc link, the renders and the .bak still there)" || bad "off dry-run wrote" "$(ls -la "$HOME" "$HOME/.config/yazi")"
 out=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off)
@@ -1185,7 +1188,7 @@ printf '%s\n' "$_odk" | grep -qxF "would  config       VOICE=yes ($_okc)" && pri
     && ok "off: VOICE goes back to its default, a would row in the dry run, so the next screen starts from it" || bad "off voice key" "$(printf '%s\n' "$_odk" "$_odo" | grep ' config '; cat "$_okc")"
 if [ -n "$_vop" ]; then
     _vos=$(pstate "$_vop"); kill "$_vop" 2>/dev/null || :; wait "$_vop" 2>/dev/null || :
-    printf '%s\n' "$_od" | grep -qx 'would  voice        dictation stopped' && printf '%s\n' "$out" | grep -qx 'ok     voice        dictation stopped' && case $_vos in ''|Z) : ;; *) false ;; esac \
+    printf '%s\n' "$_od" | grep -qx 'would  voice        stop dictation' && printf '%s\n' "$out" | grep -qx 'ok     voice        dictation stopped' && case $_vos in ''|Z) : ;; *) false ;; esac \
         && ok "off: dictation that listens is stopped, as off desktop stops it, and off --dry-run says it would" || bad "off voice" "$_vos | $(printf '%s\n' "$_od" "$out" | grep voice)"
     _voes=$(pstate "$_voe"); kill "$_voe" 2>/dev/null || :; wait "$_voe" 2>/dev/null || :
     case $_voes in ''|Z) : ;; *) false ;; esac && [ ! -e "$_vor/spark-shell-voice/pid" ] && ! printf '%s\n' "$_odo" | grep -q '^[a-z]* *voice ' && grep -qx 'KEYBOARD=us br' "$_okc" \
@@ -1235,7 +1238,7 @@ printf '{"aspell.lua": "%s"}\n' "$(_mcsum "$_mcd/plug/aspell/aspell.lua")" > "$_
 _mcy=$(sh "$SH" on terminal --dry-run 2>&1)
 _mco=$(sh "$SH" on terminal --yes -v 2>&1)
 _mcn=$(sh "$SH" on terminal --yes 2>&1)
-printf '%s\n' "$_mcy" | grep -q "^would  restore .*micro/settings.json -- removed (sks made it)" \
+printf '%s\n' "$_mcy" | grep -q "^would  restore .*micro/settings.json -- remove it (sks made it)" \
     && printf '%s\n' "$_mco" | grep -q "restore .*micro/plug/aspell -- removed (sks made it)" \
     && [ ! -e "$_mcd/settings.json" ] && [ ! -e "$_mcd/colorschemes/spark-shell.micro" ] && [ ! -e "$_mcd/plug/aspell" ] && [ ! -e "$_mcd/plug/sparknotes" ] \
     && [ -d "$_mcd" ] && [ ! -e "$_mst/micro.settings" ] && [ ! -e "$_mst/micro.notes" ] && [ ! -e "$_mst/micro.aspell" ] && ! printf '%s\n' "$_mcn" | grep -q '\.config/micro' \
@@ -1885,7 +1888,7 @@ EOF
     _pc=$HOME/.config/spark-shell/config; cp "$_pc" "$H/cfg.renames"
     printf 'PAD_PLACE=left center\nPAD_SIDE_WIDTH=72\nPAD_VIEW=titles\nWINPAD_VIEW=icons\n' >> "$_pc"
     out=$(padon --dry-run || :)
-    printf '%s\n' "$out" | grep -q '^would  config       3 settings of the pad take their WINPAD_ names, PAD_ before' && grep -qx 'PAD_PLACE=left center' "$_pc" \
+    printf '%s\n' "$out" | grep -q '^would  config       3 settings of minimized windows take their WINPAD_ names, PAD_ before' && grep -qx 'PAD_PLACE=left center' "$_pc" \
         && ok "on --dry-run: the pad's settings it would rename are said, the config as it was (v0.143)" || bad "config renames dry" "$out"
     out=$(padon || :)
     printf '%s\n' "$out" | grep -q '^ok     config       3 settings of the pad are WINPAD_ now' && grep -qx 'WINPAD_PLACE=left center' "$_pc" && grep -qx 'WINPAD_SIDE_WIDTH=72' "$_pc" \
@@ -1918,7 +1921,7 @@ EOF
     _cb0=$(cksum < "$_pc"); _cu0=$(cksum < "$_bu"); out=$(padon --dry-run || :); _cb1=$(cksum < "$_pc"); _cu1=$(cksum < "$_bu")
     out2=$(padon || :); _cbc=$(grep '^BAR_' "$_pc" | paste -sd'|' -); _cbu=$(cat "$_bu")
     cp "$_pc" "$H/cfg.bw"; cp "$_bu" "$H/undo.bw"; out3=$(padon || :)
-    [ "$_cb0:$_cu0" = "$_cb1:$_cu1" ] && printf '%s\n' "$out" | grep -q "^would  config       bar settings updated (" \
+    [ "$_cb0:$_cu0" = "$_cb1:$_cu1" ] && printf '%s\n' "$out" | grep -q "^would  config       update the bar settings (" \
         && printf '%s\n' "$out2" | grep -q "^ok     config       bar settings updated (" \
         && [ "$_cbc" = 'BAR_ORDER=wired bluetooth wifi brightness volume microphone pad reminder media cpu memory temperature disk|BAR_HIDE=wired memory temperature disk|BAR_PINS=microphone volume|BAR_GAUGES=microphone|BAR_OVERFLOW="media reminder pad"' ] \
         && [ "$_cbu" = "bar${_tb}restore pad,reminder,media,wired,bluetooth,wifi,brightness,volume,microphone,cpu,memory,temperature,disk/wired,memory,temperature,disk/microphone,volume/microphone${_tb}the bar as it was" ] \
@@ -2384,7 +2387,7 @@ if [ "$(uname -s)" != Darwin ]; then
     printf '%s\n' "$out" | grep -q '^Nothing to do$' && ok "on --dry-run after on desktop: Nothing to do" || bad "on desktop idempotence" "$out"
     mkdir -p "$XDG_STATE_HOME/spark-shell"; printf 'spark-shell clipboard 1\nls\000' > "$XDG_STATE_HOME/spark-shell/clipboard"   # a history kept
     out=$(sh "$SH" off desktop --dry-run)
-    printf '%s\n' "$out" | grep -q "^would  clipboard    the clipboard's history ended and deleted" && [ -e "$XDG_STATE_HOME/spark-shell/clipboard" ] \
+    printf '%s\n' "$out" | grep -q "^would  clipboard    end the clipboard's history and delete it" && [ -e "$XDG_STATE_HOME/spark-shell/clipboard" ] \
         && ok "off desktop --dry-run: would end the clipboard's history, and leaves it" || bad "off desktop dry-run clipboard" "$out"
     printf '%s\n' "$out" | grep -q '^would  config       DESKTOP=none' && printf '%s\n' "$out" | grep -q '^would  restore .*sway/config' && printf '%s\n' "$out" | grep -q '^would  restore .*foot/foot\.ini' \
         && ok "off desktop --dry-run: would rows for the config and the two renders" || bad "off desktop dry-run rows" "$out"
@@ -2483,6 +2486,13 @@ if [ "$(uname -s)" != Darwin ]; then
     st=0; out=$(sh "$SH" layout "$need" 2>&1) || st=$?
     [ "$st" -eq 1 ] && printf '%s\n' "$out" | grep -q "^layout> $need\$" && printf '%s\n' "$out" | grep -q '^  photo work in gimp with the two feeds' \
         && ok "layout WORDS: partial failure for the missing app, the layout> line and why line" || bad "desk need" "st=$st $out"
+    # at a real terminal the march is drawn: in the palette's muted color, and with a broken palette plain. No shell error either way
+    layout_tty() { python3 -c 'import pty, sys; pty.spawn(sys.argv[1:])' sh "$SH" layout "$need" 2>&1 </dev/null | tr -d '\r'; }
+    cp "$swlog" "$H/sw.kept"; cp "$argv" "$H/argv.kept"
+    out2=$(layout_tty); cp "$H/.config/spark/theme.env" "$H/theme.kept"; printf 'THEME_BG=`id`\n' > "$H/.config/spark/theme.env"; out3=$(layout_tty); mv "$H/theme.kept" "$H/.config/spark/theme.env"
+    mv "$H/sw.kept" "$swlog"; mv "$H/argv.kept" "$argv"
+    printf '%s\n' "$out2" | grep -q "$(printf '\033')\\[38;2;" && ! printf '%s\n' "$out2" "$out3" | grep -qE 'PANEL_|HEX_|THEME_ACCENT:|not set|unbound' && [ "$(printf '%s\n' "$out2" "$out3" | grep -c '  photo work in gimp with the two feeds')" = 2 ] \
+        && ok "layout WORDS at a terminal: the march in the palette's color, plain with a broken one, and no shell error" || bad "layout at a terminal" "$(printf '%s\n' "$out2" "$out3" | cat -v | head -20)"
     printf '%s\n' "$out" | grep -q '^  ghostapp is not on this machine -- laid out without it$' && ok "desktop WORDS: an app the model named that is not here is said" || bad "ghostapp line" "$out"
     printf '%s\n' "$out" | grep -q '^  refused  exec ghostapp  (ghostapp is not on this machine)$' && ok "desktop WORDS: its exec line is refused with the reason" || bad "ghostapp refused" "$out"
     printf '%s\n' "$out" | grep -q '^sks layout: the layout did not finish; some windows may already be open$' && ok "layout WORDS: missing app leaves an honest partial failure" || bad "on workspace" "$out"
@@ -5235,7 +5245,7 @@ out=$(L off desktop 2>&1)
     && ok "Void: off desktop takes you out of _seatd (gpasswd -d), the record gone" || bad "void off group" "$(cat "$H/root/etc/group" "$H/log")"
 rm -f "$H/sway-running"
 out=$(L off desktop --dry-run)
-printf '%s\n' "$out" | grep -q "^would  desktop      seatd's link and your _seatd membership removed" && [ -L "$H/root/var/service/seatd" ] && ok "Void: off desktop --dry-run says seatd, touches nothing" || bad "void off dry" "$out"
+printf '%s\n' "$out" | grep -q "^would  desktop      remove seatd's link and your _seatd membership" && [ -L "$H/root/var/service/seatd" ] && ok "Void: off desktop --dry-run says seatd, touches nothing" || bad "void off dry" "$out"
 out=$(L off desktop 2>&1)
 [ ! -e "$H/root/var/service/seatd" ] && [ ! -L "$H/root/var/service/seatd" ] && [ ! -e "$HOME/.local/state/spark-shell/seatd.linked" ] && printf '%s\n' "$out" | grep -q '^ok     desktop      seatd no longer starts at boot' \
     && ok "Void: off desktop after leaving the desktop removes the link spark-shell made" || bad "void off link" "$out"
@@ -5327,8 +5337,8 @@ L on desktop --yes </dev/null >/dev/null 2>&1; L off desktop >/dev/null 2>&1
 # runsv and removes both; check says where PipeWire runs from
 void_svc
 out=$(SV on desktop --dry-run </dev/null)
-printf '%s\n' "$out" | grep -qxF "would  sound        PipeWire starts WirePlumber and its PulseAudio server itself: link 10-wireplumber.conf 20-pipewire-pulse.conf into $pwc" \
-    && printf '%s\n' "$out" | grep -qxF "would  sound        PipeWire from boot: $svc, a service under sk's supervisor" && [ ! -e "$svc" ] && [ ! -e "$pwc" ] \
+printf '%s\n' "$out" | grep -qxF "would  sound        let PipeWire start WirePlumber and its PulseAudio server: link 10-wireplumber.conf 20-pipewire-pulse.conf into $pwc" \
+    && printf '%s\n' "$out" | grep -qxF "would  sound        run PipeWire from boot: $svc, a service under sk's supervisor" && [ ! -e "$svc" ] && [ ! -e "$pwc" ] \
     && ok "Void with spark: on desktop --dry-run says PipeWire's two links and the service from boot, and writes neither" || bad "boot dry" "$out"
 out=$(SV on desktop --yes -v </dev/null 2>&1)
 [ -x "$svc/run" ] && [ -x "$svc/finish" ] && [ -x "$svc/log/run" ] && sed -n 2p "$svc/run" | grep -q '^# rendered by spark-shell from templates/.config/spark/sv/spark-shell-sound/run' \
@@ -5364,7 +5374,7 @@ cmp -s "$svc/finish" "$H/finish.ok" && [ -x "$svc/finish" ] && printf '%s\n' "$o
 # off desktop: the service down through its runsv, out of runsvdir's sight, then gone; PipeWire's links by their record
 rm -f "$HOME/sv-status" "$HOME/sv.log"
 out=$(SV off desktop --dry-run)
-printf '%s\n' "$out" | grep -qxF "would  sound        PipeWire no longer runs from boot: $svc stopped and removed" && printf '%s\n' "$out" | grep -qxF "would  sound        PipeWire's links in $pwc removed, as sks made them" \
+printf '%s\n' "$out" | grep -qxF "would  sound        stop running PipeWire from boot, and remove $svc" && printf '%s\n' "$out" | grep -qxF "would  sound        remove the PipeWire links that sks made in $pwc" \
     && [ -f "$svc/run" ] && [ -L "$pwc/10-wireplumber.conf" ] && [ ! -e "$HOME/sv.log" ] && ok "off desktop --dry-run: says the service and PipeWire's links, touches nothing" || bad "boot off dry" "$out"
 out=$(SV off desktop 2>&1)
 [ ! -e "$svc" ] && [ ! -e "$HOME/.config/spark/sv/.spark-shell-sound.off" ] && [ -d "$HOME/.config/spark/sv/spark-check" ] \
@@ -5504,7 +5514,7 @@ legacy_cases
 # off desktop and off -- greetd is disabled, never stopped
 old_greetd
 out=$(L on terminal --dry-run </dev/null)
-printf '%s\n' "$out" | grep -q "^would  login        the normal console login on tty1 from the next boot: the login screen turned off, its files removed (sudo)\$" \
+printf '%s\n' "$out" | grep -q "^would  login        the normal console login on tty1 from the next boot: turn the login screen off and remove its files (sudo)\$" \
     && [ -f "$H/root/etc/greetd/config.toml" ] && [ -e "$H/root/units/greetd.service" ] && ok "v0.41 upgrade: on --dry-run says the login screen goes back to getty, touches nothing" || bad "upgrade dry-run" "$out"
 out=$(L on terminal --yes -v </dev/null 2>&1)
 old_gone && [ ! -e "$H/root/etc/greetd/config.toml" ] && ok "v0.41 upgrade: on hands tty1 back to getty at the next boot, greetd disabled (never stopped), its files gone" || bad "upgrade on" "$(find "$H/root/etc" "$H/root/units"; cat "$H/log")"
@@ -5771,6 +5781,65 @@ nstill_wait; nlock 0
 case " $nargs " in *" --picture $(nstill) "*) [ -n "$(nstill)" ] ;; *) false ;; esac \
     && ok "theme wallpaper inside the desktop: the lock's still of the new picture is made ahead, and the first lock after it shows it" || bad "lock still at a wallpaper change" "$_nwo | $nargs | $(nstill)"
 PATH=$_np
+# the wallpaper's still is the whole picture at any arrangement of screens, so one that goes, comes or turns while it is
+# locked leaves no other screen's cut in it; a picture far longer than a screen gives each screen its own as well
+jpeg_of() {   # jpeg_of W H [TURN] -- a JPEG's header; with TURN a camera's photo: its EXIF and a color profile's mark before it
+    python3 -I -c 'import struct, sys
+w, h = map(int, sys.argv[1:3]); own = b""
+if len(sys.argv) > 3:
+    exif = b"Exif\0\0MM\0*" + struct.pack(">IHHHIHHI", 8, 1, 0x0112, 3, 1, int(sys.argv[3]), 0, 0)
+    own = b"".join(b"\xff" + m + struct.pack(">H", len(d) + 2) + d for m, d in ((b"\xe1", exif), (b"\xe2", b"ICC_PROFILE\0\1\1")))
+sys.stdout.buffer.write(b"\xff\xd8" + own + b"\xff\xc0" + struct.pack(">HBHHB", 17, 8, h, w, 3) + bytes(9) + b"\xff\xd9")' "$@"
+}
+webp_of() { python3 -I -c 'import struct, sys; w, h = map(int, sys.argv[1:]); d = b"\x2f" + struct.pack("<I", w - 1 | h - 1 << 14); d += bytes(len(d) % 2); sys.stdout.buffer.write(b"RIFF" + struct.pack("<I", 12 + len(d)) + b"WEBPVP8L" + struct.pack("<I", len(d)) + d)' "$1" "$2"; }
+lock_rows() (   # lock_rows PICTURE SIZE... -> NAME WxH for each still, with landscape screens of these sizes
+    eval "$(sed -n '/^LOCK_SIDE_MOST=/p; /^lock_reads() {/,/^}$/p; /^lock_still_size() {/,/^}$/p; /^lock_whole() {/,/^}$/p; /^lock_sources() {/,/^}$/p' "$REPO/src/desktop.sh"; sed -n '/^png_size() {/,/^}$/p' "$REPO/src/look.sh")"
+    TAB=$(printf '\t'); _lrw=$1; shift; _lrl=$*
+    wall_path() { printf '%s' "$_lrw"; }; art_screen_file() { return 1; }
+    art_screens() { for _lrz in $_lrl; do printf 'S%s\tx\t0\tnormal\t%s\tlandscape\t-\t-\n' "$_lrz" "$_lrz"; done; }
+    lock_sources | cut -f1,3 | tr '\t\n' '  '
+)
+jpeg_of 3840 2160 > "$H/nw1.jpg"; jpeg_of 9600 1800 > "$H/nw2.jpg"
+out="$(lock_rows "$H/nw1.jpg" 3440x1440 1920x1200)| $(lock_rows "$H/nw1.jpg" 1920x1200)| $(lock_rows "$H/nw2.jpg" 3440x1440 1024x768)"
+[ "$out" = '- 3840x2160 | - 3840x2160 | S3440x1440 3440x1440 - 4096x768 ' ] \
+    && ok "desktop lock: the wallpaper's still is the whole picture, the same with a screen unplugged, and never one screen's cut; a very long one has a still for each screen it is too small for" || bad "lock still whole" "$out"
+# a photo as a camera saves it and a WebP are whole too; a broken or hostile file names no size, and the largest screen's serves
+jpeg_of 4000 3000 1 > "$H/nw3.jpg"; webp_of 2400 1600 > "$H/nw4.webp"; head -c 40 "$H/nw3.jpg" > "$H/nw5.jpg"; jpeg_of 65535 65535 > "$H/nw6.jpg"
+out=''; for _nwn in nw3.jpg nw4.webp nw5.jpg nw6.jpg none.jpg; do out="$out$(lock_rows "$H/$_nwn" 3440x1440 1920x1200)| "; done
+[ "$out" = '- 4000x3000 | - 2400x1600 | - 3440x1440 | - 3440x1440 | - 3440x1440 | ' ] \
+    && ok "desktop lock: a photo with a camera's data and a color profile, and a WebP, have the whole still too; a file cut short, of no screen's size, or none at all leaves the largest screen's, and the lock starts" || bad "lock still of a photo" "$out"
+# a photo its camera turned stands upright: its size, and its pixels in the still where there is a drawer to make one
+jpeg_of 4000 3000 6 > "$H/nw8.jpg"; jpeg_of 4000 3000 3 > "$H/nw9.jpg"
+out="$(lock_rows "$H/nw8.jpg" 1920x1200)| $(lock_rows "$H/nw9.jpg" 1920x1200)"
+[ "$out" = '- 3000x4000 | - 4000x3000 ' ] && ok "desktop lock: a photo its camera turned on its side has the size it is seen at" || bad "lock still of a turned photo" "$out"
+if command -v rsvg-convert >/dev/null 2>&1 && python3 -c 'import PIL.Image' 2>/dev/null; then
+    out=$(python3 - "$REPO" "$H/turn" <<'EOF' 2>&1
+import os, subprocess, sys
+from PIL import Image, ImageOps
+repo, d = sys.argv[1:]
+os.mkdir(d)
+seen = Image.new("RGB", (300, 200), (0, 0, 255))      # four corners, each a color of its own
+for box, color in (((0, 0, 150, 100), (255, 0, 0)), ((150, 0, 300, 100), (0, 255, 0)), ((0, 100, 150, 200), (255, 255, 255))): seen.paste(color, box)
+back = {1: None, 2: 0, 3: 3, 4: 1, 5: 5, 6: 2, 7: 6, 8: 4}   # how each turn is undone: Pillow's transpose that stores it
+bad = []
+for turn in range(1, 9):
+    im = seen if back[turn] is None else seen.transpose(back[turn])
+    exif = im.getexif(); exif[0x0112] = turn
+    p = "%s/%d.jpg" % (d, turn); im.save(p, quality=95, exif=exif.tobytes())
+    if ImageOps.exif_transpose(Image.open(p)).size != seen.size: bad.append("%d: the test's own photo" % turn)
+    run = "REPO=%s; TMP=%s; files_tool() { \"$@\"; }; eval \"$(sed -n '/^pic_fill() {/p; /^pic_drawn() {/,/^}$/p; /^pic_magic() {/,/^}$/p' %s/src/look.sh)\"; pic_fill %s 300x200 %s upright" % (repo, d, repo, p, p + ".png")
+    r = subprocess.run(["sh", "-c", run], capture_output=True, text=True)
+    if r.returncode: bad.append("%d: rc %d %s" % (turn, r.returncode, r.stderr[-200:])); continue
+    got = Image.open(p + ".png").convert("RGB")
+    for at in ((40, 40), (260, 40), (40, 160), (260, 160)):
+        if max(abs(a - b) for a, b in zip(got.getpixel(at), seen.getpixel(at))) > 40: bad.append("%d at %s: %s" % (turn, at, got.getpixel(at)))
+print("; ".join(bad) or "upright")
+EOF
+    )
+    [ "$out" = upright ] && ok "desktop lock: the still of a photo stands upright, in each of the eight ways a camera turns one" || bad "lock still turned" "$out"
+fi
+rm -rf "$H/turn" "$H/nw8.jpg" "$H/nw9.jpg"
+rm -f "$H/nw1.jpg" "$H/nw2.jpg" "$H/nw3.jpg" "$H/nw4.webp" "$H/nw5.jpg" "$H/nw6.jpg"
 printf 'DESKTOP=sway\nWALLPAPER=ripples\n' > "$HOME/.config/spark-shell/config"; rm -rf "$H/nrs" "$H/nwall.jpg" "$H/nwall2.jpg" "$HOME/rsvg.calls"
 rm -f "$H/nroot/etc/pam.d/spark-shell-lock" "$HOME/swaylock.calls"; nlock 0
 [ "$rc" = 0 ] && [ ! -e "$HOME/dialog.args" ] && [ -e "$HOME/swaylock.calls" ] && ok "desktop lock: no PAM service written: swaylock locks" || bad "native lock no pam" "rc=$rc"
@@ -8208,6 +8277,28 @@ $_u48l rc=$rc: ${_u48w:-$out}"
     mv "$H/sudo.kept" "$H/lx/sudo"; rm -f "$H/sudo.log"
     [ -z "$_u48b" ] && ok "on: the sudo line is whole in pt_BR and es, no English word in its list (#499)" || bad "sudo line in pt_BR and es (#499)" "$_u48b"
 fi
+# a dry run's rows of what goes say it as still to do, never as done, and in the person's language
+_ofh=$(tmpd); mkdir -p "$_ofh/.config/mako" "$_ofh/p/spark-white" "$_ofh/p/spark-black"
+for _ofn in stills mpv mimeapps user-dirs bin sound.pipewire .config/mako/config; do echo 'rendered by spark-shell' > "$_ofh/$_ofn"; done
+# shellcheck disable=SC1090,SC2034   # the program's own files, and the names they read
+off_rows() (   # off_rows LANG -> the words of each such row
+    set +eu   # the files alone, without what the entry sets before it reads them
+    for _ofm in "$REPO"/src/*.sh; do . "$_ofm"; done >/dev/null 2>&1
+    SPARK_LANG=$1; . "$REPO/test/lang_fixture.sh"
+    row() { [ "$1" != would ] || printf '%s\n' "$3"; }
+    clipboard_watcher() { echo 1; }; notify_pid() { echo 1; }; hold_pid() { echo 1; }; memory_pid() { echo 1; }; sparkbar_pid() { echo 1; }
+    voice_pid() { echo 1; }; sound_svc_ours() { :; }; semantic_where() { SEMANTIC_PID=$_ofh/bin SEMANTIC_SOCK=/run/s; }; login_text_names() { printf ', with /a and /b'; }
+    HOME=$_ofh MODE=dry changes=0 STATE_DIR=$_ofh POINTER_DIR=$_ofh/p POINTER_THEMES='spark-white spark-black' MEDIA_MPV_RECORD=$_ofh/mpv
+    ART_STILLS_CONF=$_ofh/stills USER_DIRS=$_ofh/user-dirs MIMEAPPS=$_ofh/mimeapps MIMEAPPS_SWAY=$_ofh/none MEMORY_BIN=$_ofh/bin SPARKBAR_BIN=$_ofh/bin
+    for _off in art_stills_off clipboard_off notify_off notify_mako_off hold_off media_off sparkbar_off sound_svc_off sound_pw_off pointer_off user_dirs_off mimeapps_off memory_off voice_off semantic_off; do "$_off"; done
+)
+off_rows en > "$_ofh/en" 2>&1; _ofb=$(grep -nE '(^| )(removed|ended|stopped|deleted|handed)( |$)' "$_ofh/en" || :)
+[ "$(grep -c . "$_ofh/en")" = 16 ] || _ofb="$_ofb $(cat "$_ofh/en")"
+for _ofl in pt_BR es; do
+    off_rows "$_ofl" > "$_ofh/out" 2>&1; [ "$(grep -c . "$_ofh/out")" = 16 ] || _ofb="$_ofb $_ofl: $(cat "$_ofh/out")"
+    _ofs=$(grep -nxFf "$_ofh/en" "$_ofh/out") && _ofb="$_ofb $_ofl, still in English: $_ofs"
+done
+[ -z "$_ofb" ] && ok "off --dry-run: what goes is said as still to do, in English, pt_BR and es" || bad "off --dry-run words" "$_ofb"
 # #514: what a person reads of on desktop --dry-run and check in pt_BR and es: no row says its status word or label in
 # English where the catalog has other words; a row whose words are still English needs its label in
 # test/rows_lang.known (stage 3 empties it). check's record stays English: the system page reads the same rows and remedies
@@ -10866,7 +10957,7 @@ SLP_STUB
     pad_gone; rm -rf "$H/spad" "$H/slp" "$HOME/slp.hold"
     # off: a running bar ends and its binary and runtime files go, the folder of its drawn logo too
     sb_bars_end; sbr bar start; sb_up 14; mkdir -p "$H/.local/share/spark-shell" "$H/run/spark-shell-bar.icons"; : > "$H/run/spark-shell-bar.icons/logo-24.png"; cp "$H/barbin/spark-bar" "$H/.local/share/spark-shell/spark-bar"
-    out=$(sh "$SH" off --dry-run 2>&1 || :); _d1=$(printf '%s\n' "$out" | grep -c "^would  bar          spark-bar ended and removed ($H/.local/share/spark-shell/spark-bar)\$" || :)
+    out=$(sh "$SH" off --dry-run 2>&1 || :); _d1=$(printf '%s\n' "$out" | grep -c "^would  bar          end spark-bar and remove $H/.local/share/spark-shell/spark-bar\$" || :)
     out=$(sh "$SH" off desktop --yes 2>&1 || :); _i=0; while [ "$_i" -lt 20 ] && [ -s "$block" ]; do sleep 0.1; _i=$((_i + 1)); done
     [ "$_d1" = 1 ] && [ -s "$HOME/sbar.log" ] && printf '%s\n' "$out" | grep -qx "ok     bar          spark-bar ended and removed ($H/.local/share/spark-shell/spark-bar)" && [ ! -e "$H/.local/share/spark-shell/spark-bar" ] && [ ! -e "$block" ] && [ -z "$(find "$H/run" -name 'spark-shell-bar.*' 2>/dev/null)" ] \
         && [ ! -e "$H/run/spark-shell-bar.icons" ] \
@@ -14286,7 +14377,7 @@ todo   bar          the spark-bar fetched for v9.10 is not the one the tree pins
 ok     guard        spark-guard installed for v9.11 ($gbin), sha256 checked" ] && [ -x "$gbin" ] && [ "$(sum256 "$gbin")" = "$sha_guard" ] \
         && ok "on: spark-guard fetched for the signed tag, said as the fetch starts, its sha256 the tag's own tree pins, installed (v0.200)" || bad "guard install" "$out"
     out=$(gon --dry-run); _go=$(sh "$C/spark-shell" off --dry-run 2>&1 | grep '^[a-z]* *guard  ' || :)
-    [ "$out" = "ok     guard        $gbin, the sha256 v9.11 pins" ] && [ "$_go" = "would  guard        the memory guard ended and removed ($gbin)" ] \
+    [ "$out" = "ok     guard        $gbin, the sha256 v9.11 pins" ] && [ "$_go" = "would  guard        end spark-guard and remove $gbin" ] \
         && ok "on --dry-run: spark-guard in place is ok; off --dry-run says it would end and remove it" || bad "guard ok" "$out / $_go"
     rm -f "$gbin"; printf 'x' >> "$H/assets/v9.11/spark-guard-x86_64-linux-gnu"; out=$(gon --yes -v)
     [ "$out" = 'fetch  guard        spark-guard for v9.11
@@ -14433,7 +14524,7 @@ STUB
     printf '%s\n' "$out" | grep -q '^  search       EmbeddingGemma 2 from Hugging Face, [0-9][0-9]* MB, sha256 checked, for' \
         && ok "warning: on desktop, with spark, names the model it fetches, its size and its check" || bad "semantic warning" "$out"
     out=$(SPARK_SHELL_SEMANTIC_URL="file://$H/model.gguf" sh "$S" on terminal --dry-run 2>&1 || :)
-    printf '%s\n' "$out" | grep -qx "would  semantic     fetch EmbeddingGemma 2 ([0-9][0-9]* MB) for the dialog's search by meaning and check its sha256" && [ ! -e "$M" ] \
+    printf '%s\n' "$out" | grep -qx "would  semantic     fetch EmbeddingGemma 2 ([0-9][0-9]* MB) for home's search by meaning and check its sha256" && [ ! -e "$M" ] \
         && ok "on --dry-run: the model would be fetched and checked, nothing fetched" || bad "semantic would" "$(printf '%s\n' "$out" | grep semantic)"
     # install: a file with another sha256 refused, the pinned one put in place
     out=$(SPARK_SHELL_SEMANTIC_URL="file://$H/other.gguf" sh "$S" on terminal --yes 2>&1 || :)
@@ -14556,7 +14647,7 @@ STUB
     # off desktop: the server stopped, the model kept (as the dialog's binary is)
     rm -f "$HOME/engine.argv"; sh "$S" semantic start; upto "$HOME/engine.argv"; p3=$(cat "$PIDF" 2>/dev/null || :)
     out=$(sh "$S" off desktop --dry-run 2>&1 || :)
-    printf '%s\n' "$out" | grep -qx "would  semantic     stop the server of the dialog's search ($SOCK)" && [ -d "/proc/$p3" ] \
+    printf '%s\n' "$out" | grep -qx "would  semantic     stop the server of home's search ($SOCK)" && [ -d "/proc/$p3" ] \
         && ok "off desktop --dry-run: the server would be stopped, it runs on" || bad "semantic off would" "$(printf '%s\n' "$out" | grep semantic)"
     out=$(sh "$S" off desktop 2>&1 || :)
     printf '%s\n' "$out" | grep -qx "ok     semantic     the server of the dialog's search stopped" && gone "$p3" && [ ! -e "$PIDF" ] && cmp -s "$M" "$H/model.gguf" \
@@ -14668,7 +14759,7 @@ if [ "$(uname -s)" != Darwin ]; then
     mkdir -p "$H/lst"; cat > "$H/lst.sh" <<'EOF'
 REPO=$1; S=$2; . "$REPO/src/login.sh"
 ROOT=''; LOGIN_STATE=${S#/}/state; LOGIN_ACCOUNT=no-such-account
-need() { :; }; login_root() { :; }; root_wrote() { :; }; ok() { printf 'ok '; }; row() { printf 'todo '; }
+need() { :; }; login_root() { :; }; root_wrote() { :; }; ok() { printf 'ok '; }; row() { printf 'todo '; }; tl() { :; }
 root_do() { echo "$1" >> "$S/log"; case $1 in chown) [ ! -e "$S/refused" ] ;; *) "$@" ;; esac; }
 : > "$S/refused"; login_state_apply; rm -f "$S/refused"; login_state_apply
 LOGIN_ACCOUNT=$(id -un); login_state_apply; paste -sd ' ' "$S/log"
@@ -14679,7 +14770,7 @@ EOF
     printf '#%%PAM-1.0\nauth include system-auth\n' > "$H/root/etc/pam.d/greetd"; printf '#%%PAM-1.0\nauth required pam_unix.so\nauth optional pam_gnome_keyring.so\n' > "$H/root/etc/pam.d/system-auth"
     rm -f "$le/keyring.pam" "$le/greeter.pam" "$H/root/etc/pam.d/greetd-greeter"
     _ko=$(LC on login --dry-run 2>&1 || :); _kd=$_ko; _ko=$(LC on login --yes -v 2>&1 || :)
-    printf '%s\n' "$_kd" | grep -q "^would  login        the login screen's own session with its own PAM stack, no keyring for its account: /etc/pam.d/greetd-greeter (sudo)$" && ! printf '%s\n' "$_kd" | grep -q 'two lines in' \
+    printf '%s\n' "$_kd" | grep -q "^would  login        a PAM stack for the login screen's session, with no keyring: /etc/pam.d/greetd-greeter (sudo)$" && ! printf '%s\n' "$_kd" | grep -q 'two lines in' \
         && printf '%s\n' "$_ko" | grep -q "^ok     login        the login screen's own session has its own PAM stack, with no keyring (/etc/pam.d/greetd-greeter)$" && [ "$(grep -c '' "$H/root/etc/pam.d/greetd")" = 2 ] && [ ! -e "$le/keyring.pam" ] && [ -e "$le/greeter.pam" ] \
         && ok "Void: a stack that holds the keyring's module already (an included file) gets no line of ours; the login screen's own stack is asked for first, then written" || bad "login keyring included" "$_kd | $_ko $(cat "$H/root/etc/pam.d/greetd")"
     rm -f "$H/root/etc/pam.d/greetd-greeter" "$le/greeter.pam"; printf '#%%PAM-1.0\nauth include system-auth\nsession include system-auth\n' > "$H/root/etc/pam.d/greetd"
@@ -14854,7 +14945,7 @@ EOF
     out=$(LC off desktop 2>&1 || :)
     grep -qx 'LOGIN=no' "$HOME/.config/spark-shell/config" && grep -qx 'DESKTOP=none' "$HOME/.config/spark-shell/config" && printf '%s\n' "$out" | grep -q '^\(ok\|todo\) *login ' \
         && { [ ! -e "$le" ] || [ "$(cat "$le/boot" 2>/dev/null)" = off ]; } && [ ! -e "$H/root/etc/sudoers.d/spark-shell-login" ] \
-        && printf '%s\n' "$_odd" | grep -q "^would  login        the console login on tty1 from the next boot, the login screen's files removed (sudo), with /etc/sv/spark-shell-login\$" \
+        && printf '%s\n' "$_odd" | grep -q "^would  login        the console login on tty1 from the next boot: removes the login screen's files: /etc/sv/spark-shell-login (sudo)\$" \
         && printf '%s\n' "$_odd" | grep -q '^would  config       LOGIN=no ' && [ "$_odl" = "$_odl2" ] \
         && ok "Void: off desktop with the login screen on takes the screen off too (LOGIN=no, the boot back to the console login), each a would row in its dry run" || bad "void off desktop login" "dry: $_odd | run: $out | $(ls "$le" 2>&1)"
     sh "$H/boot.sh"; LC off login >/dev/null 2>&1 || :
@@ -14948,7 +15039,7 @@ EOF
         && ok "Debian: the text login asks a name and a password: no autologin, no other login program, no shell" || bad "text login autologin" "$(grep -n Exec "$tu")"
     _ow=$H/root/etc/systemd/system/greetd.service.d/zz-own.conf; printf '[Unit]\nOnFailure=own-alert.service\n' > "$_ow"
     _od=$(LC off login --dry-run 2>&1 || :)
-    printf '%s\n' "$_od" | grep -qxF "would  login        the console login on tty1 from the next boot, the login screen's files removed (sudo), with /etc/systemd/system/spark-shell-text-login.service, /etc/systemd/system/greetd.service.d/spark-shell-text-login.conf and /etc/systemd/system/getty@tty1.service.d/spark-shell-login.conf" \
+    printf '%s\n' "$_od" | grep -qxF "would  login        the console login on tty1 from the next boot: removes the login screen's files: /etc/systemd/system/spark-shell-text-login.service, /etc/systemd/system/greetd.service.d/spark-shell-text-login.conf, /etc/systemd/system/getty@tty1.service.d/spark-shell-login.conf (sudo)" \
         && [ -f "$tu" ] && [ -f "$td" ] && ok "Debian: off login --dry-run names the text login's three files and removes neither" || bad "text login off dry" "$_od"
     out=$(LC off login 2>&1)
     [ ! -e "$tu" ] && [ ! -e "$td" ] && [ ! -e "$H/root/etc/systemd/system/getty@tty1.service.d" ] && [ "$(cat "$_ow")" = "$(printf '[Unit]\nOnFailure=own-alert.service')" ] \
@@ -15000,6 +15091,42 @@ EOF
     cp "$lp" "$H/greetd.pam2"; out=$(LC on login --yes 2>&1 || :); cmp -s "$lp" "$H/greetd.pam2" && ok "Debian: on login again adds no second line of the language" || bad "login locale twice" "$out"
     cp "$H/greetd.pam" "$lp"; rm -f "$le/locale.pam"; out=$(LC check 2>&1 || :)   # the package's file put back by an update
     printf '%s\n' "$out" | grep -q "^warn   login        the desktop starts without the language of the system: nothing in greetd's PAM stack reads /etc/default/locale -- sks on login\$" && ok "Debian: check says a desktop that would start without the system's language" || bad "login locale check" "$(printf '%s\n' "$out" | grep login)"
+    # the keyring at an account's first login: Debian 13's units start it before PAM makes its file, and then no app finds it. Until
+    # that file is there two condition files hold the units back; a repaired daemon, an account with a keyring, units that are
+    # off and a computer with another desktop get none, and off login or the first desktop takes them away with the folders made for them
+    vu=$H/.config/systemd/user; vw=$H/root/etc/systemd/user/sockets.target.wants/gnome-keyring-daemon.socket; vk=$H/.local/share/keyrings; vx=$H/root/usr/share/wayland-sessions/other.desktop
+    vf() { find "$H/.config/systemd" -type f 2>/dev/null | grep -c '/gnome-keyring-daemon\.\(socket\|service\)\.d/spark-shell\.conf$' || :; }
+    rm -rf "$H/.config/systemd" "$vk"; LC on login --yes >/dev/null 2>&1 || :; _vo="off:$(vf)"
+    mkdir -p "${vw%/*}" "${vx%/*}"; ln -s /usr/lib/systemd/user/gnome-keyring-daemon.socket "$vw"
+    : > "$vx"; LC on login --yes >/dev/null 2>&1 || :; _vo="$_vo used:$(vf)"; rm "$vx"
+    mkdir -p "$vk"; : > "$vk/mine.keyring"; LC on login --yes >/dev/null 2>&1 || :; _vo="$_vo keyring:$(vf)"; rm "$vk/mine.keyring"
+    echo '# GkdLoginContext' >> "$H/lx/gnome-keyring-daemon"; LC on login --yes >/dev/null 2>&1 || :; _vo="$_vo repaired:$(vf)"; printf '#!/bin/sh\nexit 0\n' > "$H/lx/gnome-keyring-daemon"
+    mkdir -p "$vu"; ln -s /dev/null "$vu/gnome-keyring-daemon.socket"; LC on login --yes >/dev/null 2>&1 || :; _vo="$_vo masked:$(vf)"; rm -r "$H/.config/systemd"
+    LC on login --dry-run >/dev/null 2>&1 || :; _vo="$_vo dry:$(vf)"
+    LC on login --yes >/dev/null 2>&1 || :; LC on login --yes >/dev/null 2>&1 || :; _vo="$_vo new:$(vf):$(grep -c '^ConditionPathExists=%h/.local/share/keyrings/login.keyring$' "$vu/gnome-keyring-daemon.socket.d/spark-shell.conf" 2>/dev/null || :)"
+    vs() { PATH=$H/lx:$H/login-bin sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; vault_session' vs "$C" </dev/null >/dev/null 2>&1 || :; }
+    vs; _vo="$_vo none yet:$(vf)"; : > "$vk/login.keyring"; vs; _vo="$_vo first:$(vf)"; [ -e "$H/.config/systemd" ] || _vo="$_vo folders gone"
+    LC on login --yes >/dev/null 2>&1 || :; _vo="$_vo after:$(vf)"; rm "$vk/login.keyring"
+    mkdir -p "$vu/gnome-keyring-daemon.socket.d"; : > "$vu/gnome-keyring-daemon.socket.d/mine.conf"; LC on login --yes >/dev/null 2>&1 || :; _vo="$_vo beside:$(vf)"
+    LC off login >/dev/null 2>&1 || :; _vo="$_vo off login:$(vf) $(cd "$H/.config/systemd" 2>/dev/null && find . -type f || :)"
+    [ "$_vo" = 'off:0 used:0 keyring:0 repaired:0 masked:0 dry:0 new:2:1 none yet:2 first:0 folders gone after:0 beside:2 off login:0 ./user/gnome-keyring-daemon.socket.d/mine.conf' ] \
+        && ok "Debian: an account with no keyring gets its first one from the login: the units wait for it, and everything is as it was after that login or off login" || bad "login first keyring" "$_vo"
+    # the dry runs name the two files where the run would write or remove them, and touch nothing
+    rm -rf "$H/.config/systemd"; vr=$H/.local/state/spark-shell/keyring.first
+    vd() { LC "$@" --dry-run 2>&1 | sed -n "s|^would  login        $vu/gnome-keyring-daemon\.\([a-z]*\)\.d/spark-shell\.conf|\1|p" | tr '\n' ',' || :; }
+    _vo="on:$(vd on login) $(vf)"; [ ! -e "$vr" ] && [ ! -e "$H/.config/systemd" ] || _vo="$_vo written"
+    : > "$vk/mine.keyring"; _vo="$_vo keyring:$(vd on login)"; rm "$vk/mine.keyring"; _vo="$_vo off, none:$(vd off login)"
+    LC on login --yes >/dev/null 2>&1 || :; _vo="$_vo again:$(vd on login) off:$(vd off login) $(vf)"; [ -e "$vr" ] || _vo="$_vo record gone"
+    [ "$_vo" = 'on:socket,service, 0 keyring: off, none: again: off:socket,service, 2' ] \
+        && ok "Debian: on login --dry-run and off login --dry-run name the keyring's two files only where the run would write or remove them, and touch nothing" || bad "login first keyring dry" "$_vo"
+    # another account's off login took the login screen's own files: this account's two files and their record still go by its
+    # off login and its off, and a unit its owner turned off since stays off
+    va() { LC on login --yes >/dev/null 2>&1 || :; mv "$H/.config/systemd" "$H/systemd.b"; mv "$vr" "$H/record.b"; LC off login >/dev/null 2>&1 || :; mv "$H/systemd.b" "$H/.config/systemd"; mv "$H/record.b" "$vr"; }
+    va; _vo="left:$(vf)"; [ ! -e "$le" ] || _vo="$_vo screen there"; ln -s /dev/null "$vu/gnome-keyring-daemon.socket"; _vo="$_vo dry:$(vd off login) $(vf)"
+    LC off login >/dev/null 2>&1 || :; _vo="$_vo off login:$(vf) $(readlink "$vu/gnome-keyring-daemon.socket" || :)"; [ ! -e "$vr" ] || _vo="$_vo record"; rm -rf "$H/.config/systemd"; rm -f "$vr"
+    [ "$_vo" = 'left:2 dry:socket,service, 2 off login:0 /dev/null' ] \
+        && ok "Debian: off login takes the keyring's two files where another account already turned the login screen off, and a unit its owner turned off stays off" || bad "login first keyring left" "$_vo"
+    rm -rf "$H/.config/systemd" "$vk" "$H/root/etc/systemd/user" "$H/root/usr/share/wayland-sessions"
     LC on login --yes >/dev/null 2>&1 || :; out=$(LC off login 2>&1)
     cmp -s "$lp" "$H/greetd.pam" && [ ! -e "$le" ] && ok "Debian: off login gives greetd's PAM file back byte for byte, the keyring's lines and the language's gone" || bad "login locale off" "$out $(cat "$lp")"
     # a file whose last line has no newline: that line stays whole, and off login still finds the marks
@@ -18312,7 +18439,7 @@ BWE
     st=0; out=$_bwfirst; [ -z "$_bwreal" ] || out=$(sh "$C" update 2>&1) || st=$?   # the stand-in: no on runs, so nothing to stand in for
     st2=0; out2=$(sh "$C" home 2>&1) || st2=$?; _bd1=$(grep '^BAR_' "$_bcf" | paste -sd'|' -)
     out3=$(sh "$C" on terminal --yes --dry-run 2>&1) || :; st4=0; out4=$(sh "$C" update 2>&1) || st4=$?
-    [ "$st:$st2:$st4" = 0:0:0 ] && [ "$out" = "$_bwfirst" ] && [ "$_bd1" = 'BAR_PINS="out mic"|BAR_HIDE=lan' ] && printf '%s\n' "$out3" | grep -q "^would  config       bar settings updated (" \
+    [ "$st:$st2:$st4" = 0:0:0 ] && [ "$out" = "$_bwfirst" ] && [ "$_bd1" = 'BAR_PINS="out mic"|BAR_HIDE=lan' ] && printf '%s\n' "$out3" | grep -q "^would  config       update the bar settings (" \
         && [ "$out4" = "ok     config       bar settings updated ($_bcf)
 sks update: at v0.237, the newest release" ] && grep -qx 'BAR_PINS="volume microphone"' "$_bcf" && grep -qx 'BAR_HIDE=wired' "$_bcf" \
         && ok "bar words update d: from $_bwfrom with the terminal part off, update ends in 0 and every command reads the config of old codes; on would write them, and the next update writes them, says so, then says it is at the newest release" \
@@ -19648,7 +19775,7 @@ the computer did not suspend|true' ] \
     _ndp=$(printf '%s\n' "$_ndry" | off_parts would); _nop2=$(printf '%s\n' "$_noff" | off_parts ok)
     [ -n "$_ndp" ] && [ "$_ndp" = "$_nop2" ] && ok "off desktop --dry-run names every part off desktop then acts on, and no other" || bad "off desktop dry-run parts" "would: $_ndp | did: $_nop2"
     [ ! -e "$HOME/.config/spark-shell/stills.conf" ] && [ "$(cat "$HOME/.config/spark-shell/screens.conf")" = 'output "A screen" position 0 0' ] \
-        && printf '%s\n' "$_ndry" | grep -q "^would  stills       $HOME/.config/spark-shell/stills.conf removed\$" && printf '%s\n' "$_noff" | grep -q "^ok     stills       $HOME/.config/spark-shell/stills.conf removed\$" \
+        && printf '%s\n' "$_ndry" | grep -q "^would  stills       remove $HOME/.config/spark-shell/stills.conf\$" && printf '%s\n' "$_noff" | grep -q "^ok     stills       $HOME/.config/spark-shell/stills.conf removed\$" \
         && printf '%s\n' "$_noff" | grep -qxF "your settings stay: $HOME/.config/spark-shell/config and $HOME/.config/spark-shell/screens.conf (your screens as you arranged them)" \
         && ok "off desktop: the stills' file spark-shell wrote goes, said in the run and its dry run; the screens as you arranged them stay, and off says the settings it keeps" \
         || bad "off stills and screens" "$(ls "$HOME/.config/spark-shell" 2>&1) | $(printf '%s\n' "$_ndry" "$_noff" | grep -i 'stills\|settings stay')"

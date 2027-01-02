@@ -43,7 +43,7 @@ hold_stop() {   # the service ends, every hold with it, and the name is free. Th
 }
 hold_off() {   # off, off desktop: the service ends with the desktop's files
     hold_pid >/dev/null || return 0
-    if [ "$MODE" = dry ]; then row would hold "the screen's hold service ended"; return 0; fi
+    if [ "$MODE" = dry ]; then row would hold "$(tl "end the screen's hold service")"; return 0; fi
     hold_stop; row ok hold "the screen's hold service ended"
 }
 hold_apply() {   # on desktop's hold row: the service is up in a session that runs, with no login

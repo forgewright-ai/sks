@@ -28,7 +28,7 @@ private_dirs() {   # the state, the themes and the notes made 0700; a link is le
         _pl=$(ls -ldn "$_d"); set -- $_pl
         [ "$3" = "$(id -u)" ] || continue
         case $1 in ????------*) continue ;; esac   # nothing for the group or the others: private already
-        if [ "$MODE" = dry ]; then row would private "${_d#"$HOME"/} yours alone (0700)"; continue; fi
+        if [ "$MODE" = dry ]; then row would private "$(tl '%s yours alone (0700)' "${_d#"$HOME"/}")"; continue; fi
         chmod go-rwx "$_d" 2>/dev/null && _pd="$_pd ${_d#"$HOME"/}"
     done
     [ -z "$_pd" ] || row ok private "yours alone now (0700):$_pd"

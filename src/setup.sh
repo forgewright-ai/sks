@@ -280,7 +280,7 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     private_dirs
     # notes' category colors went with the categories (#a5-notes-on-files): the file by its exact path
     if [ -f "$CONFIG_DIR/notes-colors" ] && [ ! -L "$CONFIG_DIR/notes-colors" ]; then
-        if [ "$MODE" = dry ]; then row would notes "remove ${CONFIG_DIR#"$HOME"/}/notes-colors"; else rm -f -- "$CONFIG_DIR/notes-colors" && row ok notes "${CONFIG_DIR#"$HOME"/}/notes-colors removed"; fi
+        if [ "$MODE" = dry ]; then row would notes "$(tl "remove %s" "${CONFIG_DIR#"$HOME"/}/notes-colors")"; else rm -f -- "$CONFIG_DIR/notes-colors" && row ok notes "${CONFIG_DIR#"$HOME"/}/notes-colors removed"; fi
     fi
     loud && printf '\n== prompt\n'
     on_prompt
@@ -395,9 +395,13 @@ on_packages() {   # on_packages [desktop|login] -- the packages row: the lists i
             fi
             row todo packages "still to install:$missing -- $_again at a terminal ($_why); the links and renders need no root, so they go on"
         else
-            _install="install$missing ($PM, sudo)"
-            [ "$PM" != pacman ] || _install="full system upgrade and install$missing (pacman -Syu --needed, sudo$(pkg_unasked || echo "; pacman asks first"))"
-            case $PM in xbps|zypper) _install="$_install; where $PM says the system must be upgraded first, $(pkg_update_said) is offered, asking first" ;; esac
+            case $PM in
+                pacman)
+                    if pkg_unasked; then _install=$(tl 'full system upgrade and install %s (pacman -Syu --needed, sudo)' "${missing# }")
+                    else _install=$(tl 'full system upgrade and install %s (pacman -Syu --needed, sudo), pacman asks first' "${missing# }"); fi ;;
+                *) _install=$(tl 'install %s (%s, sudo)' "${missing# }" "$PM") ;;
+            esac
+            case $PM in xbps|zypper) _install=$(tl '%s -- if %s needs the system upgraded first, sks asks to run %s' "$_install" "$PM" "$(pkg_update_said)") ;; esac
             if need packages "$_install"; then
                 # shellcheck disable=SC2086
                 packages_install "$_again" $missing || { [ -n "$_onu" ] && [ -z "$PKG_GUARD" ]; } || return 1
@@ -616,7 +620,7 @@ off_would() {   # off_would [desktop|login]
     [ "$OS" = Darwin ] || notify_off
     [ "$OS" = Darwin ] || hold_off
     [ "$OS" = Darwin ] || clipboard_off
-    ! machine_there || row would machine "remove what the desktop told sk's prompt line ($(files_home "$(machine_dir)"))"
+    ! machine_there || row would machine "$(tl "remove what the desktop told sk's prompt line (%s)" "$(files_home "$(machine_dir)")")"
     if [ "${1:-}" = desktop ]; then
         [ "$DESKTOP" = none ] || row would config "DESKTOP=none ($CONFIG)"
         off_boot_keys LOGIN
@@ -630,7 +634,7 @@ off_would() {   # off_would [desktop|login]
         hook=hook.bash; rcf=$HOME/.bashrc
         if [ -r "$SPARK_CONFIG_DIR/$hook" ]; then
             after=$rcf; if [ -L "$rcf" ]; then case $(readlink "$rcf") in "$REPO"/*) after=$rcf.bak ;; esac; fi
-            grep -q 'config/spark/hook\.' "$after" 2>/dev/null || row would rc "$rcf -- sk's hook line kept"
+            grep -q 'config/spark/hook\.' "$after" 2>/dev/null || row would rc "$(tl "%s -- keep sk's hook line" "$rcf")"
         fi
         list=$(off_renders)
         micro_hand_back
@@ -640,9 +644,9 @@ off_would() {   # off_would [desktop|login]
         p=$HOME/$rel
         [ -f "$p" ] && [ ! -L "$p" ] || continue
         grep -q 'rendered by spark-shell' "$p" 2>/dev/null || [ -e "$p.bak" ] || continue
-        ! yours_since "$p" || row would keep "$p -- yours since: kept beside it by its time, nothing of yours removed"
-        if [ -e "$p.bak" ]; then row would restore "$p -- back from ${p##*/}.bak"
-        else row would restore "$p -- removed (no ${p##*/}.bak: there was no file before)"; fi
+        ! yours_since "$p" || row would keep "$(tl "%s -- yours since: kept beside it by its time, not removed" "$p")"
+        if [ -e "$p.bak" ]; then row would restore "$(tl "%s -- back from %s" "$p" "${p##*/}.bak")"
+        else row would restore "$(tl "%s -- remove it (no %s: there was no file before)" "$p" "${p##*/}.bak")"; fi
     done
     [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; mpv_look_off; art_stills_off; pointer_off; }
     old_greetd_off

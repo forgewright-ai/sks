@@ -198,7 +198,7 @@ accounts_apply() {   # on desktop's accounts row: the helper and the sudo rule t
     accounts_rule "$ACCOUNTS_HELPER" > "$TMP/accounts.helper"; accounts_rule "$ACCOUNTS_SUDOERS" > "$TMP/accounts.sudoers"
     _aac=$(cat "$TMP/accounts.helper" "$TMP/accounts.sudoers" | cksum)
     if [ "$(cat "$STATE_DIR/accounts.root" 2>/dev/null)" = "$_aac" ] && accounts_ready; then ok accounts "administrators change accounts from the dialog (/$ACCOUNTS_HELPER)"; return 0; fi
-    need accounts "let administrators ($(accounts_admin_group)) change accounts from the dialog: /$ACCOUNTS_HELPER and /$ACCOUNTS_SUDOERS (sudo)" && seat_root on "the accounts" || return 0
+    need accounts "$(tl 'let administrators (%s) change accounts from home: %s and %s (sudo)' "$(accounts_admin_group)" "/$ACCOUNTS_HELPER" "/$ACCOUNTS_SUDOERS")" && seat_root on "the accounts" || return 0
     root_do visudo -cf "$TMP/accounts.sudoers" >/dev/null 2>&1 || { row todo accounts "visudo refused the sudoers file -- nothing written"; acting=0; return 0; }
     if root_try "$TMP/accounts.helper" "$ROOT/$ACCOUNTS_HELPER" 0755 && root_do chmod 0755 "$ROOT/$ACCOUNTS_HELPER" && root_sudoers "$TMP/accounts.sudoers" "$ROOT/$ACCOUNTS_SUDOERS"; then
         mkdir_private "$STATE_DIR"; printf '%s\n' "$_aac" > "$STATE_DIR/accounts.root"
@@ -207,7 +207,7 @@ accounts_apply() {   # on desktop's accounts row: the helper and the sudo rule t
 }
 accounts_off() {   # by the record only
     [ -e "$STATE_DIR/accounts.root" ] || return 0
-    need accounts "the accounts helper and its sudo rule removed, as sks wrote them (sudo)" || return 0
+    need accounts "$(tl 'remove the accounts helper and its sudo rule, as sks wrote them (sudo)')" || return 0
     seat_root off "the accounts" || return 0
     if root_do rm -f "$ROOT/$ACCOUNTS_SUDOERS" "$ROOT/$ACCOUNTS_HELPER"; then rm -f "$STATE_DIR/accounts.root"; row ok accounts "the accounts helper and its sudo rule are gone"
     else row todo accounts "/$ACCOUNTS_HELPER stays -- sks off desktop again"; fi

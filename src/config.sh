@@ -432,14 +432,14 @@ config_bar_words() {   # spark-shell on: the bar's settings and its undo in toda
     [ -f "$CONFIG" ] && ! config_bar_worded "$CONFIG" | cmp -s - "$CONFIG" && _cbw=" $CONFIG"
     [ -f "$_cbu" ] && undo_worded "$_cbu" > "$TMP/undo.now" && ! cmp -s "$TMP/undo.now" "$_cbu" && _cbw="$_cbw $_cbu"   # a conversion that fails leaves the journal as it was
     [ -n "$_cbw" ] || return 0
-    need config "$(tl "bar settings updated (%s)" "$CONFIG")" || return 0
+    need config "$(tl "update the bar settings (%s)" "$CONFIG")" || return 0
     case $_cbw in *" $CONFIG"*) config_locked config_put config_bar_worded "$CONFIG" || exit 1 ;; esac
     case $_cbw in *" $_cbu"*) locked "$_cbu.lock" undo 5 write_whole "$_cbu" undo_worded "$_cbu" || exit 1 ;; esac
     ok config "$(tl "bar settings updated (%s)" "$CONFIG")"
 }
 config_renames() {   # spark-shell on: the pad's settings a config from v0.142 or before names PAD_*, written once under their WINPAD_* names
     [ -f "$CONFIG" ] && _crn=$(grep -cE '^PAD_(PLACE|WIDTH|SIDE_WIDTH|HEIGHT|VIEW|BAND)=' "$CONFIG") || return 0
-    need config "$_crn settings of the pad take their WINPAD_ names, PAD_ before ($CONFIG)" || return 0
+    need config "$(tl '%s settings of minimized windows take their WINPAD_ names, PAD_ before (%s)' "$_crn" "$CONFIG")" || return 0
     config_locked config_put config_renamed || exit 1
     ok config "$_crn settings of the pad are WINPAD_ now ($CONFIG)"
 }
@@ -451,7 +451,7 @@ config_renamed() {   # -> the config's lines, the pad's settings by their WINPAD
 config_show_renames() {   # spark-shell on: the three choices a config from before #a5-cascade part b names BAR_GLYPHS, DIALOG_ICONS and
     # WINPAD_VIEW, written once as BAR_SHOW, HOME_SHOW and PAD_SHOW (icons or names) through SHOW_KEYS; the old lines go in the same write
     [ -f "$CONFIG" ] && _csr=$(grep -cE '^(BAR_GLYPHS|DIALOG_ICONS|WINPAD_VIEW)=' "$CONFIG") || return 0
-    need config "$_csr choices take their show names: icons or names ($CONFIG)" || return 0
+    need config "$(tl '%s choices take their show names: icons or names (%s)' "$_csr" "$CONFIG")" || return 0
     config_locked config_put config_show_renamed || exit 1
     ok config "$_csr choices are BAR_SHOW, HOME_SHOW and PAD_SHOW now ($CONFIG)"
 }

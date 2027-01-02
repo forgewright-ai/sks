@@ -2180,7 +2180,7 @@ fn widths(app: &App, items: &[Item], w: u16) -> (Vec<usize>, Vec<bool>) {
     for row in items.iter().filter_map(|it| row_of(app, it)) {
         let columns = row_columns(row, wide(w));
         // a palette's row has only its chip: its name still counts, so every chip stands in one column (#195)
-        if columns.is_empty() && row.step.is_none() && row.key.is_none() && row.chip.is_empty() {
+        if columns.is_empty() && row.step.is_none() && row.switch.is_none() && row.key.is_none() && row.chip.is_empty() {
             continue;
         }
         counted = true;
@@ -2207,6 +2207,9 @@ fn widths(app: &App, items: &[Item], w: u16) -> (Vec<usize>, Vec<bool>) {
         // Allow the name all remaining cells after size, day and (on wide lists) kind.
         let facts: usize = cols.iter().take(if wide(w) { 3 } else { 2 }).map(|c| c + 3).sum();
         (w as usize).saturating_sub(9 + facts).max(8)
+    } else if items.iter().filter_map(|it| row_of(app, it)).any(|r| r.switch.is_some()) {
+        // the names give way to a switch and the longer of its words (v0.256.1)
+        name_cap(w).min((w as usize).saturating_sub(switch_width() + 10)).max(8)
     } else {
         name_cap(w)
     };
@@ -2232,6 +2235,11 @@ fn row_columns(row: &crate::model::Row, wide: bool) -> &[String] {
         Some(c) if wide => c,
         _ => &row.columns,
     }
+}
+
+/// The cells a switch takes with the longer of its two words.
+fn switch_width() -> usize {
+    3 + cells(&spark_theme::lang::tr("on")).max(cells(&spark_theme::lang::tr("off")))
 }
 
 /// A switch: on is the accent's dot and the word, off a ring and the word muted (#183).
@@ -2272,6 +2280,8 @@ fn row_line(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, cols: Col
     let text = row_words(row);
     let name = if let Some(first) = head {
         first.to_owned()
+    } else if matches!(control, Some(Shown::Switch(_))) {
+        ellipsis(&text, widths.first().copied().unwrap_or(cap))
     } else if columns.is_empty() {
         // a row that is its words alone (the folder's own row): cut with an ellipsis where it would overflow
         ellipsis(&text, edge.saturating_sub(tx) as usize)

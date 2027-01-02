@@ -106,7 +106,7 @@ notify_stop() {   # the server of ours ends and the name is free: at the desktop
 }
 notify_off() {   # off, off desktop: the server ends with the desktop's files, and the name is free for a program of yours
     notify_pid >/dev/null || return 0
-    if [ "$MODE" = dry ]; then row would notify "the notifications' server ended"; return 0; fi
+    if [ "$MODE" = dry ]; then row would notify "$(tl "end the notifications' server")"; return 0; fi
     notify_stop; row ok notify "the notifications' server ended"
 }
 # on desktop's notify row: what v0.169 left of mako goes, and the server is up in a session that runs, with no login.
@@ -151,7 +151,7 @@ notify_renew() {
 notify_mako_off() {
     [ -f "$HOME/.config/mako/config" ] && grep -q 'rendered by spark-shell' "$HOME/.config/mako/config" 2>/dev/null || return 0
     changes=$((changes + 1))
-    if [ "$MODE" = dry ]; then row would notify "mako's config, rendered before v0.170, handed back"; return 0; fi
+    if [ "$MODE" = dry ]; then row would notify "$(tl "remove the mako config that sks wrote")"; return 0; fi
     _nmo=$(notify_owner)
     case ${_nmo#* } in mako)
         kill "${_nmo%% *}" 2>/dev/null || :

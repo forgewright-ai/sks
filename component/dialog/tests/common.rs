@@ -1716,3 +1716,81 @@ pub fn power_opens_with_one_enter() {
         assert_eq!(hint, name, "{typed}: the hint named what Enter opens");
     }
 }
+
+/// The switches whose state word runs past its row or touches another word, over home's finds and every recorded page,
+/// in the narrowest window at each text size: 36 cells, as the app's least is.
+pub fn switches_past_their_room() -> Vec<String> {
+    use spark_dialog::app::MIN_WIDTH;
+    use spark_theme::lang::tr;
+    let mut pages = page_fixtures();
+    let row = |on: bool, text: &str, id: &str, group: &str| {
+        let tool = json!({"name": "home_set", "arguments": {}});
+        json!({"id": id, "text": text, "group": group, "switch": {"on": on, "turn_on": tool, "turn_off": tool}})
+    };
+    let mut made = vec![];
+    for name in ["clipboard history", "sound", "search by what it means"] {
+        for on in [true, false] {
+            made.push(row(on, &tr(name), &format!("home:{name}:{on}"), "search"));
+        }
+    }
+    pages.push(("home finds".into(), json!({"title": "home dialog", "rows": made}).to_string()));
+    let (on, off) = (tr("on"), tr("off"));
+    let (mut found, mut seen) = (vec![], 0);
+    for points in [9.0, 12.0, 14.0, 16.0, 20.0, 28.0, 40.0] {
+        let m = at_points(points);
+        let w = MIN_WIDTH as f64 * m.cw;
+        for (label, rows) in &pages {
+            // tall enough that every row is drawn
+            let h = 400.0 * m.ch;
+            let finds = label == "home finds";
+            let mut a = page_app(if finds { "home" } else { label }, rows, w, h);
+            if finds {
+                (a.view, a.came_from) = (spark_dialog::app::View::Home, vec![]);
+                a.input = tr("search").chars().take(1).collect();
+            }
+            a.size = scene::size(&a, &m, w, h);
+            let s = scene::build(&a, &nord(), &m, w, h, &[]);
+            if points == 12.0 {
+                found.extend(switches_in_a_terminal(label, &mut a, [&on, &off]));
+            }
+            let all = words(&s);
+            for word in all.iter().filter(|t| t.0 == on || t.0 == off) {
+                seen += 1;
+                let (left, right) = (word.1 - 3.0 * m.cw, word.1 + cells(&word.0) as f64 * m.adv(word.3));
+                if right > w - m.px(12.0) {
+                    found.push(format!("{label} at {points}: {} ends at {right} of {w}", word.0));
+                }
+                for other in all.iter().filter(|o| *o != word && (o.2 - word.2).abs() < m.ch * 0.8) {
+                    let (a, b) = (other.1, other.1 + cells(&other.0) as f64 * m.adv(other.3));
+                    if a < right && b > left && !(a >= left && b <= word.1) {
+                        found.push(format!("{label} at {points}: {} [{left} {right}] touches {:?} [{a} {b}]", word.0, other.0));
+                    }
+                }
+            }
+        }
+    }
+    assert!(seen > 20, "the switches are drawn: {seen}");
+    found
+}
+
+/// The same in a terminal of the least width: each switch whole, after a space, and nothing after it.
+fn switches_in_a_terminal(label: &str, a: &mut App, said: [&String; 2]) -> Vec<String> {
+    use spark_dialog::app::MIN_WIDTH;
+    (a.pixels, a.framed, a.in_list, a.size) = (false, false, false, (MIN_WIDTH, 200));
+    let switches = a
+        .items()
+        .iter()
+        .filter(|it| matches!(it, Item::Row(p, r) if a.providers[*p].rows.rows[*r].switch.is_some()))
+        .count();
+    let mut b = Buffer::empty(spark_dialog::grid::Rect::new(0, 0, MIN_WIDTH, 200));
+    spark_dialog::ui::draw(a, &nord(), "", &mut b);
+    let whole = |y: u16| -> bool {
+        let line: String = (0..MIN_WIDTH).map(|x| b[(x, y)].symbol()).collect();
+        said.iter().any(|w| line.trim_end().ends_with(&format!(" {w}")) && line.contains("  "))
+    };
+    let drawn = (0..200).filter(|y| whole(*y)).count();
+    if drawn < switches {
+        return vec![format!("{label} in a terminal: {drawn} of {switches} switches whole")];
+    }
+    vec![]
+}

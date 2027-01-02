@@ -85,7 +85,7 @@ native_permissions_apply() {   # install one of the two fixed native helper sets
     done < "$TMP/$_np_domain.permissions"
     [ -n "$_np_change" ] || { ok "$_np_domain" "native $_np_domain changes use administrator authentication"; return 0; }
     _np_would=$_np_domain
-    need "$_np_domain" "install the fixed native $_np_domain helper and polkit policy (sudo)" && seat_root on "the $_np_domain helper" || return 0
+    need "$_np_domain" "$(tl 'install the fixed native %s helper and polkit policy (sudo)' "$(tl "$_np_domain")")" && seat_root on "the $_np_domain helper" || return 0
     network_permission_directories "$_np_domain" || { row todo "$_np_domain" 'the native helper directories need administrator review; existing permissions are preserved'; return 1; }
     mkdir_private "$STATE_DIR/$_np_domain.helper"
     while read -r _np_src _np_dst; do
@@ -112,7 +112,7 @@ native_permissions_apply() {   # install one of the two fixed native helper sets
 native_permissions_off() {   # remove only recorded files whose native contents still match
     case $1 in network|firewall) _np_domain=$1 ;; *) return 1 ;; esac
     [ -n "$(ls -A "$STATE_DIR/$_np_domain.helper" 2>/dev/null)" ] || return 0   # no folder, or one an earlier off emptied: nothing to ask root for
-    need "$_np_domain" "remove the native $_np_domain helper and policy as installed (sudo)" && seat_root off "the $_np_domain helper" || return 0
+    need "$_np_domain" "$(tl 'remove the native %s helper and policy as installed (sudo)' "$(tl "$_np_domain")")" && seat_root off "the $_np_domain helper" || return 0
     native_permission_files "$_np_domain" > "$TMP/$_np_domain.permissions"
     while read -r _np_src _np_dst; do
         [ -f "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}" ] || [ -f "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}.intent" ] || continue
@@ -153,7 +153,7 @@ wifi_keys_apply() {   # on desktop: the folder's default ACL, where a save would
         closable) ;;
         *) return 0 ;;
     esac
-    need wifi "save the Wi-Fi networks you join with their keys closed to other accounts: a default ACL on /$WIFI_KEYS_FOLDER (sudo)" \
+    need wifi "$(tl 'save the Wi-Fi networks you join with their keys closed to other accounts: a default ACL on %s (sudo)' "/$WIFI_KEYS_FOLDER")" \
         && seat_root on "saved Wi-Fi networks" || return 0
     # XATTR_CREATE: never over an ACL set meanwhile
     if root_do python3 -I -c 'import os, sys; os.setxattr(sys.argv[1], "system.posix_acl_default", bytes.fromhex(sys.argv[2]), os.XATTR_CREATE)' \
@@ -169,7 +169,7 @@ wifi_keys_off() {   # by the record only, and only the ACL as on set it: one cha
         none|other) [ "$MODE" = dry ] || rm -f "$STATE_DIR/wifi.keys"; return 0 ;;   # gone, or its admin's now: nothing of this code's is left there
         *) return 0 ;;   # not looked at (no python3 here now): the record stays for an off that can look
     esac
-    need wifi "the default ACL of /$WIFI_KEYS_FOLDER removed, as sks set it (sudo)" || return 0
+    need wifi "$(tl 'remove the default ACL of %s, as sks set it (sudo)' "/$WIFI_KEYS_FOLDER")" || return 0
     seat_root off "saved Wi-Fi networks" || return 0
     # one root step: the ACL taken away is the one it looks at, and only where that is still the one on set
     case $(root_do python3 -I -c 'import os, sys
@@ -248,14 +248,14 @@ firewall_rule_needed() { [ ! -d "$ROOT/run/systemd/seats" ]; }   # no logind her
 firewall_rule_apply() {   # the status read's rule where no logind says who sits at the screen; as storage_apply writes the drives' rule
     firewall_rule_needed || { firewall_rule_off on; return 0; }   # a logind is here now: the rule this code wrote goes, and its rows name on
     if [ ! -d "$STATE_DIR/firewall.helper" ]; then   # the helper it lets you ask is not here: a dry run that puts it in place says the rule too, unlooked at (#514)
-        [ "$MODE:${_np_would:-}" != dry:firewall ] || need firewall "let $(id -un) read the firewall's status: /$FIREWALL_RULE (polkit, sudo)" || :
+        [ "$MODE:${_np_would:-}" != dry:firewall ] || need firewall "$(tl "let %s read the firewall's status: %s (polkit, sudo)" "$(id -un)" "/$FIREWALL_RULE")" || :
         return 0
     fi
     render_sed "s|@USER@|$(esc "$(id -un)")|g" "$REPO/template/$FIREWALL_RULE" > "$TMP/firewall.rules"; _fr=$(cksum < "$TMP/firewall.rules")
     _recorded=$(cat "$STATE_DIR/firewall.polkit" 2>/dev/null) || _recorded=''
     _frs=$(rule_standing "$ROOT/$FIREWALL_RULE" "$_recorded" "$_fr")
     [ "$_frs" = write ] || [ "$_frs" = look ] || { firewall_rule_said "$_frs" "$_fr"; return 0; }
-    need firewall "let $(id -un) read the firewall's status: /$FIREWALL_RULE (polkit, sudo)" && seat_root on "the firewall's status" || return 0
+    need firewall "$(tl "let %s read the firewall's status: %s (polkit, sudo)" "$(id -un)" "/$FIREWALL_RULE")" && seat_root on "the firewall's status" || return 0
     if [ "$_frs" = look ]; then   # its folder is closed to you: looked at with the root you just gave, before a write
         _frs=$(rule_standing "$ROOT/$FIREWALL_RULE" "$_recorded" "$_fr" ask)
         [ "$_frs" = write ] || { firewall_rule_said "$_frs" "$_fr"; return 0; }
@@ -282,7 +282,7 @@ firewall_rule_off() {   # firewall_rule_off [VERB] -- by the record only. VERB: 
         hidden|"$_recorded") ;;   # closed to you: looked at below, with the root you give; or there, as this code wrote it
         *) firewall_rule_said preserved; return 0 ;;
     esac
-    need firewall "the polkit rule for the firewall's status removed, as sks wrote it (sudo)" || return 0
+    need firewall "$(tl "remove the polkit rule for the firewall's status, as sks wrote it (sudo)")" || return 0
     seat_root "${1:-off}" "the firewall's status" || return 0
     case $(rule_take "$ROOT/$FIREWALL_RULE" "$_recorded") in
         gone) rm -f "$STATE_DIR/firewall.polkit"; row ok firewall "the polkit rule for the firewall's status is gone" ;;
@@ -734,7 +734,7 @@ bt_apply() {   # the distribution's bluetooth service enabled and started
     fi
     if [ "$(init_shape)" = systemd ]; then
         if systemctl is-enabled bluetooth >/dev/null 2>&1 && systemctl is-active bluetooth >/dev/null 2>&1; then ok bluetooth "the native service is enabled and running"; return; fi
-        need bluetooth "enable and start the native bluetooth service (sudo)" && seat_root on bluetooth || return 0
+        need bluetooth "$(tl 'enable and start the native bluetooth service (sudo)')" && seat_root on bluetooth || return 0
         root_do systemctl enable --now bluetooth || { row todo bluetooth "the native service could not start"; acting=0; return; }
         root_turned bluetooth.service on
     elif [ "$(init_shape)" = runit ]; then
@@ -743,7 +743,7 @@ bt_apply() {   # the distribution's bluetooth service enabled and started
             # a service already enabled is left as it is: started on every on, it asked for root each time, and a
             # refusal ended on there with no row. One enabled here is started once; runit starts it by itself too
             if [ ! -e "$ROOT/var/service/$_svc" ]; then
-                need bluetooth "enable the native $_svc service (sudo)" && seat_root on bluetooth || continue
+                need bluetooth "$(tl 'enable the native %s service (sudo)' "$_svc")" && seat_root on bluetooth || continue
                 root_do mkdir -p "$ROOT/var/service" && root_do ln -s "$ROOT/etc/sv/$_svc" "$ROOT/var/service/$_svc" \
                     || { row todo bluetooth "the native $_svc service could not be enabled"; acting=0; return 0; }
                 root_wrote "$ROOT/var/service/$_svc"
@@ -751,7 +751,7 @@ bt_apply() {   # the distribution's bluetooth service enabled and started
             fi
         done
         if grep -q '^bluetooth:' "$ROOT/etc/group" 2>/dev/null && ! in_group bluetooth "$(id -un)"; then
-            need bluetooth "add $(id -un) to the native bluetooth group (sudo; next login)" && seat_root on bluetooth || return 0
+            need bluetooth "$(tl 'add %s to the native bluetooth group, from the next login (sudo)' "$(id -un)")" && seat_root on bluetooth || return 0
             root_do usermod -aG bluetooth "$(id -un)" || { row todo bluetooth "$(id -un) could not be added to the native bluetooth group"; acting=0; return 0; }
             root_joined bluetooth "$(id -un)"
         fi

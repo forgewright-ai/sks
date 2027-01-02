@@ -180,7 +180,7 @@ storage_apply() {   # on desktop's storage row: the polkit rule
     _recorded=$(cat "$STATE_DIR/storage.polkit" 2>/dev/null) || _recorded=''
     _srs=$(rule_standing "$ROOT/$STORAGE_RULE" "$_recorded" "$_rs")
     [ "$_srs" = write ] || [ "$_srs" = look ] || { storage_rule_said "$_srs" "$_rs"; return 0; }
-    need storage "let $(id -un) mount and eject USB drives: /$STORAGE_RULE (polkit, sudo)" && seat_root on "the drives" || return 0
+    need storage "$(tl 'let %s mount and eject USB drives: %s (polkit, sudo)' "$(id -un)" "/$STORAGE_RULE")" && seat_root on "the drives" || return 0
     if [ "$_srs" = look ]; then   # its folder is closed to you: looked at with the root you just gave, before a write
         _srs=$(rule_standing "$ROOT/$STORAGE_RULE" "$_recorded" "$_rs" ask)
         [ "$_srs" = write ] || { storage_rule_said "$_srs" "$_rs"; return 0; }
@@ -207,7 +207,7 @@ storage_off() {   # by the record only
         hidden|"$_recorded") ;;   # closed to you: looked at below, with the root you give; or there, as this code wrote it
         *) storage_rule_said preserved; return 0 ;;
     esac
-    need storage "the polkit rule for your drives removed, as sks wrote it (sudo)" || return 0
+    need storage "$(tl 'remove the polkit rule for your drives, as sks wrote it (sudo)')" || return 0
     seat_root off "the drives" || return 0
     case $(rule_take "$ROOT/$STORAGE_RULE" "$_recorded") in
         gone) rm -f "$STATE_DIR/storage.polkit"; row ok storage "the polkit rule for your drives is gone" ;;

@@ -646,3 +646,12 @@ fn a_running_check_is_named_in_portuguese() {
     app.servers[0].pending.get_mut(&id).unwrap().since = asked;
     assert_eq!(app.progress().map(|(_, name)| name).as_deref(), Some("verificar sistema"));
 }
+
+/// A switch's state word and its sign stay in their row and touch no other word, in the narrowest window at each text
+/// size (v0.256.1).
+#[test]
+fn every_switch_keeps_its_word_in_a_narrow_window_in_portuguese() {
+    portuguese();
+    let found = common::switches_past_their_room();
+    assert!(found.is_empty(), "{} problems: {found:#?}", found.len());
+}

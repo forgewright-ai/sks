@@ -624,6 +624,7 @@ mkdir_private() { [ -d "$1" ] || (umask 077 && mkdir -p "$1"); }
 row() { printf 'row %s %s: %s\n' "$1" "$2" "${3:-}"; }
 ok() { printf 'ok %s: %s\n' "$1" "$2"; }
 need() { [ "$MODE" != dry ] || { printf 'would %s: %s\n' "$1" "$2"; return 1; }; }
+. "$REPO/src/lang.sh"   # tl, the real one: the rows' words
 seat_root() { printf 'asked\n'; : > "$T/asked"; }   # a password given: root answers without one from here
 as_root() { sudo "$@"; }
 root_do() { as_root "$@"; }

@@ -585,3 +585,12 @@ fn the_focus_on_the_line_is_seen_over_the_keypad_in_spanish() {
     spanish();
     common::the_focus_on_the_line_is_seen(true);
 }
+
+/// A switch's state word and its sign stay in their row and touch no other word, in the narrowest window at each text
+/// size (v0.256.1).
+#[test]
+fn every_switch_keeps_its_word_in_a_narrow_window_in_spanish() {
+    spanish();
+    let found = common::switches_past_their_room();
+    assert!(found.is_empty(), "{} problems: {found:#?}", found.len());
+}

@@ -101,6 +101,12 @@ pub(super) fn switch_at(pen: &mut Pen, on: bool, x: f64, base: f64) -> f64 {
     3.0 * m.cw + pen.text(x + 3.0 * m.cw, base, &spark_theme::lang::tr(word), Size::Main, color, false)
 }
 
+/// The room a switch takes with the longer of its two words.
+pub(super) fn switch_width(m: &super::Metrics) -> f64 {
+    let word = |w| cells(&spark_theme::lang::tr(w));
+    (3 + word("on").max(word("off"))) as f64 * m.cw
+}
+
 /// Where a list is drawn and how: its area, the row lit, its rows' shape, how many rows it is scrolled by, and its
 /// name among the frame's lists.
 pub(super) struct ListSpec {
@@ -552,7 +558,11 @@ fn draw_row(pen: &mut Pen, k: &K, c: &Placed) {
         }
         K::Aside(inner, word) => {
             let (m, t) = (*pen.m, pen.t);
-            let base = c.mid + m.px(BASELINE);
+            // on the first line of a switch's name: the switch may take the line under it
+            let base = match &**inner {
+                K::Choice(ch) if ch.switches() => c.top + ch.base(),
+                _ => c.mid + m.px(BASELINE),
+            };
             let w = pen.text_end(c.end, base, word, Size::Small, t.muted, false);
             let mut c = *c;
             c.end -= w + m.air(END_AIR);

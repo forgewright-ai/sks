@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.256.1
+
+- On a new computer with Debian 13, apps can save passwords from the
+  first login. Before, it worked only after you logged out and in.
+- The lock screen shows your wallpaper whole on each screen, also after
+  you unplug, add or turn one. With two screens of different shapes it
+  was cut too close. A photo taken with the camera turned stands upright
+  there too.
+- In a narrow window, a switch in Home keeps its whole word, such as
+  "desativado", and touches no other word. In a terminal, switches no
+  longer cover the names.
+- `sks on --dry-run` and `sks off --dry-run` say in your language what
+  they would do. Some lines were in English only, or read as if it were
+  done already.
+- `sks layout "WORDS"` no longer prints two shell errors at the prompt.
+
 ## v0.256
 
 - `sks do` opens an app only when you ask it to. Asking to pause or mute

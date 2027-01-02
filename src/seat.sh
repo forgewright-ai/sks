@@ -21,12 +21,12 @@ seat_root() {   # seat_root VERB [FOR] -- a root to write with, asked once; else
 seat_apply() {
     seat_needed || return 0
     if [ ! -d "$ROOT/$SEATD_SV" ]; then
-        need desktop "seatd at every boot and you in its group, once the packages are in (sudo)" || return 0
+        need desktop "$(tl 'seatd at every boot and you in its group, once the packages are in (sudo)')" || return 0
         row todo desktop "seatd is not installed -- sks on desktop (the packages)"; acting=0; return 0
     fi
     _me=$(id -un)
     if seatd_on; then ok desktop "seatd starts at every boot (/$SEATD_LINK)"
-    elif need desktop "seatd: link /$SEATD_SV into /var/service, it starts now and at every boot (sudo)" && seat_root on; then
+    elif need desktop "$(tl 'seatd: link %s into /var/service, it starts now and at every boot (sudo)' "/$SEATD_SV")" && seat_root on; then
         if root_do ln -s "/$SEATD_SV" "$ROOT/$SEATD_LINK"; then
             root_wrote "$ROOT/$SEATD_LINK"; mkdir_private "$STATE_DIR"; : > "$STATE_DIR/seatd.linked"
             ok desktop "seatd runs now and at every boot"
@@ -34,7 +34,7 @@ seat_apply() {
     fi
     if in_group _seatd "$_me"; then ok desktop "$_me is in the _seatd group"
     elif ! grep -q '^_seatd:' "$ROOT/etc/group" 2>/dev/null; then row todo desktop "there is no _seatd group: the seatd package makes it -- sks on desktop"
-    elif need desktop "add $_me to the _seatd group (sudo)" && seat_root on; then
+    elif need desktop "$(tl 'add %s to the _seatd group (sudo)' "$_me")" && seat_root on; then
         if root_do usermod -aG _seatd "$_me"; then
             root_joined _seatd "$_me"; mkdir_private "$STATE_DIR"; : > "$STATE_DIR/seatd.group"
             ok desktop "$_me is in the _seatd group now: it takes effect at your next login"
@@ -43,7 +43,7 @@ seat_apply() {
 }
 seat_off() {   # by the records alone: the link spark-shell made, the membership it added
     [ -e "$STATE_DIR/seatd.linked" ] || [ -e "$STATE_DIR/seatd.group" ] || return 0
-    need desktop "seatd's link and your _seatd membership removed, as sks made them (sudo)" || return 0
+    need desktop "$(tl "remove seatd's link and your _seatd membership, as sks made them (sudo)")" || return 0
     _keep=0
     if [ -e "$STATE_DIR/seatd.linked" ] && desktop_running; then
         _keep=1

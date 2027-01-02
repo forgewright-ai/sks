@@ -25,7 +25,7 @@ NOTICE = "39eadfc7803c465d04fbe647923c94f8f3039b586811345363d8432d39910f64"
 FONT = "0e84e5f7dd6f05e74a00f2fb828ca43e489d954f5509ff0fa439ea18c0d35fe9"
 
 # Reviewed project files outside every rule by name: sorted path and digest pairs.
-PROJECT_FILES = "ecfc467c818a1743e3192cc11e81ffbbdc76c1ca9c580e3f166e77b8d882da18"
+PROJECT_FILES = "ef5ad2ebca0f5fa84efc9ad014b262dd2c59ac15504b41aa6f479ce16265edab"
 
 SHERPA = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
 ORT = "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c"
@@ -359,7 +359,7 @@ def local_conversions(path, text):
     # Bind the exclusion to the reviewed acquisition code. No changed installer
     # inherits a local-only exemption, even when all archive digests are unchanged.
     require(path == Path("src/voice.sh") and sha(text.encode()) ==
-            "ca7cc0c9852ea5c5a38e7c02e2ff7fce1b38114c6b83bc4a914e5571d85b5b6e",
+            "1ae349427e0a107680fccc84db82ca31b082a6137869c63a544c67334c322820",
             "review speech acquisition before excluding local inputs")
 
 

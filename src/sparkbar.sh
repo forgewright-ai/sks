@@ -29,7 +29,7 @@ sparkbar_install() {   # the bar's row of on desktop: in place as pinned, or fet
     [ "$DIALOG_URL" != none ] || { skip bar "no release to fetch it from (SPARK_SHELL_DIALOG_URL=none): sway's bar draws the bar"; return 0; }
     tag_signed "$_sbr" || { row todo bar "$_sbr is not signed by a key in allowed-signers: spark-bar not installed"; return 0; }
     command -v curl >/dev/null 2>&1 || { row todo bar "curl is not installed: spark-bar cannot be fetched (sks on installs it)"; return 0; }
-    need bar "fetch spark-bar for $_sbr and check its sha256" || return 0
+    need bar "$(tl 'fetch %s for %s and check its sha256' "spark-bar" "$_sbr")" || return 0
     _sbf=$TMP/spark-bar
     fetching bar "spark-bar for $_sbr"
     fetch_to "$DIALOG_URL/$_sbr/spark-bar-$_sbt" "$_sbf" || { row todo bar "could not fetch spark-bar for $_sbr -- sks on desktop again"; return 0; }
@@ -43,7 +43,7 @@ sparkbar_session() {   # on desktop's last bar row: sway starts the bar at login
     sparkbar_draws && wm_up || return 0
     ! sparkbar_pid >/dev/null || return 0
     [ -z "${_sparkbar_started:-}" ] || return 0   # this run started one already (sparkbar_again), its lock not taken yet
-    need bar "start the bar for this session, through sway as at login" || return 0
+    need bar "$(tl 'start the bar for this session, through sway as at login')" || return 0
     sparkbar_start || { row todo bar "sway did not start the bar -- it starts at the next login"; return 0; }
     ok bar "the bar runs for this session now"
 }
@@ -224,7 +224,7 @@ sparkbar_tray_follow() {   # the status loop's: the host follows its screen's wi
 sparkbar_off() {   # off, off desktop: the bar ended, its binary and its runtime files gone
     _sbo=$(sparkbar_pid) || _sbo=''
     [ -n "$_sbo" ] || [ -e "$SPARKBAR_BIN" ] || return 0
-    if [ "$MODE" = dry ]; then row would bar "spark-bar ended and removed ($SPARKBAR_BIN)"; return 0; fi
+    if [ "$MODE" = dry ]; then row would bar "$(tl "end %s and remove %s" spark-bar "$SPARKBAR_BIN")"; return 0; fi
     [ -z "$_sbo" ] || sparkbar_stop "$_sbo"
     wm_bar_end "$WM_TRAY" || :
     rm -f "$SPARKBAR_BIN"

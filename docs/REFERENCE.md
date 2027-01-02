@@ -110,6 +110,10 @@ seconds, and no clipboard history keeps it. A model learns whether the
 keyring is locked and nothing else: no entry's name reaches it.
 VS Code is told to use the keyring too, in `~/.vscode/argv.json`, unless
 that file already says where its passwords go.
+On Debian 13, `sks on login` adds two small files in
+`~/.config/systemd/user` for an account with no keyring, so apps can use
+the one its first login makes. The first desktop or `sks off login`
+removes them. A computer with another desktop gets none.
 
 Clipboard history is off until you turn it on in **settings > home dialog** or
 with `sks home clipboard on`. It keeps the last 50 texts you

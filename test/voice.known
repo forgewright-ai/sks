@@ -10,7 +10,6 @@
 6	$_a takes the reminder's name (sks reminders lists them)
 6	$_a takes the words
 10	$_crn settings of the pad are WINPAD_ now ($CONFIG)
-10	$_crn settings of the pad take their WINPAD_ names, PAD_ before ($CONFIG)
 10	$_first is not a section of the dialog
 6	$_here is installed, and $_ours takes its place -- sudo pacman -S $_ours (it asks before removing $_here)
 6	$_me is in the $_g group now: it takes effect at your next login
@@ -23,7 +22,6 @@
 10	$_rt is not signed by a key in allowed-signers: no dialog installed
 10	$_sw, so the dialog keeps its word search
 10	$_tpl is the theme's own picture, which leads: it is no panel $1 beside itself
-10	$p -- yours since: kept beside it by its time, nothing of yours removed
 10	${WALLPAPER##*/} is the theme's own picture, which leads: it is no panel $1 beside itself
 6	%s %s takes %s
 6	%s %s: cancelled (it takes a typed yes)
@@ -142,12 +140,9 @@ A	1 change · nothing done yet
 2	PipeWire cannot start $_p itself here (no /$_e): PipeWire starts with the desktop
 2	PipeWire does not answer
 2	PipeWire from boot: $SOUND_SV updated, in effect from its next start
-2	PipeWire from boot: $SOUND_SV, a service under sk's supervisor
-2	PipeWire from boot: write$_f in $SOUND_SV
 2	PipeWire is not installed: the bar reads PulseAudio
 2	PipeWire is not installed: the bar reads plain ALSA
 2	PipeWire no longer runs from boot ($SOUND_SV is gone)
-2	PipeWire no longer runs from boot: $SOUND_SV stopped and removed
 2	PipeWire no longer starts WirePlumber or its PulseAudio server itself (the links sks made are gone)
 2	PipeWire runs from $(sound_from): out $(wp_default Sinks | grep . || echo none), mic $(wp_default Sources | grep . || echo none)
 2	PipeWire runs from boot ($SOUND_SV)
@@ -155,12 +150,9 @@ A	1 change · nothing done yet
 2	PipeWire runs from boot, and does not answer
 2	PipeWire runs from boot, under sk's supervisor, and ALSA programs play through it (sudo)
 2	PipeWire starts $_who itself ($SOUND_PW_CONF)
-2	PipeWire starts $_who itself: link$_want into $SOUND_PW_CONF
 2	PipeWire starts with the desktop
 2	PipeWire starts with the desktop, and ALSA programs play through it (sudo)
 2	PipeWire starts with the desktop, so a console has no sound
-2	PipeWire's ALSA links and your audio membership removed, as sks made them (sudo)
-2	PipeWire's links in $SOUND_PW_CONF removed, as sks made them
 2	Plug in to keep it on, or select cancel
 2	Publishing %s to the Gallery means:
 2	Quiet boot
@@ -237,7 +229,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	a timer takes one minute or five more
 10	a video cannot hold the idle screen: the dialog, a session bus or python3's D-Bus bindings are missing
 4	about $(lang_num "$(LC_ALL=C awk -v b="$_owf" 'BEGIN { if (b < 950000000) printf "%d MB", (b + 500000) / 1000000; else printf "%.1f GB", b / 1000000000 }')") to fetch, the packages aside
-4	add $(id -un) to the native bluetooth group (sudo; next login)
 7	add a page, %d so far
 6	add takes the words of the note
 6	address takes a prefix and gateway
@@ -272,9 +263,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	bar: tray takes on or off
 6	bar: workspaces takes a count from 1 to 10
 4	bluetoothd runs; native pairing questions are available
-4	boot: /$CMDLINE_DROPIN, the preset's --splash turned off, loader.conf timeout 0; mkinitcpio -P (sudo)
-4	boot: GRUB drop-in /$GRUB_DROPIN; update-grub (sudo)
-4	boot: lines added at the end of /etc/default/grub, /etc/rc.conf and /$GETTY_CONF; update-grub (sudo)
 4	brightness changed before apply; inspect it again
 4	brightness changed since this receipt; those changes are preserved
 4	brightness could not be read; nothing changed
@@ -328,7 +316,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	face takes one word: neon, argon, xenon, radon or krypton
 6	family takes one word: stone, star or banner
 6	family takes stone, star or banner
-10	fetch EmbeddingGemma 2 ($(size_mb "$SEMANTIC_SIZE")) for the dialog's search by meaning and check its sha256
 6	find takes the words to look for
 4	firewall intent reconciliation could not be verified; retain both receipts
 4	firewall observation ended; close and reopen firewall to refresh
@@ -391,7 +378,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	layout: new takes the words for it
 6	layout: restore takes the name
 6	layout: save takes a name
-10	let administrators ($(accounts_admin_group)) change accounts from the dialog: /$ACCOUNTS_HELPER and /$ACCOUNTS_SUDOERS (sudo)
 10	let go
 10	let go NAME -- which kept exhibition, or which of its works?
 10	let go: %s
@@ -407,7 +393,6 @@ A	loading…
 6	loop $1 takes an MP4, or none
 3	macOS has no boot menu or kernel line to quiet.
 3	macOS has no login notice or boot menu to quiet.
-10	mako's config, rendered before v0.170, handed back
 10	mako's config, rendered before v0.170, handed back: sks's own server shows the notifications
 3	managed firewall policy confirmed.
 3,4	managed firewall trial applied; confirm before the recovery timer expires.
@@ -576,15 +561,12 @@ A	loading…
 6	show takes no word
 3	shutting down.
 6	size takes auto, a size from 6 to 40, bigger or smaller
-3	sks is ready.
-4	some volumes were unmounted; drive ejection did not complete
-6	spacing takes none, groups or rows
-6	spacing takes none, groups, rows or theme
 3	sk's voice is off: sk voice clear turns it on.
 4	sks %s is sks %s now; the old words go in a later update
 4	sks bar move NAME first, last, left, right, before NAME or after NAME; a NAME is a module (%s) or a group (%s)
 6	sks bar status: jq is not installed, so the bar takes no clicks (sks on)
 3	sks font FACE SIZE puts one in %s.
+3	sks is ready.
 3	sks needs sudo once, now: %s.
 4	sks off puts back what this run sets up; packages stay
 3	sks off puts both back and sets them to no.
@@ -601,11 +583,13 @@ A	loading…
 3	sks: the desktop did not start.
 3	sks: the login screen did not start.
 3,4	sks: the packages are not in; setup stopped before changing shell or desktop files.
+4	some volumes were unmounted; drive ejection did not complete
+6	spacing takes none, groups or rows
+6	spacing takes none, groups, rows or theme
 4	spark-white and spark-black are drawn; sway shows $POINTER_NAME at $POINTER_SIZE
 10	start the pad again: it was started before the bar, and knows nothing of it
 10	start the pad for this session, through sway as at login
 4	still to install:$missing -- $_again at a terminal ($_why); the links and renders need no root, so they go on
-10	stop the server of the dialog's search ($SEMANTIC_SOCK)
 6	storage takes mount, open, unmount, eject or lock
 6	storage takes mount, unmount, open, eject, unlock or lock and a drive's name, or connect, disconnect, forget or login and a share's address
 6	storage: login takes a share's address and state on or off
@@ -684,7 +668,6 @@ A	loading…
 6	the login screen takes tty1 at boot, tty2 keeps the console login$_lu
 6	the login screen takes tty1 from the next boot (tty2 keeps the console login)
 10	the login screen's own session has its own PAM stack, with no keyring (/$GREETD_GREETER_PAM)
-10	the login screen's own session with its own PAM stack, no keyring for its account: /$GREETD_GREETER_PAM (sudo)
 10	the look could not be made$(store_said)
 10	the look could not be made%s
 10	the look in use is on the screen again

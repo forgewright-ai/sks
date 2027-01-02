@@ -32,7 +32,7 @@ memory_install() {   # the guard's row of on desktop: in place as pinned, or fet
     [ "$DIALOG_URL" != none ] || { skip guard "no release to fetch it from (SPARK_SHELL_DIALOG_URL=none)"; return 0; }
     tag_signed "$_mgr" || { row todo guard "$_mgr is not signed by a key in allowed-signers: spark-guard not installed"; return 0; }
     command -v curl >/dev/null 2>&1 || { row todo guard "curl is not installed: spark-guard cannot be fetched (sks on installs it)"; return 0; }
-    need guard "fetch spark-guard for $_mgr and check its sha256: when memory runs out it stops one of your programs, never the desktop ($(memory_floor_said))" || return 0
+    need guard "$(tl 'fetch spark-guard for %s and check its sha256: when memory runs out it stops one of your programs, never the desktop (%s)' "$_mgr" "$(memory_floor_said)")" || return 0
     _mgf=$TMP/spark-guard
     fetching guard "spark-guard for $_mgr"
     fetch_to "$DIALOG_URL/$_mgr/spark-guard-$_mgt" "$_mgf" || { row todo guard "could not fetch spark-guard for $_mgr -- sks on desktop again"; return 0; }
@@ -45,7 +45,7 @@ memory_install() {   # the guard's row of on desktop: in place as pinned, or fet
 memory_session() {   # on desktop's last guard row: layout_start starts the guard at login alone, so a session that began before, as an update's, has none until this starts it, through sway
     memory_can && wm_up || return 0
     ! memory_pid >/dev/null || return 0
-    need guard "start the memory guard for this session: $(memory_floor_said)" || return 0
+    need guard "$(tl 'start the memory guard for this session: %s' "$(memory_floor_said)")" || return 0
     memory_start_in_session || { row todo guard "sway did not start the memory guard -- it starts at the next login"; return 0; }
     ok guard "the memory guard runs for this session now"
 }
@@ -162,7 +162,7 @@ memory_check() {   # the memory row of check
 }
 memory_off() {   # off, off desktop: the guard ended, its binary and its key gone
     memory_pid >/dev/null || [ -e "$MEMORY_BIN" ] || grep -q '^MEMORY_GUARD=' "$CONFIG" 2>/dev/null || return 0
-    if [ "$MODE" = dry ]; then row would guard "the memory guard ended and removed ($MEMORY_BIN)"; return 0; fi
+    if [ "$MODE" = dry ]; then row would guard "$(tl "end %s and remove %s" spark-guard "$MEMORY_BIN")"; return 0; fi
     memory_stop
     rm -f "$MEMORY_BIN"
     ! grep -q '^MEMORY_GUARD=' "$CONFIG" 2>/dev/null || config_locked config_put sed '/^MEMORY_GUARD=/d' "$CONFIG" || :

@@ -1319,6 +1319,7 @@ mkdir_private() { [ -d "$1" ] || (umask 077 && mkdir -p "$1"); }
 row() { printf 'row %s %s: %s\n' "$1" "$2" "${3:-}"; }
 ok() { printf 'ok %s: %s\n' "$1" "$2"; }
 need() { [ "$MODE" != dry ] || { printf 'would %s: %s\n' "$1" "$2"; return 1; }; }
+. "$REPO/src/lang.sh"   # tl, the real one: the rows' words
 seat_root() { printf 'asked %s\n' "$1"; }
 root_do() { printf '%s\n' "$1" >> "$T/root.log"; "$@"; }
 eval "$(sed -n '/^root_wrote() {/,/^}/p' "$REPO/src/core.sh")"   # the real one (src/core.sh, which this harness does not load): what on's closing list records
