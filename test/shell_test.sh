@@ -5783,7 +5783,15 @@ case " $nargs " in *" --picture $(nstill) "*) [ -n "$(nstill)" ] ;; *) false ;; 
 PATH=$_np
 # the wallpaper's still is the whole picture at any arrangement of screens, so one that goes, comes or turns while it is
 # locked leaves no other screen's cut in it; a picture far longer than a screen gives each screen its own as well
-jpeg_of() { python3 -I -c 'import struct, sys; w, h = map(int, sys.argv[1:]); sys.stdout.buffer.write(b"\xff\xd8\xff\xc0" + struct.pack(">HBHHB", 17, 8, h, w, 3) + bytes(9) + b"\xff\xd9")' "$1" "$2"; }
+jpeg_of() {   # jpeg_of W H [TURN] -- a JPEG's header; with TURN a camera's photo: its EXIF and a color profile's mark before it
+    python3 -I -c 'import struct, sys
+w, h = map(int, sys.argv[1:3]); own = b""
+if len(sys.argv) > 3:
+    exif = b"Exif\0\0MM\0*" + struct.pack(">IHHHIHHI", 8, 1, 0x0112, 3, 1, int(sys.argv[3]), 0, 0)
+    own = b"".join(b"\xff" + m + struct.pack(">H", len(d) + 2) + d for m, d in ((b"\xe1", exif), (b"\xe2", b"ICC_PROFILE\0\1\1")))
+sys.stdout.buffer.write(b"\xff\xd8" + own + b"\xff\xc0" + struct.pack(">HBHHB", 17, 8, h, w, 3) + bytes(9) + b"\xff\xd9")' "$@"
+}
+webp_of() { python3 -I -c 'import struct, sys; w, h = map(int, sys.argv[1:]); d = b"\x2f" + struct.pack("<I", w - 1 | h - 1 << 14); d += bytes(len(d) % 2); sys.stdout.buffer.write(b"RIFF" + struct.pack("<I", 12 + len(d)) + b"WEBPVP8L" + struct.pack("<I", len(d)) + d)' "$1" "$2"; }
 lock_rows() (   # lock_rows PICTURE SIZE... -> NAME WxH for each still, with landscape screens of these sizes
     eval "$(sed -n '/^LOCK_SIDE_MOST=/p; /^lock_reads() {/,/^}$/p; /^lock_still_size() {/,/^}$/p; /^lock_whole() {/,/^}$/p; /^lock_sources() {/,/^}$/p' "$REPO/src/desktop.sh"; sed -n '/^png_size() {/,/^}$/p' "$REPO/src/look.sh")"
     TAB=$(printf '\t'); _lrw=$1; shift; _lrl=$*
@@ -5795,7 +5803,12 @@ jpeg_of 3840 2160 > "$H/nw1.jpg"; jpeg_of 9600 1800 > "$H/nw2.jpg"
 out="$(lock_rows "$H/nw1.jpg" 3440x1440 1920x1200)| $(lock_rows "$H/nw1.jpg" 1920x1200)| $(lock_rows "$H/nw2.jpg" 3440x1440 1024x768)"
 [ "$out" = '- 3840x2160 | - 3840x2160 | S3440x1440 3440x1440 - 4096x768 ' ] \
     && ok "desktop lock: the wallpaper's still is the whole picture, the same with a screen unplugged, and never one screen's cut; a very long one has a still for each screen it is too small for" || bad "lock still whole" "$out"
-rm -f "$H/nw1.jpg" "$H/nw2.jpg"
+# a photo as a camera saves it and a WebP are whole too; a broken or hostile file names no size, and the largest screen's serves
+jpeg_of 4000 3000 1 > "$H/nw3.jpg"; webp_of 2400 1600 > "$H/nw4.webp"; head -c 40 "$H/nw3.jpg" > "$H/nw5.jpg"; jpeg_of 65535 65535 > "$H/nw6.jpg"
+out=''; for _nwn in nw3.jpg nw4.webp nw5.jpg nw6.jpg none.jpg; do out="$out$(lock_rows "$H/$_nwn" 3440x1440 1920x1200)| "; done
+[ "$out" = '- 4000x3000 | - 2400x1600 | - 3440x1440 | - 3440x1440 | - 3440x1440 | ' ] \
+    && ok "desktop lock: a photo with a camera's data and a color profile, and a WebP, have the whole still too; a file cut short, of no screen's size, or none at all leaves the largest screen's, and the lock starts" || bad "lock still of a photo" "$out"
+rm -f "$H/nw1.jpg" "$H/nw2.jpg" "$H/nw3.jpg" "$H/nw4.webp" "$H/nw5.jpg" "$H/nw6.jpg"
 printf 'DESKTOP=sway\nWALLPAPER=ripples\n' > "$HOME/.config/spark-shell/config"; rm -rf "$H/nrs" "$H/nwall.jpg" "$H/nwall2.jpg" "$HOME/rsvg.calls"
 rm -f "$H/nroot/etc/pam.d/spark-shell-lock" "$HOME/swaylock.calls"; nlock 0
 [ "$rc" = 0 ] && [ ! -e "$HOME/dialog.args" ] && [ -e "$HOME/swaylock.calls" ] && ok "desktop lock: no PAM service written: swaylock locks" || bad "native lock no pam" "rc=$rc"

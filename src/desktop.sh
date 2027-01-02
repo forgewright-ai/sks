@@ -981,7 +981,8 @@ lock_picture() {   # lock_picture FILE WxH -> FILE when the lock reads it, else 
     printf '%s' "$_lpo"
 }
 lock_whole() {   # lock_whole FILE -> WxH WxH: FILE's own size, and the size of its whole still; nothing where its size cannot be read
-    _lwo=$(python3 -I "$REPO/lib/look.py" picture "$1" 2>/dev/null | awk 'END { if ($2 > 0 && $3 > 0) print $2 "x" $3 }')
+    # shown, not picture: a photo of the person's own carries its camera's data, and may be a WebP or a GIF
+    _lwo=$(python3 -I "$REPO/lib/look.py" shown "$1" 2>/dev/null | awk 'END { if ($2 > 0 && $3 > 0) print $2 "x" $3 }')
     _lws=$(lock_still_size "$_lwo"); [ -z "$_lws" ] || printf '%s %s' "$_lwo" "$_lws"
 }
 # the wallpaper's still is the whole picture, never cut to one screen: the lock cuts it to each screen itself, and a screen
