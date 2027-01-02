@@ -475,6 +475,7 @@ fi
         rc, said = self.keys("on", typed=[b"\r", b"q"])
         self.assertEqual(rc, 1, said)
         self.assertIn("What to install", said)
+        self.assertIn("Noto Color Emoji, 10 MB, by Google, OFL-1.1", said)
         self.assertFalse(self.config.exists() or self.transactions(), "a cancel changed something")
         self.stub("firefox", "exit 0")   # one that is here has a row that says so, and the cursor passes it: up from the first is the last
         rc, said = self.keys("on", typed=[b"\r", b"\x1b[A", b"q"])

@@ -197,6 +197,7 @@ wiz_parts_page() {
         wiz_nl; printf '    %s' "$(tl Downloads)"; [ "$WIZ_COLS" -ge 80 ] || wiz_nl
         ! wiz_has desktop || [ -z "$_wprog" ] || wiz_under "$(tl 'sks programs'), $(size_mb "$PROGRAMS_SIZE"), AGPL-3.0-only"
         wiz_under "$(tl 'Monaspace font'), $(size_mb "$NEON_SIZE"), $(tl 'by %s' GitHub), OFL-1.1"
+        [ -z "$_wemo" ] || emoji_terms | { IFS='|' read -r _wen _weo _wel _; wiz_under "$_wen, $(size_mb "$(emoji_size)"), $(tl 'by %s' "$_weo"), $_wel"; }
         ! wiz_semantic || wiz_under "EmbeddingGemma 2, $(size_mb "$SEMANTIC_SIZE"), $(tl 'by %s' Google), Apache-2.0"
         ! wiz_has firefox || wiz_under "Firefox, $(tl 'by %s' Mozilla), MPL-2.0"
         ! wiz_has thunderbird || wiz_under "Thunderbird, $(tl 'by %s' Mozilla), MPL-2.0"
@@ -222,6 +223,7 @@ wiz_ready() {   # what the pages read, once
     wiz_apps_find; wiz_why
     _wsh=''; ! plan_shell_row || _wsh=1
     _wprog=''; ! wallpaper_target >/dev/null 2>&1 || _wprog=1
+    _wemo=''; ! _wemp=$(emoji_pkg) || pkg_installed "$_wemp" || _wemo=1
     _wsem=''; ! ( config_load; semantic_fetches ) >/dev/null 2>&1 || _wsem=1
 }
 wiz_screens() {   # wiz_screens [desktop|login|terminal] -- the banner, the language, the parts
@@ -386,6 +388,7 @@ march_stopped() {   # from the EXIT trap: a run that ends while the steps are dr
 # --- the end
 wiz_terms() {   # wiz_terms -> NAME, OWNER, LICENSE and LINK of what was downloaded, a line each
     ! desktop_wanted && ! login_wanted || ! neon_ours || printf '%s\n' "$(tl 'Monaspace font')|GitHub|OFL-1.1|openfontlicense.org"
+    ! desktop_wanted && ! login_wanted || ! _wte=$(emoji_pkg) || ! pkg_installed "$_wte" || emoji_terms
     ! desktop_wanted || ! semantic_model_here || printf 'EmbeddingGemma 2|Google|Apache-2.0|apache.org/licenses/LICENSE-2.0\n'
     case " $APPS_WANTED " in *' firefox '*) ! app_here firefox || printf 'Firefox|Mozilla|MPL-2.0|mozilla.org/MPL/2.0\n' ;; esac
     case " $APPS_WANTED " in *' thunderbird '*) ! app_here thunderbird || printf 'Thunderbird|Mozilla|MPL-2.0|mozilla.org/MPL/2.0\n' ;; esac

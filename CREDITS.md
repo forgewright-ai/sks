@@ -2,7 +2,7 @@
 
 The software sks installs, builds with or draws from, each with
 its license. The programs come from the package manager's own
-repositories; the fonts and the model are pinned to one release.
+repositories; Monaspace and the model are pinned to one release.
 
 ## The logo
 
@@ -63,6 +63,10 @@ repositories; the fonts and the model are pinned to one release.
 
 ## The fonts
 
+- Noto Color Emoji, your system's package
+  -- https://github.com/googlefonts/noto-emoji -- SIL Open Font License 1.1.
+- Twemoji, Fedora's package, its pictures by Twitter
+  -- https://github.com/twitter/twemoji -- CC BY 4.0.
 - Monaspace, the five faces Neon, Argon, Xenon, Radon and Krypton
   -- https://github.com/githubnext/monaspace -- SIL Open Font License 1.1.
 

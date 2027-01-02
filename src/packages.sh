@@ -136,6 +136,9 @@ pkg_install_on() {
     [ -z "$_firewall_new" ] || pkg_firewall_inactive || { PKG_GUARD=after; return 1; }
 }
 TOOLS_SIZE=24000000   # the terminal's packages on the disk: bat, eza, fzf, zoxide, fd and starship on Debian 13, 23.6 MB, a round figure for the setup screens
+emoji_pkg() { for _p in $PKG_DESKTOP; do case $_p in *emoji*) printf '%s' "$_p"; return 0 ;; esac; done; return 1; }   # -> the package of the family's emoji font, after pm_detect
+emoji_terms() { case $PM in dnf) echo 'Twemoji|Twitter|CC-BY-4.0|creativecommons.org/licenses/by/4.0' ;; *) echo 'Noto Color Emoji|Google|OFL-1.1|openfontlicense.org' ;; esac; }   # -> its NAME, OWNER, LICENSE and LINK, as wiz_terms prints them
+emoji_size() { case $PM in dnf) echo 2714970 ;; *) echo 10110428 ;; esac; }   # -> its download's bytes: Fedora 45's, and Debian 13's, the largest of the others
 PKG_TRIED=   # what on's packages row was asked for: that row says how it went
 pkg_tried() { PKG_TRIED=$1; }   # pkg_tried "NAME..." -- what on is about to install
 pkg_bring() {   # pkg_bring ROW PACKAGE -- a package one setting needs, installed as that setting is made. True when it is in, or a dry run said it would be; false, with no row, where nobody can install it here

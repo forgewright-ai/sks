@@ -5491,7 +5491,7 @@ printf '%s\n' "$out" | grep -q '^todo   sound        jack2 is installed, and pip
     && ok "Arch with jack2: pipewire-jack is left out of the install, one todo says how to take it; without jack2 the list names it, so pacman asks no choice" || bad "arch jack2" "$out"
 grep -q '^PKG_SOUND=pipewire wireplumber alsa-pipewire libspa-bluetooth$' "$REPO/distro/void.env" && grep -q '^PKG_SOUND=pipewire wireplumber pipewire-pulse pipewire-alsa libspa-0.2-bluetooth$' "$REPO/distro/debian.env" \
     && grep -q '^PKG_SOUND=pipewire wireplumber pipewire-pulse pipewire-alsa pipewire-jack$' "$REPO/distro/arch.env" && ok "distro: the sound's packages, each family's names" || bad "PKG_SOUND" "$(grep -h PKG_SOUND "$REPO"/distro/*.env)"
-grep -q '^PKG_DESKTOP=sway jq swaybg foot foot-terminfo dejavu-fonts-ttf liberation-fonts-ttf mesa-dri seatd curl openssh swaylock grim slurp wl-clipboard wl-mirror brightnessctl ddcutil i2c-tools librsvg librsvg-utils poppler libnotify udisks2 gvfs gvfs-smb dbus xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk gsettings-desktop-schemas bluez python3-dbus python3-gobject mpv mpv-mpris playerctl mesa-vaapi python3-numpy xorg-server-xwayland xrandr wtype gnome-keyring nftables sane sane-airscan$' "$REPO/distro/void.env" && ok "distro/void.env: the desktop's packages, the Liberation fonts, seatd, librsvg and rsvg-convert, poppler, notify-send, udisks2, gvfs for network drives, the session bus, mpv with its MPRIS plugin and playerctl, the VA-API driver, numpy, Xwayland, xrandr, wl-mirror, gnome-keyring, nftables, and sane with sane-airscan for a scan among them" || bad "void.env desktop"
+grep -q '^PKG_DESKTOP=sway jq swaybg foot foot-terminfo dejavu-fonts-ttf liberation-fonts-ttf noto-fonts-emoji mesa-dri seatd curl openssh swaylock grim slurp wl-clipboard wl-mirror brightnessctl ddcutil i2c-tools librsvg librsvg-utils poppler libnotify udisks2 gvfs gvfs-smb dbus xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk gsettings-desktop-schemas bluez python3-dbus python3-gobject mpv mpv-mpris playerctl mesa-vaapi python3-numpy xorg-server-xwayland xrandr wtype gnome-keyring nftables sane sane-airscan$' "$REPO/distro/void.env" && ok "distro/void.env: the desktop's packages, the Liberation fonts, seatd, librsvg and rsvg-convert, poppler, notify-send, udisks2, gvfs for network drives, the session bus, mpv with its MPRIS plugin and playerctl, the VA-API driver, numpy, Xwayland, xrandr, wl-mirror, gnome-keyring, nftables, and sane with sane-airscan for a scan among them" || bad "void.env desktop"
 
 fi
 
@@ -8375,15 +8375,16 @@ sks on desktop --dry-run shows every change.
 
 sks changes how this machine works:
 
-  packages     sway jq swaybg foot foot-terminfo ttf-dejavu ttf-liberation curl
-               openssh swaylock grim slurp wl-clipboard wl-mirror brightnessctl
-               ddcutil librsvg poppler otf-monaspace libnotify udisks2 polkit
-               gvfs-smb gvfs-nfs xdg-desktop-portal xdg-desktop-portal-wlr
-               xdg-desktop-portal-gtk gsettings-desktop-schemas bluez
-               bluez-utils python-dbus python-gobject xorg-xwayland xorg-xrandr
-               mpv mpv-mpris playerctl mesa python-numpy wtype gnome-keyring
-               nftables sane sane-airscan pipewire wireplumber pipewire-pulse
-               pipewire-alsa pipewire-jack (sudo)
+  packages     sway jq swaybg foot foot-terminfo ttf-dejavu ttf-liberation
+               noto-fonts-emoji curl openssh swaylock grim slurp wl-clipboard
+               wl-mirror brightnessctl ddcutil librsvg poppler otf-monaspace
+               libnotify udisks2 polkit gvfs-smb gvfs-nfs xdg-desktop-portal
+               xdg-desktop-portal-wlr xdg-desktop-portal-gtk
+               gsettings-desktop-schemas bluez bluez-utils python-dbus
+               python-gobject xorg-xwayland xorg-xrandr mpv mpv-mpris playerctl
+               mesa python-numpy wtype gnome-keyring nftables sane sane-airscan
+               pipewire wireplumber pipewire-pulse pipewire-alsa pipewire-jack
+               (sudo)
   login        logging in on tty1 starts the desktop
                Alt+F2 is a plain shell
 
@@ -15292,8 +15293,9 @@ for f in "$REPO"/distro/*.env; do
     [ "$(grep -o '^[A-Z_]*=' "$f" | grep -vx 'PKG_NO_RECOMMENDS=' | sort | paste -sd' ' -)" = 'LOGIN_ACCOUNT= NAME_CHECK= PKG_BOOT= PKG_BROWSER= PKG_CLI= PKG_CONSOLE= PKG_DESKTOP= PKG_DISCOVERY= PKG_LOGIN= PKG_MAIL= PKG_PRINTING= PKG_SHELL= PKG_SOUND= PKG_WIFI= PM= PRINT_GROUP= PRINT_SYSTEM_GROUP=' ] || keys_bad="$keys_bad ${f##*/}"
     for _nr in $(sed -n 's/^PKG_NO_RECOMMENDS=//p' "$f"); do grep '^PKG_' "$f" | grep -v '^PKG_NO_RECOMMENDS=' | sed 's/^[A-Z_]*=//' | tr ' ' '\n' | grep -qx "$_nr" || keys_bad="$keys_bad ${f##*/}:$_nr"; done
     grep -q '^PKG_DESKTOP=.*\(librsvg\|rsvg-convert\)' "$f" || keys_bad="$keys_bad ${f##*/}:rsvg"
+    grep -q '^PKG_DESKTOP=.* \(fonts-noto-color-emoji\|noto-fonts-emoji\|twitter-twemoji-fonts\|google-noto-coloremoji-fonts\) ' "$f" || keys_bad="$keys_bad ${f##*/}:emoji"   # a small install had no face for an emoji: a box
 done
-[ -z "$keys_bad" ] && [ "$(ls "$REPO"/distro/*.env | wc -l | tr -d ' ')" = 5 ] && ok "distro/*.env: five families, the same seventeen keys in each (PKG_NO_RECOMMENDS beside them names packages of the lists), every desktop list with rsvg-convert's package" || bad "distro keys" "$keys_bad"
+[ -z "$keys_bad" ] && [ "$(ls "$REPO"/distro/*.env | wc -l | tr -d ' ')" = 5 ] && ok "distro/*.env: five families, the same seventeen keys in each (PKG_NO_RECOMMENDS beside them names packages of the lists), every desktop list with rsvg-convert's package and an emoji font's" || bad "distro keys" "$keys_bad"
 # no browser, mail app or editor is any family's own, nor their language packs and dictionaries: foot and mpv are
 # spark-shell's apps
 ! grep -v '^PKG_BROWSER=\|^PKG_MAIL=' "$REPO"/distro/*.env | grep -qi 'PKG_[A-Z]*=.*\(firefox\|thunderbird\|mousepad\|micro\|hunspell\|aspell\|myspell\|gspell\|dconf\)' \
