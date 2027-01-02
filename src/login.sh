@@ -588,6 +588,7 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
     else [ "$MODE" = dry ] || return 0   # a dry run goes on: the rows after it name the root changes the run makes once the files are in (#514)
     fi
     login_keyring_apply
+    vault_first
     login_locale_apply
     login_greeter_pam_apply
     login_state_apply
@@ -789,6 +790,7 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
         if { login_rec keyring.pam || login_rec locale.pam; } && [ -f "$ROOT/$GREETD_PAM" ]; then row would login "$(tl "greetd's PAM file without sks's lines: %s (sudo)" "/$GREETD_PAM")"; fi
         return 0
     fi
+    vault_first_off
     login_root off || return 0
     _lsn=''; _lsn=$(login_text_names)
     if [ "$(init_shape)" = systemd ]; then

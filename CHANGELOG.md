@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.256.1
+
+- On a new computer with Debian 13, apps can save passwords from the
+  first login. Before, it worked only after you logged out and in.
+
 ## v0.256
 
 - `sks do` opens an app only when you ask it to. Asking to pause or mute

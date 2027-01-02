@@ -15000,6 +15000,27 @@ EOF
     cp "$lp" "$H/greetd.pam2"; out=$(LC on login --yes 2>&1 || :); cmp -s "$lp" "$H/greetd.pam2" && ok "Debian: on login again adds no second line of the language" || bad "login locale twice" "$out"
     cp "$H/greetd.pam" "$lp"; rm -f "$le/locale.pam"; out=$(LC check 2>&1 || :)   # the package's file put back by an update
     printf '%s\n' "$out" | grep -q "^warn   login        the desktop starts without the language of the system: nothing in greetd's PAM stack reads /etc/default/locale -- sks on login\$" && ok "Debian: check says a desktop that would start without the system's language" || bad "login locale check" "$(printf '%s\n' "$out" | grep login)"
+    # the keyring at an account's first login: Debian 13's units start it before PAM makes its file, and then no app finds it. Until
+    # that file is there two condition files hold the units back; a repaired daemon, an account with a keyring, units that are
+    # off and a computer with another desktop get none, and off login or the first desktop takes them away with the folders made for them
+    vu=$H/.config/systemd/user; vw=$H/root/etc/systemd/user/sockets.target.wants/gnome-keyring-daemon.socket; vk=$H/.local/share/keyrings; vx=$H/root/usr/share/wayland-sessions/other.desktop
+    vf() { find "$H/.config/systemd" -type f 2>/dev/null | grep -c '/gnome-keyring-daemon\.\(socket\|service\)\.d/spark-shell\.conf$' || :; }
+    rm -rf "$H/.config/systemd" "$vk"; LC on login --yes >/dev/null 2>&1 || :; _vo="off:$(vf)"
+    mkdir -p "${vw%/*}" "${vx%/*}"; ln -s /usr/lib/systemd/user/gnome-keyring-daemon.socket "$vw"
+    : > "$vx"; LC on login --yes >/dev/null 2>&1 || :; _vo="$_vo used:$(vf)"; rm "$vx"
+    mkdir -p "$vk"; : > "$vk/mine.keyring"; LC on login --yes >/dev/null 2>&1 || :; _vo="$_vo keyring:$(vf)"; rm "$vk/mine.keyring"
+    echo '# GkdLoginContext' >> "$H/lx/gnome-keyring-daemon"; LC on login --yes >/dev/null 2>&1 || :; _vo="$_vo repaired:$(vf)"; printf '#!/bin/sh\nexit 0\n' > "$H/lx/gnome-keyring-daemon"
+    mkdir -p "$vu"; ln -s /dev/null "$vu/gnome-keyring-daemon.socket"; LC on login --yes >/dev/null 2>&1 || :; _vo="$_vo masked:$(vf)"; rm -r "$H/.config/systemd"
+    LC on login --dry-run >/dev/null 2>&1 || :; _vo="$_vo dry:$(vf)"
+    LC on login --yes >/dev/null 2>&1 || :; LC on login --yes >/dev/null 2>&1 || :; _vo="$_vo new:$(vf):$(grep -c '^ConditionPathExists=%h/.local/share/keyrings/login.keyring$' "$vu/gnome-keyring-daemon.socket.d/spark-shell.conf" 2>/dev/null || :)"
+    vs() { PATH=$H/lx:$H/login-bin sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; vault_session' vs "$C" </dev/null >/dev/null 2>&1 || :; }
+    vs; _vo="$_vo none yet:$(vf)"; : > "$vk/login.keyring"; vs; _vo="$_vo first:$(vf)"; [ -e "$H/.config/systemd" ] || _vo="$_vo folders gone"
+    LC on login --yes >/dev/null 2>&1 || :; _vo="$_vo after:$(vf)"; rm "$vk/login.keyring"
+    mkdir -p "$vu/gnome-keyring-daemon.socket.d"; : > "$vu/gnome-keyring-daemon.socket.d/mine.conf"; LC on login --yes >/dev/null 2>&1 || :; _vo="$_vo beside:$(vf)"
+    LC off login >/dev/null 2>&1 || :; _vo="$_vo off login:$(vf) $(cd "$H/.config/systemd" 2>/dev/null && find . -type f || :)"
+    [ "$_vo" = 'off:0 used:0 keyring:0 repaired:0 masked:0 dry:0 new:2:1 none yet:2 first:0 folders gone after:0 beside:2 off login:0 ./user/gnome-keyring-daemon.socket.d/mine.conf' ] \
+        && ok "Debian: an account with no keyring gets its first one from the login: the units wait for it, and everything is as it was after that login or off login" || bad "login first keyring" "$_vo"
+    rm -rf "$H/.config/systemd" "$vk" "$H/root/etc/systemd/user" "$H/root/usr/share/wayland-sessions"
     LC on login --yes >/dev/null 2>&1 || :; out=$(LC off login 2>&1)
     cmp -s "$lp" "$H/greetd.pam" && [ ! -e "$le" ] && ok "Debian: off login gives greetd's PAM file back byte for byte, the keyring's lines and the language's gone" || bad "login locale off" "$out $(cat "$lp")"
     # a file whose last line has no newline: that line stays whole, and off login still finds the marks
