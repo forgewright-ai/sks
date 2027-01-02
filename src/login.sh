@@ -782,9 +782,9 @@ greetd_unused() {   # -> 0 when greetd is on by Debian's package alone, which tu
     _gum=$(md5sum 2>/dev/null < "$ROOT/$GREETD_CONF.spark-shell-orig") && dpkg-query -W -f '${Conffiles}\n' greetd 2>/dev/null | grep -qF "/config.toml ${_gum%% *}"
 }
 login_screen_off() {   # by the records alone: the boot back to getty, the screen's files gone once greetd stopped
+    vault_first_off   # this account's own, so before the traces: another account may have turned the screen off already
     [ "$OS" != Darwin ] && login_screen_traces || return 0
     row_part=login
-    vault_first_off
     if [ "$MODE" = dry ]; then
         row would login "the console login on tty1 from the next boot, the login screen's files removed (sudo)$(login_text_names)"
         # greetd's PAM file is written again without spark-shell's lines (login_keyring_off, login_locale_off) (#514)
