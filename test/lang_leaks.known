@@ -26,10 +26,8 @@ lib/scanners.py	the document is being scanned on another scanner
 lib/scanners.py	the feeder is empty
 lib/scanners.py	the scan was cancelled
 src/accounts.sh	administrators change accounts from the dialog (/$ACCOUNTS_HELPER)
-src/accounts.sh	let administrators ($(accounts_admin_group)) change accounts from the dialog: /$ACCOUNTS_HELPER and /$ACCOUNTS_SUDOERS (sudo)
 src/accounts.sh	the accounts
 src/accounts.sh	the accounts helper and its sudo rule are gone
-src/accounts.sh	the accounts helper and its sudo rule removed, as sks wrote them (sudo)
 src/accounts.sh	the accounts helper could not be written${root_why:+: $root_why} -- sks on desktop again
 src/accounts.sh	visudo refused the sudoers file -- nothing written
 src/art.sh	$(family_files | grep -c '') families, each read
@@ -50,10 +48,7 @@ src/clipboard.sh	no folder for the clipboard's page in $XDG_RUNTIME_DIR
 src/clipboard.sh	the clipboard's history ended and deleted
 src/compositor.sh	input type:%s %s %s\n
 src/config.sh	$_crn settings of the pad are WINPAD_ now ($CONFIG)
-src/config.sh	$_crn settings of the pad take their WINPAD_ names, PAD_ before ($CONFIG)
 src/config.sh	$_csr choices are BAR_SHOW, HOME_SHOW and PAD_SHOW now ($CONFIG)
-src/config.sh	$_csr choices take their show names: icons or names ($CONFIG)
-src/console.sh	${_d#"$HOME"/} yours alone (0700)
 src/console.sh	root is needed -- sks on at a terminal (sudo once)
 src/console.sh	sudo refused -- sks on at a terminal (sudo once)
 src/console.sh	the console
@@ -69,7 +64,6 @@ src/devices.sh	a Wi-Fi network you join lasts until wpa_supplicant restarts: sav
 src/devices.sh	a Wi-Fi network you join lasts until wpa_supplicant restarts: saving it would open the file of keys to other accounts, and /$WIFI_KEYS_FOLDER takes no default ACL
 src/devices.sh	a Wi-Fi network you join lasts until wpa_supplicant restarts: this account is not shown its process, so a save is not known to keep the keys closed
 src/devices.sh	a file left beside wpa_supplicant's file of Wi-Fi keys would open the keys to other accounts at the next save
-src/devices.sh	add $(id -un) to the native bluetooth group (sudo; next login)
 src/devices.sh	bluetooth
 src/devices.sh	bluetoothd is not running
 src/devices.sh	bluetoothd runs; native pairing questions are available
@@ -77,14 +71,10 @@ src/devices.sh	bluez is not installed
 src/devices.sh	bluez is not installed yet
 src/devices.sh	close it (sudo chmod 600 ${_wkc#*"$TAB"}), then sks on desktop
 src/devices.sh	close it to other accounts (chmod 600, as root), then sks on desktop
-src/devices.sh	enable and start the native bluetooth service (sudo)
 src/devices.sh	enable bluetoothd with the system service manager
-src/devices.sh	enable the native $_svc service (sudo)
 src/devices.sh	every account on this machine can read wpa_supplicant's file of Wi-Fi keys
 src/devices.sh	files made in /$WIFI_KEYS_FOLDER take their maker's umask again
-src/devices.sh	install the fixed native $_np_domain helper and polkit policy (sudo)
 src/devices.sh	keep its one file in /$WIFI_KEYS_FOLDER, then sks on desktop
-src/devices.sh	let $(id -un) read the firewall's status: /$FIREWALL_RULE (polkit, sudo)
 src/devices.sh	let this account see other accounts' processes (the gid option of /proc's hidepid)
 src/devices.sh	native $_np_domain changes require a fresh administrator authorization
 src/devices.sh	native $_np_domain changes use administrator authentication
@@ -92,12 +82,9 @@ src/devices.sh	native firewall state and its permission helper are preserved for
 src/devices.sh	pairing needs the native Python D-Bus bindings
 src/devices.sh	remove it (sudo rm ${_wkc#*"$TAB"}), then sks on desktop
 src/devices.sh	remove the .tmp beside it (as root), then sks on desktop
-src/devices.sh	remove the native $_np_domain helper and policy as installed (sudo)
-src/devices.sh	save the Wi-Fi networks you join with their keys closed to other accounts: a default ACL on /$WIFI_KEYS_FOLDER (sudo)
 src/devices.sh	saved Wi-Fi networks
 src/devices.sh	start wpa_supplicant with umask 077
 src/devices.sh	the $_np_domain helper
-src/devices.sh	the default ACL of /$WIFI_KEYS_FOLDER removed, as sks set it (sudo)
 src/devices.sh	the default ACL of /$WIFI_KEYS_FOLDER stays -- sks off desktop again
 src/devices.sh	the firewall is not set up: $_fcn
 src/devices.sh	the firewall is read and changed through its helper
@@ -115,7 +102,6 @@ src/devices.sh	the native service is enabled and running
 src/devices.sh	the native services are enabled; shared services stay when the desktop is off
 src/devices.sh	the polkit rule could not be written${root_why:+: $root_why} -- sks on desktop again
 src/devices.sh	the polkit rule for the firewall's status is gone
-src/devices.sh	the polkit rule for the firewall's status removed, as sks wrote it (sudo)
 src/devices.sh	you read the firewall's status without a password (/$FIREWALL_RULE)
 src/dialog.sh	$DIALOG_BIN, the sha256 $_rt pins
 src/dialog.sh	$WALLPAPER_BIN, the sha256 $_plr pins
@@ -123,15 +109,12 @@ src/dialog.sh	$_plr is not signed by a key in allowed-signers: spark-wallpaper n
 src/dialog.sh	$_plr pins no spark-wallpaper: the wallpaper stays still
 src/dialog.sh	$_rt is not signed by a key in allowed-signers: no dialog installed
 src/dialog.sh	$_rt pins no build for $_dt in component/dialog/dialog.env
-src/dialog.sh	close home, put away with the build before, so the next one opens this build
 src/dialog.sh	could not fetch spark-dialog for $_rt -- sks on again
 src/dialog.sh	could not fetch spark-wallpaper for $_plr -- sks on desktop again
 src/dialog.sh	could not write $DIALOG_BIN -- sks on again
 src/dialog.sh	could not write $WALLPAPER_BIN -- sks on again
 src/dialog.sh	curl is not installed: spark-wallpaper cannot be fetched (sks on installs it)
 src/dialog.sh	curl is not installed: the dialog cannot be fetched (sks on installs it)
-src/dialog.sh	fetch spark-dialog for $_rt and check its sha256
-src/dialog.sh	fetch spark-wallpaper for $_plr and check its sha256
 src/dialog.sh	home put away runs the build before, and the compositor did not close it: close home, then open it again
 src/dialog.sh	home, put away with the build before, is closed: the next one opens this build
 src/dialog.sh	installed for $_rt ($DIALOG_BIN), sha256 checked
@@ -148,7 +131,6 @@ src/dialog.sh	this clone is past its release: the dialog comes with the next tag
 src/facts.sh	what the desktop told sk's prompt line is gone ($(files_home "$(machine_dir)"))
 src/font.sh	$(font_file "$shape") says $(font_now "$shape")
 src/font.sh	$CONSOLE_FONT ($file): the console has it now and at every boot
-src/font.sh	$CONSOLE_FONT in $file, the console redrawn (sudo)
 src/font.sh	$NEON $NEON_VERSION from GitHub
 src/font.sh	$NEON $NEON_VERSION installed in $NEON_DIR, its sha256 checked
 src/font.sh	$NEON is in $NEON_DIR
@@ -173,7 +155,6 @@ src/font.sh	could not write $NEON_DIR -- sks on again
 src/font.sh	could not write $_fdir -- sks on again
 src/font.sh	curl is not installed, so $NEON cannot be fetched: $_nkeep -- sks on desktop installs curl
 src/font.sh	curl is not installed, so Monaspace Argon, Xenon, Radon and Krypton cannot be fetched -- sks on desktop installs curl
-src/font.sh	fetch $NEON $NEON_VERSION from GitHub ($(size_mb "$NEON_SIZE")), check its sha256 and put its four faces in $NEON_DIR
 src/font.sh	list takes no word
 src/font.sh	na (CONSOLE_FONT unset: the console keeps its font)
 src/font.sh	na (WSL has no console)
@@ -183,7 +164,6 @@ src/font.sh	no console-setup, vconsole.conf or rc.conf here -- sks font none
 src/font.sh	no release to fetch $NEON from (SPARK_SHELL_FONT_URL=none): $_nkeep
 src/font.sh	no release to fetch them from (SPARK_SHELL_FONT_URL=none): theme face takes neon alone
 src/font.sh	none takes no word
-src/font.sh	put Monaspace Argon, Xenon, Radon and Krypton, four styles each, in $(dirname "$(face_dir argon)"), from the zip the font row checks
 src/font.sh	root could not read $file -- sks off again
 src/font.sh	root could not read ${file##*/}.spark-shell-orig -- sks off again
 src/font.sh	show takes no word
@@ -191,7 +171,6 @@ src/font.sh	the console's font is back as it was ($file)
 src/font.sh	the file fetched is not the $NEON $NEON_VERSION sks pins: nothing installed, $_nkeep
 src/font.sh	the file fetched is not the zip sks pins: nothing installed
 src/font.sh	the font lines of $file are back: the console's own font at the next boot
-src/font.sh	the font lines of $file back from ${file##*/}.spark-shell-orig (sudo)
 src/font.sh	this Linux has no console-setup, vconsole.conf or rc.conf.
 src/gallery.sh	$1 ends in -changed, the name of a change not saved, so no theme is installed by it
 src/gallery.sh	$1 from the gallery's $GALLERY_TAG was not installed: $(gallery_why | sed 's/^its picture/the picture/')
@@ -240,7 +219,6 @@ src/login.sh	PipeWire runs from $(sound_from): out $(wp_default Sinks | grep . |
 src/login.sh	PipeWire runs from boot, and does not answer
 src/login.sh	PipeWire starts with the desktop
 src/login.sh	PipeWire starts with the desktop, so a console has no sound
-src/login.sh	add $LOGIN_ACCOUNT to the _seatd group, so the login screen can draw (sudo)
 src/login.sh	bluez-alsa runs beside PipeWire, and only one of them can offer Bluetooth sound
 src/login.sh	end it, and sks's own show at the next one
 src/login.sh	greetd is not installed -- sks on login (the packages)
@@ -268,32 +246,23 @@ src/login.sh	sudo refused -- sks on at a terminal (sudo once)
 src/login.sh	systemctl could not enable greetd -- another display manager may hold tty1
 src/login.sh	take the default out of it
 src/login.sh	the console login is back on tty1 from the next boot, the login screen's files are gone (its package stays)$(login_text_names)
-src/login.sh	the console login on tty1 from the next boot, the login screen's files removed (sudo)$(login_text_names)
 src/login.sh	the desktop bus or settings tools are missing
 src/login.sh	the desktop has no session bus
 src/login.sh	the desktop has the language of the system (/$GREETD_PAM reads /$LOGIN_LOCALE)
-src/login.sh	the desktop has the language of the system: one line in /$GREETD_PAM (sudo)
 src/login.sh	the desktop portal choices are missing
 src/login.sh	the hooks that lock around a suspend are not as sks writes them
 src/login.sh	the login password opens the keyring (/$GREETD_PAM)
-src/login.sh	the login password opens the keyring: two lines in /$GREETD_PAM (sudo)
 src/login.sh	the login screen keeps the account that logged in last (/$LOGIN_STATE)
 src/login.sh	the login screen knows $FAMILIES_SAID
 src/login.sh	the login screen needs spark-dialog -- the dialog row says why
 src/login.sh	the login screen on tty1
-src/login.sh	the login screen on tty1 from the next boot, tty2 keeps the console login (sudo)
-src/login.sh	the login screen on tty1, once greetd is installed (the packages)
-src/login.sh	the login screen on tty1, once spark-dialog is in place
 src/login.sh	the login screen runs until the next boot, then tty1 has the console login -- sks off login again after it removes the rest
 src/login.sh	the login screen takes tty1 at boot (tty2 keeps the console login)
 src/login.sh	the login screen takes tty1 from the next boot (tty2 keeps the console login)
 src/login.sh	the login screen's files are in place (/$LOGIN_ETC)
 src/login.sh	the login screen's files are written (/$LOGIN_ETC)
-src/login.sh	the login screen's own folder, for the account that logged in last: /$LOGIN_STATE (sudo)
 src/login.sh	the login screen's own session has its own PAM stack, with no keyring (/$GREETD_GREETER_PAM)
-src/login.sh	the login screen's own session with its own PAM stack, no keyring for its account: /$GREETD_GREETER_PAM (sudo)
 src/login.sh	the normal console login is back on tty1 from the next boot: the login screen is off, its packages stay
-src/login.sh	the normal console login on tty1 from the next boot: the login screen turned off, its files removed (sudo)
 src/login.sh	the notifications show on the desktop
 src/login.sh	the notifications show$_nw
 src/login.sh	the old login screen stays -- sks on at a terminal (sudo once)
@@ -303,8 +272,6 @@ src/login.sh	udisks2 mounts and ejects drives for you
 src/login.sh	usermod could not add $LOGIN_ACCOUNT to _seatd -- sks on login again
 src/login.sh	visudo refused the sudoers file -- nothing written, sks on login again
 src/login.sh	with no logind, a drive mounts only with the polkit rule
-src/login.sh	write the login screen's files:$_f (sudo)
-src/look.sh	$(file_named "$WALLPAPER"): its first frame as the still
 src/look.sh	$(file_named "$WALLPAPER"): mpv draws its first frame, and it is not installed (sks on desktop installs it)
 src/look.sh	$(file_named "$WALLPAPER"): no frame of it could be drawn, the background instead
 src/look.sh	$WALLPAPER as drawn for $(wall_palette_of "$WALLPAPER"): rsvg-convert is not installed to draw it in $THEME (the $(svg_pkg) package)
@@ -328,7 +295,6 @@ src/memory.sh	a kernel with MemAvailable in /proc/meminfo
 src/memory.sh	could not fetch spark-guard for $_mgr -- sks on desktop again
 src/memory.sh	could not write $MEMORY_BIN -- sks on again
 src/memory.sh	curl is not installed: spark-guard cannot be fetched (sks on installs it)
-src/memory.sh	fetch spark-guard for $_mgr and check its sha256: when memory runs out it stops one of your programs, never the desktop ($(memory_floor_said))
 src/memory.sh	na (no desktop)
 src/memory.sh	na (no release build here)
 src/memory.sh	no release to fetch it from (SPARK_SHELL_DIALOG_URL=none)
@@ -341,61 +307,45 @@ src/memory.sh	spark-guard for $_mgr
 src/memory.sh	spark-guard installed for $_mgr ($MEMORY_BIN), sha256 checked
 src/memory.sh	spark-guard is not installed, so nothing stops a program when memory runs out
 src/memory.sh	spark-guard is not the build its release pins, so nothing stops a program when memory runs out
-src/memory.sh	start the memory guard for this session: $(memory_floor_said)
 src/memory.sh	sway did not start the memory guard -- it starts at the next login
 src/memory.sh	the kernel does not say how much memory is available, so the guard cannot run
 src/memory.sh	the memory guard ended and removed
-src/memory.sh	the memory guard ended and removed ($MEMORY_BIN)
 src/memory.sh	the memory guard is not running
 src/memory.sh	the memory guard runs for this session now
 src/memory.sh	the spark-guard fetched for $_mgr is not the one the tree pins: not installed
 src/memory.sh	this clone is past its release: spark-guard comes with the next tag
-src/notifications.sh	mako's config, rendered before v0.170, handed back
 src/notifications.sh	mako's config, rendered before v0.170, handed back: sks's own server shows the notifications
 src/notifications.sh	the notifications show now
 src/notifications.sh	the notifications' server ended
 src/palette.sh	$CONSOLE_RGB holds a character a root file cannot carry: the palette at boot is left alone
 src/palette.sh	$THEME: $_d could not be written$(store_said)
 src/palette.sh	$THEME: $_d written
-src/palette.sh	$THEME: write $_d
 src/palette.sh	THEME unset: the palette stays as it is (sks theme NAME)
 src/palette.sh	WSL has no console: the palette is Windows Terminal's
 src/palette.sh	a line in /etc/rc.local sets it at boot
-src/palette.sh	add one line at the end of /etc/rc.local, before any exit 0 (sudo)
 src/palette.sh	every console uses the palette now
 src/palette.sh	its $_lk is not icons or names
 src/palette.sh	no systemd or runit here: nothing sets the palette at boot
 src/palette.sh	none: theme.env removed, terminal default colors
-src/palette.sh	remove $THEME_ENV (THEME=none)
-src/palette.sh	remove the palette files from ~/.config (theme.env, console-colors)
 src/palette.sh	setvtrgb failed -- the next boot sets the palette
 src/palette.sh	setvtrgb is missing: the kbd package has it (sks on)
-src/palette.sh	setvtrgb: every console uses the palette now (sudo)
 src/palette.sh	spark-shell-console.service sets it at boot
 src/palette.sh	the bar's colors could not be written$(store_said)
-src/palette.sh	the console's default colors again, nothing sets a palette at boot (sudo)
 src/palette.sh	the console's default colors are back, nothing sets a palette at boot
 src/palette.sh	the palette files are removed from ~/.config (theme.env, console-colors)
 src/palette.sh	the palette files stay until sudo resets the console colors -- sks off at a terminal
-src/palette.sh	write /$CONSOLE_UNIT and enable it (sudo)
 src/power.sh	a name with a character a root file does not take: a lid suspends unlocked
-src/power.sh	let $(id -un) suspend, restart and shut down with no password, nothing else: /$POWER_SUDOERS (sudo)
-src/power.sh	lock the desktop before a lid or a sleep key suspends, and first on waking when it could not: /$(power_sleep_file suspend) and /$(power_sleep_file resume) (sudo)
 src/power.sh	no PAM stack here to check a password with: the plain lock locks
 src/power.sh	no zzz, reboot or sudo here: the dialog cannot restart or shut down
 src/power.sh	the desktop locks before a lid or a sleep key suspends (/$(power_sleep_file suspend))
 src/power.sh	the hook that locks before a suspend is gone
-src/power.sh	the hook that locks before a suspend removed, as sks wrote it (sudo)
 src/power.sh	the lock
 src/power.sh	the lock checks your password through $_lpk (/$LOCK_PAM)
 src/power.sh	the lock's PAM service could not be written${root_why:+: $root_why} -- sks on desktop again
 src/power.sh	the lock's PAM service is gone
-src/power.sh	the lock's PAM service removed, as sks wrote it (sudo)
-src/power.sh	the lock's PAM service, your password checked through $_lpk: /$LOCK_PAM (sudo)
 src/power.sh	the power
 src/power.sh	the sleep hook could not be written${root_why:+: $root_why} -- sks on desktop again
 src/power.sh	the sudo rule for suspend, restart and shut down is gone
-src/power.sh	the sudo rule for suspend, restart and shut down removed, as sks wrote it (sudo)
 src/power.sh	the sudoers file could not be written${root_why:+: $root_why} -- sks on desktop again
 src/power.sh	visudo refused the sudoers file -- nothing written
 src/power.sh	you suspend, restart and shut down from the dialog (/$POWER_SUDOERS)
@@ -403,25 +353,18 @@ src/quiet.sh	$1 is not known here (login or boot)
 src/quiet.sh	$2 is not known here (on or off)
 src/quiet.sh	boot: $* failed -- sks on runs it again
 src/quiet.sh	boot: $why
-src/quiet.sh	boot: /$CMDLINE_DROPIN, the preset's --splash turned off, loader.conf timeout 0; mkinitcpio -P (sudo)
-src/quiet.sh	boot: GRUB drop-in /$GRUB_DROPIN; update-grub (sudo)
 src/quiet.sh	boot: after a reboot, the boot menu and the kernel's messages are back
 src/quiet.sh	boot: grub.cfg does not carry the quiet line -- sks on rebuilds it again
-src/quiet.sh	boot: lines added at the end of /etc/default/grub, /etc/rc.conf and /$GETTY_CONF; update-grub (sudo)
 src/quiet.sh	boot: menu hidden, a quiet kernel line$( [ "$shape" != void ] || printf ", runit's lines off")
 src/quiet.sh	boot: quiet after a reboot
 src/quiet.sh	boot: quiet after a reboot (Esc in its first two seconds opens the menu)
 src/quiet.sh	boot: quiet after a reboot (hold Space at boot for the menu)
 src/quiet.sh	boot: root could not read /$LOADER_CONF, so its timeout stays -- sks off again
 src/quiet.sh	boot: root could not read /$LOADER_CONF, so its timeout stays -- sks on again
-src/quiet.sh	boot: the boot menu and the kernel's messages back, sks's boot lines removed (sudo)
-src/quiet.sh	boot: the last rebuild failed, run it again (sudo)
 src/quiet.sh	login: a bare login prompt, no notice, no kernel line
 src/quiet.sh	login: a bare login prompt, no notice, no kernel line (the originals: *.spark-shell-orig)
-src/quiet.sh	login: empty /etc/motd and /etc/issue (the cursor escape only), 10-uname off (sudo)
 src/quiet.sh	login: sks's stale copies are gone, yours stay as they are
 src/quiet.sh	login: the login screen is as it was ($(printf '%s' "${back# }" | sed 's/ /, /g'))
-src/quiet.sh	login: the notice, the kernel line and the login banner back (sudo)
 src/quiet.sh	macOS has no login notice or boot menu to quiet.
 src/quiet.sh	na (macOS)
 src/render.sh	$(wall_path) is missing -- a plain background instead (sks theme wallpaper PATH)
@@ -429,10 +372,8 @@ src/render.sh	$1 -- kept already, as $_bo
 src/render.sh	$2 could not be made$(store_said)
 src/render.sh	$2 could not be written$(store_said)
 src/render.sh	$USER_DIRS is yours: kept as it is
-src/render.sh	$USER_DIRS removed
 src/render.sh	$USER_DIRS removed (the folders stay)
 src/render.sh	$USER_DIRS: the downloads, pictures, documents, music and videos folders named
-src/render.sh	draw the spark pointer, spark-white and spark-black, in $POINTER_DIR
 src/render.sh	lib/pointer.py failed: $(head -1 "$TMP/pointer.err" 2>/dev/null)
 src/render.sh	python3 cannot draw the spark pointer here (sk needs python3 too): sway keeps its built-in cursors
 src/render.sh	reloaded ($1)
@@ -444,17 +385,13 @@ src/seat.sh	$_me is in the _seatd group
 src/seat.sh	$_me is in the _seatd group now: it takes effect at your next login
 src/seat.sh	$_me is out of the _seatd group sks added: it takes effect at your next login
 src/seat.sh	${2:-seatd} for the desktop
-src/seat.sh	add $_me to the _seatd group (sudo)
 src/seat.sh	gpasswd could not take $_me out of _seatd -- sks off desktop again
 src/seat.sh	root is needed for ${2:-seatd} -- sks $1 desktop at a terminal (sudo once)
-src/seat.sh	seatd at every boot and you in its group, once the packages are in (sudo)
 src/seat.sh	seatd is not installed -- sks on desktop (the packages)
 src/seat.sh	seatd no longer starts at boot (the link sks made is gone)
 src/seat.sh	seatd runs now and at every boot
 src/seat.sh	seatd starts at every boot (/$SEATD_LINK)
 src/seat.sh	seatd stays while a desktop runs (stopping it would end the desktop) -- sks off desktop again after leaving it
-src/seat.sh	seatd's link and your _seatd membership removed, as sks made them (sudo)
-src/seat.sh	seatd: link /$SEATD_SV into /var/service, it starts now and at every boot (sudo)
 src/seat.sh	sudo refused -- sks $1 desktop at a terminal (sudo once)
 src/seat.sh	the link /$SEATD_LINK failed -- sks on desktop again
 src/seat.sh	the link /$SEATD_LINK stays -- sks off desktop again
@@ -471,13 +408,10 @@ src/semantic.sh	EmbeddingGemma 2 installed ($SEMANTIC_MODEL), sha256 checked
 src/semantic.sh	already on sk's MCP list as servers of yours, left as they are:$_theirs
 src/semantic.sh	could not fetch EmbeddingGemma 2 -- sks on again
 src/semantic.sh	curl is not installed: the model cannot be fetched (sks on installs it)
-src/semantic.sh	fetch EmbeddingGemma 2 ($(size_mb "$SEMANTIC_SIZE")) for the dialog's search by meaning and check its sha256
 src/semantic.sh	no model to fetch (SPARK_SHELL_SEMANTIC_URL=none)
 src/semantic.sh	sk 1.90 or newer lists the desktop's tools (sk update)
 src/semantic.sh	sks's providers are on sk's MCP list
 src/semantic.sh	start, stop or status: sks semantic status
-src/semantic.sh	stop the server of the dialog's search ($SEMANTIC_SOCK)
-src/semantic.sh	take$_mo off sk's MCP list
 src/semantic.sh	the EmbeddingGemma 2 fetched is not the one sks pins: not installed
 src/semantic.sh	the clone's path holds a space, and a provider is argv words: move it ($REPO)
 src/semantic.sh	the dialog is the Linux desktop's; in a terminal here, sks panel
@@ -501,9 +435,6 @@ src/setup.sh	$_here is installed, and $_ours takes its place -- sudo pacman -S $
 src/setup.sh	$_mn of $_mt providers on sk's MCP list
 src/setup.sh	$_puc did not finish${_puf:+ ($_puf)} -- nothing of sks's was changed; once that is fixed, $_pua
 src/setup.sh	$ne apps installed, all allowed (sks apps chooses)
-src/setup.sh	$p -- back from ${p##*/}.bak
-src/setup.sh	$p -- removed (no ${p##*/}.bak: there was no file before)
-src/setup.sh	$p -- yours since: kept beside it by its time, nothing of yours removed
 src/setup.sh	$rcf -- sk's hook line kept
 src/setup.sh	${CONFIG_DIR#"$HOME"/}/notes-colors removed
 src/setup.sh	${v:-starship} draws the prompt
@@ -555,8 +486,6 @@ src/setup.sh	no starship package here: the shell's own prompt (the rc files draw
 src/setup.sh	not the build $_crt pins, so home will not open
 src/setup.sh	python3 cannot draw the spark pointer here
 src/setup.sh	python3 cannot run the $DISPLAY_SAVER screensaver: the idle screen shows the clock
-src/setup.sh	remove ${CONFIG_DIR#"$HOME"/}/notes-colors
-src/setup.sh	remove what the desktop told sk's prompt line ($(files_home "$(machine_dir)"))
 src/setup.sh	seatd does not start at boot (Void has no logind)
 src/setup.sh	sk bar line failed
 src/setup.sh	sk bar line works
@@ -596,27 +525,16 @@ src/sound.sh	$_me is out of the audio group sks added: it takes effect at your n
 src/sound.sh	$_why: PipeWire starts with the desktop
 src/sound.sh	ALSA programs no longer play through PipeWire (the links sks made are gone)
 src/sound.sh	ALSA programs play through PipeWire (/$SOUND_CONF)
-src/sound.sh	ALSA programs play through PipeWire: link$_miss into /$SOUND_CONF (sudo)
 src/sound.sh	PipeWire cannot start $_p itself here (no /$_e): PipeWire starts with the desktop
 src/sound.sh	PipeWire from boot: $SOUND_SV updated, in effect from its next start
-src/sound.sh	PipeWire from boot: $SOUND_SV, a service under sk's supervisor
-src/sound.sh	PipeWire from boot: write$_f in $SOUND_SV
 src/sound.sh	PipeWire no longer runs from boot ($SOUND_SV is gone)
-src/sound.sh	PipeWire no longer runs from boot: $SOUND_SV stopped and removed
 src/sound.sh	PipeWire no longer starts WirePlumber or its PulseAudio server itself (the links sks made are gone)
 src/sound.sh	PipeWire runs from boot ($SOUND_SV)
 src/sound.sh	PipeWire runs from boot ($SOUND_SV); the one running now stays until it ends
 src/sound.sh	PipeWire starts $_who itself ($SOUND_PW_CONF)
-src/sound.sh	PipeWire starts $_who itself: link$_want into $SOUND_PW_CONF
-src/sound.sh	PipeWire's ALSA links and your audio membership removed, as sks made them (sudo)
-src/sound.sh	PipeWire's links in $SOUND_PW_CONF removed, as sks made them
-src/sound.sh	add $_me to the $_g group: the screen's brightness opens to you (sudo)
-src/sound.sh	add $_me to the audio group: the sound devices open to you (sudo)
 src/sound.sh	gpasswd could not take $_me out of $_g -- sks off desktop again
 src/sound.sh	gpasswd could not take $_me out of audio -- sks off desktop again
 src/sound.sh	i2c-dev loaded
-src/sound.sh	load i2c-dev now, for a screen's brightness over DDC/CI (sudo)
-src/sound.sh	remove $BAR_ASOUNDRC: PipeWire picks the output now
 src/sound.sh	the brightness
 src/sound.sh	the link $SOUND_PW_CONF/${_e##*/} failed -- sks on desktop again
 src/sound.sh	the links in /$SOUND_CONF failed -- sks on desktop again
@@ -624,7 +542,6 @@ src/sound.sh	the links in /$SOUND_CONF stay -- sks off desktop again
 src/sound.sh	the sound
 src/sound.sh	usermod could not add $_me to $_g -- sks on desktop again
 src/sound.sh	usermod could not add $_me to audio -- sks on desktop again
-src/sound.sh	your video and i2c memberships removed, as sks added them (sudo)
 src/sparkbar.sh	$SPARKBAR_BIN, the sha256 $_sbr pins
 src/sparkbar.sh	$_sbr is not signed by a key in allowed-signers: spark-bar not installed
 src/sparkbar.sh	$_sbr pins no spark-bar: sway's bar draws the bar
@@ -632,24 +549,20 @@ src/sparkbar.sh	a full-screen window covers the bar: it takes no keys there
 src/sparkbar.sh	could not fetch spark-bar for $_sbr -- sks on desktop again
 src/sparkbar.sh	could not write $SPARKBAR_BIN -- sks on again
 src/sparkbar.sh	curl is not installed: spark-bar cannot be fetched (sks on installs it)
-src/sparkbar.sh	fetch spark-bar for $_sbr and check its sha256
 src/sparkbar.sh	no release to fetch it from (SPARK_SHELL_DIALOG_URL=none): sway's bar draws the bar
 src/sparkbar.sh	no spark-bar built for $(uname -m) yet: sway's bar draws the bar
 src/sparkbar.sh	spark-bar ended and removed ($SPARKBAR_BIN)
 src/sparkbar.sh	spark-bar for $_sbr
 src/sparkbar.sh	spark-bar installed for $_sbr ($SPARKBAR_BIN), sha256 checked
-src/sparkbar.sh	start the bar for this session, through sway as at login
 src/sparkbar.sh	sway did not start the bar -- it starts at the next login
 src/sparkbar.sh	the bar runs for this session now
 src/sparkbar.sh	the bar takes no keys here: spark-bar is not running (sks on desktop)
 src/sparkbar.sh	the spark-bar fetched for $_sbr is not the one the tree pins: not installed
 src/sparkbar.sh	this clone is past its release: spark-bar comes with the next tag; sway's bar draws the bar
-src/storage.sh	let $(id -un) mount and eject USB drives: /$STORAGE_RULE (polkit, sudo)
 src/storage.sh	the drives
 src/storage.sh	the native storage policy changed; it is preserved (/$STORAGE_RULE)
 src/storage.sh	the polkit rule could not be written${root_why:+: $root_why} -- sks on desktop again
 src/storage.sh	the polkit rule for your drives is gone
-src/storage.sh	the polkit rule for your drives removed, as sks wrote it (sudo)
 src/storage.sh	you mount and eject drives (/$STORAGE_RULE)
 src/theme.sh	$(file_named "$1") not taken: $(cat "$TMP/adopt.why")
 src/theme.sh	$(file_named "$2") not taken: $(cat "$TMP/adopt.why")
@@ -765,13 +678,10 @@ src/winpad.sh	$_pdr pins no spark-winpad: Super+minus brings back the window min
 src/winpad.sh	could not fetch spark-winpad for $_pdr -- sks on desktop again
 src/winpad.sh	could not write $WINPAD_BIN -- sks on again
 src/winpad.sh	curl is not installed: spark-winpad cannot be fetched (sks on installs it)
-src/winpad.sh	fetch spark-winpad for $_pdr and check its sha256
 src/winpad.sh	no release to fetch it from (SPARK_SHELL_DIALOG_URL=none)
 src/winpad.sh	no spark-winpad built for $(uname -m) yet: Super+minus brings back the window minimized last
 src/winpad.sh	spark-winpad for $_pdr
 src/winpad.sh	spark-winpad installed for $_pdr ($WINPAD_BIN), sha256 checked
-src/winpad.sh	start the pad again: it was started before the bar, and knows nothing of it
-src/winpad.sh	start the pad for this session, through sway as at login
 src/winpad.sh	sway did not start the pad -- it starts at the next login
 src/winpad.sh	the pad runs for this session now
 src/winpad.sh	the pad started again, after the bar: it stands on it and takes a drop there

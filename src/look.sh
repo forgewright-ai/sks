@@ -211,7 +211,7 @@ wall_video_make() {   # wall_video_make VIDEO -> its first frame drawn when miss
 wall_follow() {   # draws the wallpaper in the palette in use when missing, or a video's first frame; a row when it cannot
     if wall_video "$WALLPAPER"; then
         [ -f "$WALLPAPER" ] || return 0   # gone: the render says it is missing
-        [ "$MODE" != dry ] || { row would wallpaper "$(file_named "$WALLPAPER"): its first frame as the still"; return 0; }
+        [ "$MODE" != dry ] || { row would wallpaper "$(tl '%s: its first frame as the still' "$(file_named "$WALLPAPER")")"; return 0; }
         if wall_video_make "$WALLPAPER"; then wall_load; EXPR=$(render_expr)
         elif command -v mpv >/dev/null 2>&1; then row todo wallpaper "$(file_named "$WALLPAPER"): no frame of it could be drawn, the background instead"
         else row todo wallpaper "$(file_named "$WALLPAPER"): mpv draws its first frame, and it is not installed (sks on desktop installs it)"; fi
@@ -224,7 +224,7 @@ wall_follow() {   # draws the wallpaper in the palette in use when missing, or a
     if [ -n "$_td" ]; then [ "$(look_get "$_td" DRAWING)" = "$WALLPAPER" ] && [ -f "$_td/wallpaper.png" ] && return 0; _wb=$_td/wallpaper
     else wall_own "$WALLPAPER" && return 0; _wb=$WALL_CACHE/$WALLPAPER-$THEME; fi
     [ ! -f "$_wb.png" ] || return 0
-    [ "$MODE" != dry ] || { row would wallpaper "$WALLPAPER drawn in $THEME ($_wb.png)"; return 0; }
+    [ "$MODE" != dry ] || { row would wallpaper "$(tl 'draw %s in %s (%s)' "$WALLPAPER" "$THEME" "$_wb.png")"; return 0; }
     _pf=$(palette_file "$THEME") || return 0
     if wall_render "$WALLPAPER" "$_pf" "$_wb"; then
         [ -z "$_td" ] || look_set "$_td" DRAWING "$WALLPAPER" || write_failed wallpaper "$_td/look.env could not be written$(store_said)"

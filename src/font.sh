@@ -48,7 +48,7 @@ font_apply() {
     file=$(font_file "$shape"); face=${CONSOLE_FONT%% *}; size=${CONSOLE_FONT#* }
     if [ "$(font_now "$shape")" = "$(font_want "$shape")" ]; then ok font "$CONSOLE_FONT ($file)"; return 0; fi
     changes=$((changes + 1))
-    need font "$CONSOLE_FONT in $file, the console redrawn (sudo)" || return 0
+    need font "$(tl 'use %s in %s, and redraw the console (sudo)' "$CONSOLE_FONT" "$file")" || return 0
     root_ready font || return 0
     [ -e "$file.spark-shell-orig" ] || root_do cp "$file" "$file.spark-shell-orig"   # off puts it back
     case $shape in
@@ -67,7 +67,7 @@ font_off() {   # the font lines back from every .spark-shell-orig
     for shape in setup vconsole rcconf; do
         file=$(font_file "$shape")
         [ -e "$file.spark-shell-orig" ] || continue
-        if [ "$MODE" = dry ]; then row would font "the font lines of $file back from ${file##*/}.spark-shell-orig (sudo)"; continue; fi
+        if [ "$MODE" = dry ]; then row would font "$(tl 'bring back the font lines of %s from %s (sudo)' "$file" "${file##*/}.spark-shell-orig")"; continue; fi
         root_ready font || continue
         root_read "$file.spark-shell-orig" > "$TMP/font.orig" || { row todo font "root could not read ${file##*/}.spark-shell-orig -- sks off again"; continue; }
         if [ -e "$file" ]; then
@@ -170,7 +170,7 @@ neon_install() {   # the font row of `on`
     _nkeep="$TERM_NAME draws $NEON_OLD"
     [ "$NEON_URL" != none ] || { skip font "no release to fetch $NEON from (SPARK_SHELL_FONT_URL=none): $_nkeep"; return 0; }
     command -v curl >/dev/null 2>&1 || { row todo font "curl is not installed, so $NEON cannot be fetched: $_nkeep -- sks on desktop installs curl"; return 0; }
-    need font "fetch $NEON $NEON_VERSION from GitHub ($(size_mb "$NEON_SIZE")), check its sha256 and put its four faces in $NEON_DIR" || { NEON_WOULD=1; return 0; }
+    need font "$(tl 'fetch %s from GitHub (%s), check its sha256 and put its four faces in %s' "$NEON $NEON_VERSION" "$(size_mb "$NEON_SIZE")" "$NEON_DIR")" || { NEON_WOULD=1; return 0; }
     fetching font "$NEON $NEON_VERSION from GitHub" "$NEON_SIZE"
     _nz=$TMP/monaspace.zip; _nd=$TMP/monaspace; mkdir -p "$_nd"
     if ! fetch_to "$NEON_URL" "$_nz"; then
@@ -196,7 +196,7 @@ neon_move() {   # once: the old face moves to Neon
     case $_nwas in "$NEON_OLD"|"$NEON_OLD":*) _nkey=FONT; _nval="$NEON${_nwas#"$NEON_OLD"}" ;; *) _nkey='' ;; esac
     if [ -n "$_nkey" ]; then
         neon_here || [ "$NEON_WOULD" = 1 ] || return 0   # not installed: the move waits
-        need font "$_nkey=$_nval, the new default face at your size ($_nold was the old one)" || return 0
+        need font "$(tl '%s, the new default face at your size (%s was the old one)' "$_nkey=$_nval" "$_nold")" || return 0
         config_set "$_nkey" "$_nval" >/dev/null
         eval "$_nkey=\$_nval"; export "${_nkey?}"
         ok font "$_nkey=$_nval, the new default face at your size ($_nold was the old one)"
@@ -250,7 +250,7 @@ faces_install() {   # the faces row of `on`
         ok faces "Monaspace Argon, Xenon, Radon and Krypton are in $(dirname "$(face_dir argon)")"; return 0; fi
     [ "$NEON_URL" != none ] || { skip faces "no release to fetch them from (SPARK_SHELL_FONT_URL=none): theme face takes neon alone"; return 0; }
     command -v curl >/dev/null 2>&1 || { row todo faces "curl is not installed, so Monaspace Argon, Xenon, Radon and Krypton cannot be fetched -- sks on desktop installs curl"; return 0; }
-    need faces "put Monaspace Argon, Xenon, Radon and Krypton, four styles each, in $(dirname "$(face_dir argon)"), from the zip the font row checks" || return 0
+    need faces "$(tl 'put Monaspace Argon, Xenon, Radon and Krypton, four styles each, in %s, from the zip the font row checks' "$(dirname "$(face_dir argon)")")" || return 0
     _nz=$TMP/monaspace.zip; _fd=$TMP/faces; mkdir -p "$_fd"
     if [ ! -s "$_nz" ] || [ "$(sha256_of "$_nz")" != "$NEON_SHA256" ]; then   # unless the font row fetched it
         fetching faces "Monaspace $NEON_VERSION from GitHub" "$NEON_SIZE"

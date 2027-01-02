@@ -136,7 +136,7 @@ power_apply() {   # on desktop's power row: the sudo rule
     [ -x "$ROOT/usr/bin/zzz" ] && [ -x "$ROOT/usr/bin/reboot" ] && command -v sudo >/dev/null 2>&1 || { skip power "no zzz, reboot or sudo here: the dialog cannot restart or shut down"; return 0; }
     power_rule > "$TMP/power.sudoers"; _ps=$(cksum < "$TMP/power.sudoers")
     if [ "$(cat "$STATE_DIR/power.sudoers" 2>/dev/null)" = "$_ps" ]; then ok power "you suspend, restart and shut down from the dialog (/$POWER_SUDOERS)"; return 0; fi
-    need power "let $(id -un) suspend, restart and shut down with no password, nothing else: /$POWER_SUDOERS (sudo)" && seat_root on "the power" || return 0
+    need power "$(tl 'let %s suspend, restart and shut down with no password, nothing else: %s (sudo)' "$(id -un)" "/$POWER_SUDOERS")" && seat_root on "the power" || return 0
     root_do visudo -cf "$TMP/power.sudoers" >/dev/null 2>&1 || { row todo power "visudo refused the sudoers file -- nothing written"; acting=0; return 0; }
     if root_sudoers "$TMP/power.sudoers" "$ROOT/$POWER_SUDOERS"; then
         mkdir_private "$STATE_DIR"; printf '%s\n' "$_ps" > "$STATE_DIR/power.sudoers"
@@ -166,7 +166,7 @@ power_sleep_apply() {   # on desktop's lock row: with no logind a lid or a sleep
     [ "$_pq" = yes ] || { skip lock "a name with a character a root file does not take: a lid suspends unlocked"; return 0; }
     if power_sleep_written; then ok lock "the desktop locks before a lid or a sleep key suspends (/$(power_sleep_file suspend))"; return 0; fi
     _pq=$(power_sleep_rules)
-    need lock "lock the desktop before a lid or a sleep key suspends, and first on waking when it could not: /$(power_sleep_file suspend) and /$(power_sleep_file resume) (sudo)" && seat_root on "the lock" || return 0
+    need lock "$(tl 'lock the desktop before a lid or a sleep key suspends, and first on waking when it could not: %s and %s (sudo)' "/$(power_sleep_file suspend)" "/$(power_sleep_file resume)")" && seat_root on "the lock" || return 0
     if root_try "$TMP/power.sleep.suspend" "$ROOT/$(power_sleep_file suspend)" 0755 && root_try "$TMP/power.sleep.resume" "$ROOT/$(power_sleep_file resume)" 0755; then
         mkdir_private "$STATE_DIR"; printf '%s\n' "$_pq" > "$STATE_DIR/power.sleep"
         ok lock "the desktop locks before a lid or a sleep key suspends (/$(power_sleep_file suspend))"
@@ -179,7 +179,7 @@ power_sleep_apply() {   # on desktop's lock row: with no logind a lid or a sleep
 }
 power_sleep_off() {   # by the record only
     [ -e "$STATE_DIR/power.sleep" ] || return 0
-    need lock "the hook that locks before a suspend removed, as sks wrote it (sudo)" || return 0
+    need lock "$(tl 'remove the hook that locks before a suspend, as sks wrote it (sudo)')" || return 0
     seat_root off "the lock" || return 0
     if root_do rm -f "$ROOT/$(power_sleep_file suspend)" "$ROOT/$(power_sleep_file resume)"; then rm -f "$STATE_DIR/power.sleep"; row ok lock "the hook that locks before a suspend is gone"
     else row todo lock "/$(power_sleep_file suspend) stays -- sks off desktop again"; fi
@@ -195,7 +195,7 @@ lock_pam_apply() {   # on desktop's lock row: the native lock's PAM service; wit
     _lpk=$(lock_pam_stack) || { skip lock "no PAM stack here to check a password with: the plain lock locks"; return 0; }
     render_sed "s|@LOCK_STACK@|$_lpk|g" "$REPO/template/$LOCK_PAM" > "$TMP/lock.pam"; _lpc=$(cksum < "$TMP/lock.pam")
     if [ "$(cat "$STATE_DIR/lock.pam" 2>/dev/null)" = "$_lpc" ] && [ -f "$ROOT/$LOCK_PAM" ]; then ok lock "the lock checks your password through $_lpk (/$LOCK_PAM)"; return 0; fi
-    need lock "the lock's PAM service, your password checked through $_lpk: /$LOCK_PAM (sudo)" && seat_root on "the lock" || return 0
+    need lock "$(tl "the lock's PAM service, your password checked through %s: %s (sudo)" "$_lpk" "/$LOCK_PAM")" && seat_root on "the lock" || return 0
     if root_try "$TMP/lock.pam" "$ROOT/$LOCK_PAM" 0644; then
         mkdir_private "$STATE_DIR"; printf '%s\n' "$_lpc" > "$STATE_DIR/lock.pam"
         ok lock "the lock checks your password through $_lpk (/$LOCK_PAM)"
@@ -203,14 +203,14 @@ lock_pam_apply() {   # on desktop's lock row: the native lock's PAM service; wit
 }
 lock_pam_off() {   # by the record only: the next lock is the plain one
     [ -e "$STATE_DIR/lock.pam" ] || return 0
-    need lock "the lock's PAM service removed, as sks wrote it (sudo)" || return 0
+    need lock "$(tl "remove the lock's PAM service, as sks wrote it (sudo)")" || return 0
     seat_root off "the lock" || return 0
     if root_do rm -f "$ROOT/$LOCK_PAM"; then rm -f "$STATE_DIR/lock.pam"; row ok lock "the lock's PAM service is gone"
     else row todo lock "/$LOCK_PAM stays -- sks off desktop again"; fi
 }
 power_off() {   # by the record only
     [ -e "$STATE_DIR/power.sudoers" ] || return 0
-    need power "the sudo rule for suspend, restart and shut down removed, as sks wrote it (sudo)" || return 0
+    need power "$(tl 'remove the sudo rule for suspend, restart and shut down, as sks wrote it (sudo)')" || return 0
     seat_root off "the power" || return 0
     if root_do rm -f "$ROOT/$POWER_SUDOERS"; then rm -f "$STATE_DIR/power.sudoers"; row ok power "the sudo rule for suspend, restart and shut down is gone"
     else row todo power "/$POWER_SUDOERS stays -- sks off desktop again"; fi

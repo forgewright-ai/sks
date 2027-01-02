@@ -958,7 +958,7 @@ printf '%s\\n' "$*" >> "$HOME/services"
                 self.family(name)
                 result = self.run_shell("on", "desktop", "--dry-run")
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                self.assertIn("says the system must be upgraded first, %s is offered, asking first" % said, result.stdout)
+                self.assertIn("needs the system upgraded first, sks asks to run %s" % said, result.stdout)
                 self.assertFalse(self.transactions())
                 self.assertFalse(self.lines("upgrades"))
 

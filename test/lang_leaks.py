@@ -586,6 +586,33 @@ def row_leaks(code):
     return out
 
 
+def dry_leaks(path):
+    """The words of what a dry run would do (`need PART WORDS`, `row would PART WORDS`) that are not through tl, and the words a
+    variable brings to one. No list of known ones holds these: a new one fails."""
+    out, text = [], path.read_text(encoding="utf-8")
+    lines = [re.sub(r"\s#\s.*$", "", x) if not x.lstrip().startswith("#") else "" for x in text.splitlines()]
+    for n, raw in enumerate(lines, 1):
+        code = drop_calls(raw)
+        for m in ROW_CALL.finditer(code):
+            args = sh_args(code, m.end())
+            if m.group(1) == "row" and args and args[0] == ("w", "would"):
+                args = args[1:]
+            elif m.group(1) != "need":
+                continue
+            if len(args) < 2:
+                continue
+            words = args[1][1]
+            if row_words(words) and not named(words):
+                out.append((n, "dry: " + words))
+            var = re.fullmatch(r"\$\{?([A-Za-z_]\w*)\}?", words)
+            for k, other in enumerate(lines, 1) if var else ():
+                for v in re.finditer(r"\b%s=(?=\")" % var[1], other):
+                    said = sh_dq(drop_calls(other[v.end():])) or ""
+                    if row_words(said) and not named(said):
+                        out.append((k, "dry: " + said))
+    return out
+
+
 def sh_leaks(path):
     out = []
     for n, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -657,6 +684,10 @@ def source_sh():
             res[str(p.relative_to(REPO))] = found
     for f, found in record_leaks(sorted((REPO / "src").glob("*.sh"))).items():   # never on the known list: a new one fails
         res.setdefault(f, []).extend(found)
+    for p in sorted((REPO / "src").glob("*.sh")):
+        found = dry_leaks(p)
+        if found:
+            res.setdefault(str(p.relative_to(REPO)), []).extend(found)
     return res
 
 

@@ -19,7 +19,7 @@ login_apply() {
     if [ "$QUIET_LOGIN" != yes ]; then login_off; return 0; fi
     if login_quiet; then ok quiet "login: a bare login prompt, no notice, no kernel line"; return 0; fi
     changes=$((changes + 1))
-    need quiet "login: empty /etc/motd and /etc/issue (the cursor escape only), 10-uname off (sudo)" || return 0
+    need quiet "$(tl 'login: empty /etc/motd and /etc/issue (the cursor escape only), 10-uname off (sudo)')" || return 0
     root_ready quiet || return 0
     _mo=$ROOT/etc/motd; _is=$ROOT/etc/issue; _un=$ROOT/etc/update-motd.d/10-uname
     if [ -s "$_mo" ] && [ ! -e "$_mo.spark-shell-orig" ]; then root_do cp "$_mo" "$_mo.spark-shell-orig"; fi
@@ -36,7 +36,7 @@ login_apply() {
 login_off() {   # motd, issue and 10-uname back by spark-shell's own records; a stale copy of yours only goes
     [ "$OS" != Darwin ] || return 0
     login_traces || return 0
-    if [ "$MODE" = dry ]; then row would quiet "login: the notice, the kernel line and the login banner back (sudo)"; return 0; fi
+    if [ "$MODE" = dry ]; then row would quiet "$(tl 'login: bring back notice, kernel line and banner (sudo)')"; return 0; fi
     root_ready quiet || return 0
     _mo=$ROOT/etc/motd; _is=$ROOT/etc/issue; _un=$ROOT/etc/update-motd.d/10-uname
     back=''
@@ -238,14 +238,14 @@ boot_apply() {
     ! { ! boot_on "$shape" && { desktop_wanted || login_wanted; } && gpu_held quiet; } || return 0   # its words and the menu are the way back; one that is quiet already gets its two seconds
     [ -z "$ON_UPDATE" ] || { boot_left on; return 0; }
     if boot_quiet "$shape"; then
-        need quiet "boot: the last rebuild failed, run it again (sudo)" && root_ready quiet && { ! pending_has image || boot_rebuild image; } && boot_rebuilt "$kind" && ok quiet "boot: quiet after a reboot"
+        need quiet "$(tl 'boot: the last rebuild failed, run it again (sudo)')" && root_ready quiet && { ! pending_has image || boot_rebuild image; } && boot_rebuilt "$kind" && ok quiet "boot: quiet after a reboot"
         return 0
     fi
     changes=$((changes + 1))
     case $shape in
-        grub) need quiet "boot: GRUB drop-in /$GRUB_DROPIN; update-grub (sudo)" || return 0 ;;
-        void) need quiet "boot: lines added at the end of /etc/default/grub, /etc/rc.conf and /$GETTY_CONF; update-grub (sudo)" || return 0 ;;
-        uki) need quiet "boot: /$CMDLINE_DROPIN, the preset's --splash turned off, loader.conf timeout 0; mkinitcpio -P (sudo)" || return 0 ;;
+        grub) need quiet "$(tl 'boot: write %s, then update-grub (sudo)' "/$GRUB_DROPIN")" || return 0 ;;
+        void) need quiet "$(tl 'boot: add lines at the end of /etc/default/grub, /etc/rc.conf and %s, then update-grub (sudo)' "/$GETTY_CONF")" || return 0 ;;
+        uki) need quiet "$(tl "boot: write %s, turn off the preset's --splash, loader.conf timeout 0, then mkinitcpio -P (sudo)" "/$CMDLINE_DROPIN")" || return 0 ;;
         archgrub|suse) need quiet "$(tl 'boot: adds lines at the end of /etc/default/grub, then %s (sudo)' "$(grub_mkconfig "$shape")")" || return 0 ;;
         fedora) need quiet "$(tl 'boot: %s on every boot entry with grubby, then %s (sudo)' "$(if fedora_entries >/dev/null; then fedora_new_words; else tl 'quiet words (the boot entries not read without root)'; fi)" "$(grub_mkconfig "$shape")")" || return 0 ;;
     esac

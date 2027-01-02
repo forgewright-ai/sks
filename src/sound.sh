@@ -22,7 +22,7 @@ sound_apply() {
     _miss=$(sound_links_missing)
     if [ "$MODE" = dry ] && [ "$(init_shape)" != systemd ] && ! command -v pipewire >/dev/null 2>&1; then   # no logind: PipeWire comes with this run's packages, its ALSA files with it (#514)
         need sound "$(tl 'ALSA programs play through PipeWire, once pipewire is installed (the packages, sudo)')" || :
-    elif [ -n "$_miss" ] && need sound "ALSA programs play through PipeWire: link$_miss into /$SOUND_CONF (sudo)" && seat_root on "the sound"; then
+    elif [ -n "$_miss" ] && need sound "$(tl 'ALSA programs play through PipeWire: link %s into %s (sudo)' "${_miss# }" "/$SOUND_CONF")" && seat_root on "the sound"; then
         _ok=1; mkdir_private "$STATE_DIR"
         root_do mkdir -p "$ROOT/$SOUND_CONF" || _ok=0
         for f in $_miss; do   # the record names each link made, and only those
@@ -33,7 +33,7 @@ sound_apply() {
         else row todo sound "the links in /$SOUND_CONF failed -- sks on desktop again"; acting=0; fi
     fi
     _me=$(id -un)
-    if sound_group_needed && ! in_group audio "$_me" && need sound "add $_me to the audio group: the sound devices open to you (sudo)" && seat_root on "the sound"; then
+    if sound_group_needed && ! in_group audio "$_me" && need sound "$(tl 'add %s to the audio group: the sound devices open to you (sudo)' "$_me")" && seat_root on "the sound"; then
         if root_do usermod -aG audio "$_me"; then
             root_joined audio "$_me"; mkdir_private "$STATE_DIR"; : > "$STATE_DIR/sound.group"
             ok sound "$_me is in the audio group now: it takes effect at your next login"
@@ -41,7 +41,7 @@ sound_apply() {
     fi
     if [ -f "$BAR_ASOUNDRC" ] && grep -q 'rendered by spark-shell' "$BAR_ASOUNDRC" && command -v pipewire >/dev/null 2>&1; then
         changes=$((changes + 1))
-        if [ "$MODE" = dry ]; then row would sound "remove $BAR_ASOUNDRC: PipeWire picks the output now"
+        if [ "$MODE" = dry ]; then row would sound "$(tl 'remove %s: PipeWire picks the output now' "$BAR_ASOUNDRC")"
         else rm -f "$BAR_ASOUNDRC"; row ok sound "$BAR_ASOUNDRC removed: PipeWire picks the output now"; fi
     fi
     sound_svc_apply
@@ -50,7 +50,7 @@ sound_off() {   # by the records alone, as seat_off: the service and PipeWire's 
     sound_svc_off
     sound_pw_off
     [ -e "$STATE_DIR/sound.alsa" ] || [ -e "$STATE_DIR/sound.group" ] || return 0
-    need sound "PipeWire's ALSA links and your audio membership removed, as sks made them (sudo)" || return 0
+    need sound "$(tl "remove PipeWire's ALSA links and your audio membership, as sks made them (sudo)")" || return 0
     seat_root off "the sound" || return 0
     if [ -e "$STATE_DIR/sound.alsa" ]; then
         _ok=1
@@ -112,7 +112,12 @@ sound_pw_links() {   # PipeWire starts WirePlumber and its PulseAudio server its
         if [ "$_p" = wireplumber ]; then _who="${_who:+$_who and }WirePlumber"; else _who="${_who:+$_who and }its PulseAudio server"; fi
     done
     [ -n "$_want" ] || return 0
-    need sound "PipeWire starts $_who itself: link$_want into $SOUND_PW_CONF" || return 0
+    case $_who in
+        *' and '*) _whs=$(tl 'let PipeWire start WirePlumber and its PulseAudio server: link %s into %s' "${_want# }" "$SOUND_PW_CONF") ;;
+        WirePlumber) _whs=$(tl 'let PipeWire start WirePlumber: link %s into %s' "${_want# }" "$SOUND_PW_CONF") ;;
+        *) _whs=$(tl 'let PipeWire start its PulseAudio server: link %s into %s' "${_want# }" "$SOUND_PW_CONF") ;;
+    esac
+    need sound "$_whs" || return 0
     mkdir -p "$SOUND_PW_CONF" "$STATE_DIR" 2>/dev/null || :
     for _w in $SOUND_PW; do
         _e=${_w#*=}
@@ -134,12 +139,12 @@ sound_svc_apply() {   # the boot row of on desktop (runit): the service, after P
     if sound_svc_ours; then
         _f=$(sound_svc_differ)
         if [ -z "$_f" ]; then ok sound "PipeWire runs from boot ($SOUND_SV)"; return 0; fi
-        need sound "PipeWire from boot: write$_f in $SOUND_SV" || return 0
+        need sound "$(tl 'run PipeWire from boot: write %s in %s' "${_f# }" "$SOUND_SV")" || return 0
         if sound_svc_put "$SOUND_SV"; then ok sound "PipeWire from boot: $SOUND_SV updated, in effect from its next start"
         else row todo sound "$SOUND_SV could not be written -- sks on desktop again"; acting=0; fi
         return 0
     fi
-    need sound "PipeWire from boot: $SOUND_SV, a service under sk's supervisor" || return 0
+    need sound "$(tl "run PipeWire from boot: %s, a service under sk's supervisor" "$SOUND_SV")" || return 0
     _new=$SPARK_CONFIG_DIR/sv/.spark-shell-sound.new   # a dot name: runsvdir skips it until it is whole
     rm -rf "$_new"
     if sound_svc_put "$_new" && mv "$_new" "$SOUND_SV"; then
@@ -183,19 +188,19 @@ light_apply() {
     _me=$(id -un)
     for _g in $LIGHT_GROUPS; do
         grep -q "^$_g:" "$ROOT/etc/group" 2>/dev/null && ! in_group "$_g" "$_me" || continue
-        need light "add $_me to the $_g group: the screen's brightness opens to you (sudo)" && seat_root on "the brightness" || continue
+        need light "$(tl "add %s to the %s group: the screen's brightness opens to you (sudo)" "$_me" "$_g")" && seat_root on "the brightness" || continue
         if root_do usermod -aG "$_g" "$_me"; then
             root_joined "$_g" "$_me"; mkdir_private "$STATE_DIR"; echo "$_g" >> "$STATE_DIR/light.groups"
             ok light "$_me is in the $_g group now: it takes effect at your next login"
         else row todo light "usermod could not add $_me to $_g -- sks on desktop again"; acting=0; fi
     done
     if command -v ddcutil >/dev/null 2>&1 && ! ls "$ROOT"/dev/i2c-* >/dev/null 2>&1 && [ -z "$ROOT" ]; then   # the module now; the package loads it at every boot
-        need light "load i2c-dev now, for a screen's brightness over DDC/CI (sudo)" && seat_root on "the brightness" && { root_do modprobe i2c-dev 2>/dev/null && ok light "i2c-dev loaded"; } || :
+        need light "$(tl "load i2c-dev now, for a screen's brightness over DDC/CI (sudo)")" && seat_root on "the brightness" && { root_do modprobe i2c-dev 2>/dev/null && ok light "i2c-dev loaded"; } || :
     fi
 }
 light_off() {   # by the record alone
     [ -s "$STATE_DIR/light.groups" ] || return 0
-    need light "your video and i2c memberships removed, as sks added them (sudo)" || return 0
+    need light "$(tl 'remove your video and i2c memberships, as sks added them (sudo)')" || return 0
     seat_root off "the brightness" || return 0
     _me=$(id -un); _ok=1
     for _g in $(cat "$STATE_DIR/light.groups"); do

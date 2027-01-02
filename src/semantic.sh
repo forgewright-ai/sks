@@ -69,7 +69,7 @@ semantic_install() {   # the semantic row of on desktop: the model in place as p
     if semantic_model_ok; then ok semantic "$SEMANTIC_MODEL, the sha256 sks pins"; return 0; fi
     [ "$SEMANTIC_URL" != none ] || { skip semantic "no model to fetch (SPARK_SHELL_SEMANTIC_URL=none)"; return 0; }
     command -v curl >/dev/null 2>&1 || { row todo semantic "curl is not installed: the model cannot be fetched (sks on installs it)"; return 0; }
-    need semantic "fetch EmbeddingGemma 2 ($(size_mb "$SEMANTIC_SIZE")) for the dialog's search by meaning and check its sha256" || return 0
+    need semantic "$(tl "fetch EmbeddingGemma 2 (%s) for home's search by meaning and check its sha256" "$(size_mb "$SEMANTIC_SIZE")")" || return 0
     fetching semantic "EmbeddingGemma 2 from Hugging Face" "$SEMANTIC_SIZE"
     mkdir -p "$(dirname "$SEMANTIC_MODEL")"
     fetch_to "$SEMANTIC_URL" "$SEMANTIC_MODEL.new" || { row todo semantic "could not fetch EmbeddingGemma 2 -- sks on again"; return 0; }
@@ -112,8 +112,8 @@ mcp_apply() {   # the mcp row of `on desktop`: each provider on spark's MCP list
     [ -z "$_theirs" ] || row todo mcp "already on sk's MCP list as servers of yours, left as they are:$_theirs"
     _gone=$(mcp_old)
     if [ -z "$_want$_gone" ]; then ok mcp "sks's providers are on sk's MCP list"; return 0; fi
-    _mw=''; [ -z "$_want" ] || _mw="put$_want on sk's MCP list"
-    [ -z "$_gone" ] || _mw="${_mw:+$_mw; }take$_gone, a section's name before, off sk's MCP list"
+    _mw=''; [ -z "$_want" ] || _mw=$(tl "put %s on sk's MCP list" "${_want# }")
+    [ -z "$_gone" ] || _mw="${_mw:+$_mw; }$(tl "take %s, a section's name before, off sk's MCP list" "${_gone# }")"
     need mcp "$_mw" || return 0
     for s in $_gone; do "$_sp" mcp rm "$s" </dev/null >/dev/null 2>&1 || :; done
     for s in $_want; do
@@ -125,7 +125,7 @@ mcp_apply() {   # the mcp row of `on desktop`: each provider on spark's MCP list
 mcp_off() {   # off: our lines off spark's MCP list; a server of yours stays
     _sp=$(mcp_spark) || return 0
     _mo="$(mcp_mine)$(mcp_old)"; [ -n "$_mo" ] || return 0
-    if [ "$MODE" = dry ]; then row would mcp "take$_mo off sk's MCP list"; return 0; fi
+    if [ "$MODE" = dry ]; then row would mcp "$(tl "take %s off sk's MCP list" "${_mo# }")"; return 0; fi
     for s in $_mo; do "$_sp" mcp rm "$s" </dev/null >/dev/null 2>&1 || :; done
     row ok mcp "$(printf '%s' "$_mo" | wc -w | tr -d ' ') providers off sk's MCP list"
 }

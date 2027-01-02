@@ -28,7 +28,7 @@ winpad_install() {   # the pad's row of on desktop: in place as pinned, or fetch
     [ "$DIALOG_URL" != none ] || { skip pad "no release to fetch it from (SPARK_SHELL_DIALOG_URL=none)"; return 0; }
     tag_signed "$_pdr" || { row todo pad "$_pdr is not signed by a key in allowed-signers: spark-winpad not installed"; return 0; }
     command -v curl >/dev/null 2>&1 || { row todo pad "curl is not installed: spark-winpad cannot be fetched (sks on installs it)"; return 0; }
-    need pad "fetch spark-winpad for $_pdr and check its sha256" || return 0
+    need pad "$(tl 'fetch %s for %s and check its sha256' "spark-winpad" "$_pdr")" || return 0
     _pdf=$TMP/spark-winpad
     fetching pad "spark-winpad for $_pdr"
     fetch_to "$DIALOG_URL/$_pdr/spark-winpad-$_pdt" "$_pdf" || { row todo pad "could not fetch spark-winpad for $_pdr -- sks on desktop again"; return 0; }
@@ -44,13 +44,13 @@ winpad_session() {   # on desktop's last pad row: the pad runs for the session (
     wm_up && winpad_cmd >/dev/null || return 0
     if _wsp=$(winpad_pid); then
         winpad_blind "$_wsp" || return 0
-        need pad "start the pad again: it was started before the bar, and knows nothing of it" || return 0
+        need pad "$(tl 'start the pad again: it was started before the bar, and knows nothing of it')" || return 0
         _winpad_again=''; winpad_again
         row ok pad "the pad started again, after the bar: it stands on it and takes a drop there"; acting=0
         return 0
     fi
     [ -z "${_winpad_started:-}" ] || return 0   # this run started one already (winpad_again), its lock not taken yet
-    need pad "start the pad for this session, through sway as at login" || return 0
+    need pad "$(tl 'start the pad for this session, through sway as at login')" || return 0
     wm_exec "$REPO/spark-shell desktop pad start" >/dev/null 2>&1 || { row todo pad "sway did not start the pad -- it starts at the next login"; return 0; }
     ok pad "the pad runs for this session now"
 }

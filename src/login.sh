@@ -125,7 +125,7 @@ unit_enabled() { systemctl is-enabled "$1" >/dev/null 2>&1; }
 old_greetd_here() { grep -q 'rendered by spark-shell from templates/etc/greetd' "$ROOT/$OLD_GREETD_CONF" 2>/dev/null || [ -e "$ROOT/$OLD_GREETD_CONF.spark-orig" ]; }
 old_greetd_off() {
     [ "$OS" != Darwin ] && old_greetd_here || return 0
-    need login "the normal console login on tty1 from the next boot: the login screen turned off, its files removed (sudo)" || return 0
+    need login "$(tl 'the normal console login on tty1 from the next boot: turn the login screen off and remove its files (sudo)')" || return 0
     sudo_deferred login "sks on" && return 0
     if ! root_can; then row todo login "the old login screen stays -- sks on at a terminal (sudo once)"; acting=0; return 0; fi
     root_sudo_once "the login screen on tty1" || { row todo login "sudo refused -- sks on at a terminal (sudo once)"; acting=0; return 0; }
@@ -547,13 +547,13 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
     console_linux || { skip login "$(login_na)"; return 0; }   # the system it skips, by name: macOS or WSL
     [ "$(init_shape)" != none ] || { skip login "no systemd or runit here: nothing starts a login screen"; return 0; }
     if ! greetd_here; then
-        need login "the login screen on tty1, once greetd is installed (the packages)" || return 0
+        need login "$(tl 'the login screen on tty1, once greetd is installed (the packages)')" || return 0
         row todo login "greetd is not installed -- sks on login (the packages)"; acting=0; return 0
     fi
     login_account_here || { row todo login "greetd's account $LOGIN_ACCOUNT is missing -- install greetd again, then sks on login"; acting=0; return 0; }
     desktop_wanted || dialog_install
     if ! dialog_ok; then
-        need login "the login screen on tty1, once spark-dialog is in place" || return 0
+        need login "$(tl 'the login screen on tty1, once spark-dialog is in place')" || return 0
         row todo login "the login screen needs spark-dialog -- the dialog row says why"; acting=0; return 0
     fi
     ! { ! login_switched && gpu_held login; } || return 0   # one that has tty1 already keeps it: check says it
@@ -568,7 +568,7 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
         for _lf in $_lfiles; do case " $_f " in *" /$_lf "*) ;; *) _f="$_f /$_lf" ;; esac; done
     fi
     if [ -z "$_f" ]; then ok login "the login screen's files are in place (/$LOGIN_ETC)"
-    elif need login "write the login screen's files:$_f (sudo)" && login_root on; then
+    elif need login "$(tl "write the login screen's files: %s (sudo)" "${_f# }")" && login_root on; then
         if [ "$DISTRO" = void ] && ! root_do visudo -cf "$TMP/login/sudoers" >/dev/null 2>&1; then
             row todo login "visudo refused the sudoers file -- nothing written, sks on login again"; acting=0; return 0
         fi
@@ -594,7 +594,7 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
     login_state_apply
     # Void: the account takes the screen through seatd, as you do
     if [ "$DISTRO" = void ] && ! in_group _seatd "$LOGIN_ACCOUNT"; then
-        if need login "add $LOGIN_ACCOUNT to the _seatd group, so the login screen can draw (sudo)" && login_root on; then
+        if need login "$(tl 'add %s to the _seatd group, so the login screen can draw (sudo)' "$LOGIN_ACCOUNT")" && login_root on; then
             if root_do usermod -aG _seatd "$LOGIN_ACCOUNT"; then root_joined _seatd "$LOGIN_ACCOUNT"; login_record seatd.group; ok login "$LOGIN_ACCOUNT is in the _seatd group"
             else row todo login "usermod could not add $LOGIN_ACCOUNT to _seatd -- sks on login again"; acting=0; fi
         fi
@@ -605,7 +605,7 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
     # another login screen gives its place on a yes of this run alone: one installed since, or an update, never takes it
     if [ -n "$_dmn" ] && [ -z "${LOGIN_ASKED:-}" ]; then row todo login "$(tl '%s is the login screen -- sks on login replaces it' "$_dmn")"; acting=0; return 0; fi
     [ -z "$_dmn" ] || [ "$MODE" != dry ] || row would login "$(tl 'in place of %s, for every account (sudo)' "$_dmn")"
-    need login "the login screen on tty1 from the next boot, tty2 keeps the console login (sudo)" || { login_target_apply; return 0; }   # a dry run says both
+    need login "$(tl 'the login screen on tty1 from the next boot, tty2 keeps the console login (sudo)')" || { login_target_apply; return 0; }   # a dry run says both
     login_root on || return 0
     if [ "$(init_shape)" = systemd ]; then
         # greetd first: tty1 never loses its login
@@ -697,7 +697,7 @@ login_keyring_apply() {   # on login's keyring row: greetd's PAM opens the vault
     command -v gnome-keyring-daemon >/dev/null 2>&1 || return 0   # no keyring installed: nothing to open
     login_keyring_in && { ok login "the login password opens the keyring (/$GREETD_PAM)"; return 0; }
     [ -n "$(pam_file greetd)" ] || { login_pam_missing; return 0; }
-    need login "the login password opens the keyring: two lines in /$GREETD_PAM (sudo)" && login_root on || return 0
+    need login "$(tl 'the login password opens the keyring: two lines in %s (sudo)' "/$GREETD_PAM")" && login_root on || return 0
     { login_pam_lines; printf '%s\n-auth optional pam_gnome_keyring.so\n-session optional pam_gnome_keyring.so auto_start\n' "$LOGIN_KEYRING_MARK"; } > "$TMP/greetd.pam"
     if login_pam_put keyring.pam; then ok login "the login password opens the keyring (/$GREETD_PAM)"
     else row todo login "greetd's PAM file could not be written${root_why:+: $root_why} -- sks on login again"; acting=0; fi
@@ -724,7 +724,7 @@ login_locale_lost() {   # -> 0 when the system names a language that a desktop s
 }
 login_locale_apply() {   # on login's language row: greetd's PAM reads the system's language, where nothing in its stack does
     login_locale_lost || return 0
-    need login "the desktop has the language of the system: one line in /$GREETD_PAM (sudo)" && login_root on || return 0
+    need login "$(tl 'the desktop has the language of the system: one line in %s (sudo)' "/$GREETD_PAM")" && login_root on || return 0
     { login_pam_lines; printf '%s\nsession optional pam_env.so readenv=1 envfile=/%s\n' "$LOGIN_LOCALE_MARK" "$LOGIN_LOCALE"; } > "$TMP/greetd.pam"
     if login_pam_put locale.pam; then ok login "the desktop has the language of the system (/$GREETD_PAM reads /$LOGIN_LOCALE)"
     else row todo login "greetd's PAM file could not be written${root_why:+: $root_why} -- sks on login again"; acting=0; fi
@@ -739,7 +739,7 @@ login_greeter_pam_apply() {
     # no keyring in greetd's stack: the login screen starts none. A dry run whose keyring row would add it says this one too (#514)
     login_keyring_in || { [ "$MODE" = dry ] && command -v gnome-keyring-daemon >/dev/null 2>&1 && [ -n "$(pam_file greetd)" ]; } || return 0
     [ -n "$(pam_file login)" ] || return 0
-    need login "the login screen's own session with its own PAM stack, no keyring for its account: /$GREETD_GREETER_PAM (sudo)" && login_root on || return 0
+    need login "$(tl "a PAM stack for the login screen's session, with no keyring: %s (sudo)" "/$GREETD_GREETER_PAM")" && login_root on || return 0
     printf '#%%PAM-1.0\n# written by spark-shell -- spark-shell off login removes it\n# the login screen'"'"'s own session: the system'"'"'s login stack, and no keyring for its account\nauth     include login\naccount  include login\npassword include login\nsession  include login\n' > "$TMP/greetd-greeter.pam"
     if root_try "$TMP/greetd-greeter.pam" "$ROOT/$GREETD_GREETER_PAM"; then login_record greeter.pam; ok login "the login screen's own session has its own PAM stack, with no keyring (/$GREETD_GREETER_PAM)"
     else row todo login "greetd-greeter could not be written${root_why:+: $root_why} -- sks on login again"; acting=0; fi
@@ -748,7 +748,7 @@ login_state_owned() { [ "$(stat -c %U "$ROOT/$LOGIN_STATE" 2>/dev/null || stat -
 login_state_apply() {   # the login screen's folder, its account's: the card is for the account that signed in last
     # made already: done where it is the account's (a test's root makes no account's folder); a chown that failed is run again
     if [ -d "$ROOT/$LOGIN_STATE" ]; then [ -z "$ROOT" ] && ! login_state_owned || return 0; fi
-    need login "the login screen's own folder, for the account that logged in last: /$LOGIN_STATE (sudo)" && login_root on || return 0
+    need login "$(tl "the login screen's own folder, for the account that logged in last: %s (sudo)" "/$LOGIN_STATE")" && login_root on || return 0
     # a test's root is no root: its chown to the login screen's account is no one's to do
     if root_do mkdir -p -m 0700 "$ROOT/$LOGIN_STATE" && { root_do chown "$LOGIN_ACCOUNT" "$ROOT/$LOGIN_STATE" 2>/dev/null || [ -n "$ROOT" ]; }; then
         root_wrote "$ROOT/$LOGIN_STATE"

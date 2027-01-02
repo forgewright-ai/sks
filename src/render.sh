@@ -165,7 +165,14 @@ micro_hand_back() {   # micro_hand_back [scheme] -- the scheme too for on; off h
     _mhv=run; [ "$MODE" != dry ] || _mhv=dry
     python3 -I "$REPO/lib/micro_hand_back.py" "$_mhv" "$HOME" "$STATE_DIR" > "$TMP/micro.back" || { write_failed restore "$(tl 'could not hand back what sks set up for micro')"; return 0; }
     while IFS=$TAB read -r _mhp _mhw; do
-        if [ "$MODE" = dry ]; then row would restore "$_mhp -- $_mhw"; else row ok restore "$_mhp -- $_mhw"; fi
+        if [ "$MODE" = dry ]; then
+            case $_mhw in
+                *prose*) _mhw=$(tl '%s -- remove the prose settings that sks added, and keep the rest' "$_mhp") ;;
+                *colorscheme*) _mhw=$(tl '%s -- remove its colorscheme line, and keep the rest' "$_mhp") ;;
+                *) _mhw=$(tl '%s -- remove it (sks made it)' "$_mhp") ;;
+            esac
+            row would restore "$_mhw"
+        else row ok restore "$_mhp -- $_mhw"; fi
     done < "$TMP/micro.back"
 }
 # Firefox and Thunderbird wore the theme from v0.224 to v0.235.2: on, update, off and the login take back what
@@ -212,7 +219,7 @@ desktop_tools() {   # -> the missing ones, if any (PATH or ~/.local/bin)
 pointer_apply() {   # the pointer row of `on desktop`: the two spark themes drawn under ~/.local/share/icons, again when the geometry changed
     if pointer_drawn; then ok pointer "spark-white and spark-black are in $POINTER_DIR"; return 0; fi
     if ! pointer_can; then skip pointer "python3 cannot draw the spark pointer here (sk needs python3 too): sway keeps its built-in cursors"; return 0; fi
-    need pointer "draw the spark pointer, spark-white and spark-black, in $POINTER_DIR" || return 0
+    need pointer "$(tl 'draw the spark pointer, spark-white and spark-black, in %s' "$POINTER_DIR")" || return 0
     if python3 -I "$REPO/lib/pointer.py" "$POINTER_DIR" 2>"$TMP/pointer.err" && pointer_drawn; then ok pointer "spark-white and spark-black drawn in $POINTER_DIR"
     else row todo pointer "lib/pointer.py failed: $(head -1 "$TMP/pointer.err" 2>/dev/null)"; acting=0; fi
 }
@@ -279,7 +286,7 @@ user_dirs_apply() {   # on desktop: ours rendered where no file is, its folders 
     } > "$TMP/user-dirs"
     if [ -f "$USER_DIRS" ] && cmp -s "$TMP/user-dirs" "$USER_DIRS"; then ok folders "$USER_DIRS"; return 0; fi
     changes=$((changes + 1))
-    if [ "$MODE" = dry ]; then row would folders "$USER_DIRS: the downloads, pictures, documents, music and videos folders named"; return 0; fi
+    if [ "$MODE" = dry ]; then row would folders "$(tl '%s: name the downloads, pictures and other folders' "$USER_DIRS")"; return 0; fi
     for _ur in $USER_DIRS_ROLES; do mkdir -p "$HOME/$(user_dir_of "${_ur#*:}")"; done
     mkdir -p "$(dirname "$USER_DIRS")" && cp "$TMP/user-dirs" "$USER_DIRS" && chmod 0644 "$USER_DIRS"
     row render folders "$USER_DIRS: the downloads, pictures, documents, music and videos folders named"

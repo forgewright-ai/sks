@@ -388,7 +388,7 @@ vt_vga_rgb() {   # -> $TMP/vga.rgb, VGA for setvtrgb
 theme_files() {   # the three files, as THEME says
     [ -n "$THEME" ] || { skip theme "THEME unset: the palette stays as it is (sks theme NAME)"; return 0; }
     if [ "$THEME" = none ]; then
-        if [ -f "$THEME_ENV" ] && need theme "remove $THEME_ENV (THEME=none)"; then
+        if [ -f "$THEME_ENV" ] && need theme "$(tl 'remove %s (THEME=none)' "$THEME_ENV")"; then
             rm -f "$THEME_ENV"; ok theme "none: theme.env removed, terminal default colors"
         fi
         return 0
@@ -398,7 +398,7 @@ theme_files() {   # the three files, as THEME says
         case $_f in theme.env) _d=$THEME_ENV ;; *) _d=$CONFIG_DIR/$_f ;; esac
         if [ -f "$_d" ] && cmp -s "$TMP/$_f" "$_d"; then ok theme "$THEME ($_d)"; continue; fi
         changes=$((changes + 1))
-        need theme "$THEME: write $_d" || continue
+        need theme "$(tl '%s: write %s' "$THEME" "$_d")" || continue
         mkdir -p "$(dirname "$_d")" 2>/dev/null && write_whole "$_d" cat "$TMP/$_f" || { write_failed theme "$THEME: $_d could not be written$(store_said)"; continue; }   # in one step: a shell that starts now reads the old palette or the new one, never an emptied file
         [ "$_f" != console-colors ] || CONSOLE_NOW=$_d
         ok theme "$THEME: $_d written"
@@ -422,7 +422,7 @@ palette_boot() {   # the boot palette, root's; the kernel's now
         unit_render
         if cmp -s "$TMP/unit" "$ROOT/$CONSOLE_UNIT" && unit_enabled spark-shell-console.service; then
             ok palette "spark-shell-console.service sets it at boot"
-        elif need palette "write /$CONSOLE_UNIT and enable it (sudo)" && root_ready palette; then
+        elif need palette "$(tl 'write %s and enable it (sudo)' "/$CONSOLE_UNIT")" && root_ready palette; then
             root_put "$TMP/unit" "$ROOT/$CONSOLE_UNIT"
             root_do systemctl daemon-reload >/dev/null 2>&1 || true
             if root_do systemctl enable spark-shell-console.service >/dev/null 2>&1; then root_turned spark-shell-console.service on; fi
@@ -432,14 +432,14 @@ palette_boot() {   # the boot palette, root's; the kernel's now
         palette_line > "$TMP/line"; echo >> "$TMP/line"
         if [ "$(marked "$ROOT/etc/rc.local" "$PALETTE_MARK")" = "$(palette_line)" ]; then
             ok palette "a line in /etc/rc.local sets it at boot"
-        elif need palette "add one line at the end of /etc/rc.local, before any exit 0 (sudo)" && root_ready palette; then
+        elif need palette "$(tl 'add one line at the end of /etc/rc.local, before any exit 0 (sudo)')" && root_ready palette; then
             { [ -f "$ROOT/etc/rc.local" ] || printf '#!/bin/sh\n'; marked_text "$ROOT/etc/rc.local" "$PALETTE_MARK" "$TMP/line" exit; } > "$TMP/rc.local"
             root_put "$TMP/rc.local" "$ROOT/etc/rc.local" 0755
             ok palette "a line in /etc/rc.local sets it at boot"
         fi
     fi
     vt_here && [ "$(vt_live)" != "$(head -1 "$CONSOLE_RGB")" ] || return 0
-    need palette "setvtrgb: every console uses the palette now (sudo)" || return 0
+    need palette "$(tl 'setvtrgb: every console uses the palette now (sudo)')" || return 0
     root_ready palette || return 0
     if root_do setvtrgb "$CONSOLE_RGB" >/dev/null 2>&1; then ok palette "every console uses the palette now"
     else row todo palette "setvtrgb failed -- the next boot sets the palette"; acting=0; fi
@@ -460,7 +460,7 @@ palette_off() {   # palette_off all|ours|on -- VGA again, the files gone; only t
             # no root file: escapes alone
             cp "$TMP/console-colors" "$TMP/vga-colors"; CONSOLE_NOW=$TMP/vga-colors
         elif [ "$MODE" = dry ]; then
-            row would palette "the console's default colors again, nothing sets a palette at boot (sudo)"
+            row would palette "$(tl "the console's default colors again, nothing sets a palette at boot (sudo)")"
         elif root_ready palette; then
             cp "$TMP/console-colors" "$TMP/vga-colors"; CONSOLE_NOW=$TMP/vga-colors
             if [ "$_unit" = 1 ]; then
@@ -482,7 +482,7 @@ palette_off() {   # palette_off all|ours|on -- VGA again, the files gone; only t
         fi
     fi
     if [ "$MODE" = dry ]; then
-        [ "$_env$_files" = 00 ] || row would theme "remove the palette files from ~/.config (theme.env, console-colors)"
+        [ "$_env$_files" = 00 ] || row would theme "$(tl 'remove theme.env and console-colors from ~/.config')"
     elif [ "$held" = 1 ]; then
         [ "$_env" = 0 ] || rm -f "$THEME_ENV"
         rm -f "$CONSOLE_COLORS" "$CONSOLE_RGB"

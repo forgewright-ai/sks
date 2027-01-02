@@ -395,9 +395,13 @@ on_packages() {   # on_packages [desktop|login] -- the packages row: the lists i
             fi
             row todo packages "still to install:$missing -- $_again at a terminal ($_why); the links and renders need no root, so they go on"
         else
-            _install="install$missing ($PM, sudo)"
-            [ "$PM" != pacman ] || _install="full system upgrade and install$missing (pacman -Syu --needed, sudo$(pkg_unasked || echo "; pacman asks first"))"
-            case $PM in xbps|zypper) _install="$_install; where $PM says the system must be upgraded first, $(pkg_update_said) is offered, asking first" ;; esac
+            case $PM in
+                pacman)
+                    if pkg_unasked; then _install=$(tl 'full system upgrade and install %s (pacman -Syu --needed, sudo)' "${missing# }")
+                    else _install=$(tl 'full system upgrade and install %s (pacman -Syu --needed, sudo), pacman asks first' "${missing# }"); fi ;;
+                *) _install=$(tl 'install %s (%s, sudo)' "${missing# }" "$PM") ;;
+            esac
+            case $PM in xbps|zypper) _install=$(tl '%s -- if %s needs the system upgraded first, sks asks to run %s' "$_install" "$PM" "$(pkg_update_said)") ;; esac
             if need packages "$_install"; then
                 # shellcheck disable=SC2086
                 packages_install "$_again" $missing || { [ -n "$_onu" ] && [ -z "$PKG_GUARD" ]; } || return 1
@@ -616,7 +620,7 @@ off_would() {   # off_would [desktop|login]
     [ "$OS" = Darwin ] || notify_off
     [ "$OS" = Darwin ] || hold_off
     [ "$OS" = Darwin ] || clipboard_off
-    ! machine_there || row would machine "remove what the desktop told sk's prompt line ($(files_home "$(machine_dir)"))"
+    ! machine_there || row would machine "$(tl "remove what the desktop told sk's prompt line (%s)" "$(files_home "$(machine_dir)")")"
     if [ "${1:-}" = desktop ]; then
         [ "$DESKTOP" = none ] || row would config "DESKTOP=none ($CONFIG)"
         off_boot_keys LOGIN
@@ -630,7 +634,7 @@ off_would() {   # off_would [desktop|login]
         hook=hook.bash; rcf=$HOME/.bashrc
         if [ -r "$SPARK_CONFIG_DIR/$hook" ]; then
             after=$rcf; if [ -L "$rcf" ]; then case $(readlink "$rcf") in "$REPO"/*) after=$rcf.bak ;; esac; fi
-            grep -q 'config/spark/hook\.' "$after" 2>/dev/null || row would rc "$rcf -- sk's hook line kept"
+            grep -q 'config/spark/hook\.' "$after" 2>/dev/null || row would rc "$(tl "%s -- keep sk's hook line" "$rcf")"
         fi
         list=$(off_renders)
         micro_hand_back
