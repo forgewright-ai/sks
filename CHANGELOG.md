@@ -21,8 +21,7 @@
   previous result. "fix and recheck" checks again after the fix.
 - `sks check --new` starts a check from now on. `sks check` shares one
   that is already running.
-- A pinned app starts when its name differs only in capitals, such as
-  ChatGPT.
+- A pinned app starts when its name differs only in capitals.
 - Moving a screen in Home no longer leaves a gap in the picture.
 - A video in Home plays exactly over its picture at every screen scale.
 - The about row in Home leads with the sks release, and a row whose
@@ -31,11 +30,10 @@
   desktop. There sks adds the desktop and the tools, and your apps,
   files, folders, settings, login screen, boot and shell files stay. Each
   of the last three has its own part, and starts at no.
-- sks is a choice on the login screens of KDE, Xfce and others, not only
-  on GDM.
-- `sks on login` can take the place of GDM, KDE's login screen and others.
-  `sks off login` brings yours back. Remove GDM or another one later, and
-  the first screen still has a login.
+- sks is a choice on more login screens.
+- `sks on login` can take the place of your login screen. `sks off login`
+  brings yours back. Remove yours later, and the first screen still has a
+  login.
 - Beside another desktop, sks no longer changes its light or dark look,
   its picture viewer or its notifications.
 - On Debian and Ubuntu, `sks off` also turns off the login program it
