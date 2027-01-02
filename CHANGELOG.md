@@ -10,6 +10,7 @@
   longer cover the names.
 - `sks off --dry-run` says in your language what it would remove or end.
   Some lines were in English only, or read as if it were done already.
+- `sks layout "WORDS"` no longer prints two shell errors at the prompt.
 
 ## v0.256.1
 

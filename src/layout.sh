@@ -605,7 +605,11 @@ layout_brief() {
     echo "$opening Apps on this machine (name: what it does): $(printf '%s\n' "$apps" | sed 's/, terminal$//' | paste -sd ';' - | sed 's/;/; /g'). Rules: an app the need names by name is in the layout; otherwise only the apps the work itself needs, as few windows as that takes (one to four), never an app the need does not call for (no helper, no shell, no monitor the need did not ask for); an app may appear twice with different args (a browser on two pages: one window per page, args is that page's URL).$rule Answer with one JSON object and nothing else: $ex -- main is the big window at the left, width its percent of the screen; side is the windows stacked at the right, top to bottom."
 }
 
-layout_pulse() { [ ! -t 1 ] || { panel_colors; pulse_start think; }; }   # at a tty only
+layout_pulse() {   # at a tty only, in the palette's colors: a layout asked at a prompt has read none yet, and with a broken one the march is plain
+    [ -t 1 ] || return 0
+    if [ -n "${PANEL_MUTED:-}" ] || theme_load 2>/dev/null; then panel_colors; fi
+    pulse_start think
+}
 layout_pulse_stop() { pulse_stop; }
 # the old shape (sway lines) is refused
 layout_json_ok() { jq -e '(.words | strings) and (.main.app | strings)' "$1" >/dev/null 2>&1; }

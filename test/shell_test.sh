@@ -2486,6 +2486,13 @@ if [ "$(uname -s)" != Darwin ]; then
     st=0; out=$(sh "$SH" layout "$need" 2>&1) || st=$?
     [ "$st" -eq 1 ] && printf '%s\n' "$out" | grep -q "^layout> $need\$" && printf '%s\n' "$out" | grep -q '^  photo work in gimp with the two feeds' \
         && ok "layout WORDS: partial failure for the missing app, the layout> line and why line" || bad "desk need" "st=$st $out"
+    # at a real terminal the march is drawn: in the palette's muted color, and with a broken palette plain. No shell error either way
+    layout_tty() { python3 -c 'import pty, sys; pty.spawn(sys.argv[1:])' sh "$SH" layout "$need" 2>&1 </dev/null | tr -d '\r'; }
+    cp "$swlog" "$H/sw.kept"; cp "$argv" "$H/argv.kept"
+    out2=$(layout_tty); cp "$H/.config/spark/theme.env" "$H/theme.kept"; printf 'THEME_BG=`id`\n' > "$H/.config/spark/theme.env"; out3=$(layout_tty); mv "$H/theme.kept" "$H/.config/spark/theme.env"
+    mv "$H/sw.kept" "$swlog"; mv "$H/argv.kept" "$argv"
+    printf '%s\n' "$out2" | grep -q "$(printf '\033')\\[38;2;" && ! printf '%s\n' "$out2" "$out3" | grep -qE 'PANEL_|HEX_|THEME_ACCENT:|not set|unbound' && [ "$(printf '%s\n' "$out2" "$out3" | grep -c '  photo work in gimp with the two feeds')" = 2 ] \
+        && ok "layout WORDS at a terminal: the march in the palette's color, plain with a broken one, and no shell error" || bad "layout at a terminal" "$(printf '%s\n' "$out2" "$out3" | cat -v | head -20)"
     printf '%s\n' "$out" | grep -q '^  ghostapp is not on this machine -- laid out without it$' && ok "desktop WORDS: an app the model named that is not here is said" || bad "ghostapp line" "$out"
     printf '%s\n' "$out" | grep -q '^  refused  exec ghostapp  (ghostapp is not on this machine)$' && ok "desktop WORDS: its exec line is refused with the reason" || bad "ghostapp refused" "$out"
     printf '%s\n' "$out" | grep -q '^sks layout: the layout did not finish; some windows may already be open$' && ok "layout WORDS: missing app leaves an honest partial failure" || bad "on workspace" "$out"
