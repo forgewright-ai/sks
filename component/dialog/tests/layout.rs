@@ -416,3 +416,11 @@ fn a_page_of_facts_longer_than_the_window_opens_at_its_top() {
     assert!(app.list_focus());
     assert_eq!(app.selected_line().as_deref(), Some("update sks \u{b7} in a terminal: sks update"));
 }
+
+/// A switch's state word and its sign stay in their row and touch no other word, in the narrowest window at each text
+/// size (v0.256.2).
+#[test]
+fn every_switch_keeps_its_word_in_a_narrow_window_in_english() {
+    let found = common::switches_past_their_room();
+    assert!(found.is_empty(), "{} problems: {found:#?}", found.len());
+}

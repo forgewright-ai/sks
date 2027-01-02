@@ -88,11 +88,18 @@ enum Laid {
     Look(Vec<Placed>),
     /// An amount: its gauge, and where it stands in the row.
     Gauge(Gauge, f64, f64),
-    /// A switch: whether it is on.
-    Switch(bool),
+    /// A switch: whether it is on, and where it stands in the row.
+    Switch(bool, f64, f64),
 }
 
 impl Choice {
+    pub(super) fn switches(&self) -> bool {
+        matches!(self.control, Laid::Switch(..))
+    }
+    /// Its name's baseline under the row's top.
+    pub(super) fn base(&self) -> f64 {
+        self.base
+    }
     /// The row as it will be, which opens nothing: no chevron to the list behind it (a step of spark's plan).
     pub(super) fn still(self) -> Choice {
         let control = match self.control {
@@ -376,7 +383,17 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, column: f64) ->
         control,
     };
     Some(match control {
-        Control::Switch(on) => (target + lines, laid(Laid::Switch(on), m.px(28.0))),
+        Control::Switch(on) => {
+            // at the stop where its longer word fits there, else as near the stop as the row's end lets it (v0.256.2).
+            // Where the name or the page's word at the row's end is in its way, it takes the line under the name. The
+            // longer word, so a switch stands still as it turns over
+            let wide = super::layout::switch_width(m);
+            let x = column.min(room + super::end_room(app, m, item) - wide).max(0.0);
+            let named = name.lines().map(cells).max().unwrap_or(0) as f64 * m.cw;
+            let beside = x + wide <= room && (x == column || named + m.air(AIR) <= x);
+            let under = if beside { 0.0 } else { lines + m.px(LINE) };
+            (target + lines.max(under), laid(Laid::Switch(on, x, under), m.px(28.0)))
+        }
         Control::Pick(value) => (target + lines, laid(Laid::Pick(cut(&value), true), m.px(28.0))),
         Control::Typed(value) => (target + lines, laid(Laid::Pick(cut(&value), false), m.px(28.0))),
         Control::Look(samples) => {
@@ -452,10 +469,12 @@ fn drawn(pen: &mut Pen, c: &Choice, at: At) {
         let b = base + i as f64 * m.px(LINE);
         pen.text(at.x, b, line, Size::Main, pen.t.ink, at.on);
     }
-    let (x, row) = (at.x + c.column, (at.top.max(at.area.top), (at.top + m.row()).min(at.area.bottom)));
+    let x = at.x + c.column;
     match &c.control {
-        Laid::Switch(on) => {
-            let w = super::layout::switch_at(pen, *on, x, at.top + m.px(28.0));
+        Laid::Switch(on, sx, sy) => {
+            let (x, top) = (at.x + sx, at.top + sy);
+            let row = (top.max(at.area.top), (top + m.row()).min(at.area.bottom));
+            let w = super::layout::switch_at(pen, *on, x, top + m.px(28.0));
             // a click on the switch turns it over where the row stands (the settings list's page beside it); a click
             // elsewhere on the row is the row's, whose Enter turns it over too (line 148). The option is the side it
             // turns to: 0 off, 1 on
