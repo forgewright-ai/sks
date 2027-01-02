@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.256.2
+
+- The lock screen shows your wallpaper whole on each screen, also after
+  you unplug, add or turn one. With two screens of different shapes it
+  was cut too close.
+
 ## v0.256.1
 
 - On a new computer with Debian 13, apps can save passwords from the

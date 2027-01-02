@@ -980,15 +980,26 @@ lock_picture() {   # lock_picture FILE WxH -> FILE when the lock reads it, else 
     _lpo=$(lock_still "$1" "$2") && lock_still_fresh "$1" "$_lpo" || return 1
     printf '%s' "$_lpo"
 }
-lock_sources() {   # -> NAME<tab>FILE<tab>WxH for each picture the lock shows: a screen's own still, then the wallpaper for every other screen (NAME -), at the largest screen's size
+lock_whole() {   # lock_whole FILE -> WxH WxH: FILE's own size, and the size of its whole still; nothing where its size cannot be read
+    _lwo=$(python3 -I "$REPO/lib/look.py" picture "$1" 2>/dev/null | awk 'END { if ($2 > 0 && $3 > 0) print $2 "x" $3 }')
+    _lws=$(lock_still_size "$_lwo"); [ -z "$_lws" ] || printf '%s %s' "$_lwo" "$_lws"
+}
+# the wallpaper's still is the whole picture, never cut to one screen: the lock cuts it to each screen itself, and a screen
+# may go, come or turn while it is locked. A picture so long that its whole still is too small for a screen gives that
+# screen one of its own size too
+lock_sources() {   # -> NAME<tab>FILE<tab>WxH for each picture the lock shows: a screen's own still, then the wallpaper for every other screen (NAME -)
     _lss=$(art_screens 2>/dev/null) || _lss=''
+    _lwf=$(wall_path); _lwz=''; lock_reads "$_lwf" || _lwz=$(lock_whole "$_lwf")
     printf '%s\n' "$_lss" | while IFS="$TAB" read -r _ln _li _la _lt _ls _lr _lx _lm; do
-        [ -n "$_ln" ] && [ "$_lr" != landscape ] || continue
-        _lf=$(art_screen_file "$_lx" "$_lm" "$_ls") && [ -n "$_lf" ] || continue
-        printf '%s\t%s\t%s\n' "$_ln" "$_lf" "$_ls"
+        [ -n "$_ln" ] || continue
+        if [ "$_lr" != landscape ] && _lf=$(art_screen_file "$_lx" "$_lm" "$_ls") && [ -n "$_lf" ]; then printf '%s\t%s\t%s\n' "$_ln" "$_lf" "$_ls"
+        elif printf '%s %s\n' "$_lwz" "$_ls" | awk '{ exit !(split($1, o, "x") == 2 && split($2, w, "x") == 2 && split($3, s, "x") == 2 && o[1] > w[1] && (s[1] > w[1] || s[2] > w[2])) }'; then
+            printf '%s\t%s\t%s\n' "$_ln" "$_lwf" "$_ls"
+        fi
     done
+    [ -z "$_lwz" ] || { printf -- '-\t%s\t%s\n' "$_lwf" "${_lwz#* }"; return; }
     _lb=$(printf '%s\n' "$_lss" | awk -F '\t' 'split($5, s, "x") == 2 && s[1] * s[2] > m { m = s[1] * s[2]; b = $5 } END { print b }')
-    printf -- '-\t%s\t%s\n' "$(wall_path)" "${_lb:-3840x2160}"
+    printf -- '-\t%s\t%s\n' "$_lwf" "${_lb:-3840x2160}"
 }
 lock_still_make() {   # lock_still_make FILE WxH -- FILE's still made, where the lock cannot read FILE and no fresh one is kept; whole or not at all
     ! lock_reads "$1" || return 0

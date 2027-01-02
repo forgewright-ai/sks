@@ -5771,6 +5771,21 @@ nstill_wait; nlock 0
 case " $nargs " in *" --picture $(nstill) "*) [ -n "$(nstill)" ] ;; *) false ;; esac \
     && ok "theme wallpaper inside the desktop: the lock's still of the new picture is made ahead, and the first lock after it shows it" || bad "lock still at a wallpaper change" "$_nwo | $nargs | $(nstill)"
 PATH=$_np
+# the wallpaper's still is the whole picture at any arrangement of screens, so one that goes, comes or turns while it is
+# locked leaves no other screen's cut in it; a picture far longer than a screen gives each screen its own as well
+jpeg_of() { python3 -I -c 'import struct, sys; w, h = map(int, sys.argv[1:]); sys.stdout.buffer.write(b"\xff\xd8\xff\xc0" + struct.pack(">HBHHB", 17, 8, h, w, 3) + bytes(9) + b"\xff\xd9")' "$1" "$2"; }
+lock_rows() (   # lock_rows PICTURE SIZE... -> NAME WxH for each still, with landscape screens of these sizes
+    eval "$(sed -n '/^LOCK_SIDE_MOST=/p; /^lock_reads() {/,/^}$/p; /^lock_still_size() {/,/^}$/p; /^lock_whole() {/,/^}$/p; /^lock_sources() {/,/^}$/p' "$REPO/src/desktop.sh"; sed -n '/^png_size() {/,/^}$/p' "$REPO/src/look.sh")"
+    TAB=$(printf '\t'); _lrw=$1; shift; _lrl=$*
+    wall_path() { printf '%s' "$_lrw"; }; art_screen_file() { return 1; }
+    art_screens() { for _lrz in $_lrl; do printf 'S%s\tx\t0\tnormal\t%s\tlandscape\t-\t-\n' "$_lrz" "$_lrz"; done; }
+    lock_sources | cut -f1,3 | tr '\t\n' '  '
+)
+jpeg_of 3840 2160 > "$H/nw1.jpg"; jpeg_of 9600 1800 > "$H/nw2.jpg"
+out="$(lock_rows "$H/nw1.jpg" 3440x1440 1920x1200)| $(lock_rows "$H/nw1.jpg" 1920x1200)| $(lock_rows "$H/nw2.jpg" 3440x1440 1024x768)"
+[ "$out" = '- 3840x2160 | - 3840x2160 | S3440x1440 3440x1440 - 4096x768 ' ] \
+    && ok "desktop lock: the wallpaper's still is the whole picture, the same with a screen unplugged, and never one screen's cut; a very long one has a still for each screen it is too small for" || bad "lock still whole" "$out"
+rm -f "$H/nw1.jpg" "$H/nw2.jpg"
 printf 'DESKTOP=sway\nWALLPAPER=ripples\n' > "$HOME/.config/spark-shell/config"; rm -rf "$H/nrs" "$H/nwall.jpg" "$H/nwall2.jpg" "$HOME/rsvg.calls"
 rm -f "$H/nroot/etc/pam.d/spark-shell-lock" "$HOME/swaylock.calls"; nlock 0
 [ "$rc" = 0 ] && [ ! -e "$HOME/dialog.args" ] && [ -e "$HOME/swaylock.calls" ] && ok "desktop lock: no PAM service written: swaylock locks" || bad "native lock no pam" "rc=$rc"
