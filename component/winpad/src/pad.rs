@@ -199,10 +199,15 @@ pub fn capacity(want: &Want, room: (i32, i32), m: &Metrics) -> usize {
     (cols * rows) as usize
 }
 
+/// How many cells the pad can ever show in the room: a height asked of it grows with its rows, the room does not.
+pub fn most(want: &Want, room: (i32, i32), m: &Metrics) -> usize {
+    capacity(&Want { h: 0, ..*want }, room, m)
+}
+
 /// The shape of a pad of `k` cells: the width sets the columns, the height the rows. Without a height, as many
 /// columns as the width holds and the rows the cells need; with one, as many rows as it holds and the columns the
 /// cells need, so a pad made two rows high is two rows. Never wider or taller than its whole cells; past them
-/// (when grouping cannot fold enough), rows are added, but never on the bar, where `group` folds the rest into the
+/// (when grouping cannot fold enough), rows are added while the room holds them, and `pinned` folds the rest into the
 /// last cell. A titled slot takes 18 cells of title at most, shrunk evenly down to 8.
 pub fn layout(k: usize, want: &Want, room: (i32, i32), m: &Metrics) -> Layout {
     let k = k.max(1) as i32;
@@ -240,20 +245,37 @@ pub struct Item {
     pub wins: Vec<usize>,
     /// The app id this cell is pinned to (#a4-pad-arrange): it stands with no window waiting.
     pub pin: Option<String>,
+    /// The last cell, "more": what the pad has no room for, a row of its list each. Empty on every other cell.
+    pub more: Vec<Row>,
+}
+
+/// A row of a cell's list: a window, by its place in the window list, or a pinned app with none waiting.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Row {
+    Win(usize),
+    Pin(String),
 }
 
 impl Item {
+    /// What the cell's list shows.
+    pub fn rows(&self) -> Vec<Row> {
+        if self.more.is_empty() {
+            self.wins.iter().map(|&w| Row::Win(w)).collect()
+        } else {
+            self.more.clone()
+        }
+    }
+
     pub fn group(&self) -> bool {
-        self.wins.len() > 1
+        self.wins.len() > 1 || !self.more.is_empty()
     }
 }
 
 /// The cells for windows of these apps (each window's app's name, oldest first) when `cap` cells hold them: each
 /// window its own while they fit; else the app with the most windows folds into one icon, then the next, until they
 /// fit (on a tie, the app whose window came first). A group stands where its oldest window would. Made big enough
-/// again, each window has its own once more. With `rest`, where no cell can be added (the bar's one row), the
-/// cells that are still too many fold into the last one: a group of several apps' windows.
-pub fn group(names: &[String], cap: usize, rest: bool) -> Vec<Item> {
+/// again, each window has its own once more.
+pub fn group(names: &[String], cap: usize) -> Vec<Item> {
     let cap = cap.max(1);
     let mut folded: Vec<&str> = vec![];
     let mut count = names.len();
@@ -280,12 +302,11 @@ pub fn group(names: &[String], cap: usize, rest: bool) -> Vec<Item> {
                 continue;
             }
         }
-        out.push(Item { wins: vec![i], pin: None });
-    }
-    if rest && out.len() > cap {
-        let mut more: Vec<usize> = out.drain(cap - 1..).flat_map(|it| it.wins).collect();
-        more.sort_unstable(); // oldest first, as every item's windows are: a group folded in before a single window put its later windows ahead of it
-        out.push(Item { wins: more, pin: None });
+        out.push(Item {
+            wins: vec![i],
+            pin: None,
+            more: vec![],
+        });
     }
     out
 }
@@ -299,12 +320,15 @@ pub fn pin_is(pin: &str, app: &str) -> bool {
 
 /// Each pin owns one cell, with all of its waiting windows in order. Only the remaining windows
 /// compete for the remaining space. Map their group indices back to the full window list.
-pub fn pinned(apps: &[String], pins: &[String], cap: usize, rest: bool) -> Vec<Item> {
+/// `most` is how many cells the pad can ever show: past it the last one is "more" and holds the rest, the pins in
+/// their order, then the windows, oldest first.
+pub fn pinned(apps: &[String], pins: &[String], cap: usize, most: usize) -> Vec<Item> {
     let mut items: Vec<_> = pins
         .iter()
         .map(|p| Item {
             wins: vec![],
             pin: Some(p.clone()),
+            more: vec![],
         })
         .collect();
     let mut other = vec![];
@@ -317,11 +341,26 @@ pub fn pinned(apps: &[String], pins: &[String], cap: usize, rest: bool) -> Vec<I
             names.push(app_name(app));
         }
     }
-    for mut item in group(&names, cap.saturating_sub(pins.len()), rest) {
+    for mut item in group(&names, cap.saturating_sub(pins.len())) {
         for w in &mut item.wins {
             *w = other[*w];
         }
         items.push(item);
+    }
+    let most = most.max(1);
+    if items.len() > most {
+        let (mut more, mut free) = (vec![], vec![]);
+        for item in items.drain(most - 1..) {
+            match item.pin {
+                Some(pin) if item.wins.is_empty() => more.push(Row::Pin(pin)),
+                Some(_) => more.extend(item.wins.into_iter().map(Row::Win)),
+                None => free.extend(item.wins),
+            }
+        }
+        free.sort_unstable();
+        more.extend(free.into_iter().map(Row::Win));
+        let wins = more.iter().filter_map(|r| if let Row::Win(w) = r { Some(*w) } else { None }).collect();
+        items.push(Item { wins, pin: None, more });
     }
     items
 }
@@ -508,12 +547,13 @@ pub fn hit(l: &Layout, k: usize, m: &Metrics, x: f64, y: f64, dock: Option<Edge>
 }
 
 /// The words the pad shows, in the person's language: spark-shell hands them over when it starts the pad
-/// (WINPAD_WORD_WINDOW, _WINDOWS and _HOME, from its catalog, as the bar takes its own), English where none.
+/// (WINPAD_WORD_WINDOW, _WINDOWS, _HOME and _MORE, from its catalog, as the bar takes its own), English where none.
 /// The counts carry %s for the number.
 pub struct Words {
     pub window: String,
     pub windows: String,
     pub home: String,
+    pub more: String,
 }
 
 pub fn words() -> &'static Words {
@@ -530,6 +570,7 @@ pub fn words() -> &'static Words {
             window: count("WINPAD_WORD_WINDOW", "%s window"),
             windows: count("WINPAD_WORD_WINDOWS", "%s windows"),
             home: word("WINPAD_WORD_HOME", "home"),
+            more: word("WINPAD_WORD_MORE", "more"),
         }
     })
 }
@@ -1159,8 +1200,8 @@ mod tests {
         // windows: foot, firefox, foot; pins: firefox, gimp
         let apps: Vec<String> = ["foot", "firefox", "foot"].iter().map(|s| s.to_string()).collect();
         let pins = vec!["firefox.desktop".to_string(), "gimp.desktop".to_string()];
-        let out = pinned(&apps, &pins, 3, false);
-        let roomy = pinned(&apps, &["foot.desktop".into()], 10, true);
+        let out = pinned(&apps, &pins, 3, 9);
+        let roomy = pinned(&apps, &["foot.desktop".into()], 10, 10);
         assert_eq!(roomy[0].wins, [0, 2]);
         assert_eq!(roomy[1].wins, [1]);
         let shape: Vec<(Vec<usize>, Option<&str>)> = out.iter().map(|it| (it.wins.clone(), it.pin.as_deref())).collect();
@@ -1342,28 +1383,83 @@ mod tests {
     fn an_app_folds_only_when_the_cells_run_out_the_most_windows_first() {
         let apps = names(&["foot", "foot", "firefox", "foot", "xterm", "firefox"]);
         // room for every window: each its own, oldest first
-        assert_eq!(wins(&group(&apps, 6, false)), vec![vec![0], vec![1], vec![2], vec![3], vec![4], vec![5]]);
-        assert_eq!(wins(&group(&apps, 40, false)).len(), 6);
+        assert_eq!(wins(&group(&apps, 6)), vec![vec![0], vec![1], vec![2], vec![3], vec![4], vec![5]]);
+        assert_eq!(wins(&group(&apps, 40)).len(), 6);
         // one cell short: foot, with the most, folds where its oldest stands
-        assert_eq!(wins(&group(&apps, 5, false)), vec![vec![0, 1, 3], vec![2], vec![4], vec![5]]);
-        assert_eq!(wins(&group(&apps, 4, false)), vec![vec![0, 1, 3], vec![2], vec![4], vec![5]]);
+        assert_eq!(wins(&group(&apps, 5)), vec![vec![0, 1, 3], vec![2], vec![4], vec![5]]);
+        assert_eq!(wins(&group(&apps, 4)), vec![vec![0, 1, 3], vec![2], vec![4], vec![5]]);
         // then firefox
-        assert_eq!(wins(&group(&apps, 3, false)), vec![vec![0, 1, 3], vec![2, 5], vec![4]]);
+        assert_eq!(wins(&group(&apps, 3)), vec![vec![0, 1, 3], vec![2, 5], vec![4]]);
         // the cells that are still too many fold into the last one, its windows oldest first like every item's:
         // a group folded in before a single window put its later window ahead of that one
         let mixed: Vec<String> = ["a", "b", "c", "b"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(wins(&group(&mixed, 1, true)), vec![vec![0, 1, 2, 3]]);
-        assert_eq!(wins(&group(&mixed, 2, true)), vec![vec![0], vec![1, 2, 3]]);
+        assert_eq!(wins(&pinned(&mixed, &[], 1, 1)), vec![vec![0, 1, 2, 3]]);
+        assert_eq!(wins(&pinned(&mixed, &[], 2, 2)), vec![vec![0], vec![1, 2, 3]]);
         // nothing more to fold: every app one icon, whatever the room
-        assert_eq!(wins(&group(&apps, 2, false)), vec![vec![0, 1, 3], vec![2, 5], vec![4]]);
-        assert_eq!(wins(&group(&apps, 0, false)), vec![vec![0, 1, 3], vec![2, 5], vec![4]]);
+        assert_eq!(wins(&group(&apps, 2)), vec![vec![0, 1, 3], vec![2, 5], vec![4]]);
+        assert_eq!(wins(&group(&apps, 0)), vec![vec![0, 1, 3], vec![2, 5], vec![4]]);
         // a tie: the app whose window came first
         let tie = names(&["b", "a", "a", "b"]);
-        assert_eq!(wins(&group(&tie, 3, false)), vec![vec![0, 3], vec![1], vec![2]]);
+        assert_eq!(wins(&group(&tie, 3)), vec![vec![0, 3], vec![1], vec![2]]);
         // made big enough again, the group opens back into its icons
-        assert_eq!(wins(&group(&tie, 4, false)), vec![vec![0], vec![1], vec![2], vec![3]]);
-        assert!(group(&tie, 3, false)[0].group() && !group(&tie, 3, false)[1].group());
-        assert_eq!(group(&[], 3, false), vec![]);
+        assert_eq!(wins(&group(&tie, 4)), vec![vec![0], vec![1], vec![2], vec![3]]);
+        assert!(group(&tie, 3)[0].group() && !group(&tie, 3)[1].group());
+        assert_eq!(group(&[], 3), vec![]);
+    }
+
+    /// Factory 191: pins past the bar's room were drawn outside it.
+    #[test]
+    fn what_does_not_fit_goes_into_more_once_each_and_comes_back_in_order() {
+        let apps = names(&["b", "x", "y"]); // b is pinned, with a window waiting
+        let pins: Vec<String> = ["a", "b", "c", "d"].iter().map(|p| format!("{p}.desktop")).collect();
+        let pin = |p: &str| Row::Pin(format!("{p}.desktop"));
+        // pins and windows: six cells fit whole, one less folds the last two
+        let whole = pinned(&apps, &pins, 6, 6);
+        assert!(whole.len() == 6 && whole.iter().all(|it| it.more.is_empty()));
+        assert_eq!(pinned(&apps, &pins, 5, 5)[4].more, [Row::Win(1), Row::Win(2)]);
+        let three = pinned(&apps, &pins, 3, 3);
+        assert_eq!((three.len(), &three[..2]), (3, &whole[..2]));
+        assert_eq!(three[2].more, [pin("c"), pin("d"), Row::Win(1), Row::Win(2)]);
+        assert_eq!(three[2].wins, [1, 2], "the windows that wait in it, for its count");
+        // one cell is more alone: a pin with a window waiting is that window's row, never a launch beside it
+        let one = pinned(&apps, &pins, 1, 1);
+        assert_eq!(one.len(), 1);
+        assert_eq!(one[0].more, [pin("a"), Row::Win(0), pin("c"), pin("d"), Row::Win(1), Row::Win(2)]);
+        // pins alone
+        assert_eq!(pinned(&[], &pins, 1, 1)[0].more.len(), 4);
+        assert!(pinned(&[], &pins, 2, 2)[1].group());
+    }
+
+    #[test]
+    fn no_cell_is_drawn_past_the_room_whatever_the_pins() {
+        let m = m();
+        let pins: Vec<String> = (0..20).map(|i| format!("p{i}.desktop")).collect();
+        for (bar, column, w, room) in [
+            (true, false, 92, (92, 36)),
+            (true, false, 91, (91, 36)),
+            (true, false, 93, (93, 36)),
+            (true, true, 60, (60, 110)),
+            (false, true, 36, (1264, 668)),
+            (false, false, 0, (584, 200)),
+            (false, false, 120, (1264, 300)),
+        ] {
+            let want = Want {
+                view: View::Icons,
+                band: false,
+                column,
+                bar,
+                w,
+                h: if bar && column { room.1 } else { 0 },
+            };
+            let items = pinned(&[], &pins, capacity(&want, room, &m), most(&want, room, &m));
+            let l = layout(items.len(), &want, room, &m);
+            for i in 0..items.len() {
+                let r = item_rect(&l, i, &m);
+                assert!(r.x + r.w <= room.0 && r.y + r.h <= room.1, "{want:?} {room:?}: cell {i} at {r:?}");
+            }
+            let shown = items.iter().map(|it| it.more.len().max(1)).sum::<usize>();
+            assert_eq!(shown, 20, "{want:?}: each pin once");
+        }
     }
 
     #[test]
@@ -1546,12 +1642,12 @@ mod tests {
         assert_eq!((l.cols, l.rows, l.w, l.h), (5, 1, 200, 36));
         // the windows the row has no cell for fold into its last one, after each app's own have folded
         let apps = names(&["a", "b", "c", "d", "e", "f", "g"]);
-        assert_eq!(wins(&group(&apps, 5, true)), vec![vec![0], vec![1], vec![2], vec![3], vec![4, 5, 6]]);
-        assert_eq!(wins(&group(&apps, 5, false)).len(), 7, "elsewhere a row is added");
+        assert_eq!(wins(&pinned(&apps, &[], 5, 5)), vec![vec![0], vec![1], vec![2], vec![3], vec![4, 5, 6]]);
+        assert_eq!(wins(&group(&apps, 5)).len(), 7, "elsewhere a row is added");
         let apps = names(&["a", "a", "b", "c", "d", "e", "f"]);
-        assert_eq!(wins(&group(&apps, 5, true)), vec![vec![0, 1], vec![2], vec![3], vec![4], vec![5, 6]]);
-        assert_eq!(wins(&group(&apps, 7, true)).len(), 7);
-        assert_eq!(wins(&group(&apps, 1, true)), vec![vec![0, 1, 2, 3, 4, 5, 6]]);
+        assert_eq!(wins(&pinned(&apps, &[], 5, 5)), vec![vec![0, 1], vec![2], vec![3], vec![4], vec![5, 6]]);
+        assert_eq!(wins(&pinned(&apps, &[], 7, 7)).len(), 7);
+        assert_eq!(wins(&pinned(&apps, &[], 1, 1)), vec![vec![0, 1, 2, 3, 4, 5, 6]]);
     }
 
     #[test]

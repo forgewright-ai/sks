@@ -6,6 +6,10 @@
   a player no longer opens it.
 - Emoji show in the bar, Home and the terminal on a small installation
   too. They were empty boxes.
+- Pinned apps that do not fit on the bar move into the last icon, "more".
+  Click it, or pick it with the arrows and Enter, to open the rest. They
+  spilled past the bar. The same holds at a side and for a winpad that
+  floats, once the screen is full.
 
 ## v0.255.1
 

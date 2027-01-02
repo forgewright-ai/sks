@@ -8,7 +8,7 @@
 use crate::buttons::{Band, Glyph, Mic};
 use crate::keys::Keyboard;
 use crate::order::History;
-use crate::pad::{self, BarAt, Click, Edge, Gesture, Grab, Hit, Item, KeyAct, Layout, Level, ListAct, Metrics, Place, Rect, Sides, View, Want, Win};
+use crate::pad::{self, BarAt, Click, Edge, Gesture, Grab, Hit, Item, KeyAct, Layout, Level, ListAct, Metrics, Place, Rect, Row, Sides, View, Want, Win};
 use crate::paint::{Align, Canvas, Fonts, Lib, Picture, Rgb};
 use crate::sway::{Ipc, Order, Way};
 use calloop::timer::{TimeoutAction, Timer};
@@ -271,8 +271,8 @@ struct Drag {
 /// A group's list, open beside its icon.
 struct List {
     out: usize,
-    /// The group's app, by its name: the list closes when that group is gone.
-    app: String,
+    /// The group's app, by its name, or none for "more": the list closes when that cell is gone.
+    app: Option<String>,
     sel: usize,
     hover: Option<usize>,
     /// The list took the keyboard for Enter and Esc: it gives it back when it closes.
@@ -664,13 +664,13 @@ impl App {
     }
 
     /// The pad's cells on a screen in a form: a window each while they fit, an app's windows folded into one when
-    /// they do not, and on the bar, which has one row, the rest in its last cell; and its layout.
+    /// they do not, and what the room still does not hold in the last cell, "more"; and its layout.
     fn items_on(&self, oi: usize, form: Form) -> (Vec<Item>, Layout) {
         let want = self.want(oi, form);
         let room = self.room(oi, form);
         let apps: Vec<String> = self.wins.iter().map(|w| w.app.clone()).collect();
         let pins = self.pins();
-        let items = pad::pinned(&apps, &pins, pad::capacity(&want, room, &self.m), want.bar);
+        let items = pad::pinned(&apps, &pins, pad::capacity(&want, room, &self.m), pad::most(&want, room, &self.m));
         let lay = pad::layout(items.len(), &want, room, &self.m);
         (items, lay)
     }
@@ -1306,6 +1306,7 @@ impl App {
             return;
         }
         let added = wins.len() > self.wins.len();
+        self.press = None; // a press was on a window list that is gone
         self.wins = wins;
         self.resting = resting;
         if !self.has_cells() {
@@ -1474,9 +1475,12 @@ impl App {
         let oi = self.keys_out()?;
         let (items, _) = self.items_on(oi, self.form_on(oi));
         let item = items.get(self.sel)?;
-        if let (Some(l), Some((cell, wins))) = (self.list.as_ref(), self.list_group()) {
+        if let (Some(l), Some((cell, rows))) = (self.list.as_ref(), self.list_group()) {
             if cell == self.sel {
-                return wins.get(l.sel).and_then(|&w| self.wins.get(w)).map(|w| w.id);
+                return match rows.get(l.sel) {
+                    Some(&Row::Win(w)) => self.wins.get(w).map(|w| w.id),
+                    _ => None,
+                };
             }
         }
         item.wins.last().and_then(|&w| self.wins.get(w)).map(|w| w.id)
@@ -1581,6 +1585,9 @@ impl App {
         let Some(item) = self.outs.get(oi).and_then(|o| o.surf.as_ref()).and_then(|s| s.items.get(i)).cloned() else {
             return;
         };
+        if !item.more.is_empty() {
+            return; // several apps: none to pin
+        }
         let (verb, id) = match (&item.pin, item.wins.first()) {
             (Some(pin), _) => ("unpin", pin.clone()),
             (None, Some(&w)) => ("pin", self.wins[w].app.clone()),
@@ -1589,10 +1596,23 @@ impl App {
         spawn(&self.cfg.spark_shell, &["desktop", "pad", verb, &id]);
     }
 
-    /// A group's list opened beside its icon, the newest picked. It takes the keyboard for Enter and Esc when the
+    /// A row of the open list chosen, by a click, a finger or Enter: its window back, or its pinned app started.
+    fn choose_row(&mut self, i: usize, oi: usize) {
+        let Some((_, rows)) = self.list_group() else { return };
+        match rows.get(i) {
+            Some(&Row::Win(w)) => self.restore(w, oi),
+            Some(Row::Pin(pin)) => {
+                start(&self.cfg.spark_shell, pin);
+                self.close_list();
+            }
+            None => {}
+        }
+    }
+
+    /// A group's list opened beside its icon, the newest window picked, or the first row where no window is last. It takes the keyboard for Enter and Esc when the
     /// pad did not have it, and gives it back when it closes.
     fn open_list(&mut self, oi: usize, i: usize, item: &Item) {
-        let names = self.names();
+        let (names, rows) = (self.names(), item.rows());
         let took_keys = self.keys.is_none();
         if took_keys {
             self.keys = Some(Keys {
@@ -1603,8 +1623,11 @@ impl App {
         self.sel = i;
         self.list = Some(List {
             out: oi,
-            app: names[item.wins[0]].clone(),
-            sel: item.wins.len() - 1,
+            app: item.more.is_empty().then(|| names[item.wins[0]].clone()),
+            sel: match rows.last() {
+                Some(Row::Win(_)) => rows.len() - 1,
+                _ => 0,
+            },
             hover: None,
             took_keys,
         });
@@ -1615,8 +1638,8 @@ impl App {
         self.write_state();
     }
 
-    /// The open list's group as the pad shows it now: its cell and its windows; None when that group is gone.
-    fn list_group(&self) -> Option<(usize, Vec<usize>)> {
+    /// The open list's group as the pad shows it now: its cell and its rows; None when that group is gone.
+    fn list_group(&self) -> Option<(usize, Vec<Row>)> {
         let l = self.list.as_ref()?;
         if l.out >= self.outs.len() {
             return None;
@@ -1626,8 +1649,11 @@ impl App {
         items
             .into_iter()
             .enumerate()
-            .find(|(_, it)| it.group() && names[it.wins[0]] == l.app)
-            .map(|(i, it)| (i, it.wins))
+            .find(|(_, it)| match &l.app {
+                Some(app) => it.more.is_empty() && it.group() && names[it.wins[0]] == *app,
+                None => !it.more.is_empty(),
+            })
+            .map(|(i, it)| (i, it.rows()))
     }
 
     /// The list closed; the keyboard it took given back.
@@ -1688,13 +1714,15 @@ impl App {
 
     /// A cell's words: a window's app and title, or a group's app and how many windows it holds.
     fn item_words(&self, it: &Item) -> (String, Option<String>) {
+        if !it.more.is_empty() {
+            let waiting = (!it.wins.is_empty()).then(|| pad::count_words(it.wins.len()));
+            return (pad::words().more.clone(), waiting);
+        }
         let Some(&first) = it.wins.first() else {
-            return pad::item_words(&pin_app(it), "");
+            return pad::item_words(&pin_app(it.pin.as_deref()), "");
         };
         let w = &self.wins[first];
-        if it.wins.iter().any(|&i| pad::app_name(&self.wins[i].app) != pad::app_name(&w.app)) {
-            ("more".into(), Some(format!("{} windows", it.wins.len())))
-        } else if it.group() {
+        if it.group() {
             pad::group_words(&w.app, it.wins.len())
         } else {
             pad::item_words(&w.app, &w.title)
@@ -1773,7 +1801,7 @@ impl App {
         let keys_here = self.keys.as_ref().is_some_and(|k| k.out == self.outs[oi].name);
         let apps: Vec<String> = items
             .iter()
-            .map(|it| it.wins.first().map_or_else(|| pin_app(it), |&w| self.wins[w].app.clone()))
+            .map(|it| it.wins.first().map_or_else(|| pin_app(it.pin.as_deref()), |&w| self.wins[w].app.clone()))
             .collect();
         for app in &apps {
             let _ = self.picture(app);
@@ -1784,19 +1812,16 @@ impl App {
         let moved = full && self.drag.as_ref().is_some_and(|d| d.kind == Grab::Move);
         let near = self.drag.as_ref().and_then(|d| d.near).filter(|_| moved);
         let lands = bar.filter(|_| moved && self.drag.as_ref().is_some_and(|d| d.on_bar));
-        // a group of several apps' windows, the rest the bar's one row has no cell for: three dots, no app's icon
-        let mixed: Vec<bool> = items
-            .iter()
-            .map(|it| {
-                it.wins
-                    .first()
-                    .is_some_and(|&f| it.wins.iter().any(|&w| pad::app_name(&self.wins[w].app) != pad::app_name(&self.wins[f].app)))
-            })
-            .collect();
-        // the open list's rows: each window's words as a label says them, the newest last
+        // the open list's rows: each window's words as a label says them, the newest last, or a pinned app's name
         let list = self.list.as_ref().filter(|l| l.out == oi && full).and_then(|l| {
-            let (gi, wins) = self.list_group()?;
-            let lines: Vec<String> = wins.iter().map(|&w| pad::item_line(&self.wins[w].app, &self.wins[w].title)).collect();
+            let (gi, rows) = self.list_group()?;
+            let lines: Vec<String> = rows
+                .iter()
+                .map(|r| match r {
+                    Row::Win(w) => pad::item_line(&self.wins[*w].app, &self.wins[*w].title),
+                    Row::Pin(p) => pad::item_line(&pin_app(Some(p)), ""),
+                })
+                .collect();
             let picked = l.hover.or(keys_here.then_some(l.sel));
             Some((gi, lines, picked))
         });
@@ -1881,11 +1906,11 @@ impl App {
                     View::Icons => (rx + (r.w as f64 - side_px) / 2.0, ry + (r.h as f64 - side_px) / 2.0),
                     View::Names => (rx + inset, ry + (r.h as f64 - side_px) / 2.0),
                 };
-                match self.pictures.get(&pad::icon_key(app)).and_then(Option::as_ref).filter(|_| !mixed[i]) {
+                match self.pictures.get(&pad::icon_key(app)).and_then(Option::as_ref).filter(|_| it.more.is_empty()) {
                     Some(p) => c.picture(p, ix, iy, side_px),
                     None => {
                         c.fill(ix, iy, side_px, side_px, look.lit, 1.0);
-                        let letter: String = if mixed[i] {
+                        let letter: String = if !it.more.is_empty() {
                             "\u{2026}".into()
                         } else {
                             name.chars()
@@ -1996,6 +2021,9 @@ impl App {
         let s = self.outs[oi].surf.as_mut().unwrap();
         s.pad_at = pad_at;
         s.lay = lay;
+        if s.items != items && self.press.as_ref().is_some_and(|p| p.out == oi) {
+            self.press = None; // the cells moved under a press: its release chooses nothing
+        }
         s.items = items;
         s.list_at = list_at;
         let surface = s.layer.wl_surface().clone();
@@ -2279,13 +2307,7 @@ impl App {
         let Some(oi) = oi.filter(|&o| o == p.out) else { return };
         match p.gesture.released(self.hit_at(oi, pos)) {
             Click::Choose(i) => self.choose(i, oi),
-            Click::Row(i) => {
-                if let Some((_, wins)) = self.list_group() {
-                    if let Some(&w) = wins.get(i) {
-                        self.restore(w, oi);
-                    }
-                }
-            }
+            Click::Row(i) => self.choose_row(i, oi),
             Click::Hide => self.toggle_hidden(),
             Click::Nothing => {}
         }
@@ -2312,16 +2334,20 @@ impl App {
         let Some(oi) = self.keys_out() else { return };
         let (items, lay) = self.items_on(oi, self.form_on(oi));
         let cells = self.cells(&items);
+        if self.sel >= cells.len() {
+            return;
+        }
         if let Some(to) = crate::arrange::shifted(&cells, self.sel, k, lay.cols.max(1) as usize) {
             self.reorder(oi, self.sel, Some(to));
             self.sel = to;
         }
     }
 
-    /// The pad's cells as the order sees them: each by its oldest window.
+    /// The pad's cells as the order sees them: each by its oldest window. "More", the last, has no place to move.
     fn cells(&self, items: &[Item]) -> Vec<crate::arrange::Cell> {
         items
             .iter()
+            .filter(|it| it.more.is_empty())
             .filter_map(|it| {
                 it.pin
                     .clone()
@@ -2334,13 +2360,14 @@ impl App {
     /// A cell moved from `from` to `to` on a screen: the order of windows the person sets, the pad drawn with it.
     fn reorder(&mut self, oi: usize, from: usize, to: Option<usize>) {
         let (items, _) = self.items_on(oi, self.form_on(oi));
-        if from >= items.len() {
+        let cells = self.cells(&items);
+        if from >= cells.len() {
             return;
         }
-        let mut order: Vec<usize> = (0..items.len()).collect();
-        let cells = self.cells(&items);
+        let mut order: Vec<usize> = (0..cells.len()).collect();
         let moved = crate::arrange::dropped(&cells, from, to);
         order.sort_by_key(|&i| moved.iter().position(|c| *c == cells[i]).unwrap_or(usize::MAX));
+        order.extend(cells.len()..items.len()); // more's windows stay last
         self.moved = order.iter().flat_map(|&i| items[i].wins.iter().map(|&w| self.wins[w].id)).collect();
         self.wins = crate::arrange::in_order(std::mem::take(&mut self.wins), &self.moved);
         self.dirty = true;
@@ -2350,8 +2377,8 @@ impl App {
     /// A key while the pad has the keyboard: pressed on it, or a Super arrow along its edge (Order::Step).
     fn key_of(&mut self, k: pad::Key) {
         if let Some((l_out, l_sel)) = self.list.as_ref().map(|l| (l.out, l.sel)) {
-            let wins = self.list_group().map(|(_, w)| w).unwrap_or_default();
-            match pad::list_key(k, l_sel, wins.len()) {
+            let rows = self.list_group().map_or(0, |(_, r)| r.len());
+            match pad::list_key(k, l_sel, rows) {
                 ListAct::Pick(i) => {
                     if let Some(l) = self.list.as_mut() {
                         l.sel = i;
@@ -2359,7 +2386,7 @@ impl App {
                     }
                     self.dirty = true;
                 }
-                ListAct::Restore(i) => self.restore(wins[i], l_out),
+                ListAct::Restore(i) => self.choose_row(i, l_out),
                 ListAct::Close => self.close_list(),
                 ListAct::Nothing => {}
             }
@@ -3071,11 +3098,8 @@ fn launch_answer(ended_well: bool, said: &[u8]) -> Option<String> {
 }
 
 /// A pinned cell's app, as its windows name it: the desktop id without ".desktop" (#a4-pad-arrange).
-fn pin_app(it: &Item) -> String {
-    it.pin
-        .as_deref()
-        .map(|p| p.strip_suffix(".desktop").unwrap_or(p).to_string())
-        .unwrap_or_default()
+fn pin_app(pin: Option<&str>) -> String {
+    pin.map(|p| p.strip_suffix(".desktop").unwrap_or(p).to_string()).unwrap_or_default()
 }
 
 /// Whether the mouse holds the pad: a press, or the drag it became (the press is taken once it moves), with no

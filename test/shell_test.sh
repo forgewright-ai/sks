@@ -7093,7 +7093,7 @@ _pe=$(cat "$HOME/winpad.env" 2>/dev/null) || :
     && printf '%s\n' "$_pe" | grep -qx 'WINPAD_ACCENT=ff5555' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_FG=aaaaaa' && [ "$(printf '%s\n' "$_pe" | grep -cE '^WINPAD_(SURFACE|LIT|BAND_HEX|MUTED)=[0-9a-f]{6}$')" = 4 ] \
     && [ "$(printf '%s\n' "$_pe" | grep -cE '^WINPAD_(URGENT_LIT|CLOSE_INK)=[0-9a-f]{6}$')" = 2 ] && printf '%s\n' "$_pe" | grep -qx 'WINPAD_REST=idle' \
     && printf '%s\n' "$_pe" | grep -qx 'WINPAD_BAND=off' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_GAP=8' && printf '%s\n' "$_pe" | grep -qx 'PAD_SHOW=icons' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_HEIGHT=0' \
-    && printf '%s\n' "$_pe" | grep -qE '^WINPAD_FONT=.+ [0-9]+(px)?$' && printf '%s\n' "$_pe" | grep -qE '^WINPAD_ALPHA=[0-9.]+$' && printf '%s\n' "$_pe" | grep -q '^WINPAD_BAR_PID=' \
+    && printf '%s\n' "$_pe" | grep -qE '^WINPAD_FONT=.+ [0-9]+(px)?$' && printf '%s\n' "$_pe" | grep -qE '^WINPAD_ALPHA=[0-9.]+$' && printf '%s\n' "$_pe" | grep -q '^WINPAD_BAR_PID=' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_WORD_MORE=more' \
     && ok "desktop pad keys (Super+minus): no pad running, spark-winpad starts with --keys, the look, the place, the bar's place and its files in its environment (v0.133); the band's setting, its color apart, and the outer gap as its margin (#265, #266); the view, icons by default, and the height, 0 by default (#269)" || bad "pad keys start" "rc=$rc $out $(cat "$HOME/pad.log" 2>&1) | $_pe"
 # the pad on the bar is a piece of it, at a bar size of yours; at an edge of its own, the titles' size; with none, FONT's (the titles are sway's text)
 _pcf=$HOME/.config/spark-shell/config; cp "$_pcf" "$H/cfg.pad"; _pf0=$(sed -n 's/^WINPAD_FONT=//p' "$HOME/winpad.env" 2>/dev/null)   # on the bar with no bar size of yours: the titles' size
@@ -7118,6 +7118,13 @@ _pfh=$(_pdf); cp "$H/cfg.hide" "$HOME/.config/spark-shell/config"; printf 'WINPA
 [ "$_pf0" = "room|pad|||2|false|ok|-|false|false|2 minimized windows on the bar|false" ] && ok "spark's bar, the pad on the bar (v0.149): in sight there it says itself, the line has no pad module, only the room it keeps (v0.166), its label 2 minimized windows on the bar (bar words row 113)" || bad "facts pad on the bar" "$_pf0"
 # the module hidden (BAR_HIDE=pad) hides the module, never the windows on the bar: the room is no module, and stays
 [ "$_pfh" = "$_pf0" ] && ok "spark's bar, the pad on the bar with its module hidden (BAR_HIDE=pad): the bar keeps the room for the windows' icons" || bad "facts pad room hidden" "$_pfh | $_pf0"
+# pinned apps and no window waiting: the bar keeps their room too, or its own modules push the pins off it; off the bar
+# and with no pin it says nothing
+_pfp() { sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; winpad_hidden() { return 1; }
+    bar_style() { case $1 in WINPAD_PINS) echo "$pins" ;; *) echo "$place" ;; esac; }; bar_sign() { :; }; bar_fact() { printf "%s:%s " "$1" "$4"; }
+    place=$2 pins=$3 waiting=$4; winpad_count() { echo "$waiting"; }; SPARK_BAR=1 bar_fact_pad' sh "$REPO" "$@"; }
+_pfq="$(_pfp bar 'foot org.mozilla.firefox' 0)|$(_pfp bar 'foot org.mozilla.firefox' 2)|$(_pfp bar '' 0)|$(_pfp 'bottom center' foot 0)"
+[ "$_pfq" = 'room:2 |room:4 ||' ] && ok "spark's bar, the pad on the bar with pinned apps alone: it keeps their room; with no pin, or the pad off the bar, no window waiting says nothing" || bad "facts pad room pins" "$_pfq"
 line=$(_pdl); _pf1=$(_pdf)
 [ "$(printf '%s' "$line" | jq -r '.[0].name')" = pad ] && [ "$(printf '%s' "$line" | jq -r '.[0].full_text')" = "<span foreground='#555555'>$padsign</span> 2" ] \
     && ok "bar: the pad's block first while windows wait on it, its sign muted while the pad is in sight, and how many (v0.133)" || bad "bar pad shown" "$line"

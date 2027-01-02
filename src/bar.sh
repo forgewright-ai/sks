@@ -432,11 +432,13 @@ bar_here_temp() { bar_temp; }   # a machine with no sensor has none, in home as 
 bar_here_disk() { bar_disk; }
 bar_here_notifications() { notify_up; }
 bar_fact_pad() {   # the windows that wait on the pad, and how many; off while the pad is hidden. While the pad is on the bar and in sight it says itself there, and spark's bar is told to keep its room (v0.166)
-    _pdn=$(winpad_count); [ "${_pdn:-0}" -gt 0 ] 2>/dev/null || return 0
+    _pdn=$(winpad_count); [ "${_pdn:-0}" -gt 0 ] 2>/dev/null || _pdn=0
+    _pdr=$(bar_style WINPAD_PINS '' | wc -w); _pdr=$((_pdr + _pdn)); [ "$_pdr" -gt 0 ] || return 0   # a pinned app stands on the pad with no window
     if [ "$(bar_style WINPAD_PLACE bar)" = bar ] && ! winpad_hidden; then   # the place as the config has it now: a drag changes it while this loop runs
-        [ -z "${SPARK_BAR:-}" ] || bar_fact room '' '' "$_pdn" ok "$(tln "$_pdn" '%s minimized window on the bar' '%s minimized windows on the bar')"   # drawn as nothing: its grip and one cell kept before the bar's own modules; its cells say the windows, for the room what plays leaves them
+        [ -z "${SPARK_BAR:-}" ] || bar_fact room '' '' "$_pdr" ok "$(tln "$_pdn" '%s minimized window on the bar' '%s minimized windows on the bar')"   # drawn as nothing: its grip and one cell kept before the bar's own modules; its cells say the windows and the pins, for the room what plays leaves them
         return 0
     fi
+    [ "$_pdn" -gt 0 ] || return 0
     bar_sign "$BAR_PAD" mini pad; _pdw=2; [ "${#_pdn}" -le 2 ] || _pdw=${#_pdn}
     if winpad_hidden; then bar_fact pad "$_bg" "$_pdn" "$_pdw" off "$(tln "$_pdn" '%s minimized window, hidden' '%s minimized windows, hidden')"
     else bar_fact pad "$_bg" "$_pdn" "$_pdw" ok "$(tln "$_pdn" '%s minimized window' '%s minimized windows')"; fi

@@ -3720,6 +3720,75 @@ def pad(d):
             d.button(False)
 
 
+def pad_more(d):
+    """More pinned apps than the bar has room for (forgewright-ai/sks, 2027-01-02): on a narrow screen and no window
+    waiting, the pins that do not fit go into the pad's last cell, more; the bar keeps its own modules and nothing of the
+    pad is drawn past its room. A click on more opens the rest, a click or the keys start one, and a wide screen shows all."""
+    enter("pad-more", "more pinned apps than fit on the bar: the rest in the pad's last cell")
+    if not d.pad:
+        note("the pad's checks did not run: SPARK_SHELL_WINPAD names no spark-winpad build")
+        return
+    d.rest()
+    lead, tool = (int(n * TEXT / 16.0 + 0.5) for n in (20, 36))
+    pins = ["org.example.pin%d" % i for i in range(1, 9)]
+    apps, started = d.home / ".local/share/applications", d.work / "started"
+    apps.mkdir(parents=True, exist_ok=True)
+    for i, pin in enumerate(pins, 1):
+        (apps / (pin + ".desktop")).write_text("[Desktop Entry]\nType=Application\nName=Pin %d\nExec=sh -c \"echo %s >> %s\"\n" % (i, pin, started))
+
+    def screen(w, h):
+        d.sway("output", OUT, "mode", "%dx%d" % (w, h))
+        d.space = w, h
+        wait_for(lambda: (d.area(9) or d.area() or (0, 0, 0))[2] == w, "the screen at %dx%d" % (w, h))
+
+    def cells(n):
+        """The pad's n cells on the bar and no more: something drawn in each, nothing after them in the pad's room."""
+        def read():
+            x0, wide = d.state().apps() or (0, 0)
+            img, end = d.strip(), x0 + lead + n * tool
+            inked = [bool(img.part(x0 + lead + i * tool, 4, tool, d.high - 8).ink(d.ground)) for i in range(n)]
+            after = img.part(end, 4, x0 + wide - end, d.high - 8).ink(d.ground) if x0 + wide > end else ()
+            return end <= x0 + wide and all(inked) and not after, (x0, wide, inked, len(after))
+        return read
+
+    d.sway("workspace", "number", "9")   # with no window on it: under the bar stands the wallpaper's ground alone
+    try:
+        screen(1280, 720)
+        for pin in pins:
+            d.shell("desktop", "pad", "pin", pin)
+        d.shell("desktop", "pad", "start")   # as the session starts it
+        wait_for(d.pad_pid, "spark-winpad for the pins alone")
+        d.padded = True
+        x0, wide = wait_for(lambda: (lambda a: a if a and a[1] > lead + tool else None)(d.state().apps()), "the bar's room for the pins")
+        n = (wide - lead) // tool
+        good, saw = seen(cells(n), 10)
+        bare = d.grab(0, d.high, 1280, 400)
+        ok(good and 1 < n < len(pins) and len(bare.colors()) == 1, "8 pinned apps, no window waiting, on a 1280 px screen: %d cells on the bar, the last one more, and nothing of the pad under the bar" % n, (n, saw, len(bare.colors())))
+        d.shot("more-on-the-bar")
+        d.click(x0 + lead + n * tool - tool // 2)
+        listed = settle(lambda: d.grab(0, d.high, 1280, 400).data != bare.data, 5)
+        time.sleep(0.4)
+        d.shot("more-open")
+        ok(listed, "a click on more opens the list of the rest", listed)
+        d.key("Return")
+        settle(lambda: len(d.lines_of(started)) == 1, 10)
+        d.click(x0 + lead + n * tool - tool // 2)
+        time.sleep(0.4)
+        d.key("Down", times=len(pins) - n)
+        d.key("Return")
+        said = settle(lambda: (lambda l: l if len(l) == 2 else None)(d.lines_of(started)), 10) or d.lines_of(started)
+        ok(said == [pins[n - 1], pins[-1]], "Enter starts the list's first app, the first that did not fit; Down to the end and Enter start the last", said)
+        screen(W, H)
+        good, saw = seen(cells(len(pins)), 10)
+        ok(good, "on the wide screen all 8 stand on the bar again, and no more", saw)
+        d.shot("more-gone")
+    finally:
+        for pin in pins:
+            d.shell("desktop", "pad", "unpin", pin)
+        screen(W, H)
+        d.sway("workspace", "number", "1")
+
+
 def pad_order(d):
     """The pad and the windows over it (the designer's rules of 2026-12-25): a pad on the bar is on the bar's level, so
     home or any floating window moved into the bar's row covers its icons and its grip line and takes the click there;
@@ -4897,7 +4966,7 @@ def main():
     only = os.environ.get("BAR_PROOF_PARTS", "").split()   # the parts by name, for a run of some of them
     # Give keyboard input its own seat and output. The other checks change the devices,
     # reload sway and add and remove outputs in their session.
-    for desk, parts in ((Desk, (lifecycle, identity, behavior, states, accessibility, geometry, pad, pad_order, relook, names, heat)),
+    for desk, parts in ((Desk, (lifecycle, identity, behavior, states, accessibility, geometry, pad, pad_more, pad_order, relook, names, heat)),
                         (Desk, (docks,)), (Desk, (more_docked,)), (Desk, (rails,)), (Live, (live,))):
         parts = [part for part in parts if not only or part.__name__ in only]
         if parts:
