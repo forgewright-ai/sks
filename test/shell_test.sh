@@ -13243,12 +13243,12 @@ for _j in $_lleft; do case $_lbranch in *" $_j "*) ;; *) _lb="$_lb [$_j is no jo
 [ "$(printf 'spark-shell\nlib/home.py\n' | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p')" = "$_lfull" ] || _lb="$_lb [a guarded change]"
 [ "$(sh "$REPO/test/lane.sh" --full | sed -n 's/^jobs=//p')" = "$_lfull" ] || _lb="$_lb [--full]"
 [ -z "$_lb" ] && ok "test/lane.sh: a standard change runs every build, the plain user's suite, the suite and the desktop on Debian and Fedora; the other families, by name, are left to the release branch and main; a guarded one leaves none" || bad "lane branch" "$_lb"
-# and it leaves out no test: each one ci.yml runs is run by lint or by a job a standard change asks for, so a break shows on
-# the branch
+# and it leaves out no test: each one ci.yml runs is run by plan or lint, which every change gets, or by a job a standard change
+# asks for, so a break shows on the branch
 _lb=''; _ln=0; _lsj=$(printf 'lib/home.py\n' | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p')
 for _lt in $(sed -E 's/(^|[[:space:]])#.*//' "$REPO/.github/workflows/ci.yml" | grep -oE 'test/[A-Za-z0-9_]+\.(py|sh)' | sort -u); do
     _ln=$((_ln + 1)); _lj=$(sed -E 's/(^|[[:space:]])#.*//' "$REPO/.github/workflows/ci.yml" | awk -v p="$_lt" '/^jobs:/ { f = 1; next } f && /^  [a-z][a-z0-9-]*:[[:space:]]*$/ { j = $1; sub(/:$/, "", j); next } f && index($0, p) { print j }' | sort -u)
-    _lg=''; for _j in $_lj; do case " lint$_lsj" in *" $_j "*) _lg=1 ;; esac; done
+    _lg=''; for _j in $_lj; do case " plan lint$_lsj" in *" $_j "*) _lg=1 ;; esac; done
     [ -n "$_lg" ] || _lb="$_lb [$_lt: $(printf '%s' "$_lj" | tr '\n' ' ')alone]"
 done
 [ -z "$_lb" ] && [ "$_ln" -ge 40 ] && ok "test/lane.sh: every test ci.yml runs is run by a job of a standard change" || bad "lane leaves a test out" "$_ln tests$_lb"
