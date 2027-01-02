@@ -4121,9 +4121,9 @@ fn a_folder_that_fails_to_open_says_so_and_stops_loading() {
             if v.pointer("/params/uri").and_then(Value::as_str) == Some(uri) {
                 let mut n = count.lock().unwrap();
                 *n += 1;
-                // deleted since it was listed, then there again
-                if *n == 1 && !stops {
-                    send(json!({"jsonrpc": "2.0", "id": v["id"], "error": {"code": -32002, "message": "no folder at that uri"}}));
+                // deleted since it was listed, then there again, then gone under its rows
+                if *n == 3 || (*n == 1 && !stops) {
+                    send(json!({"jsonrpc": "2.0", "id": v["id"], "error": {"code": -32002, "message": "that folder could not be read"}}));
                 } else if *n > 1 {
                     send(result(
                         &v["id"],
@@ -4142,8 +4142,8 @@ fn a_folder_that_fails_to_open_says_so_and_stops_loading() {
         if stops {
             app.incoming(Incoming::Gone(0, "it ended".into()));
         }
-        assert!(pump(&mut app, &rx, |a| a.reply.is_some()), "the line says why");
-        assert_eq!(page_words(&app), ["that folder could not be read"], "stops: {stops}");
+        assert!(pump(&mut app, &rx, |a| page_words(a) == ["that folder could not be read"]), "stops: {stops}");
+        assert_eq!(app.reply.is_some(), stops, "the line does not repeat the page, and says that files stopped");
         assert!(!app.busy() && app.test_state().ready, "nothing is on its way, stops: {stops}");
         app.go(View::Home);
         app.go(View::Folder(0, uri.into()));
@@ -4151,6 +4151,9 @@ fn a_folder_that_fails_to_open_says_so_and_stops_loading() {
             assert_eq!(page_words(&app), ["that folder could not be read"], "nobody is left to ask");
         } else {
             assert!(pump(&mut app, &rx, |a| a.folder.is_some()), "opened again, it is read again");
+            app.providers[0].dirty = true;
+            assert!(pump(&mut app, &rx, |a| a.reply.is_some()), "its rows stay on the page, so the line says it");
+            assert_eq!(app.reply.as_ref().map(|r| r.text.as_str()), Some("that folder could not be read"));
         }
     }
 }

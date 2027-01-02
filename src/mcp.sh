@@ -350,7 +350,7 @@ provide_resource_files() {   # provide_resource_files ID METHOD URI -- the files
     case $3 in
         spark-shell://files/rows/?*)
             if provide_files_rows "$3" > "$TMP/folder.json"; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/folder.json")"
-            else rpc_error "$1" -32002 "no folder at that uri"; fi ;;
+            else rpc_error "$1" -32002 "$(tl 'that folder could not be read')"; fi ;;   # home shows it: the page's own words
         spark-shell://files/preview/?*)
             _pu=${3#spark-shell://files/preview/}; _ppg=1; _ppf=''
             case $_pu in *'?'*) _pq=${_pu#*'?'}; _pu=${_pu%%'?'*}

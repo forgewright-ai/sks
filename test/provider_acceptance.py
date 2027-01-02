@@ -1147,6 +1147,15 @@ if [ "$1" = "$SAMPLE" ]; then touch "$SAMPLE/late.txt"; fi
         self.assertEqual([replies[n].get("error", {}).get("code") for n in (3, 4, 5)], [-32002] * 3, "no empty page for a folder nobody could read")
         self.assertEqual(json.loads(replies[6]["result"]["contents"][0]["text"])["lines"][:2], ["closed", closed], "nor on its page beside the list")
 
+    def test_a_folder_that_is_gone_is_refused_in_the_language_chosen(self):
+        """A deleted folder answered "no folder at that uri", which home showed in every language."""
+        import base64
+        gone = "spark-shell://files/rows/" + base64.urlsafe_b64encode(str(self.home.resolve() / "gone").encode()).decode().rstrip("=")
+        for locale, words in (("C", "that folder could not be read"), ("pt_BR.UTF-8", "n\u00e3o foi poss\u00edvel ler essa pasta"), ("es_ES.UTF-8", "no se pudo leer esa carpeta")):
+            self.env["LC_ALL"] = locale
+            reply = self.files_session(rpc(1, "resources/read", uri=gone))[1]
+            self.assertEqual(reply["error"], {"code": -32002, "message": words})
+
     def test_recent_is_one_row_on_files_home_with_its_count_and_the_trash_stays_in_view(self):
         """#a4-recent-folder: eight recent files and none. Home holds one recent row, first, with how many it holds, and
         the trash row with it; recent's own page lists them newest first, each with its folder, in no group."""

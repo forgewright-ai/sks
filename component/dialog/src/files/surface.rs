@@ -1064,7 +1064,10 @@ impl App {
         let Some(rows) = rows else {
             if !to_other {
                 self.folder_fails(idx);
-                self.refuse(&error.unwrap_or_else(|| spark_theme::lang::tr("that folder could not be read")));
+                let why = error.unwrap_or_else(|| spark_theme::lang::tr("that folder could not be read"));
+                if self.folder_failure().as_ref() != Some(&why) {
+                    self.refuse(&why); // the page does not say it already
+                }
             }
             return;
         };
