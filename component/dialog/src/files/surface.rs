@@ -92,6 +92,11 @@ impl App {
         }
     }
 
+    /// Why there are no rows to act on: they are on their way, or their read failed.
+    fn files_not_come(&self) -> String {
+        self.folder_failure().unwrap_or_else(|| spark_theme::lang::tr(NOT_COME).to_string())
+    }
+
     pub fn files_pane_view(&self) -> Option<(usize, String)> {
         match &self.view {
             View::Folder(p, uri) if self.providers.get(*p).is_some_and(|x| x.label == "files") => Some((*p, uri.clone())),
@@ -205,7 +210,7 @@ impl App {
             return false;
         }
         let Some(actions) = self.files_actions_of(row) else {
-            self.refuse(&spark_theme::lang::tr(NOT_COME));
+            self.refuse(&self.files_not_come());
             return true;
         };
         if !self.files.offers(&actions, &self.cfg.keys) {
@@ -1058,6 +1063,7 @@ impl App {
         let Some(uri) = uri else { return };
         let Some(rows) = rows else {
             if !to_other {
+                self.folder_fails(idx);
                 self.refuse(&error.unwrap_or_else(|| spark_theme::lang::tr("that folder could not be read")));
             }
             return;
@@ -1450,7 +1456,7 @@ impl App {
     fn files_transfer_now(&mut self, verb: Verb) {
         let Some((p, _)) = self.files_pane_view() else { return };
         let Some((_, _, rows)) = self.folder.clone() else {
-            return self.refuse(&spark_theme::lang::tr(NOT_COME));
+            return self.refuse(&self.files_not_come());
         };
         if self.running.is_some() || self.files.batch.is_some() {
             return self.reply(Mark::Note, &spark_theme::lang::tr("wait for the current action's result"));
@@ -1501,7 +1507,7 @@ impl App {
     fn files_compress_now(&mut self) {
         let Some((p, _)) = self.files_pane_view() else { return };
         let Some((_, _, rows)) = self.folder.clone() else {
-            return self.refuse(&spark_theme::lang::tr(NOT_COME));
+            return self.refuse(&self.files_not_come());
         };
         if self.running.is_some() || self.files.batch.is_some() {
             return self.reply(Mark::Note, &spark_theme::lang::tr("wait for the current action's result"));

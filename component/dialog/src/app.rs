@@ -1324,6 +1324,8 @@ pub struct App {
     navigation: Vec<(View, usize, bool, usize, i32)>,
     /// The folder shown now: its provider, its uri, its rows once read.
     pub folder: Option<(usize, String, Rows)>,
+    /// The folder whose read failed with no rows to show, its provider and its uri, until it is read again.
+    folder_failed: Option<(usize, String)>,
     /// The row whose steps are shown (View::Steps), as it was when F9 opened them.
     pub steps_row: Option<model::Row>,
     /// The list those steps were opened from, as it stood: it stays beside them where the window holds both.
@@ -1714,6 +1716,7 @@ impl App {
             came_from,
             navigation: vec![],
             folder: None,
+            folder_failed: None,
             attaching: None,
             attachment: None,
             picking: None,
@@ -1994,7 +1997,7 @@ impl App {
     /// when it was asked. A folder read again while its rows stand is no wait.
     fn folder_coming(&self) -> Option<(String, Instant)> {
         let View::Folder(p, uri) = &self.view else { return None };
-        if matches!(&self.folder, Some((fp, fu, _)) if fp == p && fu == uri) {
+        if matches!(&self.folder, Some((fp, fu, _)) if fp == p && fu == uri) || self.folder_failure().is_some() {
             return None;
         }
         let since = self.servers.iter().find(|s| s.idx == *p)?.folder_asked()?;
@@ -2005,6 +2008,26 @@ impl App {
             .find(|r| r.children.as_deref() == Some(uri.as_str()))
             .map(|r| r.text.clone());
         Some((name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| self.title()), since))
+    }
+
+    /// The read of the folder on screen ended with no rows: its page says so, where it said loading for good.
+    pub(crate) fn folder_fails(&mut self, idx: usize) {
+        if let View::Folder(p, uri) = &self.view {
+            if *p == idx && !matches!(&self.folder, Some((fp, fu, _)) if fp == p && fu == uri) {
+                self.folder_failed = Some((*p, uri.clone()));
+            }
+        }
+    }
+
+    /// What the folder on screen says where its read failed.
+    pub(crate) fn folder_failure(&self) -> Option<String> {
+        let View::Folder(p, uri) = &self.view else { return None };
+        self.folder_failed.as_ref().filter(|(fp, fu)| fp == p && fu == uri)?;
+        Some(if self.providers[*p].label == "files" {
+            spark_theme::lang::tr("that folder could not be read").to_string()
+        } else {
+            spark_theme::lang::tr("it could not be read").to_string()
+        })
     }
 
     /// The home on screen, its open played, a provider's first rows still coming: for up to HOME_READ_MS from the
@@ -2277,6 +2300,7 @@ impl App {
         self.providers[idx].rows = Rows::default();
         self.providers[idx].tools.clear();
         self.providers[idx].reading = false;
+        self.folder_fails(idx);
         // a value it was setting in place gets no answer: the set ends now and the next one waiting is sent. Left to
         // its deadline, it held the switches of every other section for two minutes. What waited for it goes too
         self.set_next.retain(|(np, _, _)| *np != idx);
@@ -2332,6 +2356,7 @@ impl App {
         self.providers[idx].reading = false;
         self.providers[idx].dirty = false;
         self.files.folder_reads.retain(|(p, _, _)| *p != idx);
+        self.folder_fails(idx);
         self.files.peek_asked.take_if(|(p, _, _)| *p == idx);
         self.watching.take_if(|(_, p)| *p == idx);
         self.quiet.retain(|(_, p, _)| *p != idx);
@@ -2674,7 +2699,9 @@ impl App {
                     .and_then(Value::as_str)
                     .unwrap_or("");
                 if text.len() > mcp::RESOURCE_MAX {
-                    return self.refuse(&spark_theme::lang::tr("that folder holds too much to show"));
+                    let why = spark_theme::lang::tr("that folder holds too much to show");
+                    self.files_land(idx, n, None, None, Some(why.to_string()));
+                    return self.refuse(&why);
                 }
                 // the rows of the folder on screen, or of the other pane: an answer for a folder neither shows lands
                 // nowhere (#112); a pick kept in a list (a wallpaper) stays checked over the read (#191)
@@ -3006,6 +3033,9 @@ impl App {
                             self.files.folder_reads.push((idx, n, landing));
                             continue;
                         }
+                    }
+                    if matches!(landing, crate::files::Landing::Active(_)) {
+                        self.folder_fails(idx);
                     }
                     self.refuse(&spark_theme::lang::tr("the list did not come in time: Esc goes back"))
                 }
@@ -3962,7 +3992,9 @@ impl App {
             View::Folder(..) => {
                 // a page read slowly (system's check) says so, never a blank page (line 161)
                 let Some((p, _, rows)) = &self.folder else {
-                    if self.folder_coming().is_none_or(|(_, since)| since.elapsed() >= crate::ui::LAUNCH_FELT) {
+                    if let Some(words) = self.folder_failure() {
+                        self.text(&mut out, &words, true);
+                    } else if self.folder_coming().is_none_or(|(_, since)| since.elapsed() >= crate::ui::LAUNCH_FELT) {
                         self.text(&mut out, &spark_theme::lang::tr("loading\u{2026}"), true);
                     }
                     return out;
@@ -7967,6 +7999,7 @@ impl App {
 
     /// The folder read again while its rows stay on screen: the answer replaces them, landing in the active pane.
     pub(crate) fn refresh_folder(&mut self, p: usize, uri: &str) {
+        self.folder_failed = None;
         if let Some(rows) = self.values_rows(uri) {
             self.folder = Some((p, uri.to_string(), rows));
             return;
@@ -7976,6 +8009,8 @@ impl App {
             .and_then(|s| s.request("resources/read", folder_read(uri), Kind::Folder, mcp::T_READ))
         {
             self.files.folder_reads.push((p, id, crate::files::Landing::Active(uri.to_string())));
+        } else if self.providers[p].dead.is_some() {
+            self.folder_fails(p); // nobody is left to ask
         }
     }
 
@@ -11611,7 +11646,7 @@ impl App {
             _ => vec![],
         };
         let folder_here = match &self.view {
-            View::Folder(p, uri) => self.folder.as_ref().is_some_and(|(fp, fu, _)| fp == p && fu == uri),
+            View::Folder(p, uri) => self.folder.as_ref().is_some_and(|(fp, fu, _)| fp == p && fu == uri) || self.folder_failure().is_some(),
             _ => true,
         };
         let ready = folder_here

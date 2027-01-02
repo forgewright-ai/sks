@@ -4103,6 +4103,58 @@ fn late_words(app: &App) -> bool {
     app.reply.as_ref().is_some_and(|r| r.text.contains("did not come in time"))
 }
 
+/// What a page with no rows says.
+fn page_words(app: &App) -> Vec<String> {
+    let words = |it: &Item| if let Item::Text(t, _) = it { Some(t.clone()) } else { None };
+    app.items().iter().filter_map(words).collect()
+}
+
+#[test]
+fn a_folder_that_fails_to_open_says_so_and_stops_loading() {
+    let uri = "spark-shell://files/rows/Z29uZQ";
+    for stops in [false, true] {
+        let (mut app, rx, tx) = app_with(&["files"]);
+        let asked = Arc::new(Mutex::new(0));
+        let count = asked.clone();
+        let rows = json!({"title": "files", "rows": [], "short": []});
+        let script: Script = Box::new(move |v, send| {
+            if v.pointer("/params/uri").and_then(Value::as_str) == Some(uri) {
+                let mut n = count.lock().unwrap();
+                *n += 1;
+                // deleted since it was listed, then there again
+                if *n == 1 && !stops {
+                    send(json!({"jsonrpc": "2.0", "id": v["id"], "error": {"code": -32002, "message": "no folder at that uri"}}));
+                } else if *n > 1 {
+                    send(result(
+                        &v["id"],
+                        json!({"contents": [{"uri": uri, "mimeType": "application/json", "text": rows.to_string()}]}),
+                    ));
+                }
+            } else if let Some(r) = ordinary("files", v, &json!([]), &rows) {
+                send(r);
+            }
+        });
+        app.servers.push(stub(0, "files", script, tx));
+        app.start();
+        assert!(pump(&mut app, &rx, |a| a.providers[0].ready));
+        app.go(View::Folder(0, uri.into()));
+        assert!(pump(&mut app, &rx, |_| *asked.lock().unwrap() == 1));
+        if stops {
+            app.incoming(Incoming::Gone(0, "it ended".into()));
+        }
+        assert!(pump(&mut app, &rx, |a| a.reply.is_some()), "the line says why");
+        assert_eq!(page_words(&app), ["that folder could not be read"], "stops: {stops}");
+        assert!(!app.busy() && app.test_state().ready, "nothing is on its way, stops: {stops}");
+        app.go(View::Home);
+        app.go(View::Folder(0, uri.into()));
+        if stops {
+            assert_eq!(page_words(&app), ["that folder could not be read"], "nobody is left to ask");
+        } else {
+            assert!(pump(&mut app, &rx, |a| a.folder.is_some()), "opened again, it is read again");
+        }
+    }
+}
+
 #[test]
 fn a_page_whose_rows_came_late_is_asked_once_more() {
     // on the box the system page stayed empty after one slow read: the words stood and nothing asked again (v0.191)
@@ -4125,6 +4177,7 @@ fn a_page_that_misses_twice_says_so_once() {
     assert!(!late_words(&app), "no words after the first miss");
     app.tick(Instant::now() + spark_dialog::mcp::T_READ + Duration::from_secs(1));
     assert!(late_words(&app), "the second miss says so");
+    assert_eq!(page_words(&app), ["it could not be read"], "the page stops saying loading");
     app.reply = None;
     app.tick(Instant::now() + 3 * spark_dialog::mcp::T_READ);
     pump_for(&mut app, &rx, QUIET, |_| false);
