@@ -8,6 +8,8 @@
 - In a narrow window, a switch in Home keeps its whole word, such as
   "desativado", and touches no other word. In a terminal, switches no
   longer cover the names.
+- `sks off --dry-run` says in your language what it would remove or end.
+  Some lines were in English only, or read as if it were done already.
 
 ## v0.256.1
 

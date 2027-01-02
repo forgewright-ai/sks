@@ -80,7 +80,7 @@ semantic_install() {   # the semantic row of on desktop: the model in place as p
 semantic_off() {   # off: the server stopped; the model stays
     semantic_where
     [ -e "$SEMANTIC_PID" ] || [ -e "$SEMANTIC_SOCK" ] || return 0
-    if [ "$MODE" = dry ]; then row would semantic "stop the server of the dialog's search ($SEMANTIC_SOCK)"; return 0; fi
+    if [ "$MODE" = dry ]; then row would semantic "$(tl "stop the server of home's search (%s)" "$SEMANTIC_SOCK")"; return 0; fi
     semantic_stop; row ok semantic "the server of the dialog's search stopped"
 }
 cmd_semantic() {   # cmd_semantic start|stop|status -- the server of the dialog's search by meaning

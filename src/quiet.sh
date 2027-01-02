@@ -443,7 +443,7 @@ boot_off() {   # spark-shell's boot traces out, per shape found, then the rebuil
     [ -z "$ON_UPDATE" ] || { boot_left off; return 0; }
     if [ "$MODE" = dry ]; then
         [ "$_s" = 0 ] || row would quiet "$(tl 'boot: removes the boot screen: %s' "$(screen_out_list)")"
-        row would quiet "boot: the boot menu and the kernel's messages back, sks's boot lines removed (sudo)"; return 0
+        row would quiet "$(tl "boot: brings back the boot menu and the kernel's messages, and removes sks's boot lines (sudo)")"; return 0
     fi
     boot_tools || return 0
     root_ready quiet || return 0

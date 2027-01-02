@@ -14,7 +14,7 @@ ART_FORMAT=1   # a newer format is refused, not half read
 ART_STILLS_CONF=$CONFIG_DIR/stills.conf   # each screen's own still, as sway reads it at its start: drawn once, in the first frame
 art_stills_off() {   # off, off desktop: the stills' file is spark-shell's own and goes; the screens as the person arranged them (screens.conf) stay
     [ -f "$ART_STILLS_CONF" ] || return 0
-    if [ "$MODE" = dry ]; then row would stills "$ART_STILLS_CONF removed"; return 0; fi
+    if [ "$MODE" = dry ]; then row would stills "$(tl "remove %s" "$ART_STILLS_CONF")"; return 0; fi
     rm -f "$ART_STILLS_CONF"; row ok stills "$ART_STILLS_CONF removed"
 }
 FAMILY_CORE=$REPO/gallery/family

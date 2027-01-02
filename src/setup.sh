@@ -280,7 +280,7 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     private_dirs
     # notes' category colors went with the categories (#a5-notes-on-files): the file by its exact path
     if [ -f "$CONFIG_DIR/notes-colors" ] && [ ! -L "$CONFIG_DIR/notes-colors" ]; then
-        if [ "$MODE" = dry ]; then row would notes "remove ${CONFIG_DIR#"$HOME"/}/notes-colors"; else rm -f -- "$CONFIG_DIR/notes-colors" && row ok notes "${CONFIG_DIR#"$HOME"/}/notes-colors removed"; fi
+        if [ "$MODE" = dry ]; then row would notes "$(tl "remove %s" "${CONFIG_DIR#"$HOME"/}/notes-colors")"; else rm -f -- "$CONFIG_DIR/notes-colors" && row ok notes "${CONFIG_DIR#"$HOME"/}/notes-colors removed"; fi
     fi
     loud && printf '\n== prompt\n'
     on_prompt
@@ -640,9 +640,9 @@ off_would() {   # off_would [desktop|login]
         p=$HOME/$rel
         [ -f "$p" ] && [ ! -L "$p" ] || continue
         grep -q 'rendered by spark-shell' "$p" 2>/dev/null || [ -e "$p.bak" ] || continue
-        ! yours_since "$p" || row would keep "$p -- yours since: kept beside it by its time, nothing of yours removed"
-        if [ -e "$p.bak" ]; then row would restore "$p -- back from ${p##*/}.bak"
-        else row would restore "$p -- removed (no ${p##*/}.bak: there was no file before)"; fi
+        ! yours_since "$p" || row would keep "$(tl "%s -- yours since: kept beside it by its time, not removed" "$p")"
+        if [ -e "$p.bak" ]; then row would restore "$(tl "%s -- back from %s" "$p" "${p##*/}.bak")"
+        else row would restore "$(tl "%s -- remove it (no %s: there was no file before)" "$p" "${p##*/}.bak")"; fi
     done
     [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; mpv_look_off; art_stills_off; pointer_off; }
     old_greetd_off

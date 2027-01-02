@@ -224,7 +224,7 @@ sparkbar_tray_follow() {   # the status loop's: the host follows its screen's wi
 sparkbar_off() {   # off, off desktop: the bar ended, its binary and its runtime files gone
     _sbo=$(sparkbar_pid) || _sbo=''
     [ -n "$_sbo" ] || [ -e "$SPARKBAR_BIN" ] || return 0
-    if [ "$MODE" = dry ]; then row would bar "spark-bar ended and removed ($SPARKBAR_BIN)"; return 0; fi
+    if [ "$MODE" = dry ]; then row would bar "$(tl "end %s and remove %s" spark-bar "$SPARKBAR_BIN")"; return 0; fi
     [ -z "$_sbo" ] || sparkbar_stop "$_sbo"
     wm_bar_end "$WM_TRAY" || :
     rm -f "$SPARKBAR_BIN"

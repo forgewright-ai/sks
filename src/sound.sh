@@ -149,7 +149,7 @@ sound_svc_apply() {   # the boot row of on desktop (runit): the service, after P
 }
 sound_svc_off() {   # off: the service down through its runsv, then its directory gone
     sound_svc_ours || return 0
-    if [ "$MODE" = dry ]; then row would sound "PipeWire no longer runs from boot: $SOUND_SV stopped and removed"; return 0; fi
+    if [ "$MODE" = dry ]; then row would sound "$(tl "stop running PipeWire from boot, and remove %s" "$SOUND_SV")"; return 0; fi
     touch "$SOUND_SV/down" 2>/dev/null || :   # a runsv started for it again never starts PipeWire
     sv -w 10 force-stop "$SOUND_SV" >/dev/null 2>&1 || :
     _gone=$SPARK_CONFIG_DIR/sv/.spark-shell-sound.off   # a dot name: runsvdir lets go of it, and never starts a runsv for it again
@@ -163,7 +163,7 @@ sound_svc_off() {   # off: the service down through its runsv, then its director
 }
 sound_pw_off() {   # off: PipeWire's own links, by the record alone
     [ -s "$STATE_DIR/sound.pipewire" ] || return 0
-    if [ "$MODE" = dry ]; then row would sound "PipeWire's links in $SOUND_PW_CONF removed, as sks made them"; return 0; fi
+    if [ "$MODE" = dry ]; then row would sound "$(tl "remove the PipeWire links that sks made in %s" "$SOUND_PW_CONF")"; return 0; fi
     for _n in $(cat "$STATE_DIR/sound.pipewire"); do
         for _w in $SOUND_PW; do
             _e=${_w#*=}; [ "${_e##*/}" = "$_n" ] || continue   # a name of ours, never a path read back

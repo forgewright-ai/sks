@@ -218,9 +218,9 @@ pointer_apply() {   # the pointer row of `on desktop`: the two spark themes draw
 }
 pointer_off() {   # the two spark themes are spark-shell's own: gone with the desktop
     _had=0
-    for _t in $POINTER_THEMES; do [ ! -d "$POINTER_DIR/$_t" ] || { _had=1; [ "$MODE" = dry ] || rm -rf "${POINTER_DIR:?}/$_t"; }; done
+    for _t in $POINTER_THEMES; do [ ! -d "$POINTER_DIR/$_t" ] || { _had=1; if [ "$MODE" = dry ]; then row would pointer "$(tl "remove %s" "$POINTER_DIR/$_t")"; else rm -rf "${POINTER_DIR:?}/$_t"; fi; }; done
     [ "$MODE" = dry ] || rm -f "$POINTER_SEEN"
-    [ "$_had" = 0 ] || { if [ "$MODE" = dry ]; then row would pointer "spark-white and spark-black removed from $POINTER_DIR"; else row ok pointer "spark-white and spark-black removed from $POINTER_DIR"; fi; }
+    [ "$_had" = 0 ] || [ "$MODE" = dry ] || row ok pointer "spark-white and spark-black removed from $POINTER_DIR"
 }
 reload_covered() {   # keep the wallpaper in sight while sway reads its new config
     wall_cover; [ -z "$WALL_COVER" ] || sleep 0.25   # drawn before the reload stops sway's own
@@ -286,7 +286,7 @@ user_dirs_apply() {   # on desktop: ours rendered where no file is, its folders 
 }
 user_dirs_off() {   # off desktop: ours goes, the folders stay (there was no file before ours); yours stays whole
     [ -f "$USER_DIRS" ] && grep -q 'rendered by spark-shell' "$USER_DIRS" || return 0
-    if [ "$MODE" = dry ]; then row would folders "$USER_DIRS removed"; return 0; fi
+    if [ "$MODE" = dry ]; then row would folders "$(tl "remove %s" "$USER_DIRS")"; return 0; fi
     rm -f "$USER_DIRS"; row ok folders "$USER_DIRS removed (the folders stay)"
 }
 # home's view is the pictures' app where you chose none (the kinds it draws without a tool of its own; SVG stays the
@@ -311,7 +311,7 @@ mimeapps_apply() {   # on desktop: ours rendered where no file is; one of yours 
 mimeapps_off() {   # off desktop: ours goes; yours stays whole
     for _maf in "$MIMEAPPS" "$MIMEAPPS_SWAY"; do
         [ -f "$_maf" ] && grep -q 'rendered by spark-shell' "$_maf" || continue
-        if [ "$MODE" = dry ]; then row would pictures "$(tl '%s is removed' "$_maf")"; continue; fi
+        if [ "$MODE" = dry ]; then row would pictures "$(tl "remove %s" "$_maf")"; continue; fi
         rm -f "$_maf"; row ok pictures "$(tl '%s is removed' "$_maf")"
     done
 }

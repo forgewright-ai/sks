@@ -12504,6 +12504,51 @@ msgstr "aberta"
 msgid "bar settings updated (%s)"
 msgstr "configurações da barra atualizadas (%s)"
 
+msgid "end the clipboard's history and delete it"
+msgstr "encerrar o histórico da área de transferência e apagá-lo"
+
+msgid "end the notifications' server"
+msgstr "encerrar o servidor de notificações"
+
+msgid "remove the mako config that sks wrote"
+msgstr "remover a configuração do mako que o sks escreveu"
+
+msgid "end the screen's hold service"
+msgstr "encerrar o serviço que segura a tela"
+
+msgid "end %s and remove %s"
+msgstr "encerrar %s e remover %s"
+
+msgid "stop running PipeWire from boot, and remove %s"
+msgstr "parar de iniciar o PipeWire com o computador, e remover %s"
+
+msgid "remove the PipeWire links that sks made in %s"
+msgstr "remover os links do PipeWire que o sks criou em %s"
+
+msgid "the console login on tty1 from the next boot: removes the login screen's files%s (sudo)"
+msgstr "o login do console no tty1 a partir da próxima inicialização: remove os arquivos da tela de login%s (sudo)"
+
+msgid "boot: brings back the boot menu and the kernel's messages, and removes sks's boot lines (sudo)"
+msgstr "boot: traz de volta o menu de inicialização e as mensagens do kernel, e remove as linhas de inicialização do sks (sudo)"
+
+msgid "%s -- yours since: kept beside it by its time, not removed"
+msgstr "%s -- alterado por você: fica guardado ao lado, com a hora no nome"
+
+msgid "%s -- back from %s"
+msgstr "%s -- volta de %s"
+
+msgid "%s -- remove it (no %s: there was no file before)"
+msgstr "%s -- remover (sem %s: não havia arquivo antes)"
+
+msgid "stop dictation"
+msgstr "parar o ditado"
+
+msgid "stop the server of home's search (%s)"
+msgstr "parar o servidor da pesquisa do início (%s)"
+
+msgid "update the bar settings (%s)"
+msgstr "atualizar as configurações da barra (%s)"
+
 msgid "keyboard, mouse, touchpad"
 msgstr "teclado, mouse, touchpad"
 

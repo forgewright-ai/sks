@@ -208,7 +208,7 @@ voice_listen() {   # voice_listen hold|now -- the session: the engine's words in
 }
 voice_off() {   # off, off desktop: no session is left listening; the ear and its engine stay
     if ! voice_pid >/dev/null; then [ "$MODE" = dry ] || rm -f "$(voice_want)"; return 0; fi
-    if [ "$MODE" = dry ]; then row would voice "dictation stopped"; return 0; fi
+    if [ "$MODE" = dry ]; then row would voice "$(tl "stop dictation")"; return 0; fi
     voice_stop || :; row ok voice "dictation stopped"
 }
 voice_status() {

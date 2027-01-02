@@ -162,7 +162,7 @@ memory_check() {   # the memory row of check
 }
 memory_off() {   # off, off desktop: the guard ended, its binary and its key gone
     memory_pid >/dev/null || [ -e "$MEMORY_BIN" ] || grep -q '^MEMORY_GUARD=' "$CONFIG" 2>/dev/null || return 0
-    if [ "$MODE" = dry ]; then row would guard "the memory guard ended and removed ($MEMORY_BIN)"; return 0; fi
+    if [ "$MODE" = dry ]; then row would guard "$(tl "end %s and remove %s" spark-guard "$MEMORY_BIN")"; return 0; fi
     memory_stop
     rm -f "$MEMORY_BIN"
     ! grep -q '^MEMORY_GUARD=' "$CONFIG" 2>/dev/null || config_locked config_put sed '/^MEMORY_GUARD=/d' "$CONFIG" || :

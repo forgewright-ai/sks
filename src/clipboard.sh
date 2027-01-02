@@ -41,7 +41,7 @@ clipboard_follow() {   # the watcher and the file as CLIPBOARD_HISTORY says: on 
 }
 clipboard_off() {   # off, off desktop: the watcher ends and the history is deleted
     clipboard_watcher >/dev/null || [ -e "$(clipboard_file)" ] || return 0
-    if [ "$MODE" = dry ]; then row would clipboard "the clipboard's history ended and deleted"; return 0; fi
+    if [ "$MODE" = dry ]; then row would clipboard "$(tl "end the clipboard's history and delete it")"; return 0; fi
     clipboard_stop; clipboard_py forget "$(clipboard_file)"
     row ok clipboard "the clipboard's history ended and deleted"
 }

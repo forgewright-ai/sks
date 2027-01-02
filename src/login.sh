@@ -786,7 +786,8 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
     [ "$OS" != Darwin ] && login_screen_traces || return 0
     row_part=login
     if [ "$MODE" = dry ]; then
-        row would login "the console login on tty1 from the next boot, the login screen's files removed (sudo)$(login_text_names)"
+        _ltn=$(login_text_names | sed 's/^, with //; s/ and /, /')   # their paths alone: no English word in the row
+        row would login "$(tl "the console login on tty1 from the next boot: removes the login screen's files%s (sudo)" "${_ltn:+: $_ltn}")"
         # greetd's PAM file is written again without spark-shell's lines (login_keyring_off, login_locale_off) (#514)
         if { login_rec keyring.pam || login_rec locale.pam; } && [ -f "$ROOT/$GREETD_PAM" ]; then row would login "$(tl "greetd's PAM file without sks's lines: %s (sudo)" "/$GREETD_PAM")"; fi
         return 0

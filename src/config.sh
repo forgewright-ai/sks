@@ -432,7 +432,7 @@ config_bar_words() {   # spark-shell on: the bar's settings and its undo in toda
     [ -f "$CONFIG" ] && ! config_bar_worded "$CONFIG" | cmp -s - "$CONFIG" && _cbw=" $CONFIG"
     [ -f "$_cbu" ] && undo_worded "$_cbu" > "$TMP/undo.now" && ! cmp -s "$TMP/undo.now" "$_cbu" && _cbw="$_cbw $_cbu"   # a conversion that fails leaves the journal as it was
     [ -n "$_cbw" ] || return 0
-    need config "$(tl "bar settings updated (%s)" "$CONFIG")" || return 0
+    need config "$(tl "update the bar settings (%s)" "$CONFIG")" || return 0
     case $_cbw in *" $CONFIG"*) config_locked config_put config_bar_worded "$CONFIG" || exit 1 ;; esac
     case $_cbw in *" $_cbu"*) locked "$_cbu.lock" undo 5 write_whole "$_cbu" undo_worded "$_cbu" || exit 1 ;; esac
     ok config "$(tl "bar settings updated (%s)" "$CONFIG")"

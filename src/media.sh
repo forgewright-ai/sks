@@ -75,7 +75,7 @@ media_apply() {   # on desktop's media row: nothing where mpv loads the plugin a
 media_off() {   # off, off desktop: the link on desktop made goes, by its record; one you made stays
     [ -s "$MEDIA_MPV_RECORD" ] || return 0
     _mol=''; read -r _mol < "$MEDIA_MPV_RECORD" || :
-    if [ "$MODE" = dry ]; then row would media "$_mol removed"; return 0; fi
+    if [ "$MODE" = dry ]; then row would media "$(tl "remove %s" "$_mol")"; return 0; fi
     [ ! -L "$_mol" ] || rm -f "$_mol"
     rm -f "$MEDIA_MPV_RECORD"; row ok media "$_mol removed"
 }
