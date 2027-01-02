@@ -5,6 +5,7 @@ import hashlib
 import os
 from pathlib import Path
 import pty
+import re
 import select
 import shutil
 import struct
@@ -446,49 +447,50 @@ fi
                 self.assertFalse(self.transactions())
                 self.assertFalse(self.config.exists())
 
-    def test_the_screens_ask_the_language_and_the_parts_then_draw_each_step(self):
-        def keys(*args, typed):
-            """The screens at a real terminal: each key goes once the drawing rests."""
-            pid, fd = pty.fork()
-            if pid == 0:
-                os.execve("/bin/sh", ["sh", str(REPO / "spark-shell"), *args], {**self.env, "TERM": "xterm", "SPARK_SHELL_TEST_TTY": ""})
-            fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 90, 0, 0))
-            said, typed, end = b"", list(typed), time.monotonic() + 60
-            while time.monotonic() < end:
-                if select.select([fd], [], [], 1)[0]:
-                    try:
-                        part = os.read(fd, 65536)
-                    except OSError:
-                        break
-                    if not part:
-                        break
-                    said += part
-                elif typed:
-                    os.write(fd, typed.pop(0))
-            os.close(fd)
-            return os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), said.decode("utf-8", "replace")
+    def keys(self, *args, typed):
+        """The screens at a real terminal: each key goes once the drawing rests."""
         for name in ("stty", "sleep", "dd", "seq", "kill"):
             if (path := shutil.which(name)) and not (self.bins / name).exists():
                 (self.bins / name).symlink_to(path)
-        rc, said = keys("on", typed=[b"\r", b"q"])
+        pid, fd = pty.fork()
+        if pid == 0:
+            os.execve("/bin/sh", ["sh", str(REPO / "spark-shell"), *args], {**self.env, "TERM": "xterm", "SPARK_SHELL_TEST_TTY": ""})
+        fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 90, 0, 0))
+        said, typed, end = b"", list(typed), time.monotonic() + 60
+        while time.monotonic() < end:
+            if select.select([fd], [], [], 1)[0]:
+                try:
+                    part = os.read(fd, 65536)
+                except OSError:
+                    break
+                if not part:
+                    break
+                said += part
+            elif typed:
+                os.write(fd, typed.pop(0))
+        os.close(fd)
+        return os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), said.decode("utf-8", "replace")
+
+    def test_the_screens_ask_the_language_and_the_parts_then_draw_each_step(self):
+        rc, said = self.keys("on", typed=[b"\r", b"q"])
         self.assertEqual(rc, 1, said)
         self.assertIn("What to install", said)
         self.assertFalse(self.config.exists() or self.transactions(), "a cancel changed something")
         self.stub("firefox", "exit 0")   # one that is here has a row that says so, and the cursor passes it: up from the first is the last
-        rc, said = keys("on", typed=[b"\r", b"\x1b[A", b"q"])
+        rc, said = self.keys("on", typed=[b"\r", b"\x1b[A", b"q"])
         self.assertRegex(said, r"Firefox\x1b\[K\x1b\[26Galready installed")
         self.assertIn("> Thunderbird", said)
         (self.bins / "firefox").unlink()
-        rc, said = keys("on", typed=[b"\x03"])
+        rc, said = self.keys("on", typed=[b"\x03"])
         self.assertEqual(rc, 130, said)
-        rc, said = keys("ver", "--plain", typed=[])
+        rc, said = self.keys("ver", "--plain", typed=[])
         self.assertRegex(said, r"^sks [0-9.]+\r\n$")
-        rc, said = keys("on", "--plain", typed=[b"\r", b"n\r"])
+        rc, said = self.keys("on", "--plain", typed=[b"\r", b"n\r"])
         self.assertEqual((rc, "\x1b[" in said), (1, False), said)
         self.assertFalse(self.config.exists() or self.transactions(), "a cancel changed something")
         # down to Portuguese; down past the desktop to the login screen, which goes out; install; no restart
         (self.root / "installed").touch()
-        rc, said = keys("on", typed=[b"\x1b[B", b"\r", b"\x1b[B", b" ", b"\r", b"n"])
+        rc, said = self.keys("on", typed=[b"\x1b[B", b"\r", b"\x1b[B", b" ", b"\r", b"n"])
         self.assertEqual(rc, 0, said)
         for words in ("O que instalar", "Instalando sks", "sks est\u00e1 pronto."):
             self.assertIn(words, said)
@@ -545,6 +547,7 @@ class Used(unittest.TestCase):
     """A computer in use: a login screen and another desktop are there, and sks is new on it. The desktop is added;
     the login screen, the boot, the shell files, the folders and the other programs' settings stay unless asked for."""
     stub, run_shell, lines, transactions, assert_rows_tidy = Install.stub, Install.run_shell, Install.lines, Install.transactions, Install.assert_rows_tidy
+    keys = Install.keys
     BASHRC = "# mine\nexport MINE=1\n"
 
     def setUp(self):
@@ -732,6 +735,24 @@ systemctl() { :; }; unit_enabled() { [ "$1" = greetd.service ]; }; greetd_live()
         self.assertTrue((self.root / ".bashrc").is_symlink())
         self.assertTrue((self.root / "documents").is_dir())
         self.assertFalse(self.entry.exists())
+
+    def test_firefox_starts_selected_on_a_new_computer_alone(self):
+        def marks(*args):
+            """The setup page's marks as it opens."""
+            said = self.keys("on", *args, typed=[b"q"] if self.config.exists() else [b"\r", b"q"])[1]   # the language is asked once
+            return {app: re.search(app + r"\x1b\[K\x1b\[26G(?:\x1b\[32m)?\[(.)\]", said)[1] for app in ("Firefox", "Thunderbird")}
+        none, firefox = {"Firefox": " ", "Thunderbird": " "}, {"Firefox": "x", "Thunderbird": " "}
+        (self.root / "installed").unlink()   # no browser here yet
+        self.assertEqual(marks(), none, "a computer in use")
+        self.link.unlink()
+        (self.entry.parent / "gnome.desktop").unlink()
+        self.assertEqual(marks(), firefox, "a new computer")
+        self.assertEqual(marks("--without", "firefox"), none)
+        self.assertEqual(marks("--without", "desktop"), none)
+        self.good("on", "--yes")
+        self.assertFalse([t for t in self.transactions() if "firefox" in t], "--yes brings no browser")
+        (self.root / "installed").unlink()
+        self.assertEqual(marks(), none, "sks is set up here already")
 
 class Families(Install):
     """The shared install path off Arch (#a6-setup-install): a failed install stops every family, and where the

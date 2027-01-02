@@ -82,8 +82,9 @@ sh get
 ## Apps
 
 foot and mpv are the apps sks brings, in your theme's colors.
-Setup offers Firefox and Thunderbird; plain `--yes` and updates install
-neither. sks installs no editor. Home opens a file,
+Setup offers Firefox and Thunderbird, and on a new computer Firefox
+starts selected; plain `--yes` and updates install neither.
+sks installs no editor. Home opens a file,
 a note, a link or a web page with your system's default app
 (`xdg-open`). Where none opens that kind of file, one
 line says so. Home's apps show every app your machine has.

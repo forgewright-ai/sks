@@ -230,7 +230,10 @@ wiz_screens() {   # wiz_screens [desktop|login|terminal] -- the banner, the lang
     wiz_banner
     if [ $# -gt 0 ]; then plan_named "$1"; else plan_marks; fi
     if machine_fresh && [ -z "$WIZ_LANG" ]; then wiz_language; fi
-    wiz_ready; wiz_chosen
+    wiz_ready
+    # a new computer has no browser: Firefox starts selected there, and never on one in use
+    if machine_fresh && ! machine_used && wiz_has desktop; then case "$WIZ_APPS " in *' firefox '*) wiz_set firefox yes ;; esac; fi
+    wiz_chosen
     wiz_parts
 }
 

@@ -104,8 +104,9 @@ Thunderbird. The arrow keys move, Space changes a part and Enter
 installs. A window under 56 columns shows numbered rows instead: a number
 and Enter change a row.
 
-On a new computer, the desktop, the login screen and quiet boot start
-selected. `sks on --yes` takes them too where a screen is connected. On
+On a new computer, the desktop, the login screen, quiet boot and Firefox
+start selected. `sks on --yes` takes them too where a screen is
+connected, but never Firefox. On
 [a computer in use](#a-computer-in-use), only the desktop does.
 `sks on terminal` sets up the terminal and no part your config does not
 already hold. Before the parts, a clean clone moves to the newest signed

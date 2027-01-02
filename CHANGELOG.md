@@ -31,7 +31,8 @@
   brought, which kept running beside the text login.
 - `sks off` lists the packages sks added and the command that removes
   them.
-- Setup says when Firefox or Thunderbird is already installed.
+- On a new computer, Firefox starts selected in setup. Setup says when
+  Firefox or Thunderbird is already installed.
 - On a small Debian or Ubuntu, sks brings the tool that sets the light or
   dark look of your programs.
 - The install guide starts with two pages: a new computer, and a computer
