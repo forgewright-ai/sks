@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.255.1
+
+- Holding Backspace on the on-screen keyboard only deletes. Once the line
+  was empty, it also left the page.
+- A folder that cannot be opened in Files says so. Its page said
+  "loading" and never stopped.
+- A folder you have no permission to read says that it could not be read,
+  not "0 items".
+- When a folder is gone, Files says so in your language. It showed a
+  technical message in English.
+
 ## v0.255
 
 - `sks do "WORDS"` asks for something in your own words, as
