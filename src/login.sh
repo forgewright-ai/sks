@@ -784,13 +784,13 @@ greetd_unused() {   # -> 0 when greetd is on by Debian's package alone, which tu
 login_screen_off() {   # by the records alone: the boot back to getty, the screen's files gone once greetd stopped
     [ "$OS" != Darwin ] && login_screen_traces || return 0
     row_part=login
+    vault_first_off
     if [ "$MODE" = dry ]; then
         row would login "the console login on tty1 from the next boot, the login screen's files removed (sudo)$(login_text_names)"
         # greetd's PAM file is written again without spark-shell's lines (login_keyring_off, login_locale_off) (#514)
         if { login_rec keyring.pam || login_rec locale.pam; } && [ -f "$ROOT/$GREETD_PAM" ]; then row would login "$(tl "greetd's PAM file without sks's lines: %s (sudo)" "/$GREETD_PAM")"; fi
         return 0
     fi
-    vault_first_off
     login_root off || return 0
     _lsn=''; _lsn=$(login_text_names)
     if [ "$(init_shape)" = systemd ]; then

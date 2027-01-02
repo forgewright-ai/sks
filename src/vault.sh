@@ -31,7 +31,15 @@ vault_first_due() {
     for _vfk in "$VAULT_KEYS"/*.keyring "$HOME"/.gnome2/keyrings/*.keyring; do [ ! -e "$_vfk" ] || return 1; done
 }
 vault_first() {   # the record names what was made, a line each, before it is made
-    [ "$MODE" = apply ] && [ ! -e "$STATE_DIR/keyring.first" ] && vault_first_due || return 0
+    case $MODE in apply|dry) ;; *) return 0 ;; esac
+    [ ! -e "$STATE_DIR/keyring.first" ] && vault_first_due || return 0
+    if [ "$MODE" = dry ]; then
+        for _vfu in socket service; do
+            _vfp=$VAULT_UNITS/gnome-keyring-daemon.$_vfu.d/spark-shell.conf
+            [ -e "$_vfp" ] || row would login "$_vfp"
+        done
+        return 0
+    fi
     mkdir -p "$STATE_DIR" "${VAULT_UNITS%/*/*}" || return 0
     for _vfu in socket service; do
         _vfd=$VAULT_UNITS/gnome-keyring-daemon.$_vfu.d
@@ -44,7 +52,12 @@ vault_first() {   # the record names what was made, a line each, before it is ma
     done
 }
 vault_first_off() {   # by the record, the last made first; a folder with anything else in it stays
-    [ "$MODE" = apply ] && [ -e "$STATE_DIR/keyring.first" ] || return 0
+    [ -e "$STATE_DIR/keyring.first" ] || return 0
+    if [ "$MODE" = dry ]; then
+        while IFS= read -r _vfp; do [ ! -f "$_vfp" ] || row would login "$(tl '%s is removed' "$_vfp")"; done < "$STATE_DIR/keyring.first"
+        return 0
+    fi
+    [ "$MODE" = apply ] || return 0
     awk '{ l[NR] = $0 } END { for (i = NR; i > 0; i--) print l[i] }' "$STATE_DIR/keyring.first" | while IFS= read -r _vfp; do
         if [ -d "$_vfp" ]; then rmdir "$_vfp" 2>/dev/null || :; else rm -f "$_vfp"; fi
     done

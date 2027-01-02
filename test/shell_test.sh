@@ -15020,6 +15020,14 @@ EOF
     LC off login >/dev/null 2>&1 || :; _vo="$_vo off login:$(vf) $(cd "$H/.config/systemd" 2>/dev/null && find . -type f || :)"
     [ "$_vo" = 'off:0 used:0 keyring:0 repaired:0 masked:0 dry:0 new:2:1 none yet:2 first:0 folders gone after:0 beside:2 off login:0 ./user/gnome-keyring-daemon.socket.d/mine.conf' ] \
         && ok "Debian: an account with no keyring gets its first one from the login: the units wait for it, and everything is as it was after that login or off login" || bad "login first keyring" "$_vo"
+    # the dry runs name the two files where the run would write or remove them, and touch nothing
+    rm -rf "$H/.config/systemd"; vr=$H/.local/state/spark-shell/keyring.first
+    vd() { LC "$@" --dry-run 2>&1 | sed -n "s|^would  login        $vu/gnome-keyring-daemon\.\([a-z]*\)\.d/spark-shell\.conf|\1|p" | tr '\n' ',' || :; }
+    _vo="on:$(vd on login) $(vf)"; [ ! -e "$vr" ] && [ ! -e "$H/.config/systemd" ] || _vo="$_vo written"
+    : > "$vk/mine.keyring"; _vo="$_vo keyring:$(vd on login)"; rm "$vk/mine.keyring"; _vo="$_vo off, none:$(vd off login)"
+    LC on login --yes >/dev/null 2>&1 || :; _vo="$_vo again:$(vd on login) off:$(vd off login) $(vf)"; [ -e "$vr" ] || _vo="$_vo record gone"
+    [ "$_vo" = 'on:socket,service, 0 keyring: off, none: again: off:socket is removed,service is removed, 2' ] \
+        && ok "Debian: on login --dry-run and off login --dry-run name the keyring's two files only where the run would write or remove them, and touch nothing" || bad "login first keyring dry" "$_vo"
     rm -rf "$H/.config/systemd" "$vk" "$H/root/etc/systemd/user" "$H/root/usr/share/wayland-sessions"
     LC on login --yes >/dev/null 2>&1 || :; out=$(LC off login 2>&1)
     cmp -s "$lp" "$H/greetd.pam" && [ ! -e "$le" ] && ok "Debian: off login gives greetd's PAM file back byte for byte, the keyring's lines and the language's gone" || bad "login locale off" "$out $(cat "$lp")"
