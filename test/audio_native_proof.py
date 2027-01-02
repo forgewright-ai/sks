@@ -156,7 +156,7 @@ with tempfile.TemporaryDirectory(prefix='spark-shell-audio-native-') as temp:
         assert not back['isError'], back
         assert '* ' in next(line for line in run('wpctl','status').splitlines() if 'Arc Fixture' in line), run('wpctl','status')
         # what records: a stream on the mic shows on its page while it runs
-        run('pw-cli','create-node','adapter','{ factory.name=support.null-audio-sink node.name=arc-mic node.description="Arc Mic" media.class=Audio/Source/Virtual object.linger=true audio.position=[ FL FR ] }')
+        run('pw-cli','create-node','adapter','{ factory.name=support.null-audio-sink node.name=arc-mic node.description="Arc Mic" media.class=Audio/Source/Virtual priority.session=2000 object.linger=true audio.position=[ FL FR ] }')
         end=time.monotonic()+10
         while 'Arc Mic' not in run(program,'panel','microphone') and time.monotonic()<end:
             time.sleep(.1)
