@@ -15026,14 +15026,14 @@ EOF
     _vo="on:$(vd on login) $(vf)"; [ ! -e "$vr" ] && [ ! -e "$H/.config/systemd" ] || _vo="$_vo written"
     : > "$vk/mine.keyring"; _vo="$_vo keyring:$(vd on login)"; rm "$vk/mine.keyring"; _vo="$_vo off, none:$(vd off login)"
     LC on login --yes >/dev/null 2>&1 || :; _vo="$_vo again:$(vd on login) off:$(vd off login) $(vf)"; [ -e "$vr" ] || _vo="$_vo record gone"
-    [ "$_vo" = 'on:socket,service, 0 keyring: off, none: again: off:socket is removed,service is removed, 2' ] \
+    [ "$_vo" = 'on:socket,service, 0 keyring: off, none: again: off:socket,service, 2' ] \
         && ok "Debian: on login --dry-run and off login --dry-run name the keyring's two files only where the run would write or remove them, and touch nothing" || bad "login first keyring dry" "$_vo"
     # another account's off login took the login screen's own files: this account's two files and their record still go by its
     # off login and its off, and a unit its owner turned off since stays off
     va() { LC on login --yes >/dev/null 2>&1 || :; mv "$H/.config/systemd" "$H/systemd.b"; mv "$vr" "$H/record.b"; LC off login >/dev/null 2>&1 || :; mv "$H/systemd.b" "$H/.config/systemd"; mv "$H/record.b" "$vr"; }
     va; _vo="left:$(vf)"; [ ! -e "$le" ] || _vo="$_vo screen there"; ln -s /dev/null "$vu/gnome-keyring-daemon.socket"; _vo="$_vo dry:$(vd off login) $(vf)"
     LC off login >/dev/null 2>&1 || :; _vo="$_vo off login:$(vf) $(readlink "$vu/gnome-keyring-daemon.socket" || :)"; [ ! -e "$vr" ] || _vo="$_vo record"; rm -rf "$H/.config/systemd"; rm -f "$vr"
-    [ "$_vo" = 'left:2 dry:socket is removed,service is removed, 2 off login:0 /dev/null' ] \
+    [ "$_vo" = 'left:2 dry:socket,service, 2 off login:0 /dev/null' ] \
         && ok "Debian: off login takes the keyring's two files where another account already turned the login screen off, and a unit its owner turned off stays off" || bad "login first keyring left" "$_vo"
     rm -rf "$H/.config/systemd" "$vk" "$H/root/etc/systemd/user" "$H/root/usr/share/wayland-sessions"
     LC on login --yes >/dev/null 2>&1 || :; out=$(LC off login 2>&1)

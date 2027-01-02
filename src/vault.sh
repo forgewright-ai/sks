@@ -54,7 +54,7 @@ vault_first() {   # the record names what was made, a line each, before it is ma
 vault_first_off() {   # by the record, the last made first; a folder with anything else in it stays
     [ -e "$STATE_DIR/keyring.first" ] || return 0
     if [ "$MODE" = dry ]; then
-        while IFS= read -r _vfp; do [ ! -f "$_vfp" ] || row would login "$(tl '%s is removed' "$_vfp")"; done < "$STATE_DIR/keyring.first"
+        while IFS= read -r _vfp; do [ ! -f "$_vfp" ] || row would login "$_vfp"; done < "$STATE_DIR/keyring.first"
         return 0
     fi
     [ "$MODE" = apply ] || return 0
