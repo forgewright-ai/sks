@@ -10371,9 +10371,9 @@ EOF
     grep -q '^do this on the desktop: quiet please$' "$H/spark.argv" && grep -q "bluetooth: power off adapter=$_btadapter, disconnect $_btref, forget $_btref, pair $_btbud, scan" "$H/spark.argv" && grep -q 'output: use id:card:1, mute, adjust 5, adjust -5, volume N' "$H/spark.argv" && grep -q 'layout: new TASK' "$H/spark.argv" && grep -q 'theme: .*dracula, .*text bigger' "$H/spark.argv" && grep -q "What the bar shows now: wired connected $SEP 192.0.2.10; wifi .* home $SEP 192.0.2.20; bluetooth $DOT MANGO Q; output Jabra $SEP 40%" "$H/spark.argv" \
         && ok "bar WORDS: spark gets the words, what the bar shows now (a question has its facts) and what each section offers, a new layout among them" || bad "want brief" "$(cat "$H/spark.argv")"
     printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$HOME/spark.argv"; printf "{\\"why\\": \\"a question\\", \\"answer\\": \\"192.0.2.10 on the wire, 192.0.2.20 on wifi.\\", \\"steps\\": []}\\n"\n' > "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"
-    rm -f "$H/spark.argv"; st=0; out=$(SWAYSOCK=/tmp/x sh "$SH" panel Firefox please 2>&1) || st=$?
-    [ "$st" -eq 0 ] && [ "$out" = "$(printf '%s\n' 'panel> Firefox please' "  $TICK opened firefox")" ] && [ ! -e "$H/spark.argv" ] && grep -q '^exec firefox' "$H/.local/state/swaymsg.log" \
-        && ok "panel WORDS, one or two, that name an app this machine declares (Firefox): the app opens at once, spark is not asked" || bad "want program" "st=$st $out $(cat "$H/spark.argv" 2>&1)"
+    rm -f "$H/spark.argv"; st=0; out=$(SWAYSOCK=/tmp/x sh "$SH" panel open Firefox 2>&1) || st=$?
+    [ "$st" -eq 0 ] && [ "$out" = "$(printf '%s\n' 'panel> open Firefox' "  $TICK opened firefox")" ] && [ ! -e "$H/spark.argv" ] && grep -q '^exec firefox' "$H/.local/state/swaymsg.log" \
+        && ok "panel open Firefox, an app this machine declares: the app opens at once, spark is not asked" || bad "want program" "st=$st $out $(cat "$H/spark.argv" 2>&1)"
     rm -f "$H/spark.argv"; st=0; out=$(SWAYSOCK=/tmp/x sh "$SH" panel Firefox fullscreen please now 2>&1) || st=$?
     printf '%s\n' "$out" | grep -q '^  layout> Firefox fullscreen please now$' && grep -q 'write the layout for this need' "$H/spark.argv" && ! grep -q 'do this on the desktop' "$H/spark.argv" \
         && ok "panel WORDS, more of them, that name an app: a layout for the task, and that is the whole answer (spark is not asked for steps after)" || bad "want layout" "st=$st $out $(head -2 "$H/spark.argv")"
@@ -10402,6 +10402,35 @@ EOF
     _wcl=''; for _wcw in fecha feche cierra; do   # the same in Portuguese and Spanish: the words were English alone, and the app opened
         rm -f "$H/.local/state/swaymsg.log"; SWAYSOCK=/tmp/x sh "$SH" panel "$_wcw" firefox </dev/null >/dev/null 2>&1 || :; [ ! -s "$H/.local/state/swaymsg.log" ] || _wcl="$_wcl $_wcw"
     done; [ -z "$_wcl" ] && ok "panel fecha, feche and cierra firefox: the app is not opened" || bad "want close in another language" "opened by:$_wcl"
+    # only an app's name, or a word for opening and the name, opens it: "pause mpv" opened mpv and no model was asked
+    printf '[Desktop Entry]\nName=Visual Studio Code\nExec=studio %%F\nType=Application\n\n[Desktop Action new]\nName=New Window\nExec=studio -n\n' > "$apps/studio.desktop"
+    printf '[Desktop Entry]\nName=Easy Camera\nName[pt_BR]=C\303\242mera F\303\241cil\nExec=camera\nType=Application\n' > "$apps/camera.desktop"
+    for _wow in studio camera; do cp "$H/.local/bin/firefox" "$H/.local/bin/$_wow"; done
+    want_said() { rm -f "$H/.local/state/swaymsg.log" "$HOME/spark.argv"; SWAYSOCK=/tmp/x sh "$SH" panel "$1" </dev/null >/dev/null 2>&1 || :   # want_said WORDS -> model, the program opened, or both
+        { [ ! -e "$HOME/spark.argv" ] || echo model; sed -n 's/^exec \([a-z]*\).*/\1/p' "$H/.local/state/swaymsg.log" 2>/dev/null; } | paste -sd ' ' -; }
+    _wob=''; while IFS='|' read -r _wow _woe; do _wog=$(want_said "$_wow"); [ "$_wog" = "$_woe" ] || _wob="$_wob [$_wow: $_wog]"; done <<EOF
+pause firefox|model
+Pausa Firefox|model
+mute player|model
+silencia player|model
+Firefox please|model
+new window|model
+FIREFOX|firefox
+open Firefox|firefox
+launch firefox|firefox
+abrir firefox|firefox
+abre firefox|firefox
+Abra Firefox|firefox
+lanza firefox|firefox
+visual studio code|studio
+open Visual Studio Code|studio
+abra c$(printf '\303\242')mera f$(printf '\303\241')cil|camera
+inicie camera facil|camera
+ABRE C$(printf '\303\202')MERA F$(printf '\303\201')CIL|camera
+open easy camera|camera
+EOF
+    rm -f "$apps/studio.desktop" "$apps/camera.desktop" "$H/.local/bin/studio" "$H/.local/bin/camera"
+    [ -z "$_wob" ] && ok "panel WORDS: an app's name alone, or after a word for opening in the three languages, opens it, whatever its words, capitals and accents; any other words about an app go to spark" || bad "want opens only when told" "$_wob"
     printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$HOME/spark.argv"\nprintf "{\\"why\\": \\"no\\", \\"steps\\": []}\\n"\n' > "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"; rm -f "$H/.local/state/swaymsg.log"
     st=0; out=$(SWAYSOCK=/tmp/x sh "$SH" panel quit firefox 2>&1) || st=$?
     printf '%s\n' "$out" | grep -q "^  $CROSS no step on the panel does that$" && ! grep -q '^exec firefox' "$H/.local/state/swaymsg.log" 2>/dev/null \
