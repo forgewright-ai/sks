@@ -1126,6 +1126,27 @@ if [ "$1" = "$SAMPLE" ]; then touch "$SAMPLE/late.txt"; fi
         self.assertNotEqual(folder.stat().st_mtime_ns, before)
         self.assertNotIn("mtime_ns", self.files_rows("spark-shell://files/rows"))
 
+    @unittest.skipIf(os.geteuid() == 0, "root reads every folder")
+    def test_a_folder_that_cannot_be_read_says_so_and_never_counts_nothing(self):
+        """A folder with no permission said 0 items and opened as an empty one; one with nothing in it still says 0 items."""
+        import base64
+        for name, mode in (("bare", 0o755), ("closed", 0), ("names", 0o444), ("blind", 0o311)):
+            (self.home / name).mkdir()
+            if name != "bare":
+                (self.home / name / "a.txt").write_text("a")
+            (self.home / name).chmod(mode)
+            self.addCleanup((self.home / name).chmod, 0o755)
+        b64url = lambda name: base64.urlsafe_b64encode(str(self.home.resolve() / name).encode()).decode().rstrip("=")
+        calls = [rpc(1, "resources/read", uri=self.home_uri()), rpc(6, "resources/read", uri="spark-shell://files/preview/" + b64url("closed"))]
+        replies = self.files_session(*calls, *(rpc(n, "resources/read", uri="spark-shell://files/rows/" + b64url(name)) for n, name in enumerate(("bare", "closed", "names", "blind"), 2)))
+        rows = json.loads(replies[1]["result"]["contents"][0]["text"])["rows"]
+        closed = "it could not be read"
+        self.assertEqual({r["text"]: r["columns"] for r in rows if r["text"] in ("bare", "closed", "names", "blind")},
+                         {"bare": ["0 items"], "closed": [closed], "names": [closed], "blind": [closed]})
+        self.assertIn("result", replies[2], "an empty folder opens")
+        self.assertEqual([replies[n].get("error", {}).get("code") for n in (3, 4, 5)], [-32002] * 3, "no empty page for a folder nobody could read")
+        self.assertEqual(json.loads(replies[6]["result"]["contents"][0]["text"])["lines"][:2], ["closed", closed], "nor on its page beside the list")
+
     def test_recent_is_one_row_on_files_home_with_its_count_and_the_trash_stays_in_view(self):
         """#a4-recent-folder: eight recent files and none. Home holds one recent row, first, with how many it holds, and
         the trash row with it; recent's own page lists them newest first, each with its folder, in no group."""

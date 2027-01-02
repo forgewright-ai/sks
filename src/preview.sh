@@ -169,6 +169,7 @@ files_count() {   # files_count N ONE MANY -> ONE or MANY as the language counts
     if [ "$1" = 1 ]; then tl "$2"; else tl "$3" "$(files_num "$1")"; fi
 }
 files_folder_page() {   # files_folder_page PATH -> a folder's page: what it holds, then (v0.174) its files by kind with their sizes, the newest and the largest, from it and its folders a level down
+    files_opens "$1" || { page_blocks "${1##*/}" "$(tl 'it could not be read')" < /dev/null | jq -c --arg w "$(files_home "$1" | scrub_text)" '. + {facts: [$w]}'; return 0; }
     find "$1" -mindepth 1 -maxdepth 1 ! -name '.*' -type d 2>/dev/null | wc -l | tr -d ' ' > "$TMP/fold.d"
     find "$1" -mindepth 1 -maxdepth 1 ! -name '.*' ! -type d 2>/dev/null | wc -l | tr -d ' ' > "$TMP/fold.f"
     read -r _fpd < "$TMP/fold.d"; read -r _fpf < "$TMP/fold.f"

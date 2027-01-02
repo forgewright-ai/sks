@@ -5,7 +5,7 @@ files_home_state() {   # -> "11 items in ~": what your home holds at its top, on
     _fhn=0; for _fhe in "$(files_home_root)"/*; do { [ -e "$_fhe" ] || [ -L "$_fhe" ]; } || continue; _fhn=$((_fhn + 1)); done
     case $_fhn in 0) tl 'nothing in ~ yet' ;; 1) tl '1 item in ~' ;; *) tl '%s items in ~' "$_fhn" ;; esac; echo
 }
-provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: the roots', a folder's, the trash's, a search's; false when it names no folder files_ok allows
+provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: the roots', a folder's, the trash's, a search's; false when it names no folder files_ok allows, or one that cannot be read
     _fu=${1:-spark-shell://files/rows}; _fhere=''; _fmtime=''; _fst=''; FILES_N=0; FILES_B=0; FILES_D=0
     [ ! -d "$FILES_THUMB_DIR" ] || rm -rf "$FILES_THUMB_DIR"   # an old cache, removed
     _ffm=''; ! files_manager_ok || _ffm=1   # browse and reveal only where a system file manager is configured
@@ -26,7 +26,7 @@ provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: t
         *)
             _fq=${_fu#spark-shell://files/rows/}; _ffrom=0   # a page of a large folder: ?from=N
             case $_fq in *'?from='*) _ffrom=${_fq##*'?from='}; _fq=${_fq%%'?'*}; case $_ffrom in ''|*[!0-9]*) return 1 ;; esac ;; esac
-            _fp=$(files_unb64 "$_fq") && _fp=$(files_ok "$_fp" dir) || return 1
+            _fp=$(files_unb64 "$_fq") && _fp=$(files_ok "$_fp" dir) && files_opens "$_fp" || return 1
             _ft=$(files_home "$_fp" | scrub_text); _fhere=$_fp; _fg=''; : > "$TMP/files.rows"; _fst=$(files_order_words "$(files_order "$_fp")")
             if [ "$_ffrom" = 0 ]; then FILES_JOB_FOLDER=$_fp; files_job_rows > "$TMP/jobs.rows"; [ -z "${PROVIDE_TOLD:-}" ] || files_job_told_in > "$TMP/jobs.told"; fi
             files_is_root "$_fp" || printf 'files:up\037opens\037..\037%s\037\037\037\037\037\037up\037\n' "$(files_uri "$(dirname "$_fp")")" >> "$TMP/files.rows"

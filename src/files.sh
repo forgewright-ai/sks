@@ -159,12 +159,17 @@ files_counts() {   # files_counts [FOLDER] -> PATH US COUNT a line, for each fol
     else xargs -0 sh -c 'exec find "$@" -mindepth 1 -maxdepth 1 ! -name ".*" -print0' sh 2>/dev/null || :; fi \
         | files_nul | tr '\000' '\n' | awk -v us="$US" '{ sub(/\/[^\/]*$/, ""); n[$0]++ } END { for (d in n) print d us n[d] }'
 }
+files_opens() { [ -r "$1" ] && [ -x "$1" ]; }   # files_opens FOLDER -> 0 when what it holds can be read: its names, and each one's size and day
+files_closed() {   # files_closed < files_stats' lines -> PATH US - a line, for each folder that cannot be read: it has no count, never a count of none
+    awk -F "$US" 'tolower($1) ~ /^dir/ { print substr($0, length($1 $2 $3 $4 $5) + 6) }' \
+        | while IFS= read -r _fcd; do files_opens "$_fcd" || printf '%s%s-\n' "$_fcd" "$US"; done
+}
 files_rows_fmt() {   # files_rows_fmt GROUP FOLDERS [COUNTS] < files_stats' lines -> KEY US ID US SIGN US TEXT US CHILDREN US PATH US SIZE US DATE US GROUP US COLUMN3 US KIND US PREVIEW US KIND-WORD US DATE-AND-TIME a row (KEY 1 file, 0 folder, 2 link); FOLDERS yes fills COLUMN3; $TMP/files.sum "FILES FOLDERS BYTES"
     _frs=''; [ ! -e "$TMP/walk.stopped" ] || _frs=1
     lang_names   # the month names the rows say
     LC_ALL=C awk -F "$US" -v dp="${LANG_POINT:-.}" -v us="$US" -v group="$1" -v folders="$2" -v counts="${3:-}" -v cstop="$_frs" -v home="$(files_home_root)" \
         -v M="$LANG_MON" -v today="$(date +%Y%m%d)" -v yday="$(date -d "@$(( $(date +%s) - 86400 ))" +%Y%m%d 2>/dev/null || date -r "$(( $(date +%s) - 86400 ))" +%Y%m%d)" \
-        -v year="$(date +%Y)" -v w1="$(tln 1 '%s item' '%s items')" -v wn="$(tln 2 '%s item' '%s items')" -v sum="$TMP/files.sum" -v links="$TMP/files.links" -v os="$OS" '
+        -v year="$(date +%Y)" -v w1="$(tln 1 '%s item' '%s items')" -v wn="$(tln 2 '%s item' '%s items')" -v closed="$(tl 'it could not be read')" -v sum="$TMP/files.sum" -v links="$TMP/files.links" -v os="$OS" '
         function b64(s,   r, i, n, t) {   # base64url, no padding: files_b64
             r = ""; n = length(s)
             for (i = 1; i <= n; i += 3) {
@@ -176,7 +181,7 @@ files_rows_fmt() {   # files_rows_fmt GROUP FOLDERS [COUNTS] < files_stats' line
             return r
         }
         '"$SCRUB_AWK"'
-        function cnt_words(n,   t) { t = (n == 1 ? w1 : wn); sub(/[0-9]+/, n, t); return t }   # "1 item" or "2 items" as the language says them, the number put in
+        function cnt_words(n,   t) { if (n == "-") return closed; t = (n == 1 ? w1 : wn); sub(/[0-9]+/, n, t); return t }   # "1 item" or "2 items" as the language says them, the number put in
         function size(n) { if (n < 1024) return sprintf("%d B", n); if (n < 1048576) return sprintf("%d KB", n / 1024); if (n < 1073741824) return pt(sprintf("%.1f MB", n / 1048576)); return pt(sprintf("%.1f GB", n / 1073741824)) }
         function pt(s) { sub(/\./, dp, s); return s }   # the decimal mark of the language
         function when(d) { if (d == today) return "today"; if (d == yday) return "yesterday"; if (substr(d, 1, 4) == year) return substr(d, 7, 2) " " mon[substr(d, 5, 2) + 0]; return substr(d, 1, 4) }
@@ -261,7 +266,7 @@ files_list() {   # files_list FOLDER [GROUP] [FROM] -> a page of the folder's ro
     find "$1" -mindepth 1 -maxdepth 1 ! -name '.*' -print0 2>/dev/null | files_nul | files_stats > "$TMP/files.stats"
     awk -F "$US" 'tolower($1) ~ /^symbolic/ { print substr($0, length($1 $2 $3 $4 $5) + 6) }' "$TMP/files.stats" \
         | while IFS= read -r _fll; do printf '%s%s%s\n' "$_fll" "$US" "$(readlink "$_fll")"; done > "$TMP/files.links"   # a folder's links are few
-    files_counts "$1" > "$TMP/files.counts"
+    files_counts "$1" > "$TMP/files.counts"; files_closed < "$TMP/files.stats" >> "$TMP/files.counts"
     files_rows_fmt "${2:-}" no "$TMP/files.counts" < "$TMP/files.stats" | files_sorted "$(files_order "$1")" | cut -d "$US" -f2- | files_slice "${3:-0}"
     read -r FILES_N FILES_D FILES_B < "$TMP/files.sum"; read -r FILES_NEXT FILES_LEFT < "$TMP/files.left"
 }
@@ -383,6 +388,7 @@ files_search() {   # files_search find|say|match WORDS -> the rows of a search o
     files_found "$1" "$2" > "$TMP/files.found" || return 1
     while IFS= read -r _fsf; do files_ok "$_fsf" any || :; done < "$TMP/files.found" | tr '\n' '\000' | files_stats > "$TMP/files.stats"
     awk -F "$US" 'tolower($1) ~ /^dir/ { print substr($0, length($1 $2 $3 $4 $5) + 6) }' "$TMP/files.stats" | tr '\n' '\000' | files_counts > "$TMP/files.counts"
+    files_closed < "$TMP/files.stats" >> "$TMP/files.counts"
     files_rows_fmt '' yes "$TMP/files.counts" < "$TMP/files.stats" | sort -t "$US" -k1,1 -k4,4 -k6,6 | cut -d "$US" -f2- | files_slice 0   # by kind, name, then path: two of one name in a fixed order
     read -r _fsn _fsd _fsb < "$TMP/files.sum"
     if [ $((_fsn + _fsd)) -eq 0 ] && [ ! -e "$TMP/walk.stopped" ]; then printf 'files:total\037blank\037%s\037\037\037\037\037\037\037total\037\n' "nothing found"
