@@ -384,7 +384,7 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, column: f64) ->
     };
     Some(match control {
         Control::Switch(on) => {
-            // at the stop where its longer word fits there, else as near the stop as the row's end lets it (v0.256.2).
+            // at the stop where its longer word fits there, else as near the stop as the row's end lets it (v0.256.1).
             // Where the name or the page's word at the row's end is in its way, it takes the line under the name. The
             // longer word, so a switch stands still as it turns over
             let wide = super::layout::switch_width(m);

@@ -2208,7 +2208,7 @@ fn widths(app: &App, items: &[Item], w: u16) -> (Vec<usize>, Vec<bool>) {
         let facts: usize = cols.iter().take(if wide(w) { 3 } else { 2 }).map(|c| c + 3).sum();
         (w as usize).saturating_sub(9 + facts).max(8)
     } else if items.iter().filter_map(|it| row_of(app, it)).any(|r| r.switch.is_some()) {
-        // the names give way to a switch and the longer of its words (v0.256.2)
+        // the names give way to a switch and the longer of its words (v0.256.1)
         name_cap(w).min((w as usize).saturating_sub(switch_width() + 10)).max(8)
     } else {
         name_cap(w)

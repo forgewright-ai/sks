@@ -418,7 +418,7 @@ fn a_page_of_facts_longer_than_the_window_opens_at_its_top() {
 }
 
 /// A switch's state word and its sign stay in their row and touch no other word, in the narrowest window at each text
-/// size (v0.256.2).
+/// size (v0.256.1).
 #[test]
 fn every_switch_keeps_its_word_in_a_narrow_window_in_english() {
     let found = common::switches_past_their_room();

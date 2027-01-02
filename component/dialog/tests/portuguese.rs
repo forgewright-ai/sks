@@ -648,7 +648,7 @@ fn a_running_check_is_named_in_portuguese() {
 }
 
 /// A switch's state word and its sign stay in their row and touch no other word, in the narrowest window at each text
-/// size (v0.256.2).
+/// size (v0.256.1).
 #[test]
 fn every_switch_keeps_its_word_in_a_narrow_window_in_portuguese() {
     portuguese();

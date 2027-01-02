@@ -1,7 +1,9 @@
 # Changelog
 
-## v0.256.2
+## v0.256.1
 
+- On a new computer with Debian 13, apps can save passwords from the
+  first login. Before, it worked only after you logged out and in.
 - The lock screen shows your wallpaper whole on each screen, also after
   you unplug, add or turn one. With two screens of different shapes it
   was cut too close. A photo taken with the camera turned stands upright
@@ -13,11 +15,6 @@
   they would do. Some lines were in English only, or read as if it were
   done already.
 - `sks layout "WORDS"` no longer prints two shell errors at the prompt.
-
-## v0.256.1
-
-- On a new computer with Debian 13, apps can save passwords from the
-  first login. Before, it worked only after you logged out and in.
 
 ## v0.256
 
