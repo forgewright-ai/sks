@@ -981,8 +981,8 @@ lock_picture() {   # lock_picture FILE WxH -> FILE when the lock reads it, else 
     printf '%s' "$_lpo"
 }
 lock_whole() {   # lock_whole FILE -> WxH WxH: FILE's own size, and the size of its whole still; nothing where its size cannot be read
-    # shown, not picture: a photo of the person's own carries its camera's data, and may be a WebP or a GIF
-    _lwo=$(python3 -I "$REPO/lib/look.py" shown "$1" 2>/dev/null | awk 'END { if ($2 > 0 && $3 > 0) print $2 "x" $3 }')
+    # upright, not picture: a photo of the person's own carries its camera's data, may lie on its side, and may be a WebP or a GIF
+    _lwo=$(python3 -I "$REPO/lib/look.py" upright "$1" 2>/dev/null | awk 'END { if ($1 > 0 && $2 > 0) print $1 "x" $2 }')
     _lws=$(lock_still_size "$_lwo"); [ -z "$_lws" ] || printf '%s %s' "$_lwo" "$_lws"
 }
 # the wallpaper's still is the whole picture, never cut to one screen: the lock cuts it to each screen itself, and a screen
@@ -1007,7 +1007,7 @@ lock_still_make() {   # lock_still_make FILE WxH -- FILE's still made, where the
     _lmo=$(lock_still "$1" "$2") || return 1
     ! lock_still_fresh "$1" "$_lmo" || return 0
     mkdir_state "$WALL_CACHE/lock"
-    if pic_fill "$1" "$(lock_still_size "$2")" "$_lmo.$$" && mv "$_lmo.$$" "$_lmo"; then return 0; fi
+    if pic_fill "$1" "$(lock_still_size "$2")" "$_lmo.$$" upright && mv "$_lmo.$$" "$_lmo"; then return 0; fi
     rm -f "$_lmo.$$"; return 1
 }
 lock_warm() {   # every still the lock would show, made now where it is not

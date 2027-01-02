@@ -5808,6 +5808,37 @@ jpeg_of 4000 3000 1 > "$H/nw3.jpg"; webp_of 2400 1600 > "$H/nw4.webp"; head -c 4
 out=''; for _nwn in nw3.jpg nw4.webp nw5.jpg nw6.jpg none.jpg; do out="$out$(lock_rows "$H/$_nwn" 3440x1440 1920x1200)| "; done
 [ "$out" = '- 4000x3000 | - 2400x1600 | - 3440x1440 | - 3440x1440 | - 3440x1440 | ' ] \
     && ok "desktop lock: a photo with a camera's data and a color profile, and a WebP, have the whole still too; a file cut short, of no screen's size, or none at all leaves the largest screen's, and the lock starts" || bad "lock still of a photo" "$out"
+# a photo its camera turned stands upright: its size, and its pixels in the still where there is a drawer to make one
+jpeg_of 4000 3000 6 > "$H/nw8.jpg"; jpeg_of 4000 3000 3 > "$H/nw9.jpg"
+out="$(lock_rows "$H/nw8.jpg" 1920x1200)| $(lock_rows "$H/nw9.jpg" 1920x1200)"
+[ "$out" = '- 3000x4000 | - 4000x3000 ' ] && ok "desktop lock: a photo its camera turned on its side has the size it is seen at" || bad "lock still of a turned photo" "$out"
+if command -v rsvg-convert >/dev/null 2>&1 && python3 -c 'import PIL.Image' 2>/dev/null; then
+    out=$(python3 - "$REPO" "$H/turn" <<'EOF' 2>&1
+import os, subprocess, sys
+from PIL import Image, ImageOps
+repo, d = sys.argv[1:]
+os.mkdir(d)
+seen = Image.new("RGB", (300, 200), (0, 0, 255))      # four corners, each a color of its own
+for box, color in (((0, 0, 150, 100), (255, 0, 0)), ((150, 0, 300, 100), (0, 255, 0)), ((0, 100, 150, 200), (255, 255, 255))): seen.paste(color, box)
+back = {1: None, 2: 0, 3: 3, 4: 1, 5: 5, 6: 2, 7: 6, 8: 4}   # how each turn is undone: Pillow's transpose that stores it
+bad = []
+for turn in range(1, 9):
+    im = seen if back[turn] is None else seen.transpose(back[turn])
+    exif = im.getexif(); exif[0x0112] = turn
+    p = "%s/%d.jpg" % (d, turn); im.save(p, quality=95, exif=exif.tobytes())
+    if ImageOps.exif_transpose(Image.open(p)).size != seen.size: bad.append("%d: the test's own photo" % turn)
+    run = "REPO=%s; TMP=%s; files_tool() { \"$@\"; }; eval \"$(sed -n '/^pic_fill() {/p; /^pic_drawn() {/,/^}$/p; /^pic_magic() {/,/^}$/p' %s/src/look.sh)\"; pic_fill %s 300x200 %s upright" % (repo, d, repo, p, p + ".png")
+    r = subprocess.run(["sh", "-c", run], capture_output=True, text=True)
+    if r.returncode: bad.append("%d: rc %d %s" % (turn, r.returncode, r.stderr[-200:])); continue
+    got = Image.open(p + ".png").convert("RGB")
+    for at in ((40, 40), (260, 40), (40, 160), (260, 160)):
+        if max(abs(a - b) for a, b in zip(got.getpixel(at), seen.getpixel(at))) > 40: bad.append("%d at %s: %s" % (turn, at, got.getpixel(at)))
+print("; ".join(bad) or "upright")
+EOF
+    )
+    [ "$out" = upright ] && ok "desktop lock: the still of a photo stands upright, in each of the eight ways a camera turns one" || bad "lock still turned" "$out"
+fi
+rm -rf "$H/turn" "$H/nw8.jpg" "$H/nw9.jpg"
 rm -f "$H/nw1.jpg" "$H/nw2.jpg" "$H/nw3.jpg" "$H/nw4.webp" "$H/nw5.jpg" "$H/nw6.jpg"
 printf 'DESKTOP=sway\nWALLPAPER=ripples\n' > "$HOME/.config/spark-shell/config"; rm -rf "$H/nrs" "$H/nwall.jpg" "$H/nwall2.jpg" "$HOME/rsvg.calls"
 rm -f "$H/nroot/etc/pam.d/spark-shell-lock" "$HOME/swaylock.calls"; nlock 0

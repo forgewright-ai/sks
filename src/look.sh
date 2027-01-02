@@ -172,14 +172,22 @@ pic_box() {   # pic_box PICTURE SIZE -> WxH: SIZE on the picture's long side, th
     _pbz=$(python3 -I "$REPO/lib/look.py" picture "$1" 2>/dev/null) || _pbz=''
     printf '%s\n' "$_pbz" | awk -v s="$2" '{ w = $2; h = $3 } END { if (w > 0 && h > 0) { if (w >= h) { o = int(s * h / w + 0.5); printf "%dx%d\n", s, (o < 1 ? 1 : o) } else { o = int(s * w / h + 0.5); printf "%dx%d\n", (o < 1 ? 1 : o), s } } else printf "%dx%d\n", s, s }'
 }
-pic_fill() { pic_drawn "$1" "$2" slice "$3"; }   # pic_fill PICTURE WxH OUT -> a PNG of WxH the picture fills, its middle kept, as swaybg's fill shows it; else false
-pic_drawn() {   # pic_drawn PICTURE WxH meet|slice OUT -> a PNG of WxH by rsvg-convert, the picture inside it (meet) or filling it (slice); else false (SPARK_SHELL_NO_SVG)
+pic_fill() { pic_drawn "$1" "$2" slice "$3" "${4:-}"; }   # pic_fill PICTURE WxH OUT [upright] -> a PNG of WxH the picture fills, its middle kept, as swaybg's fill shows it; else false
+pic_drawn() {   # pic_drawn PICTURE WxH meet|slice OUT [upright] -> a PNG of WxH by rsvg-convert, the picture inside it (meet) or filling it (slice), upright a photo its camera turned; else false (SPARK_SHELL_NO_SVG)
     [ -z "${SPARK_SHELL_NO_SVG:-}" ] && command -v rsvg-convert >/dev/null 2>&1 || return 1
     _pe=$(printf '%s' "${1##*.}" | tr 'A-Z' 'a-z'); case $_pe in jpg|jpeg|png|webp|gif) ;; *) return 1 ;; esac
     pic_magic "$1" || return 1   # rsvg draws an empty square for bad bytes
     _pw=${2%x*}; _ph=${2#*x}
-    _pd=$TMP/pic; rm -rf "$_pd"; mkdir -p "$_pd"; cp "$1" "$_pd/picture.$_pe" || return 1
-    printf '<svg xmlns="http://www.w3.org/2000/svg" width="%s" height="%s"><image href="picture.%s" width="%s" height="%s" preserveAspectRatio="xMidYMid %s"/></svg>\n' "$_pw" "$_ph" "$_pe" "$_pw" "$_ph" "$3" > "$_pd/wrap.svg"
+    _pd=$TMP/pic; rm -rf "$_pd"; mkdir -p "$_pd"; _pt=''
+    [ "${5:-}" != upright ] || _pt=$(python3 -I "$REPO/lib/look.py" upright "$1" "$_pd/picture.$_pe" 2>/dev/null) || { rm -f "$_pd/picture.$_pe"; _pt=''; }
+    [ -n "$_pt" ] || cp "$1" "$_pd/picture.$_pe" || return 1
+    _piw=$_pw; _pih=$_ph
+    case ${_pt##* } in [5-8]) _piw=$_ph; _pih=$_pw ;; esac   # on its side: drawn as it lies, then turned into place
+    case ${_pt##* } in
+        2) _pt="-1 0 0 1 $_pw 0" ;; 3) _pt="-1 0 0 -1 $_pw $_ph" ;; 4) _pt="1 0 0 -1 0 $_ph" ;; 5) _pt='0 1 1 0 0 0' ;;
+        6) _pt="0 1 -1 0 $_pw 0" ;; 7) _pt="0 -1 -1 0 $_pw $_ph" ;; 8) _pt="0 -1 1 0 0 $_ph" ;; *) _pt='1 0 0 1 0 0' ;;
+    esac
+    printf '<svg xmlns="http://www.w3.org/2000/svg" width="%s" height="%s"><image href="picture.%s" width="%s" height="%s" preserveAspectRatio="xMidYMid %s" transform="matrix(%s)"/></svg>\n' "$_pw" "$_ph" "$_pe" "$_piw" "$_pih" "$3" "$_pt" > "$_pd/wrap.svg"
     files_tool rsvg-convert -w "$_pw" -h "$_ph" -o "$4.new" "$_pd/wrap.svg" 2>/dev/null && mv "$4.new" "$4" || { rm -f "$4.new"; return 1; }
 }
 wall_render() {   # wall_render DRAWING PALETTE_FILE OUT_BASE -> OUT_BASE.svg, OUT_BASE.png (3840 by 2160), or false

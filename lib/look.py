@@ -573,15 +573,34 @@ def picture_shown(path):
 
 def exif_turn(tiff):
     """-> how a photo's EXIF says it lies: 1 as it is, 2 to 8 turned or mirrored."""
+    return exif_turn_at(tiff)[0]
+
+
+def exif_turn_at(tiff):
+    """-> (the turn, where its two bytes start; None with no turn said)."""
     order = {b"II*\0": "<", b"MM\0*": ">"}.get(tiff[:4])
     if order is None or len(tiff) < 8:
-        return 1
+        return 1, None
     at, = struct.unpack(order + "I", tiff[4:8])
     for i in range(struct.unpack(order + "H", tiff[at:at + 2])[0] if at + 2 <= len(tiff) else 0):
         row = tiff[at + 2 + 12 * i:at + 14 + 12 * i]
         if len(row) == 12 and struct.unpack(order + "HH", row[:4]) == (0x0112, 3):
-            return struct.unpack(order + "H", row[8:10])[0]
-    return 1
+            return struct.unpack(order + "H", row[8:10])[0], at + 10 + 12 * i
+    return 1, None
+
+
+def picture_upright(path):
+    """-> (width, height, turn, bytes) of a whole picture a screen can show: its size as it is meant to be seen, the turn
+    that gets it there (1 to 8, a JPEG's EXIF), and its bytes with no turn said, so no reader turns it twice."""
+    (kind, w, h), data, turn = picture_shown(path), bytearray(read_file(path)), 1
+    for m, a, b in jpeg_parts(data) if kind == "jpeg" else ():
+        if m == 0xE1 and data[a + 4:a + 10] == b"Exif\0\0":
+            said, at = exif_turn_at(bytes(data[a + 10:b]))
+            if at is not None:
+                data[a + 10 + at:a + 12 + at] = b"\0\0"
+                turn = said if 2 <= said <= 8 else 1
+            break
+    return (h, w, turn, data) if turn > 4 else (w, h, turn, data)
 
 
 def picture_bare(data):
@@ -1123,8 +1142,8 @@ def main(argv):
             sys.stderr.write("%s\n" % e)
             return 1
         return 0
-    if argv[1] in ("picture", "whole", "shown", "loop", "reel"):
-        if len(argv) != 3:
+    if argv[1] in ("picture", "whole", "shown", "upright", "loop", "reel"):
+        if len(argv) != 3 and not (argv[1] == "upright" and len(argv) == 4):
             sys.stderr.write("%s takes a file\n" % argv[1])
             return 1
         try:
@@ -1136,6 +1155,12 @@ def main(argv):
                     png_whole(data)
             elif argv[1] == "shown":
                 print("%s %d %d" % picture_shown(argv[2]))
+            elif argv[1] == "upright":   # upright FILE [COPY]: COPY has no turn said
+                w, h, turn, data = picture_upright(argv[2])
+                if len(argv) == 4:
+                    with open(argv[3], "xb") as fh:
+                        fh.write(data)
+                print("%d %d %d" % (w, h, turn))
             elif argv[1] == "loop":
                 print("%d %d" % loop_read(read_file(argv[2])))
             else:

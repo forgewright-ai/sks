@@ -4,7 +4,8 @@
 
 - The lock screen shows your wallpaper whole on each screen, also after
   you unplug, add or turn one. With two screens of different shapes it
-  was cut too close.
+  was cut too close. A photo taken with the camera turned stands upright
+  there too.
 - In a narrow window, a switch in Home keeps its whole word, such as
   "desativado", and touches no other word. In a terminal, switches no
   longer cover the names.
